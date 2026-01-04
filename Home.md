@@ -67,5 +67,5 @@ Welcome to the official wiki of **Ultimate CA Manager (UCM)** - A modern Certifi
 
 ---
 
-**Last update**: January 2026
+**Last update**: January 2026  
 **Contributors**: NeySlim and the UCM community
