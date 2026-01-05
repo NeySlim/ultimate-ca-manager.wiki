@@ -68,7 +68,7 @@ sudo systemctl start ucm
 3. **Login**
    ```
    Username: admin
-   Password: admin
+   Password: changeme123
    ```
 
 4. **⚠️ Change password**
