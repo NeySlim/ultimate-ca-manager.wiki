@@ -42,20 +42,18 @@ Welcome to the official wiki of **Ultimate CA Manager (UCM)** - A modern Certifi
 
 | Property | Value |
 |----------|-------|
-| Version | 1.0.1 |
-| Python | 3.10+ |
-| Platform | Linux (Debian, Ubuntu, RHEL, etc.) |
+| Version | 1.6.0 |
+| Python | 3.11+ |
+| Platform | Linux (Debian, Ubuntu, RHEL, CentOS, Fedora) |
 | License | BSD-3-Clause |
 | Repository | [GitHub](https://github.com/NeySlim/ultimate-ca-manager) |
-| Docker Hub | [neyslim/ultimate-ca-manager](https://hub.docker.com/r/neyslim/ultimate-ca-manager) |
 
 ---
 
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - Version notes
-- **[Docker Features](https://github.com/NeySlim/ultimate-ca-manager/blob/main/DOCKER_FEATURES.md)** - Advanced Docker deployment
-- **[Architecture](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/diagrams/ARCHITECTURE.md)** - Architecture diagrams
+- **[v1.6.0 Release Notes](Release-Notes-v1.6.0)** - Latest release details
 
 ---
 

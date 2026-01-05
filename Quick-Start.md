@@ -6,29 +6,44 @@ Quick start guide to get operational in 10 minutes.
 
 ## ⏱️ Quick Installation (5 minutes)
 
-### Option 1: Docker (Recommended)
+### Option 1: Debian/Ubuntu (Recommended)
 
 ```bash
-# Download docker-compose.yml
-curl -O https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docker-compose.yml
+# Download DEB package
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.6.0/ucm_1.6.0_all.deb
 
-# Start UCM
-docker-compose up -d
+# Install
+sudo dpkg -i ucm_1.6.0_all.deb
 
-# Check status
-docker-compose ps
+# Service starts automatically
+sudo systemctl status ucm
 ```
 
 **Access**: https://localhost:8443
 
-### Option 2: Linux Installation
+### Option 2: RHEL/CentOS/Fedora
 
 ```bash
-# Download installer
-curl -LO https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.0.1/install.sh
+# Download RPM package
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.6.0/ucm-1.6.0-1.noarch.rpm
 
-# Make executable and install
-chmod +x install.sh
+# Install
+sudo rpm -ivh ucm-1.6.0-1.noarch.rpm
+
+# Service starts automatically
+sudo systemctl status ucm
+```
+
+**Access**: https://localhost:8443
+
+### Option 3: Manual Installation
+
+```bash
+# Clone repository
+git clone -b v1.6.0 https://github.com/NeySlim/ultimate-ca-manager.git
+cd ultimate-ca-manager
+
+# Run installer
 sudo ./install.sh
 
 # Start UCM
