@@ -1,69 +1,89 @@
-# 📚 Ultimate CA Manager - Documentation Wiki
+# Ultimate CA Manager - Wiki
 
-Welcome to the official wiki of **Ultimate CA Manager (UCM)** - A modern Certificate Authority management system with SCEP, OCSP and web UI support.
+![Version](https://img.shields.io/badge/version-1.6.1-blue.svg)
+![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 
----
-
-## 🚀 Quick Start
-
-- **[Installation Guide](Installation-Guide)** - Complete installation on Linux, Docker, or Windows
-- **[Quick Start](Quick-Start)** - First steps and initial configuration
-- **[User Manual](User-Manual)** - Complete usage documentation
+Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
 ---
 
-## 📖 Documentation by Feature
+## 📚 Table of Contents
 
-### Certificate Management
-- **[CA Management](CA-Management)** - Creating and managing certificate authorities
-- **[Certificate Operations](Certificate-Operations)** - Issuing, revoking, exporting certificates
-- **[SCEP Configuration](SCEP-Configuration)** - SCEP server configuration for auto-enrollment
+### Getting Started
+- [Installation Guide](Installation-Guide)
+- [Quick Start](Quick-Start)
+- [First Steps](First-Steps)
+- [Configuration](Configuration)
 
-### Integration and API
-- **[API REST Reference](API-Reference)** - Complete REST API documentation
-- **[Integrations](Integrations)** - Integration with iOS, Android, Windows, Cisco, etc.
+### Core Features
+- [Certificate Authority Management](CA-Management)
+- [Certificate Operations](Certificate-Operations)
+- [CRL & CDP Distribution](CRL-CDP)
+- [SCEP Server](SCEP-Server)
+- [OCSP Responder](OCSP-Responder)
+
+### User Interface
+- [Dashboard Overview](Dashboard)
+- [Theme Customization](Themes)
+- [User Settings](User-Settings)
+- [API Access](API-Documentation)
+
+### Advanced Topics
+- [Import from OPNsense](Import-OPNsense)
+- [Certificate Export](Certificate-Export)
+- [Troubleshooting](Troubleshooting)
+- [Security Best Practices](Security)
 
 ### Administration
-- **[System Configuration](System-Configuration)** - Advanced configuration and settings
-- **[User Management](User-Management)** - RBAC and access control
-- **[Security](Security-Best-Practices)** - Security best practices
+- [User Management](User-Management)
+- [System Configuration](System-Config)
+- [Backup & Restore](Backup-Restore)
+- [Monitoring](Monitoring)
+
+### Development
+- [Building from Source](Building)
+- [Contributing](Contributing)
+- [API Reference](API-Reference)
+- [Architecture](Architecture)
 
 ---
 
-## 🔧 Support and Troubleshooting
+## 🚀 Quick Links
 
-- **[Troubleshooting](Troubleshooting)** - Common problem resolution
-- **[FAQ](FAQ)** - Frequently asked questions
-- **[Migration Guide](Migration-Guide)** - Server-to-server migration
-
----
-
-## 📊 System Information
-
-| Property | Value |
-|----------|-------|
-| Version | 1.6.0 |
-| Python | 3.11+ |
-| Platform | Linux (Debian, Ubuntu, RHEL, CentOS, Fedora) |
-| License | BSD-3-Clause |
-| Repository | [GitHub](https://github.com/NeySlim/ultimate-ca-manager) |
+- **Installation**: `sudo dpkg -i ucm_1.6.1_all.deb`
+- **Web UI**: `https://your-server:8443`
+- **Default Credentials**: `admin` / `changeme123` ⚠️ Change immediately!
+- **GitHub**: [NeySlim/ultimate-ca-manager](https://github.com/NeySlim/ultimate-ca-manager)
 
 ---
 
-## 🎯 Additional Resources
+## 📖 What's New
 
-- **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - Version notes
-- **[v1.6.0 Release Notes](Release-Notes-v1.6.0)** - Latest release details
+### v1.6.1 (Latest)
+- 🐛 Fixed missing Docker files (Dockerfile, entrypoint.sh, wsgi.py, gunicorn.conf.py)
+- ✅ All 4 GitHub Actions workflows now passing
+- 🐳 Docker Hub multi-arch builds (amd64/arm64)
+- 📦 Automated .deb and .rpm package builds
+
+### v1.6.0
+- ✨ Complete Tailwind CSS removal (~827 classes)
+- 🎨 Custom themed scrollbars
+- 🔐 CRL Information pages (public & integrated)
+- 🎭 Modal system improvements
+- 📱 Full responsive design
+- 🌈 8 beautiful themes
+
+[See Full Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
 
 ---
 
-## 💡 Quick Links
+## 💡 Need Help?
 
-- [🏠 Back to Repository](https://github.com/NeySlim/ultimate-ca-manager)
-- [🐛 Report a Bug](https://github.com/NeySlim/ultimate-ca-manager/issues)
-- [💬 Discussions](https://github.com/NeySlim/ultimate-ca-manager/discussions)
+- **Issues**: [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/NeySlim/ultimate-ca-manager/discussions)
+- **Documentation**: This wiki
 
 ---
 
-**Last update**: January 2026  
-**Contributors**: NeySlim and the UCM community
+**Last Updated**: 2026-01-07  
+**Maintained By**: NeySlim
