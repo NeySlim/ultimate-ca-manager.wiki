@@ -1,6 +1,6 @@
 # Ultimate CA Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-1.6.1-blue.svg)
+![Version](https://img.shields.io/badge/version-1.7.0-blue.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
@@ -50,7 +50,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 🚀 Quick Links
 
-- **Installation**: `sudo dpkg -i ucm_1.6.1_all.deb`
+- **Installation**: `sudo dpkg -i ucm_1.7.0_all.deb`
 - **Web UI**: `https://your-server:8443`
 - **Default Credentials**: `admin` / `changeme123` ⚠️ Change immediately!
 - **GitHub**: [NeySlim/ultimate-ca-manager](https://github.com/NeySlim/ultimate-ca-manager)
@@ -59,9 +59,21 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v1.6.1 (Latest)
-- 🐛 Fixed missing Docker files (Dockerfile, entrypoint.sh, wsgi.py, gunicorn.conf.py)
-- ✅ All 4 GitHub Actions workflows now passing
+### v1.7.0 (Latest)
+- ✨ Collapsible sidebar submenus with smooth animations
+- 🎯 My Account section relocated to bottom of sidebar
+- 📏 Optimized sidebar width (220px uniform across all themes)
+- 🖼️ 14×14px submenu icons for better visual hierarchy
+- 💾 localStorage persistence for submenu states
+
+### v1.6.2
+- 🐛 Fixed OPNsense import JavaScript errors
+- 📊 Fixed import statistics display
+- 🔧 Improved toast notification system
+
+### v1.6.1
+- 🐛 Fixed missing Docker files
+- ✅ All GitHub Actions workflows passing
 - 🐳 Docker Hub multi-arch builds (amd64/arm64)
 - 📦 Automated .deb and .rpm package builds
 
@@ -77,6 +89,27 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
+## 📊 System Information
+
+| Property | Value |
+|----------|-------|
+| Version | 1.7.0 |
+| Python | 3.11+ |
+| Platform | Linux (Debian, Ubuntu, RHEL, CentOS, Fedora) |
+| License | BSD-3-Clause |
+| Repository | [GitHub](https://github.com/NeySlim/ultimate-ca-manager) |
+
+---
+
+## 🎯 Additional Resources
+
+- **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
+- **[v1.7.0 Release Notes](Release-Notes-v1.7.0)** - Latest release details
+- **[v1.6.2 Release Notes](Release-Notes-v1.6.2)** - Previous bugfix release
+- **[v1.6.0 Release Notes](Release-Notes-v1.6.0)** - Major UI redesign
+
+---
+
 ## 💡 Need Help?
 
 - **Issues**: [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)
@@ -85,5 +118,5 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
-**Last Updated**: 2026-01-07  
+**Last Updated**: 2026-01-08  
 **Maintained By**: NeySlim
