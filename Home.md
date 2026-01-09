@@ -14,42 +14,20 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ### Getting Started
 - [Installation Guide](Installation-Guide)
 - [Quick Start](Quick-Start)
-- [Docker Deployment](Docker-Deployment)
-- [Configuration](Configuration)
 
 ### Core Features
 - [Certificate Authority Management](CA-Management)
 - [Certificate Operations](Certificate-Operations)
 - [CRL & CDP Distribution](CRL-CDP)
-- [SCEP Server](SCEP-Server)
-- [OCSP Responder](OCSP-Responder)
-- [ACME Protocol Support](ACME-Support) 🆕
 
 ### User Interface
-- [Dashboard Overview](Dashboard)
 - [Theme Customization](Themes)
-- [User Settings](User-Settings)
-- [API Access](API-Documentation)
-
-### Advanced Topics
-- [Import from OPNsense](Import-OPNsense)
-- [Certificate Export](Certificate-Export)
-- [mTLS Authentication](MTLS-Authentication) 🆕
-- [WebAuthn/FIDO2](WebAuthn-Support) 🆕
-- [Troubleshooting](Troubleshooting)
-- [Security Best Practices](Security)
-
-### Administration
-- [User Management](User-Management)
-- [System Configuration](System-Config)
-- [Backup & Restore](Backup-Restore)
-- [Monitoring](Monitoring)
-
-### Development
-- [Building from Source](Building)
-- [Contributing](Contributing)
+- [User Manual](User-Manual)
 - [API Reference](API-Reference)
-- [Architecture](Architecture)
+
+### Administration & Troubleshooting
+- [Troubleshooting](Troubleshooting)
+- [FAQ](FAQ)
 
 ---
 
