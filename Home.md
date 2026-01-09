@@ -1,7 +1,9 @@
 # Ultimate CA Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-1.7.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.8.0--beta-blue.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
+![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
+![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
@@ -12,7 +14,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ### Getting Started
 - [Installation Guide](Installation-Guide)
 - [Quick Start](Quick-Start)
-- [First Steps](First-Steps)
+- [Docker Deployment](Docker-Deployment)
 - [Configuration](Configuration)
 
 ### Core Features
@@ -21,6 +23,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - [CRL & CDP Distribution](CRL-CDP)
 - [SCEP Server](SCEP-Server)
 - [OCSP Responder](OCSP-Responder)
+- [ACME Protocol Support](ACME-Support) 🆕
 
 ### User Interface
 - [Dashboard Overview](Dashboard)
@@ -31,6 +34,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ### Advanced Topics
 - [Import from OPNsense](Import-OPNsense)
 - [Certificate Export](Certificate-Export)
+- [mTLS Authentication](MTLS-Authentication) 🆕
+- [WebAuthn/FIDO2](WebAuthn-Support) 🆕
 - [Troubleshooting](Troubleshooting)
 - [Security Best Practices](Security)
 
@@ -50,16 +55,54 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 🚀 Quick Links
 
-- **Installation**: `sudo dpkg -i ucm_1.7.0_all.deb`
+### Installation
+- **Docker**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:v1.8.0-beta`
+- **DEB**: Download from [releases](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)
+- **RPM**: Download from [releases](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)
+
+### Access
 - **Web UI**: `https://your-server:8443`
-- **Default Credentials**: `admin` / `changeme123` ⚠️ Change immediately!
+- **Default Credentials**: `admin` / `changeme123` ⚠️ **Change immediately!**
 - **GitHub**: [NeySlim/ultimate-ca-manager](https://github.com/NeySlim/ultimate-ca-manager)
 
 ---
 
 ## 📖 What's New
 
-### v1.7.0 (Latest)
+### v1.8.0-beta (Latest) 🎉
+- 🤖 **Complete CI/CD Pipeline**
+  - Automated DEB/RPM package builds
+  - Multi-arch Docker images (AMD64 + ARM64)
+  - Security scanning with Trivy
+  - Automated release notes
+- 🔐 **Hybrid mTLS Authentication**
+  - Native Flask mTLS support
+  - Reverse proxy compatibility
+  - Client certificate management
+- 🐳 **Enhanced Docker Infrastructure**
+  - 30+ environment variables
+  - Auto-configuration scripts
+  - Production-ready examples (Nginx/Traefik)
+  - Improved entrypoint with validation
+- 📦 **Package Management**
+  - RPM packages for RHEL/Rocky/Alma/Fedora
+  - DEB packages for Debian/Ubuntu
+  - Automated database initialization
+  - Systemd service integration
+- 🎨 **UI Improvements**
+  - Event delegation pattern (CSP compliant)
+  - JWT cookie authentication
+  - Improved modals and forms
+  - Better pagination
+  - 8 polished themes
+
+### v1.7.5
+- 🔄 **Dependency Updates** (Python 3.13 compatible)
+- 🔒 **Security**: cryptography 46.0.3, pyOpenSSL 25.3.0
+- 🔑 **WebAuthn**: Updated to 2.7.0 with FIDO2 improvements
+- 🐛 **Bug Fixes**: Certificate selector, Dockerfile improvements
+
+### v1.7.0
 - ✨ Collapsible sidebar submenus with smooth animations
 - 🎯 My Account section relocated to bottom of sidebar
 - 📏 Optimized sidebar width (220px uniform across all themes)
@@ -70,12 +113,6 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - 🐛 Fixed OPNsense import JavaScript errors
 - 📊 Fixed import statistics display
 - 🔧 Improved toast notification system
-
-### v1.6.1
-- 🐛 Fixed missing Docker files
-- ✅ All GitHub Actions workflows passing
-- 🐳 Docker Hub multi-arch builds (amd64/arm64)
-- 📦 Automated .deb and .rpm package builds
 
 ### v1.6.0
 - ✨ Complete Tailwind CSS removal (~827 classes)
@@ -93,20 +130,22 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 | Property | Value |
 |----------|-------|
-| Version | 1.7.0 |
-| Python | 3.11+ |
-| Platform | Linux (Debian, Ubuntu, RHEL, CentOS, Fedora) |
+| Version | 1.8.0-beta |
+| Python | 3.11+ (3.13 compatible) |
+| Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
 | Repository | [GitHub](https://github.com/NeySlim/ultimate-ca-manager) |
+| Docker Registry | [GHCR](https://github.com/NeySlim/ultimate-ca-manager/pkgs/container/ultimate-ca-manager) |
 
 ---
 
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v1.7.0 Release Notes](Release-Notes-v1.7.0)** - Latest release details
-- **[v1.6.2 Release Notes](Release-Notes-v1.6.2)** - Previous bugfix release
-- **[v1.6.0 Release Notes](Release-Notes-v1.6.0)** - Major UI redesign
+- **[v1.8.0-beta Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v1.8.0-beta)** - Latest beta
+- **[Docker Quick Start](https://github.com/NeySlim/ultimate-ca-manager/blob/main/DOCKER_QUICKSTART.md)** - 5-minute deployment
+- **[Installation Guide](https://github.com/NeySlim/ultimate-ca-manager/blob/main/INSTALLATION.md)** - Detailed setup
+- **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
 
 ---
 
@@ -118,5 +157,5 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
-**Last Updated**: 2026-01-08  
+**Last Updated**: 2026-01-09  
 **Maintained By**: NeySlim
