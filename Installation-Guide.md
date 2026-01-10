@@ -90,7 +90,7 @@ wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.2/ucm
 ```bash
 sudo dnf install ./ucm-1.8.2-1.el9.noarch.rpm
 # or
-sudo yum install ./ucm-1.8.0-0.1.beta.el9.noarch.rpm
+sudo yum install ./ucm-1.8.3-0.1.beta.el9.noarch.rpm
 ```
 
 **Step 3: Verify installation**
@@ -274,7 +274,7 @@ sudo -u ucm /opt/ucm/venv/bin/python /opt/ucm/backend/init_db.py
 ---
 
 **Last Updated**: 2026-01-09  
-**Version**: 1.8.0-beta
+**Version**: 1.8.3-beta
 
 ---
 

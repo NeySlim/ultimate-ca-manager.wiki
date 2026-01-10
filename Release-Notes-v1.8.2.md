@@ -10,7 +10,7 @@
 
 ### Nginx Dependency Made Optional
 
-**Problem:** Previous versions (v1.8.0 and v1.8.1) forced nginx installation due to a bug in the GitHub Actions workflow, even though UCM includes a built-in HTTPS server.
+**Problem:** Previous versions (v1.8.3 and v1.8.1) forced nginx installation due to a bug in the GitHub Actions workflow, even though UCM includes a built-in HTTPS server.
 
 **Root Cause:** The build workflow generated its own package `control` file with nginx hardcoded in `Depends:`, ignoring the repository's correct configuration.
 
@@ -96,7 +96,7 @@ docker run -d \
 
 ---
 
-## 🔄 Migration from v1.8.0 / v1.8.1
+## 🔄 Migration from v1.8.3 / v1.8.1
 
 ### Remove Old Version
 
@@ -117,9 +117,9 @@ sudo systemctl restart ucm
 
 ---
 
-## 📋 Features (Unchanged from v1.8.0-beta)
+## 📋 Features (Unchanged from v1.8.3-beta)
 
-All features from v1.8.0-beta are preserved:
+All features from v1.8.3-beta are preserved:
 
 ### 🔐 Complete PKI Infrastructure
 - Full CA management (Root, Intermediate, Sub-CA)
@@ -164,7 +164,7 @@ All features from v1.8.0-beta are preserved:
 - Package metadata with all protocols listed
 
 ### No Breaking Changes
-All v1.8.0-beta features preserved and working.
+All v1.8.3-beta features preserved and working.
 
 ---
 
@@ -192,7 +192,7 @@ sudo dpkg -i ucm_1.8.2_all.deb
 - README.md - Updated to v1.8.2
 - UPGRADE.md - Updated upgrade instructions
 - DOCKER_QUICKSTART.md - Updated Docker examples
-- CHANGELOG.md - Added v1.8.2 and v1.8.0-beta entries
+- CHANGELOG.md - Added v1.8.2 and v1.8.3-beta entries
 
 ---
 
@@ -202,7 +202,7 @@ sudo dpkg -i ucm_1.8.2_all.deb
 - **Docker Image:** ghcr.io/neyslim/ultimate-ca-manager:1.8.2
 - **Installation Guide:** [Installation-Guide](Installation-Guide)
 - **Quick Start:** [Quick-Start](Quick-Start)
-- **Previous Release:** [v1.8.0-beta](Release-Notes-v1.8.0-beta)
+- **Previous Release:** [v1.8.3-beta](Release-Notes-v1.8.3-beta)
 
 ---
 
@@ -214,5 +214,5 @@ sudo dpkg -i ucm_1.8.2_all.deb
 
 ---
 
-**Previous:** [v1.8.0-beta](Release-Notes-v1.8.0-beta)  
+**Previous:** [v1.8.3-beta](Release-Notes-v1.8.3-beta)  
 **Next:** v1.9.0 (TBD)

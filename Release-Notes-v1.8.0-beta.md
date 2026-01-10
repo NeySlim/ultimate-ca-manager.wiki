@@ -1,4 +1,4 @@
-# Release Notes - v1.8.0-beta
+# Release Notes - v1.8.3-beta
 
 **Release Date:** January 10, 2026  
 **Release Type:** Beta Feature Release  
@@ -8,7 +8,7 @@
 
 ## 🎯 Overview
 
-Version 1.8.0-beta enhances certificate and CA export functionality, improves HTTPS certificate management display, and introduces visual theme preview cards. This beta release focuses on improving security, user experience, and cross-platform compatibility.
+Version 1.8.3-beta enhances certificate and CA export functionality, improves HTTPS certificate management display, and introduces visual theme preview cards. This beta release focuses on improving security, user experience, and cross-platform compatibility.
 
 ---
 
@@ -166,7 +166,7 @@ if (typeof window.exportWithToken === 'undefined') {
 
 ---
 
-## 📊 Git Commits (v1.8.0-beta)
+## 📊 Git Commits (v1.8.3-beta)
 
 ```
 77d2f42 - fix: replace hardcoded /opt/ucm paths with dynamic config paths
@@ -193,11 +193,11 @@ systemctl restart ucm
 ### Docker Installation
 ```bash
 # Pull latest beta image
-docker pull neyslim/ultimate-ca-manager:1.8.0-beta
+docker pull neyslim/ultimate-ca-manager:1.8.3-beta
 
 # Or update from source
 cd /path/to/ucm-src
-docker build -t neyslim/ultimate-ca-manager:1.8.0-beta .
+docker build -t neyslim/ultimate-ca-manager:1.8.3-beta .
 docker restart ucm
 ```
 
@@ -255,7 +255,7 @@ Theme preview cards showcase:
 
 ---
 
-## 🔮 Planned for v1.8.0 Stable
+## 🔮 Planned for v1.8.3 Stable
 
 - [ ] Mobile theme selector optimization
 - [ ] Additional export format options (DER, PKCS12)
@@ -267,7 +267,7 @@ Theme preview cards showcase:
 
 ## 📖 Documentation Updates
 
-- Created Release-Notes-v1.8.0-beta.md
+- Created Release-Notes-v1.8.3-beta.md
 - Updated README.md version references
 - Added deployment notes
 - Documented dynamic path architecture
@@ -282,8 +282,8 @@ This release addresses real-world deployment challenges with Docker compatibilit
 
 ## 📦 Download
 
-- **GitHub Tag:** [v1.8.0-beta](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v1.8.0-beta)
-- **Docker Image:** `docker pull neyslim/ultimate-ca-manager:1.8.0-beta`
+- **GitHub Tag:** [v1.8.3-beta](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v1.8.3-beta)
+- **Docker Image:** `docker pull neyslim/ultimate-ca-manager:1.8.3-beta`
 - **Source Code:** [GitHub Repository](https://github.com/NeySlim/ultimate-ca-manager)
 
 ---

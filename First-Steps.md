@@ -203,4 +203,4 @@ sudo journalctl -u ucm -n 50
 **Need Help?** Check [Troubleshooting](Troubleshooting) or [FAQ](FAQ)
 
 **Last Updated**: 2026-01-09  
-**Version**: 1.8.0-beta
+**Version**: 1.8.3-beta
