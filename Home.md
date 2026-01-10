@@ -1,6 +1,6 @@
 # Ultimate CA Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-1.8.0--beta-blue.svg)
+![Version](https://img.shields.io/badge/version-1.8.2-blue.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
@@ -56,9 +56,9 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:v1.8.0-beta`
+- **Docker**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:1.8.2`
 - **DEB**: Download from [releases](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)
-- **RPM**: Download from [releases](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)
+- **RPM**: Download from [releases](https://github.com/NeySlim/ultimate-ca-manager/releases/latest) ⚠️ UNTESTED
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -69,32 +69,29 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v1.8.0-beta (Latest) 🎉
-- 🤖 **Complete CI/CD Pipeline**
-  - Automated DEB/RPM package builds
-  - Multi-arch Docker images (AMD64 + ARM64)
-  - Security scanning with Trivy
-  - Automated release notes
-- 🔐 **Hybrid mTLS Authentication**
-  - Native Flask mTLS support
-  - Reverse proxy compatibility
-  - Client certificate management
-- 🐳 **Enhanced Docker Infrastructure**
-  - 30+ environment variables
-  - Auto-configuration scripts
-  - Production-ready examples (Nginx/Traefik)
-  - Improved entrypoint with validation
-- 📦 **Package Management**
-  - RPM packages for RHEL/Rocky/Alma/Fedora
-  - DEB packages for Debian/Ubuntu
-  - Automated database initialization
-  - Systemd service integration
-- 🎨 **UI Improvements**
-  - Event delegation pattern (CSP compliant)
-  - JWT cookie authentication
-  - Improved modals and forms
-  - Better pagination
-  - 8 polished themes
+### v1.8.2 (Latest) ✅ STABLE
+- 🐛 **Nginx Dependency Fixed**
+  - Nginx is now truly optional
+  - UCM can run standalone with built-in HTTPS server
+  - Fixed GitHub Actions workflow packaging bug
+- 📦 **Deployment Flexibility**
+  - Standalone mode (no reverse proxy needed)
+  - Reverse proxy mode (nginx/apache)
+  - Docker deployment
+- 📝 **Documentation Updates**
+  - All guides updated to v1.8.2
+  - CHANGELOG with full history
+  - Clear deployment options
+
+[Read Full Release Notes](Release-Notes-v1.8.2)
+
+### v1.8.0-beta
+- ✅ **Export Authentication** - All formats (PEM, DER, PKCS#12) with JWT
+- 🎨 **Visual Theme Previews** - 2×4 grid with live previews  
+- 🐳 **Docker/Native Compatibility** - Dynamic path resolution
+- 🔒 **Global PKCS#12 Modal** - Available across all pages
+
+[Read Release Notes](Release-Notes-v1.8.0-beta)
 
 ### v1.7.5
 - 🔄 **Dependency Updates** (Python 3.13 compatible)
@@ -130,7 +127,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 | Property | Value |
 |----------|-------|
-| Version | 1.8.0-beta |
+| Version | 1.8.2 |
 | Python | 3.11+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -142,7 +139,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v1.8.0-beta Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v1.8.0-beta)** - Latest beta
+- **[v1.8.2 Release](Release-Notes-v1.8.2)** - Latest stable
+- **[v1.8.0-beta Release](Release-Notes-v1.8.0-beta)** - Previous beta
 - **[Docker Quick Start](https://github.com/NeySlim/ultimate-ca-manager/blob/main/DOCKER_QUICKSTART.md)** - 5-minute deployment
 - **[Installation Guide](https://github.com/NeySlim/ultimate-ca-manager/blob/main/INSTALLATION.md)** - Detailed setup
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
@@ -157,5 +155,5 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
-**Last Updated**: 2026-01-09  
+**Last Updated**: 2026-01-10  
 **Maintained By**: NeySlim
