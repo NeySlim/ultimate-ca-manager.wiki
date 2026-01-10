@@ -1,6 +1,6 @@
 # Ultimate CA Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-1.8.2-blue.svg)
+![Version](https://img.shields.io/badge/version-1.8.3-blue.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
@@ -56,7 +56,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:1.8.2`
+- **Docker**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:1.8.3`
 - **DEB**: Download from [releases](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)
 - **RPM**: Download from [releases](https://github.com/NeySlim/ultimate-ca-manager/releases/latest) ⚠️ UNTESTED
 
@@ -69,7 +69,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v1.8.2 (Latest) ✅ STABLE
+### v1.8.3 (Latest) ✅ STABLE
 - 🐛 **Nginx Dependency Fixed**
   - Nginx is now truly optional
   - UCM can run standalone with built-in HTTPS server
@@ -79,11 +79,11 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
   - Reverse proxy mode (nginx/apache)
   - Docker deployment
 - 📝 **Documentation Updates**
-  - All guides updated to v1.8.2
+  - All guides updated to v1.8.3
   - CHANGELOG with full history
   - Clear deployment options
 
-[Read Full Release Notes](Release-Notes-v1.8.2)
+[Read Full Release Notes](Release-Notes-v1.8.3)
 
 ### v1.8.3-beta
 - ✅ **Export Authentication** - All formats (PEM, DER, PKCS#12) with JWT
@@ -127,7 +127,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 | Property | Value |
 |----------|-------|
-| Version | 1.8.2 |
+| Version | 1.8.3 |
 | Python | 3.11+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -139,7 +139,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v1.8.2 Release](Release-Notes-v1.8.2)** - Latest stable
+- **[v1.8.3 Release](Release-Notes-v1.8.3)** - Latest stable
 - **[v1.8.3-beta Release](Release-Notes-v1.8.3-beta)** - Previous beta
 - **[Docker Quick Start](https://github.com/NeySlim/ultimate-ca-manager/blob/main/DOCKER_QUICKSTART.md)** - 5-minute deployment
 - **[Installation Guide](https://github.com/NeySlim/ultimate-ca-manager/blob/main/INSTALLATION.md)** - Detailed setup
