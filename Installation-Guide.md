@@ -1,4 +1,4 @@
-# Installation Guide - UCM v1.8.0-beta
+# Installation Guide - UCM v1.8.2
 
 Complete installation guide for Ultimate CA Manager on various platforms.
 
@@ -30,14 +30,14 @@ Complete installation guide for Ultimate CA Manager on various platforms.
 
 ```bash
 # Pull the image
-docker pull ghcr.io/neyslim/ultimate-ca-manager:v1.8.0-beta
+docker pull ghcr.io/neyslim/ultimate-ca-manager:1.8.2
 
 # Run UCM
 docker run -d \
   --name ucm \
   -p 8443:8443 \
   -v ucm-data:/opt/ucm/data \
-  ghcr.io/neyslim/ultimate-ca-manager:v1.8.0-beta
+  ghcr.io/neyslim/ultimate-ca-manager:1.8.2
 
 # Access at https://localhost:8443
 # Login: admin / changeme123
@@ -54,18 +54,18 @@ See [Docker Quick Start Guide](https://github.com/NeySlim/ultimate-ca-manager/bl
 **Step 1: Download the package**
 ```bash
 # Get latest version
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.0-beta/ucm_1.8.0-beta_all.deb
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.2/ucm_1.8.2_all.deb
 ```
 
 **Step 2: Verify checksums (optional but recommended)**
 ```bash
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.0-beta/ucm_1.8.0-beta_all.deb.sha256
-sha256sum -c ucm_1.8.0-beta_all.deb.sha256
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.2/ucm_1.8.2_all.deb.sha256
+sha256sum -c ucm_1.8.2_all.deb.sha256
 ```
 
 **Step 3: Install**
 ```bash
-sudo dpkg -i ucm_1.8.0-beta_all.deb
+sudo dpkg -i ucm_1.8.2_all.deb
 sudo apt-get install -f  # Install dependencies if needed
 ```
 
@@ -83,12 +83,12 @@ The service should be active and running. Access UCM at: `https://YOUR_SERVER_IP
 **Step 1: Download the package**
 ```bash
 # Get latest version
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.0-beta/ucm-1.8.0-0.1.beta.el9.noarch.rpm
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.2/ucm-1.8.2-1.el9.noarch.rpm
 ```
 
 **Step 2: Install**
 ```bash
-sudo dnf install ./ucm-1.8.0-0.1.beta.el9.noarch.rpm
+sudo dnf install ./ucm-1.8.2-1.el9.noarch.rpm
 # or
 sudo yum install ./ucm-1.8.0-0.1.beta.el9.noarch.rpm
 ```
