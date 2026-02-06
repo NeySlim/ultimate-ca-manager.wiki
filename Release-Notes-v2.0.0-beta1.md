@@ -14,12 +14,6 @@ UCM v2.0.0 features a completely redesigned user interface built with modern tec
 - **Split-View Layout** with sidebar, explorer panel, and detail views
 - **Responsive Design** that works on mobile, tablet, and desktop
 
-### Screenshots
-
-| Dashboard (Light) | Dashboard (Dark) |
-|-------------------|------------------|
-| ![Dashboard](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/v2.0.0/docs/screenshots/dashboard.png) | ![Dashboard Dark](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/v2.0.0/docs/screenshots/dashboard-dark.png) |
-
 ## ✨ New Features
 
 ### 12 Theme Variants
@@ -27,34 +21,56 @@ UCM v2.0.0 features a completely redesigned user interface built with modern tec
 - Light and Dark modes for each
 - "Follow System" option for automatic switching
 
-### Certificate Groups
-- Organize certificates into custom groups
-- Bulk operations on grouped certificates
-- Visual grouping in the certificate list
+### User Groups
+- Create groups to organize users
+- Assign permissions to groups
+- Manage group membership
 
-### Enhanced ACME Management
-- Full ACME account tracking
-- Order history with status
-- Certificate issuance history
+### Certificate Templates
+- Predefined certificate configurations
+- Server, Client, Code Signing templates
+- Custom templates with key usage settings
 
-### Improved Dashboard
-- Real-time statistics with charts
-- Certificate activity trend (7 days)
+### Certificate Tools
+- **SSL Checker** - Check remote server certificates
+- **CSR Decoder** - Decode and analyze CSRs
+- **Certificate Decoder** - View certificate details
+- **Key Matcher** - Verify key/cert/CSR match
+- **Format Converter** - Convert between PEM, DER, PKCS12, PKCS7
+
+### Smart Import
+- Intelligent parser for certificates, keys, and CSRs
+- Auto-detect content type from pasted data
+- Batch import support
+
+### Command Palette (Ctrl+K)
+- Quick navigation to any page
+- Search certificates, CAs, users
+- Quick actions (create cert, create CA, etc.)
+
+### Trust Store
+- Manage trusted CA certificates
+- Import external CA chains
+- Verify trust relationships
+
+### Enhanced Dashboard
+- Real-time statistics
+- Certificate trend chart (7 days)
 - Status distribution pie chart
 - Recent activity feed with live updates
 - System health monitoring
 
-### Audit Trail
+### Audit Logs
 - Complete action logging
-- Filterable by action type, user, date
-- Hash chain verification for integrity
-- Export capabilities
+- Filter by action type, user, date range
+- Export to CSV
+- Integrity verification (hash chain)
 
-### REST API v2
-- All endpoints under `/api/v2/`
-- JSON responses
-- OpenAPI documentation
-- CSRF protection with tokens
+### ACME Management
+- Account list and details
+- Order history with status tracking
+- Challenge status monitoring
+- Certificate issuance history
 
 ## 📦 Installation
 
