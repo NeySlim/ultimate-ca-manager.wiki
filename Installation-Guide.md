@@ -1,4 +1,4 @@
-# Installation Guide - UCM v1.8.2
+# Installation Guide - UCM v2.0.0
 
 Complete installation guide for Ultimate CA Manager on various platforms.
 
@@ -7,15 +7,14 @@ Complete installation guide for Ultimate CA Manager on various platforms.
 ## 📋 System Requirements
 
 ### Minimum Requirements
-- **OS**: Debian 11+, Ubuntu 20.04+, RHEL/Rocky/Alma 9+, Fedora 35+
-- **Python**: 3.11 or higher (3.13 compatible)
+- **OS**: Debian 11+, Ubuntu 20.04+, RHEL/Rocky/Alma 9+, Fedora 38+
+- **Python**: 3.10 or higher (3.13 compatible)
 - **RAM**: 1 GB minimum, 2 GB recommended
 - **Disk**: 500 MB for application + space for certificates
-- **Network**: Port 8443 (HTTPS), optional ports for SCEP/OCSP
+- **Network**: Port 8443 (HTTPS)
 
 ### Recommended Requirements
-- **OS**: Ubuntu 22.04 LTS, Debian 12, or Rocky Linux 9
-- **Python**: 3.11+ (or use Docker)
+- **OS**: Ubuntu 22.04 LTS, Debian 12, Rocky Linux 9, or Fedora 43
 - **RAM**: 4 GB
 - **Disk**: 10 GB SSD
 - **CPU**: 2 cores
@@ -24,212 +23,179 @@ Complete installation guide for Ultimate CA Manager on various platforms.
 
 ## 🚀 Installation Methods
 
-### Method 1: Docker (Recommended) 🐳
-
-**Quick Start (5 minutes)**
+### Method 1: DEB Package (Debian/Ubuntu) ✅ Recommended
 
 ```bash
-# Pull the image
-docker pull ghcr.io/neyslim/ultimate-ca-manager:1.8.2
+# Download v2.0.0-beta1
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0-beta1/ucm_2.0.0.beta1_all.deb
 
-# Run UCM
+# Install dependencies
+sudo apt install -y python3-venv python3-pip
+
+# Install UCM
+sudo dpkg -i ucm_2.0.0.beta1_all.deb
+
+# Verify
+sudo systemctl status ucm
+```
+
+Access at: `https://YOUR_SERVER:8443`
+
+---
+
+### Method 2: RPM Package (RHEL/Rocky/Fedora) ✅ Tested
+
+```bash
+# Download v2.0.0-beta1
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0-beta1/ucm-2.0.0.beta1-1.fc43.noarch.rpm
+
+# Install
+sudo dnf install ./ucm-2.0.0.beta1-1.fc43.noarch.rpm
+
+# Verify
+sudo systemctl status ucm
+```
+
+Access at: `https://YOUR_SERVER:8443`
+
+---
+
+### Method 3: Docker 🐳
+
+```bash
+# Pull image (coming soon for v2.0.0)
+docker pull ghcr.io/neyslim/ultimate-ca-manager:2.0.0-beta1
+
+# Run
 docker run -d \
   --name ucm \
   -p 8443:8443 \
   -v ucm-data:/opt/ucm/data \
-  ghcr.io/neyslim/ultimate-ca-manager:1.8.2
-
-# Access at https://localhost:8443
-# Login: admin / changeme123
+  ghcr.io/neyslim/ultimate-ca-manager:2.0.0-beta1
 ```
 
-**Production Deployment with docker-compose**
-
-See [Docker Quick Start Guide](https://github.com/NeySlim/ultimate-ca-manager/blob/main/DOCKER_QUICKSTART.md) for complete setup.
-
----
-
-### Method 2: DEB Package (Debian/Ubuntu)
-
-**Step 1: Download the package**
-```bash
-# Get latest version
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.2/ucm_1.8.2_all.deb
-```
-
-**Step 2: Verify checksums (optional but recommended)**
-```bash
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.2/ucm_1.8.2_all.deb.sha256
-sha256sum -c ucm_1.8.2_all.deb.sha256
-```
-
-**Step 3: Install**
-```bash
-sudo dpkg -i ucm_1.8.2_all.deb
-sudo apt-get install -f  # Install dependencies if needed
-```
-
-**Step 4: Verify installation**
-```bash
-sudo systemctl status ucm
-```
-
-The service should be active and running. Access UCM at: `https://YOUR_SERVER_IP:8443`
-
----
-
-### Method 3: RPM Package (RHEL/Rocky/Alma/Fedora)
-
-**Step 1: Download the package**
-```bash
-# Get latest version
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.2/ucm-1.8.2-1.el9.noarch.rpm
-```
-
-**Step 2: Install**
-```bash
-sudo dnf install ./ucm-1.8.2-1.el9.noarch.rpm
-# or
-sudo yum install ./ucm-1.8.3-0.1.beta.el9.noarch.rpm
-```
-
-**Step 3: Verify installation**
-```bash
-sudo systemctl status ucm
-```
-
-Access UCM at: `https://YOUR_SERVER_IP:8443`
-
----
-
-## 🔧 Post-Installation
-
-### 1. Change Default Password ⚠️
-
-**CRITICAL**: Change the default admin password immediately!
-
-1. Login with `admin` / `changeme123`
-2. Go to **Settings** → **User Management**
-3. Change admin password
-
-### 2. Configure Firewall
-
-```bash
-# Allow HTTPS port
-sudo ufw allow 8443/tcp
-
-# Optional: SCEP, OCSP, ACME
-sudo ufw allow 8080/tcp   # SCEP
-sudo ufw allow 2560/tcp   # OCSP  
-sudo ufw allow 80/tcp     # ACME HTTP-01
-```
-
-### 3. SSL Certificate (Optional)
-
-By default, UCM uses a self-signed certificate. To use your own:
-
-```bash
-# Copy your certificate files
-sudo cp your-cert.pem /opt/ucm/data/certs/https_cert.pem
-sudo cp your-key.pem /opt/ucm/data/certs/https_key.pem
-
-# Restart service
-sudo systemctl restart ucm
+**Docker Compose:**
+```yaml
+version: '3.8'
+services:
+  ucm:
+    image: ghcr.io/neyslim/ultimate-ca-manager:2.0.0-beta1
+    container_name: ucm
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./data:/opt/ucm/data
+    environment:
+      - UCM_FQDN=ucm.example.com
+    restart: unless-stopped
 ```
 
 ---
 
 ## 🔐 Default Credentials
 
+After installation, check `/etc/ucm/ucm.env` for the generated admin password, or use:
 - **Username**: `admin`
-- **Password**: `changeme123`
+- **Password**: Shown during installation
 
 ⚠️ **CHANGE THIS PASSWORD IMMEDIATELY AFTER FIRST LOGIN!**
 
 ---
 
+## 📁 File Locations (v2.0.0)
+
+| Component | Path |
+|-----------|------|
+| Application | `/opt/ucm/` |
+| Backend | `/opt/ucm/backend/` |
+| Frontend | `/opt/ucm/frontend/` |
+| Data | `/opt/ucm/data/` |
+| Database | `/opt/ucm/data/ucm.db` |
+| Config | `/etc/ucm/ucm.env` |
+| Logs | `/var/log/ucm/` |
+| Service | `/etc/systemd/system/ucm.service` |
+
+---
+
 ## 📊 Service Management
 
-### Systemd Commands (DEB/RPM)
-
 ```bash
-# Start service
+# Start
 sudo systemctl start ucm
 
-# Stop service
+# Stop
 sudo systemctl stop ucm
 
-# Restart service
+# Restart
 sudo systemctl restart ucm
 
-# Check status
+# Status
 sudo systemctl status ucm
 
-# View logs
+# Logs
 sudo journalctl -u ucm -f
 
-# Enable auto-start on boot
+# Enable on boot
 sudo systemctl enable ucm
 ```
 
-### Docker Commands
+---
+
+## ⬆️ Upgrading from v1.8.x
+
+Upgrades are **automatic**! The installer:
+1. Creates a backup in `/opt/ucm/data/backups/`
+2. Migrates database schema
+3. Preserves all certificates and configuration
 
 ```bash
-# Start container
-docker start ucm
+# Debian/Ubuntu
+sudo dpkg -i ucm_2.0.0.beta1_all.deb
 
-# Stop container
-docker stop ucm
-
-# Restart container
-docker restart ucm
-
-# View logs
-docker logs -f ucm
-
-# Access shell
-docker exec -it ucm bash
+# RHEL/Rocky/Fedora
+sudo dnf install ./ucm-2.0.0.beta1-1.fc43.noarch.rpm
 ```
+
+### What Gets Migrated
+- ✅ All certificates and CAs
+- ✅ User accounts and passwords
+- ✅ ACME accounts and orders
+- ✅ Audit logs
+- ✅ System configuration
 
 ---
 
-## 🗂️ File Locations
+## 🔧 Post-Installation
 
-### DEB/RPM Installation
-- **Application**: `/opt/ucm/`
-- **Database**: `/opt/ucm/data/ucm.db`
-- **Certificates**: `/opt/ucm/data/certs/`
-- **CA Data**: `/opt/ucm/data/ca/`
-- **Logs**: `journalctl -u ucm`
-- **Service**: `/etc/systemd/system/ucm.service`
+### 1. Change Admin Password
+1. Login at `https://YOUR_SERVER:8443`
+2. Go to **Settings** → **Users**
+3. Change admin password
 
-### Docker Installation
-- **Data Volume**: `ucm-data` (or bind mount)
-- **Database**: `/opt/ucm/data/ucm.db` (inside container)
-- **Logs**: `docker logs ucm`
+### 2. Configure HTTPS Certificate
+By default, UCM generates a self-signed certificate. To use your own:
 
----
-
-## 🆙 Upgrading
-
-### Docker
 ```bash
-docker pull ghcr.io/neyslim/ultimate-ca-manager:latest
-docker stop ucm
-docker rm ucm
-docker run -d --name ucm -p 8443:8443 -v ucm-data:/opt/ucm/data ghcr.io/neyslim/ultimate-ca-manager:latest
+# Copy your certificate
+sudo cp your-cert.pem /opt/ucm/data/https_cert.pem
+sudo cp your-key.pem /opt/ucm/data/https_key.pem
+sudo chown ucm:ucm /opt/ucm/data/https_*.pem
+
+# Restart
+sudo systemctl restart ucm
 ```
 
-### DEB
+### 3. Configure Firewall
+
+**UFW (Ubuntu/Debian):**
 ```bash
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/latest/download/ucm_VERSION_all.deb
-sudo dpkg -i ucm_VERSION_all.deb
+sudo ufw allow 8443/tcp
 ```
 
-### RPM
+**firewalld (RHEL/Fedora):**
 ```bash
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/latest/download/ucm-VERSION.rpm
-sudo dnf upgrade ./ucm-VERSION.rpm
+sudo firewall-cmd --permanent --add-port=8443/tcp
+sudo firewall-cmd --reload
 ```
 
 ---
@@ -237,7 +203,6 @@ sudo dnf upgrade ./ucm-VERSION.rpm
 ## 🐛 Troubleshooting
 
 ### Service won't start
-
 ```bash
 # Check logs
 sudo journalctl -u ucm -n 50
@@ -247,298 +212,56 @@ sudo chown -R ucm:ucm /opt/ucm
 ```
 
 ### Port already in use
-
 ```bash
-# Find process using port 8443
-sudo lsof -i :8443
-
-# Kill process or change UCM port in config
+# Find process
+sudo ss -tlnp | grep 8443
 ```
 
-### Database errors
-
-```bash
-# Reinitialize database (CAUTION: deletes all data!)
-sudo -u ucm /opt/ucm/venv/bin/python /opt/ucm/backend/init_db.py
-```
-
----
-
-## 📚 Next Steps
-
-- [Quick Start Guide](Quick-Start) - First steps with UCM
-- [Configuration](Configuration) - Customize your setup
-- [CA Management](CA-Management) - Create your first CA
-- [User Manual](User-Manual) - Complete feature guide
-
----
-
-**Last Updated**: 2026-01-09  
-**Version**: 1.8.3-beta
-
----
-
-### Method 2: RPM Package (RHEL/CentOS/Fedora)
-
-**Step 1: Download the package**
-```bash
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.6.0/ucm-1.6.0-1.noarch.rpm
-```
-
-**Step 2: Verify checksums (optional but recommended)**
-```bash
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.6.0/ucm-1.6.0-1.noarch.rpm.sha256
-sha256sum -c ucm-1.6.0-1.noarch.rpm.sha256
-```
-
-**Step 3: Install**
-```bash
-sudo rpm -ivh ucm-1.6.0-1.noarch.rpm
-```
-
-**Step 4: Verify installation**
-```bash
-sudo systemctl status ucm
-```
-
----
-
-### Method 3: Manual Installation (All Linux)
-
-**Step 1: Install dependencies**
-
-*Debian/Ubuntu:*
-```bash
-sudo apt update
-sudo apt install -y python3 python3-pip python3-venv nginx git
-```
-
-*RHEL/CentOS/Fedora:*
-```bash
-sudo dnf install -y python3 python3-pip nginx git
-```
-
-**Step 2: Clone repository**
-```bash
-cd /opt
-sudo git clone -b v1.6.0 https://github.com/NeySlim/ultimate-ca-manager.git ucm
-cd ucm
-```
-
-**Step 3: Run installer**
-```bash
-sudo ./install.sh
-```
-
-The installer will:
-- Create `ucm` system user
-- Set up Python virtual environment
-- Install Python dependencies
-- Configure systemd service
-- Generate self-signed HTTPS certificate
-- Start the service
-
-**Step 4: Verify**
-```bash
-sudo systemctl status ucm
-```
-
----
-
-## 🔧 Post-Installation Configuration
-
-### 1. First Login
-
-Access UCM at: `https://YOUR_SERVER_IP:8443`
-
-**Default credentials:**
-- Username: `admin`
-- Password: `admin`
-
-⚠️ **Important**: Change the default password immediately after first login!
-
-### 2. Change Admin Password
-
-1. Log in with default credentials
-2. Go to **Settings** → **Users**
-3. Click on `admin` user
-4. Click **Change Password**
-5. Enter new strong password
-
-### 3. Configure Environment
-
-Edit `/opt/ucm/.env`:
-```bash
-sudo nano /opt/ucm/.env
-```
-
-Key settings:
-```bash
-# Application
-SECRET_KEY=your-secret-key-here
-FLASK_ENV=production
-
-# Security
-SESSION_COOKIE_SECURE=True
-SESSION_COOKIE_HTTPONLY=True
-
-# Database
-DATABASE_PATH=/opt/ucm/data/ucm.db
-
-# HTTPS
-HTTPS_PORT=8443
-HTTPS_CERT=/opt/ucm/data/https_cert.pem
-HTTPS_KEY=/opt/ucm/data/https_key.pem
-```
-
-After changes:
-```bash
-sudo systemctl restart ucm
-```
-
-### 4. Firewall Configuration
-
-**UFW (Ubuntu/Debian):**
-```bash
-sudo ufw allow 8443/tcp
-sudo ufw reload
-```
-
-**firewalld (RHEL/CentOS/Fedora):**
-```bash
-sudo firewall-cmd --permanent --add-port=8443/tcp
-sudo firewall-cmd --reload
-```
-
-**iptables:**
-```bash
-sudo iptables -A INPUT -p tcp --dport 8443 -j ACCEPT
-sudo iptables-save | sudo tee /etc/iptables/rules.v4
-```
-
----
-
-## 🔄 Upgrading from Previous Versions
-
-### From 1.5.x or earlier
-
-**Step 1: Backup**
+### Database locked
 ```bash
 sudo systemctl stop ucm
-sudo cp -r /opt/ucm/data /opt/ucm/data.backup-$(date +%Y%m%d)
+sudo rm -f /opt/ucm/data/ucm.db-journal
+sudo systemctl start ucm
 ```
 
-**Step 2: Install new version**
-
-*DEB (Debian/Ubuntu):*
+### Check venv
 ```bash
-sudo dpkg -i ucm_1.6.0_all.deb
+# Verify Python environment
+/opt/ucm/venv/bin/python --version
+/opt/ucm/venv/bin/pip list | grep -E "flask|gunicorn"
 ```
-
-*RPM (RHEL/CentOS):*
-```bash
-sudo rpm -Uvh ucm-1.6.0-1.noarch.rpm
-```
-
-**Step 3: Verify**
-```bash
-sudo systemctl status ucm
-journalctl -u ucm -n 50
-```
-
-Your data is preserved automatically during upgrade!
 
 ---
 
 ## 🗑️ Uninstallation
 
-**DEB (Debian/Ubuntu):**
+**Debian/Ubuntu:**
 ```bash
 sudo systemctl stop ucm
 sudo dpkg -r ucm
 ```
 
-**RPM (RHEL/CentOS):**
+**RHEL/Fedora:**
 ```bash
 sudo systemctl stop ucm
-sudo rpm -e ucm
+sudo dnf remove ucm
 ```
 
-**Manual Installation:**
+**Remove data (optional):**
 ```bash
-cd /opt/ucm
-sudo ./uninstall.sh
-```
-
-**To also remove data:**
-```bash
-sudo rm -rf /opt/ucm
-```
-
----
-
-## 🐛 Troubleshooting
-
-### Service won't start
-
-**Check logs:**
-```bash
-sudo journalctl -u ucm -n 100 --no-pager
-```
-
-**Common issues:**
-1. Port 8443 already in use
-   ```bash
-   sudo netstat -tlnp | grep 8443
-   ```
-
-2. Permission issues
-   ```bash
-   sudo chown -R ucm:ucm /opt/ucm
-   ```
-
-3. Python dependencies
-   ```bash
-   cd /opt/ucm
-   source venv/bin/activate
-   pip install -r backend/requirements.txt
-   ```
-
-### Can't access web interface
-
-1. Check firewall (see Firewall Configuration above)
-2. Verify service is running: `sudo systemctl status ucm`
-3. Check HTTPS certificate: `ls -la /opt/ucm/data/https_*`
-
-### Database issues
-
-**Reinitialize database (⚠️ destroys all data!):**
-```bash
-sudo systemctl stop ucm
-sudo rm /opt/ucm/data/ucm.db
-sudo -u ucm /opt/ucm/venv/bin/python /opt/ucm/backend/init_db.py
-sudo systemctl start ucm
+sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 ```
 
 ---
 
 ## 📚 Next Steps
 
-After installation:
-1. ✅ [Quick Start Guide](Quick-Start) - Create your first CA
-2. ✅ [User Manual](User-Manual) - Complete feature documentation
-3. ✅ [API Reference](API-Reference) - REST API documentation
-4. ✅ [Security Best Practices](Security-Best-Practices) - Harden your installation
+- [Quick Start](Quick-Start) - First steps with UCM
+- [CA Management](CA-Management) - Create your first CA
+- [Configuration](Configuration) - Customize settings
+- [API Documentation](API-Documentation) - REST API reference
 
 ---
 
-## 💬 Support
-
-- 📖 [Documentation Wiki](Home)
-- 🐛 [Report Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)
-- 💬 [GitHub Discussions](https://github.com/NeySlim/ultimate-ca-manager/discussions)
-
----
-
-**Last Updated:** January 5, 2026  
-**Version:** 1.6.0
+**Last Updated**: 2026-02-06  
+**Version**: 2.0.0-beta1

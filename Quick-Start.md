@@ -1,4 +1,4 @@
-# 🚀 Quick Start - UCM
+# 🚀 Quick Start - UCM v2.0.0
 
 Quick start guide to get operational in 10 minutes.
 
@@ -9,45 +9,43 @@ Quick start guide to get operational in 10 minutes.
 ### Option 1: Debian/Ubuntu (Recommended)
 
 ```bash
-# Download DEB package
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.6.0/ucm_1.6.0_all.deb
+# Download v2.0.0-beta1
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0-beta1/ucm_2.0.0.beta1_all.deb
 
-# Install
-sudo dpkg -i ucm_1.6.0_all.deb
+# Install dependencies
+sudo apt install -y python3-venv python3-pip
 
-# Service starts automatically
+# Install UCM
+sudo dpkg -i ucm_2.0.0.beta1_all.deb
+
+# Check status
 sudo systemctl status ucm
 ```
 
 **Access**: https://localhost:8443
 
-### Option 2: RHEL/CentOS/Fedora
+### Option 2: RHEL/Rocky/Fedora
 
 ```bash
-# Download RPM package
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.6.0/ucm-1.6.0-1.noarch.rpm
+# Download v2.0.0-beta1
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0-beta1/ucm-2.0.0.beta1-1.fc43.noarch.rpm
 
 # Install
-sudo rpm -ivh ucm-1.6.0-1.noarch.rpm
+sudo dnf install ./ucm-2.0.0.beta1-1.fc43.noarch.rpm
 
-# Service starts automatically
+# Check status
 sudo systemctl status ucm
 ```
 
 **Access**: https://localhost:8443
 
-### Option 3: Manual Installation
+### Option 3: Docker
 
 ```bash
-# Clone repository
-git clone -b v1.6.0 https://github.com/NeySlim/ultimate-ca-manager.git
-cd ultimate-ca-manager
-
-# Run installer
-sudo ./install.sh
-
-# Start UCM
-sudo systemctl start ucm
+# Run UCM
+docker run -d --name ucm -p 8443:8443 \
+  -v ucm-data:/opt/ucm/data \
+  ghcr.io/neyslim/ultimate-ca-manager:2.0.0-beta1
 ```
 
 **Access**: https://localhost:8443
@@ -62,19 +60,18 @@ sudo systemctl start ucm
    ```
 
 2. **Accept self-signed certificate**
-   - Click "Advanced" or "Avancé"
-   - Then "Continue to site" or "Proceed"
+   - Click "Advanced" → "Continue to site"
 
 3. **Login**
+   - Check `/etc/ucm/ucm.env` for credentials, or:
    ```
    Username: admin
-   Password: changeme123
+   Password: (shown during install)
    ```
 
 4. **⚠️ Change password**
-   - User menu (top right) → Profile
-   - Security → Change Password
-   - New password: min 8 characters
+   - Go to Settings → Users
+   - Edit admin user → Change password
 
 ---
 
