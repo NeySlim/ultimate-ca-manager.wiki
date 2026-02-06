@@ -79,7 +79,9 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - 🎨 **Complete UI Redesign** - New React 18 frontend with Radix UI
 - 🎭 **12 Theme Variants** - 6 color themes × Light/Dark modes
 - 📊 **Enhanced Dashboard** - Real-time stats, charts, activity feed
-- 📁 **Certificate Groups** - Organize certificates into custom groups
+- 👥 **User Groups** - Organize users with permissions
+- 📋 **Certificate Templates** - Predefined configurations
+- 🔧 **Certificate Tools** - SSL checker, decoders, converters
 - 📝 **Audit Trail** - Complete action logging with hash chain verification
 - 🔌 **API v2** - RESTful JSON API with OpenAPI docs
 - 📦 **Unified Paths** - Same paths for DEB/RPM/Docker (`/opt/ucm/`)
