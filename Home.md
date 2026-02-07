@@ -159,13 +159,13 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 [Read Full Release Notes](Release-Notes-v1.8.3)
 
-### v1.8.3-beta
+### v1.8.3
 - ✅ **Export Authentication** - All formats (PEM, DER, PKCS#12) with JWT
 - 🎨 **Visual Theme Previews** - 2×4 grid with live previews  
 - 🐳 **Docker/Native Compatibility** - Dynamic path resolution
 - 🔒 **Global PKCS#12 Modal** - Available across all pages
 
-[Read Release Notes](Release-Notes-v1.8.3-beta)
+[Read Release Notes](Release-Notes-v1.8.2)
 
 ### v1.7.5
 - 🔄 **Dependency Updates** (Python 3.13 compatible)
@@ -201,8 +201,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 | Property | Value |
 |----------|-------|
-| Latest Beta | 2.0.0 |
-| Latest Stable | 1.8.3 |
+| Latest Stable | 2.0.0 |
+| Previous Stable | 1.8.3 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -214,8 +214,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.0.0 Release](Release-Notes-v2.0.0)** - Latest beta with new UI
-- **[v1.8.3 Release](Release-Notes-v1.8.3)** - Latest stable
+- **[v2.0.0 Release](Release-Notes-v2.0.0)** - Latest stable with new UI
+- **[v1.8.3 Release](Release-Notes-v1.8.2)** - Previous stable
 - **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/blob/dev/v2.0.0/docs/SCREENSHOTS.md)** - See v2.0 in action
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
 

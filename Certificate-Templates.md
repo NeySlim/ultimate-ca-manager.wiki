@@ -1,0 +1,96 @@
+# Certificate Templates
+
+Templates provide predefined configurations for common certificate types.
+
+## Overview
+
+Instead of manually configuring each certificate, use templates for:
+- Consistent settings across certificates
+- Faster certificate issuance
+- Reduced configuration errors
+
+## Built-in Templates
+
+| Template | Purpose | Key Usage | EKU |
+|----------|---------|-----------|-----|
+| **Server TLS** | Web servers, APIs | Digital Signature, Key Encipherment | Server Auth |
+| **Client Auth** | User/device authentication | Digital Signature | Client Auth |
+| **Code Signing** | Software signing | Digital Signature | Code Signing |
+| **Email (S/MIME)** | Email encryption | Digital Signature, Key Encipherment | Email Protection |
+| **OCSP Signing** | OCSP responders | Digital Signature | OCSP Signing |
+
+## Using Templates
+
+### When Issuing Certificates
+
+1. Go to **Certificates** > **Issue Certificate**
+2. Select a **Template** from the dropdown
+3. Template settings are applied automatically
+4. Override any settings as needed
+5. Fill in the subject (CN, SANs, etc.)
+6. Click **Issue**
+
+### Template Settings Applied
+
+- **Validity Period** - Default certificate lifetime
+- **Key Type & Size** - RSA/ECDSA and key size
+- **Digest Algorithm** - SHA256, SHA384, SHA512
+- **Key Usage** - What the key can be used for
+- **Extended Key Usage** - Specific purposes (TLS, signing, etc.)
+- **Subject DN Template** - Default subject fields
+
+## Creating Custom Templates
+
+1. Navigate to **Templates** in the sidebar
+2. Click **Create Template**
+3. Configure:
+   - **Name** - Template identifier
+   - **Description** - Purpose description
+   - **Validity Days** - Default lifetime
+   - **Key Type** - RSA or ECDSA
+   - **Key Size** - 2048, 3072, 4096 (RSA) or P-256, P-384 (ECDSA)
+   - **Digest** - Hash algorithm
+   - **Key Usage** - Select applicable usages
+   - **Extended Key Usage** - Select purposes
+   - **DN Template** - Default subject fields
+4. Click **Save**
+
+## Managing Templates
+
+### Edit Template
+Click on a template to view/edit its settings.
+
+### Export Templates
+Click **Export** to download all templates as JSON for backup or migration.
+
+### Import Templates
+Click **Import** to load templates from a JSON file.
+
+### Delete Template
+Built-in templates cannot be deleted. Custom templates can be deleted if not in use.
+
+## API Access
+
+```bash
+# List templates
+curl -X GET "https://ucm:8443/api/v2/templates" \
+  -H "Authorization: Bearer $TOKEN"
+
+# Create template
+curl -X POST "https://ucm:8443/api/v2/templates" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "My Template",
+    "validity_days": 365,
+    "key_type": "RSA",
+    "key_size": 2048,
+    "digest": "sha256",
+    "key_usage": ["digitalSignature", "keyEncipherment"],
+    "extended_key_usage": ["serverAuth"]
+  }'
+```
+
+---
+
+[← Back to Home](Home) | [Certificate Operations →](Certificate-Operations)
