@@ -11,6 +11,55 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
+## ✨ Key Features
+
+### 🔐 Complete PKI Infrastructure
+- **Full CA Management** - Create, import, manage Certificate Authorities with hierarchy support
+- **Certificate Lifecycle** - Generate, sign, revoke, renew, export certificates
+- **CSR Management** - Create, import, sign Certificate Signing Requests
+- **Certificate Templates** - Predefined configurations for server, client, code signing
+- **CRL & CDP** - Certificate Revocation Lists with HTTP/HTTPS distribution points
+- **OCSP Responder** - Real-time certificate status validation (RFC 6960)
+- **Trust Store** - Manage trusted root CA certificates
+
+### 🧰 Certificate Toolbox
+- **SSL Checker** - Verify SSL certificates on any hostname (TLS version, cipher suite, expiry)
+- **CSR Decoder** - Parse and display CSR contents
+- **Certificate Decoder** - Analyze certificate details (extensions, SANs, key usage)
+- **Key Matcher** - Verify certificate and private key match
+- **SSL Converter** - Convert between PEM, DER, PKCS#12, PKCS#7 formats
+
+### 📡 Industry Standard Protocols
+- **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
+- **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management
+- **OCSP** - Online Certificate Status Protocol responder
+- **CRL/CDP** - Certificate Revocation List distribution points
+
+### 🔒 Advanced Security
+- **WebAuthn/FIDO2** - Hardware security key support (YubiKey, Passkeys)
+- **mTLS Authentication** - Mutual TLS certificate-based authentication
+- **TOTP Two-Factor** - Time-based one-time passwords
+- **Password Strength** - Visual strength indicator with policy enforcement
+- **Session Management** - Timeout warning, force password change
+- **Audit Logs** - Full action logging with hash chain integrity verification
+- **Rate Limiting** - Brute force protection on login
+
+### 👥 User & Group Management
+- **User Groups** - Organize users with role-based access
+- **API Keys** - Generate keys for automation and integrations
+- **Session History** - Track all login sessions
+
+### 🎨 Modern Interface
+- **12 Theme Variants** - 6 color themes × Light/Dark modes
+- **Auto Dark Mode** - Follow system preference
+- **Command Palette** - Ctrl+K global search with quick actions
+- **Split-View Layout** - Sidebar, explorer panel, details panel
+- **Real-time Updates** - WebSocket-based live refresh
+- **Responsive Design** - Mobile-first with adaptive layouts
+- **Contextual Help** - Help modals on every page
+
+---
+
 ## 📚 Table of Contents
 
 ### Getting Started
@@ -22,27 +71,31 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ### Core Features
 - [Certificate Authority Management](CA-Management)
 - [Certificate Operations](Certificate-Operations)
+- [Certificate Templates](Certificate-Templates) 🆕
+- [Certificate Toolbox](Certificate-Tools) 🆕
 - [CRL & CDP Distribution](CRL-CDP)
 - [SCEP Server](SCEP-Server)
 - [OCSP Responder](OCSP-Responder)
-- [ACME Protocol Support](ACME-Support) 🆕
+- [ACME Protocol Support](ACME-Support)
 
 ### User Interface
 - [Dashboard Overview](Dashboard)
 - [Theme Customization](Themes)
 - [User Settings](User-Settings)
-- [API Access](API-Documentation)
+- [Audit Logs](Audit-Logs) 🆕
 
 ### Advanced Topics
+- [Import & Export](Import-Export) 🆕
 - [Import from OPNsense](Import-OPNsense)
-- [Certificate Export](Certificate-Export)
-- [mTLS Authentication](MTLS-Authentication) 🆕
-- [WebAuthn/FIDO2](WebAuthn-Support) 🆕
+- [mTLS Authentication](MTLS-Authentication)
+- [WebAuthn/FIDO2](WebAuthn-Support)
+- [Trust Store](Trust-Store) 🆕
 - [Troubleshooting](Troubleshooting)
 - [Security Best Practices](Security)
 
 ### Administration
 - [User Management](User-Management)
+- [User Groups](User-Groups) 🆕
 - [System Configuration](System-Config)
 - [Backup & Restore](Backup-Restore)
 - [Monitoring](Monitoring)
@@ -58,18 +111,16 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🚀 Quick Links
 
 ### Installation (v2.0.0)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.0.0`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.0.0`
 - **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0/ucm_2.0.0_all.deb`
 - **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0/ucm-2.0.0-1.fc43.noarch.rpm`
-- **Docker**: Coming soon
-
-### Installation (v1.8.3 Stable)
-- **Docker**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:1.8.3`
-- **DEB**: Download from [v1.8.3 release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v1.8.3)
 
 ### Access
 - **Web UI**: `https://your-server:8443`
-- **Default Credentials**: `admin` / `changeme123` ⚠️ **Change immediately!**
+- **Default Credentials**: `admin` / (check `/etc/ucm/ucm.env`) ⚠️ **Change immediately!**
 - **GitHub**: [NeySlim/ultimate-ca-manager](https://github.com/NeySlim/ultimate-ca-manager)
+- **Docker Hub**: [neyslim/ultimate-ca-manager](https://hub.docker.com/r/neyslim/ultimate-ca-manager)
 
 ---
 
@@ -79,12 +130,15 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - 🎨 **Complete UI Redesign** - New React 18 frontend with Radix UI
 - 🎭 **12 Theme Variants** - 6 color themes × Light/Dark modes
 - 📊 **Enhanced Dashboard** - Real-time stats, charts, activity feed
+- 🧰 **Certificate Toolbox** - SSL checker, decoders, key matcher, converter
 - 👥 **User Groups** - Organize users with permissions
 - 📋 **Certificate Templates** - Predefined configurations
-- 🔧 **Certificate Tools** - SSL checker, decoders, converters
+- 🔐 **Trust Store** - Manage trusted root CAs
 - 📝 **Audit Trail** - Complete action logging with hash chain verification
+- 🔒 **Password Security** - Strength indicator, forgot password flow
+- ⏰ **Session Management** - Timeout warning, force password change
 - 🔌 **API v2** - RESTful JSON API with OpenAPI docs
-- 📦 **Unified Paths** - Same paths for DEB/RPM/Docker (`/opt/ucm/`)
+- 📦 **Docker Hub** - Now available on Docker Hub
 - ⬆️ **Auto-migration** - Seamless upgrade from v1.8.x
 
 [Read Full Release Notes](Release-Notes-v2.0.0)
