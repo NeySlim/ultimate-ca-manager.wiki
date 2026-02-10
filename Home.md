@@ -1,13 +1,13 @@
 # Ultimate CA Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.0.0-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.0.3-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> 🎉 **v2.0.0 Released!** Major update with new React UI. [View Release Notes](Release-Notes-v2.0.0)
+> 🎉 **v2.0.3 Released!** Bug fixes for Docker deployments and input validation. [View Release Notes](Release-Notes-v2.0.3)
 
 ---
 
@@ -128,11 +128,11 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 🚀 Quick Links
 
-### Installation (v2.0.0)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.0.0`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.0.0`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0/ucm_2.0.0_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0/ucm-2.0.0-1.fc43.noarch.rpm`
+### Installation (v2.0.3)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.0.3`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.0.3`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.3/ucm_2.0.3_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.3/ucm-2.0.3-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -144,7 +144,15 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v2.0.0 (Latest) 🎉 STABLE
+### v2.0.3 (Latest) 🔧 STABLE
+- 🐛 **CA Creation Fix** - Fixed crash with null validity/keySize values on Docker
+- 🔤 **DN Validation** - Country code auto-uppercased, CSR validation added
+- 🐳 **Docker Path Unified** - All data in `/opt/ucm/data` (same as DEB/RPM)
+- 🔄 **Migration Support** - Auto-migrate from old Docker path on upgrade
+
+[Read Full Release Notes](Release-Notes-v2.0.3)
+
+### v2.0.0 ✅ STABLE
 - 🎨 **Complete UI Redesign** - New React 18 frontend with Radix UI
 - 🎭 **12 Theme Variants** - 6 color themes × Light/Dark modes
 - 📊 **Enhanced Dashboard** - Real-time stats, charts, activity feed
@@ -219,8 +227,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.0.0 |
-| Previous Stable | 1.8.3 |
+| Latest Stable | 2.0.3 |
+| Previous Stable | 2.0.0 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -232,8 +240,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.0.0 Release](Release-Notes-v2.0.0)** - Latest stable with new UI
-- **[v1.8.3 Release](Release-Notes-v1.8.2)** - Previous stable
+- **[v2.0.3 Release](Release-Notes-v2.0.3)** - Latest stable with bug fixes
+- **[v2.0.0 Release](Release-Notes-v2.0.0)** - Major UI rewrite
 - **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/blob/dev/v2.0.0/docs/SCREENSHOTS.md)** - See v2.0 in action
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
 
@@ -247,5 +255,5 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
-**Last Updated**: 2026-02-06  
+**Last Updated**: 2026-02-10  
 **Maintained By**: NeySlim
