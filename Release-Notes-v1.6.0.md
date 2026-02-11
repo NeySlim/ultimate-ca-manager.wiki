@@ -150,7 +150,7 @@ All 8 themes have been enhanced with:
 - Custom styled scrollbars matching theme colors
 - Smooth CSS transitions
 - ♿ Optimized accessibility (WCAG AA compliant)
-- 🌓 Full dark mode support
+- Full dark mode support
 
 **Available Themes:**
 - **Sentinel** (Light & Dark) - Professional blue/grey palette

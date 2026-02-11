@@ -202,7 +202,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ### v1.7.0
 - Collapsible sidebar submenus with smooth animations
 - My Account section relocated to bottom of sidebar
-- 📏 Optimized sidebar width (220px uniform across all themes)
+- Optimized sidebar width (220px uniform across all themes)
 - 14×14px submenu icons for better visual hierarchy
 - localStorage persistence for submenu states
 
@@ -217,7 +217,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - CRL Information pages (public & integrated)
 - Modal system improvements
 - Full responsive design
-- 🌈 8 beautiful themes
+- 8 beautiful themes
 
 [See Full Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
 

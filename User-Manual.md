@@ -515,7 +515,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
 
 ### Available Roles
 
-1. **Admin** 👑
+1. **Admin**
    - Full access
    - CA management
    - User management
@@ -527,7 +527,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
    - Export certificates
    - View CAs (read-only)
 
-3. **Viewer** 👁️
+3. **Viewer**
    - View CAs
    - View certificates
    - Download public certificates
