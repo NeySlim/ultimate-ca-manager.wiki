@@ -296,7 +296,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 - **Rationale**: Balance between freshness and load
 - **Recommendation**: 
   - High-security: 24 hours
-  - Standard: 7 days ✨
+  - Standard: 7 days
   - Low-risk: 30 days
 
 ### CDP URL Configuration

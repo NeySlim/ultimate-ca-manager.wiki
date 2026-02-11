@@ -17,7 +17,7 @@ The main dashboard displays:
 
 Real-time overview:
 ```
-📊 Certificate Statistics
+Certificate Statistics
 ├── Active: 45
 ├── Expiring (30 days): 3
 ├── Expired: 2

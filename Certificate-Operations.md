@@ -227,14 +227,14 @@ ca /path/to/ca.crt
 ## 📊 Certificate Management Best Practices
 
 ### Certificate Lifetime
-- **Web Servers**: 1-2 years (365-730 days) ✨ Recommended
+- **Web Servers**: 1-2 years (365-730 days) Recommended
 - **VPN Servers**: 1-3 years
 - **User Certificates**: 1 year
 - **Code Signing**: 3 years
 - **Internal Services**: 2-5 years
 
 ### Key Type Selection
-- **RSA 2048**: Standard, widely compatible ✨ Recommended
+- **RSA 2048**: Standard, widely compatible Recommended
 - **RSA 4096**: Higher security, slightly larger
 - **ECDSA P-256**: Modern, efficient, smaller certificates
 

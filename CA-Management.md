@@ -175,12 +175,12 @@ Complete guide to managing Certificate Authorities in UCM.
 ### Key Type Selection
 - **RSA 2048**: Maximum compatibility, good security
 - **RSA 4096**: Higher security, slightly slower
-- **ECDSA P-256**: Modern standard, fast, smaller certificates ✨ Recommended
+- **ECDSA P-256**: Modern standard, fast, smaller certificates Recommended
 - **ECDSA P-384**: Enhanced security
 - **ECDSA P-521**: Maximum security
 
 ### Hash Algorithm Selection
-- **SHA-256**: Standard, recommended for most use cases ✨
+- **SHA-256**: Standard, recommended for most use cases
 - **SHA-384**: Enhanced security
 - **SHA-512**: Maximum security (larger signatures)
 

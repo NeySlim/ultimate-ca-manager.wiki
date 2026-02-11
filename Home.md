@@ -7,7 +7,7 @@
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> 🎉 **v2.0.3 Released!** Bug fixes for Docker deployments and input validation. [View Release Notes](Release-Notes-v2.0.3)
+> **v2.0.3 Released!** Bug fixes for Docker deployments and input validation. [View Release Notes](Release-Notes-v2.0.3)
 
 ---
 
@@ -89,8 +89,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ### Core Features
 - [Certificate Authority Management](CA-Management)
 - [Certificate Operations](Certificate-Operations)
-- [Certificate Templates](Certificate-Templates) 🆕
-- [Certificate Toolbox](Certificate-Tools) 🆕
+- [Certificate Templates](Certificate-Templates)
+- [Certificate Toolbox](Certificate-Tools)
 - [CRL & CDP Distribution](CRL-CDP)
 - [SCEP Server](SCEP-Server)
 - [OCSP Responder](OCSP-Responder)
@@ -100,20 +100,20 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - [Dashboard Overview](Dashboard)
 - [Theme Customization](Themes)
 - [User Settings](User-Settings)
-- [Audit Logs](Audit-Logs) 🆕
+- [Audit Logs](Audit-Logs)
 
 ### Advanced Topics
-- [Import & Export](Import-Export) 🆕
+- [Import & Export](Import-Export)
 - [Import from OPNsense](Import-OPNsense)
 - [mTLS Authentication](MTLS-Authentication)
 - [WebAuthn/FIDO2](WebAuthn-Support)
-- [Trust Store](Trust-Store) 🆕
+- [Trust Store](Trust-Store)
 - [Troubleshooting](Troubleshooting)
 - [Security Best Practices](Security)
 
 ### Administration
 - [User Management](User-Management)
-- [User Groups](User-Groups) 🆕
+- [User Groups](User-Groups)
 - [System Configuration](System-Config)
 - [Backup & Restore](Backup-Restore)
 - [Monitoring](Monitoring)
@@ -145,40 +145,40 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 📖 What's New
 
 ### v2.0.3 (Latest) 🔧 STABLE
-- 🐛 **CA Creation Fix** - Fixed crash with null validity/keySize values on Docker
-- 🔤 **DN Validation** - Country code auto-uppercased, CSR validation added
-- 🐳 **Docker Path Unified** - All data in `/opt/ucm/data` (same as DEB/RPM)
-- 🔄 **Migration Support** - Auto-migrate from old Docker path on upgrade
+- **CA Creation Fix** - Fixed crash with null validity/keySize values on Docker
+- **DN Validation** - Country code auto-uppercased, CSR validation added
+- **Docker Path Unified** - All data in `/opt/ucm/data` (same as DEB/RPM)
+- **Migration Support** - Auto-migrate from old Docker path on upgrade
 
 [Read Full Release Notes](Release-Notes-v2.0.3)
 
 ### v2.0.0 ✅ STABLE
-- 🎨 **Complete UI Redesign** - New React 18 frontend with Radix UI
-- 🎭 **12 Theme Variants** - 6 color themes × Light/Dark modes
-- 📊 **Enhanced Dashboard** - Real-time stats, charts, activity feed
-- 🧰 **Certificate Toolbox** - SSL checker, decoders, key matcher, converter
-- 👥 **User Groups** - Organize users with permissions
-- 📋 **Certificate Templates** - Predefined configurations
-- 🔐 **Trust Store** - Manage trusted root CAs
-- 📝 **Audit Trail** - Complete action logging with hash chain verification
-- 🔒 **Password Security** - Strength indicator, forgot password flow
-- ⏰ **Session Management** - Timeout warning, force password change
-- 🔌 **API v2** - RESTful JSON API with OpenAPI docs
-- 📦 **Docker Hub** - Now available on Docker Hub
-- ⬆️ **Auto-migration** - Seamless upgrade from v1.8.x
+- **Complete UI Redesign** - New React 18 frontend with Radix UI
+- **12 Theme Variants** - 6 color themes × Light/Dark modes
+- **Enhanced Dashboard** - Real-time stats, charts, activity feed
+- **Certificate Toolbox** - SSL checker, decoders, key matcher, converter
+- **User Groups** - Organize users with permissions
+- **Certificate Templates** - Predefined configurations
+- **Trust Store** - Manage trusted root CAs
+- **Audit Trail** - Complete action logging with hash chain verification
+- **Password Security** - Strength indicator, forgot password flow
+- **Session Management** - Timeout warning, force password change
+- **API v2** - RESTful JSON API with OpenAPI docs
+- **Docker Hub** - Now available on Docker Hub
+- **Auto-migration** - Seamless upgrade from v1.8.x
 
 [Read Full Release Notes](Release-Notes-v2.0.0)
 
 ### v1.8.3 ✅ STABLE
-- 🐛 **Nginx Dependency Fixed**
+- **Nginx Dependency Fixed**
   - Nginx is now truly optional
   - UCM can run standalone with built-in HTTPS server
   - Fixed GitHub Actions workflow packaging bug
-- 📦 **Deployment Flexibility**
+- **Deployment Flexibility**
   - Standalone mode (no reverse proxy needed)
   - Reverse proxy mode (nginx/apache)
   - Docker deployment
-- 📝 **Documentation Updates**
+- **Documentation Updates**
   - All guides updated to v1.8.3
   - CHANGELOG with full history
   - Clear deployment options
@@ -187,36 +187,36 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ### v1.8.3
 - ✅ **Export Authentication** - All formats (PEM, DER, PKCS#12) with JWT
-- 🎨 **Visual Theme Previews** - 2×4 grid with live previews  
-- 🐳 **Docker/Native Compatibility** - Dynamic path resolution
-- 🔒 **Global PKCS#12 Modal** - Available across all pages
+- **Visual Theme Previews** - 2×4 grid with live previews
+- **Docker/Native Compatibility** - Dynamic path resolution
+- **Global PKCS#12 Modal** - Available across all pages
 
 [Read Release Notes](Release-Notes-v1.8.2)
 
 ### v1.7.5
-- 🔄 **Dependency Updates** (Python 3.13 compatible)
-- 🔒 **Security**: cryptography 46.0.3, pyOpenSSL 25.3.0
-- 🔑 **WebAuthn**: Updated to 2.7.0 with FIDO2 improvements
-- 🐛 **Bug Fixes**: Certificate selector, Dockerfile improvements
+- **Dependency Updates** (Python 3.13 compatible)
+- **Security**: cryptography 46.0.3, pyOpenSSL 25.3.0
+- **WebAuthn**: Updated to 2.7.0 with FIDO2 improvements
+- **Bug Fixes**: Certificate selector, Dockerfile improvements
 
 ### v1.7.0
-- ✨ Collapsible sidebar submenus with smooth animations
-- 🎯 My Account section relocated to bottom of sidebar
+- Collapsible sidebar submenus with smooth animations
+- My Account section relocated to bottom of sidebar
 - 📏 Optimized sidebar width (220px uniform across all themes)
-- 🖼️ 14×14px submenu icons for better visual hierarchy
-- 💾 localStorage persistence for submenu states
+- 14×14px submenu icons for better visual hierarchy
+- localStorage persistence for submenu states
 
 ### v1.6.2
-- 🐛 Fixed OPNsense import JavaScript errors
-- 📊 Fixed import statistics display
-- 🔧 Improved toast notification system
+- Fixed OPNsense import JavaScript errors
+- Fixed import statistics display
+- Improved toast notification system
 
 ### v1.6.0
-- ✨ Complete Tailwind CSS removal (~827 classes)
-- 🎨 Custom themed scrollbars
-- 🔐 CRL Information pages (public & integrated)
-- 🎭 Modal system improvements
-- 📱 Full responsive design
+- Complete Tailwind CSS removal (~827 classes)
+- Custom themed scrollbars
+- CRL Information pages (public & integrated)
+- Modal system improvements
+- Full responsive design
 - 🌈 8 beautiful themes
 
 [See Full Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)

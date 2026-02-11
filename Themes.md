@@ -32,7 +32,7 @@ UCM features 8 beautiful themes with complete light and dark mode support.
 
 ### Method 1: From Header (Logged In)
 
-1. Click the **palette icon** (🎨) in the top-right header
+1. Click the **palette icon** () in the top-right header
 2. A dropdown appears with 8 theme options
 3. Click any theme to apply immediately
 4. **OR** use the **moon/sun toggle** to switch light/dark mode only
@@ -80,8 +80,8 @@ const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 ```
 
 ### Manual Override
-1. Use the **moon icon** (🌙) to switch to dark mode
-2. Use the **sun icon** (☀️) to switch to light mode
+1. Use the **moon icon** () to switch to dark mode
+2. Use the **sun icon** () to switch to light mode
 3. Selection overrides system preference
 
 ### What Changes?

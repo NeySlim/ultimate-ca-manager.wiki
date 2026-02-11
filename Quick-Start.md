@@ -215,7 +215,7 @@ Now that your PKI is operational:
 - [ ] SCEP configured (if needed)
 - [ ] Dashboard verified
 
-**Congratulations! You're ready to use UCM! 🎉**
+**Congratulations! You're ready to use UCM! **
 
 ---
 

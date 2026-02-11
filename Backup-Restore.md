@@ -141,11 +141,11 @@ find /opt/ucm/backend/data/backups/ -name "ucm_backup_*.db" -mtime +30 -delete
 
 ### Restore UI Features
 
-- 📤 Upload backup file via web interface
-- 📋 List available backups with metadata
+- Upload backup file via web interface
+- List available backups with metadata
 - ✅ One-click restore with confirmation
-- 🔄 Automatic service restart after restore
-- 📊 Backup file validation before restore
+- Automatic service restart after restore
+- Backup file validation before restore
 
 **ETA:** 1-2 days
 

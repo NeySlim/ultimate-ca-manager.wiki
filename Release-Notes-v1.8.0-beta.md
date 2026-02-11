@@ -22,9 +22,9 @@ Version 1.8.3-beta enhances certificate and CA export functionality, improves HT
 - ✅ Eliminated 401 Unauthorized and 500 Internal Server errors
 
 **Improved Download Experience:**
-- 📄 Files now download with **descriptive names** instead of numeric IDs
-- 🎯 Filename extracted from `Content-Disposition` header
-- 🔄 Download spinner with toast notifications
+- Files now download with **descriptive names** instead of numeric IDs
+- Filename extracted from `Content-Disposition` header
+- Download spinner with toast notifications
 - ✅ "Preparing download..." → "Download started: filename.pem" flow
 
 **Technical Details:**
@@ -66,11 +66,11 @@ await loadCertificateCandidates();
 **With:** Interactive preview cards showing actual theme appearance
 
 **Features:**
-- 🎨 Miniature UI preview with theme colors
-- 🖼️ Shows backgrounds, buttons, cards, and text
-- ✨ Hover effects with color-matched borders and shadows
-- 📐 2 rows × 4 columns layout (8 themes total)
-- 📱 Responsive with 200px minimum width per card
+- Miniature UI preview with theme colors
+- Shows backgrounds, buttons, cards, and text
+- Hover effects with color-matched borders and shadows
+- 2 rows × 4 columns layout (8 themes total)
+- Responsive with 200px minimum width per card
 
 **Grid Layout:**
 ```css

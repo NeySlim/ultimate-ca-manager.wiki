@@ -49,8 +49,8 @@ The UCM interface consists of:
 ### Themes
 
 UCM supports two themes:
-- **Light** ☀️ - Default
-- **Dark** 🌙 - In Settings → Profile → Theme
+- **Light** - Default
+- **Dark** - In Settings → Profile → Theme
 
 ---
 
@@ -521,7 +521,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
    - User management
    - System configuration
 
-2. **Operator** 🔧
+2. **Operator**
    - Issue certificates
    - Revoke certificates
    - Export certificates

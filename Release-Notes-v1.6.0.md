@@ -146,9 +146,9 @@ sudo systemctl status ucm
 ## 🎨 Theme System
 
 All 8 themes have been enhanced with:
-- ✨ Consistent color schemes and contrast ratios
-- 🎯 Custom styled scrollbars matching theme colors
-- 🔄 Smooth CSS transitions
+- Consistent color schemes and contrast ratios
+- Custom styled scrollbars matching theme colors
+- Smooth CSS transitions
 - ♿ Optimized accessibility (WCAG AA compliant)
 - 🌓 Full dark mode support
 

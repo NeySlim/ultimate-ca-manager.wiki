@@ -707,4 +707,4 @@ By contributing, you agree that your contributions will be licensed under the sa
 
 **Questions?** Open an issue or discussion on GitHub!
 
-**Thank you for contributing to Ultimate CA Manager! 🎉**
+**Thank you for contributing to Ultimate CA Manager! **

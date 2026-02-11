@@ -33,8 +33,8 @@ The sidebar navigation now features expandable/collapsible submenus for better o
 
 **Features:**
 - 🔽 Smooth chevron rotation animations
-- 💾 State persisted in browser localStorage
-- 🎯 Auto-expand when navigating to child pages
+- State persisted in browser localStorage
+- Auto-expand when navigating to child pages
 - ⚡ HTMX-aware: works seamlessly with dynamic content loading
 
 ### Submenu Icons
@@ -50,8 +50,8 @@ All submenu items now have dedicated icons for better visual hierarchy:
 User-specific settings are now grouped together at the bottom of the sidebar:
 
 - 📧 **Email Notifications** - Configure email alerts
-- 🛡️ **mTLS Authentication** - Manage client certificates
-- 🔑 **Security Keys** - WebAuthn/FIDO2 configuration
+- **mTLS Authentication** - Manage client certificates
+- **Security Keys** - WebAuthn/FIDO2 configuration
 
 **Benefits:**
 - Visual separation with border-top separator
