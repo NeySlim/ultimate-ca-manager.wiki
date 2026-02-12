@@ -400,6 +400,12 @@ add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 ```
 
+**WebSocket (Socket.IO) through proxy:**
+
+UCM uses WebSocket for real-time notifications. Ensure your reverse proxy forwards the `/socket.io/` path with proper upgrade headers (see [FAQ — Reverse Proxy](FAQ#ucm-behind-a-reverse-proxy)).
+
+The proxy origin must be added to `CORS_EXTRA_ORIGINS` in UCM configuration, otherwise WebSocket handshake will be rejected by CORS policy.
+
 ## Vulnerability Management
 
 ### Security Updates

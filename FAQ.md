@@ -255,8 +255,14 @@ Advantages:
 
 **Yes, recommended configuration!**
 
-**nginx example**:
+**nginx example** (with WebSocket support for real-time updates):
 ```nginx
+# Required at http {} level for WebSocket upgrade
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
 server {
     listen 443 ssl http2;
     server_name pki.example.com;
@@ -264,6 +270,20 @@ server {
     ssl_certificate /etc/ssl/certs/pki.example.com.crt;
     ssl_certificate_key /etc/ssl/private/pki.example.com.key;
     
+    # Socket.IO WebSocket (must be before the catch-all location)
+    location /socket.io/ {
+        proxy_pass https://localhost:8443/socket.io/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400;
+        proxy_send_timeout 86400;
+    }
+
     location / {
         proxy_pass https://localhost:8443;
         proxy_set_header Host $host;
@@ -274,11 +294,37 @@ server {
 }
 ```
 
-**UCM configuration**:
+**UCM configuration** (add the reverse proxy origin for CORS/WebSocket):
 ```bash
-# .env
-PREFERRED_URL_SCHEME=https
-FORCE_HTTPS=true
+# /etc/ucm/ucm.env (native) or .env (Docker)
+CORS_EXTRA_ORIGINS=https://pki.example.com
+```
+
+> **⚠️ Important:** Without `CORS_EXTRA_ORIGINS`, WebSocket connections from the proxy domain will be rejected by CORS policy. The value must match exactly the origin users access (including protocol, no trailing slash).
+
+**Nginx Proxy Manager (NPM):**
+1. Enable **Websockets Support** in the proxy host settings
+2. Add in **Advanced** tab:
+```nginx
+location /socket.io/ {
+    proxy_pass https://YOUR_UCM_HOST:8443/socket.io/;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 86400;
+    proxy_send_timeout 86400;
+}
+```
+3. Create `/data/nginx/custom/http_top.conf` with:
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
 ```
 
 ---
