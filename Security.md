@@ -1,6 +1,6 @@
 # Security
 
-Ultimate CA Manager v1.8.2 implements comprehensive security features to protect your Certificate Authority infrastructure.
+Ultimate CA Manager implements comprehensive security features to protect your Certificate Authority infrastructure.
 
 ## Authentication Methods
 
@@ -99,42 +99,55 @@ See: [mTLS Authentication](MTLS-Authentication.md)
 
 ### API Authentication
 
-**JWT Token-Based:**
+**Session Cookie-Based:**
 ```bash
-# Get token
-curl -X POST https://ca.example.com/api/auth/login \
+# Login (get session cookie)
+curl -c cookies.txt -X POST https://ca.example.com/api/v2/auth/login/password \
+  -H "Content-Type: application/json" \
   -d '{"username":"admin","password":"secret"}'
 
-# Use token
-curl -H "Authorization: Bearer eyJ0eXAiOiJKV1..." \
-  https://ca.example.com/api/certificates
+# Use cookie
+curl -b cookies.txt \
+  https://ca.example.com/api/v2/certificates
 ```
 
-**Token Security:**
-- 1-hour expiration (configurable)
-- Refresh token support
-- Automatic revocation on logout
-- Per-user token tracking
+**Session Security:**
+- Configurable session duration (default 24h)
+- Secure cookie encryption (HttpOnly, SameSite, Secure)
+- CSRF token protection on state-changing requests
+- Automatic session invalidation on logout
 
 ## Cryptographic Security
 
 ### Private Key Protection
 
 **Storage Security:**
-- AES-256 encryption at rest
-- Encrypted with master key
-- Restricted file permissions (600)
-- No keys in database
+- AES-256 encryption at rest (Fernet)
+- Managed from Settings → Security in the web UI
+- Master key stored at `/etc/ucm/master.key`
+- Restricted file permissions (600, owned by ucm user)
 
 **Master Key Management:**
 ```bash
-# Location (protect this!)
-/opt/ucm/instance/master.key
+# Location
+/etc/ucm/master.key
 
-# Permissions
-chmod 600 /opt/ucm/instance/master.key
-chown ucm:ucm /opt/ucm/instance/master.key
+# Permissions (set automatically)
+chmod 600 /etc/ucm/master.key
+chown ucm:ucm /etc/ucm/master.key
 ```
+
+**Enable/Disable from UI:**
+1. Navigate to Settings → Security → Private Key Encryption
+2. Click "Enable Encryption" — generates a master key and encrypts all private keys
+3. Back up `/etc/ucm/master.key` immediately
+4. If the key file is lost, UCM enters safe mode until it is restored
+
+**Safe Mode:**
+If encrypted keys are found but the master key file is missing, UCM enters safe mode:
+- All API routes return 503 (except health and auth)
+- A full-screen overlay explains the situation
+- Restore the key file and restart UCM to recover
 
 ### Key Generation
 
@@ -233,14 +246,8 @@ PERMANENT_SESSION_LIFETIME = 3600  # 1 hour
 
 **Automatic Protection:**
 - All POST/PUT/DELETE requests protected
-- Token embedded in forms
-- Flask-WTF integration
-
-**API Exemptions:**
-```python
-# API endpoints use JWT, not CSRF
-/api/*  # Exempt from CSRF (uses Bearer token)
-```
+- Token provided via auth verify endpoint
+- Sent as `X-CSRF-Token` header on state-changing requests
 
 ## Data Security
 
@@ -305,7 +312,7 @@ See: [Backup & Restore](Backup-Restore.md)
 
 ```bash
 # Application logs
-/opt/ucm/logs/ucm.log
+/var/log/ucm/ucm.log
 
 # System logs
 journalctl -u ucm
@@ -318,14 +325,31 @@ journalctl -u ucm
 
 ```bash
 # Monitor authentication failures
-grep "Failed login" /opt/ucm/logs/ucm.log
+grep "Failed login" /var/log/ucm/ucm.log
 
 # Recent certificate operations
-grep "Certificate" /opt/ucm/logs/ucm.log | tail -20
+grep "Certificate" /var/log/ucm/ucm.log | tail -20
 
 # Administrative actions
-grep "Admin" /opt/ucm/logs/ucm.log
+grep "Admin" /var/log/ucm/ucm.log
 ```
+
+### Anomaly Detection
+
+UCM includes built-in anomaly detection in Settings → Security:
+
+- **Credential Stuffing**: 5+ failed login attempts from same IP in 5 minutes
+- **Unusual Hours**: Logins between 2-5 AM UTC
+- **New Device**: Login from previously unseen User-Agent
+- **Bulk Operations**: 50+ operations in 5 minutes
+
+Anomalies are displayed in the Security settings tab and logged to the audit log.
+
+### Audit Log Integrity
+
+Audit logs use a cryptographic hash chain (SHA-256). Each entry's hash includes the previous entry's hash, making tampering detectable.
+
+**Verify integrity** from the Audit Logs page toolbar using the "Verify Integrity" button.
 
 ## Security Hardening
 
@@ -339,7 +363,7 @@ sudo chown -R ucm:ucm /opt/ucm
 
 # Restrict permissions
 chmod 700 /opt/ucm/instance
-chmod 600 /opt/ucm/instance/*.key
+chmod 600 /opt/ucm/data/*.key
 ```
 
 **SELinux/AppArmor:**
@@ -347,7 +371,7 @@ chmod 600 /opt/ucm/instance/*.key
 # Example AppArmor profile
 /opt/ucm/bin/gunicorn {
   /opt/ucm/** r,
-  /opt/ucm/instance/** rw,
+  /opt/ucm/data/** rw,
   /opt/ucm/logs/** w,
 }
 ```
@@ -418,13 +442,15 @@ The proxy origin must be added to `CORS_EXTRA_ORIGINS` in UCM configuration, oth
 
 **Update Commands:**
 ```bash
-# Update UCM
-cd /opt/ucm
-git pull origin main
-source venv/bin/activate
-pip install --upgrade -r requirements.txt
-flask db upgrade
-sudo systemctl restart ucm
+# Debian/Ubuntu
+sudo apt update && sudo apt upgrade ucm
+
+# RHEL/Rocky/Alma
+sudo dnf upgrade ucm
+
+# Docker
+docker pull neyslim/ucm:latest
+docker compose up -d
 ```
 
 ### Dependency Scanning
@@ -511,10 +537,10 @@ pip install --upgrade -r requirements.txt
 **Investigation:**
 ```bash
 # Check recent logins
-grep "login" /opt/ucm/logs/ucm.log | tail -50
+grep "login" /var/log/ucm/ucm.log | tail -50
 
 # Recent certificate operations
-grep "issued\|revoked" /opt/ucm/logs/ucm.log
+grep "issued\|revoked" /var/log/ucm/ucm.log
 
 # System access
 last -a | head -20
