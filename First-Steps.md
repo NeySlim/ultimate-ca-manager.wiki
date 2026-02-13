@@ -1,4 +1,4 @@
-# First Steps - UCM v1.8.2
+# First Steps
 
 Getting started with Ultimate CA Manager after installation.
 
