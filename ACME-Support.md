@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 1.8.2  
+**Version:** 2.1.0  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -9,6 +9,8 @@
 ## Overview
 
 UCM provides a **full ACME v2 server** implementation, making it compatible with all Let's Encrypt clients like certbot, acme.sh, and more. Run your own internal certificate authority with automated certificate issuance!
+
+UCM also includes an integrated **Let's Encrypt client** with DNS-01 proxy support for requesting public certificates.
 
 ### What is ACME?
 
@@ -24,6 +26,7 @@ UCM provides a **full ACME v2 server** implementation, making it compatible with
 - **Challenge Validation** - HTTP-01 and DNS-01
 - **Certificate Issuance** - Automated signing and delivery
 - **Renewal Support** - Seamless certificate renewal
+- **Multi-CA Support** - Per-domain CA selection
 
 ### 🔐 Challenge Types Supported
 
@@ -39,20 +42,78 @@ UCM provides a **full ACME v2 server** implementation, making it compatible with
 
 ---
 
+## Architecture
+
+UCM ACME is organized into two distinct sections:
+
+### Let's Encrypt (ACME Client)
+
+For requesting **public certificates** from Let's Encrypt:
+
+| Tab | Description |
+|-----|-------------|
+| **Settings** | LE client configuration, proxy settings |
+| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, etc.) for DNS-01 challenges |
+| **Domains** | Map domains to DNS providers for automated validation |
+
+### Local ACME (ACME Server)
+
+For running your **own ACME server** with internal CAs:
+
+| Tab | Description |
+|-----|-------------|
+| **Settings** | Server configuration, default CA, challenge settings |
+| **Local Domains** | Map domains to specific CAs for multi-CA issuance |
+| **Accounts** | Manage ACME client accounts |
+| **History** | View order and certificate history |
+
+---
+
+## Multi-CA Support
+
+### Overview
+
+UCM supports issuing certificates from **multiple CAs** based on the requested domain. This allows you to use different CAs (root or intermediate) for different parts of your infrastructure.
+
+### CA Resolution Order
+
+When a certificate is requested, UCM determines which CA signs it:
+
+1. **Local Domain Mapping** — Check `acme_local_domains` for a domain → CA mapping
+2. **DNS Domain Mapping** — Check `acme_domains` for a domain-specific `issuing_ca_id`
+3. **Global Default** — Use the default CA configured in ACME server settings
+4. **First Available** — Fall back to the first CA with a private key
+
+### Configuring Local Domain Mappings
+
+1. Navigate to **ACME** → **Local Domains** tab
+2. Click **+ Add Domain**
+3. Enter the domain (e.g., `example.com`) — subdomains are matched automatically
+4. Select the **Issuing CA** — only CAs with private keys are shown
+5. Optionally enable **Auto-approve** for automatic certificate issuance
+
+> **Note:** Both root CAs and intermediate CAs can sign certificates, as long as they have a private key.
+
+### Example Setup
+
+| Domain | Issuing CA | Notes |
+|--------|-----------|-------|
+| `internal.corp.com` | Corp Root CA | Internal services |
+| `dev.corp.com` | Dev Intermediate CA | Development environment |
+| `iot.corp.com` | IoT Root CA | IoT devices |
+
+---
+
 ## Configuration
 
 ### Enable ACME Server
 
-1. **Navigate to System Settings**
-   - Click "System Settings" in sidebar
-   - Go to "ACME Configuration" tab
-
+1. **Navigate to ACME** → **Settings** tab (under Local ACME)
 2. **Enable ACME**
    ```
    ☑ Enable ACME Server
    Directory URL: https://your-ucm:8443/acme/directory
    ```
-
 3. **Configure Defaults**
    - Default CA for ACME certificates
    - Challenge timeout (default: 300s)
@@ -287,7 +348,7 @@ sudo update-ca-certificates
 
 ## API Endpoints
 
-### ACME Directory
+### ACME Directory (RFC 8555)
 
 ```
 GET /acme/directory
@@ -308,6 +369,70 @@ Returns ACME directory with endpoints for:
   "newNonce": "https://ucm.example.com:8443/acme/new-nonce",
   "revokeCert": "https://ucm.example.com:8443/acme/revoke-cert"
 }
+```
+
+### Management API (v2)
+
+#### Local ACME Server Settings
+```
+GET    /api/v2/acme/settings          # Get server settings
+PATCH  /api/v2/acme/settings          # Update server settings
+```
+
+#### Let's Encrypt Client Settings
+```
+GET    /api/v2/acme/client/settings   # Get client settings (includes proxy)
+PATCH  /api/v2/acme/client/settings   # Update client settings
+POST   /api/v2/acme/client/proxy/register    # Register proxy account
+DELETE /api/v2/acme/client/proxy/unregister  # Unregister proxy account
+```
+
+#### ACME Accounts
+```
+GET    /api/v2/acme/accounts          # List accounts
+GET    /api/v2/acme/accounts/:id      # Get account details
+DELETE /api/v2/acme/accounts/:id      # Deactivate account
+```
+
+#### DNS Domains (Let's Encrypt)
+```
+GET    /api/v2/acme/domains           # List domain mappings
+POST   /api/v2/acme/domains           # Create domain mapping
+PUT    /api/v2/acme/domains/:id       # Update domain mapping
+DELETE /api/v2/acme/domains/:id       # Delete domain mapping
+GET    /api/v2/acme/domains/resolve?domain=  # Resolve domain provider
+POST   /api/v2/acme/domains/test      # Test DNS access
+```
+
+#### Local Domains (Multi-CA)
+```
+GET    /api/v2/acme/local-domains     # List local domain mappings
+POST   /api/v2/acme/local-domains     # Create local domain mapping
+PUT    /api/v2/acme/local-domains/:id # Update local domain mapping
+DELETE /api/v2/acme/local-domains/:id # Delete local domain mapping
+```
+
+**Create/Update Local Domain payload:**
+```json
+{
+  "domain": "example.com",
+  "issuing_ca_id": 1,
+  "auto_approve": true
+}
+```
+
+#### DNS Providers
+```
+GET    /api/v2/dns/providers          # List DNS providers
+POST   /api/v2/dns/providers          # Create DNS provider
+PUT    /api/v2/dns/providers/:id      # Update DNS provider
+DELETE /api/v2/dns/providers/:id      # Delete DNS provider
+GET    /api/v2/dns/providers/types    # List supported provider types
+```
+
+#### History
+```
+GET    /api/v2/acme/history           # ACME order/certificate history
 ```
 
 ---
