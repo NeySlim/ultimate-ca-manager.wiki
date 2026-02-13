@@ -67,16 +67,67 @@ Configure retention in **Settings > System**:
 | `backup.create` | Backup created |
 | `backup.restore` | Backup restored |
 
+## Remote Syslog Forwarding
+
+UCM can forward audit events in real-time to a remote syslog server for SIEM integration, centralized logging, or compliance requirements.
+
+### Configuration
+
+Navigate to **Settings → Audit → Remote Syslog**.
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Enable** | Toggle syslog forwarding on/off | Off |
+| **Host** | Syslog server hostname or IP | — |
+| **Port** | Syslog server port | 514 |
+| **Protocol** | UDP or TCP | UDP |
+| **TLS** | Encrypt TCP connections with TLS | Off |
+| **Facility** | Syslog facility (local0–local7, auth, daemon, etc.) | local0 |
+
+### Message Format
+
+Messages follow RFC 5424 with structured data:
+
+```
+<PRI>1 2025-01-15T10:30:00Z ucm-hostname UCM - - [ucm@0 action="cert.issue" user="admin" ip="10.0.0.1"] Certificate issued: myserver.example.com
+```
+
+### Test Connection
+
+Use the **Test Connection** button to send a test syslog message and verify your configuration before relying on it.
+
+### Protocol Notes
+
+- **UDP** — Fire-and-forget, no connection overhead. Use for high-throughput, non-critical logging.
+- **TCP** — Persistent connection with delivery acknowledgment. Use when log delivery must be reliable.
+- **TCP+TLS** — Encrypted TCP connection. Use when logs transit untrusted networks.
+
+> ⚠️ Syslog forwarding errors are logged locally but never prevent audit events from being recorded in the database.
+
 ## API Access
 
 ```bash
 # Get audit logs
 curl -X GET "https://ucm:8443/api/v2/audit/logs" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "Cookie: session=..."
 
 # Verify integrity
 curl -X GET "https://ucm:8443/api/v2/audit/verify" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "Cookie: session=..."
+
+# Get syslog config
+curl -X GET "https://ucm:8443/api/v2/system/audit/syslog" \
+  -H "Cookie: session=..."
+
+# Update syslog config
+curl -X PUT "https://ucm:8443/api/v2/system/audit/syslog" \
+  -H "Content-Type: application/json" \
+  -H "Cookie: session=..." \
+  -d '{"enabled":true,"host":"syslog.example.com","port":514,"protocol":"udp","facility":"local0","tls":false}'
+
+# Test syslog connection
+curl -X POST "https://ucm:8443/api/v2/system/audit/syslog/test" \
+  -H "Cookie: session=..."
 ```
 
 ---
