@@ -1,4 +1,4 @@
-# 🚀 Quick Start - UCM v2.0.0
+# 🚀 Quick Start - UCM v2.1.0
 
 Quick start guide to get operational in 10 minutes.
 
@@ -9,14 +9,14 @@ Quick start guide to get operational in 10 minutes.
 ### Option 1: Debian/Ubuntu (Recommended)
 
 ```bash
-# Download v2.0.0
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0/ucm_2.0.0_all.deb
+# Download v2.1.0
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm_2.1.0_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.0.0_all.deb
+sudo dpkg -i ucm_2.1.0_all.deb
 
 # Check status
 sudo systemctl status ucm
@@ -27,11 +27,11 @@ sudo systemctl status ucm
 ### Option 2: RHEL/Rocky/Fedora
 
 ```bash
-# Download v2.0.0
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0/ucm-2.0.0-1.fc43.noarch.rpm
+# Download v2.1.0
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm-2.1.0-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.0.0-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.1.0-1.fc43.noarch.rpm
 
 # Check status
 sudo systemctl status ucm
@@ -45,7 +45,7 @@ sudo systemctl status ucm
 # Run UCM
 docker run -d --name ucm -p 8443:8443 \
   -v ucm-data:/opt/ucm/data \
-  ghcr.io/neyslim/ultimate-ca-manager:2.0.0
+  ghcr.io/neyslim/ultimate-ca-manager:2.1.0
 ```
 
 **Access**: https://localhost:8443
@@ -63,15 +63,13 @@ docker run -d --name ucm -p 8443:8443 \
    - Click "Advanced" → "Continue to site"
 
 3. **Login**
-   - Check `/etc/ucm/ucm.env` for credentials, or:
    ```
    Username: admin
-   Password: (shown during install)
+   Password: changeme123
    ```
 
 4. **⚠️ Change password**
-   - Go to Settings → Users
-   - Edit admin user → Change password
+   - You will be forced to change your password on first login
 
 ---
 

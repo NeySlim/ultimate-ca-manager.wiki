@@ -1,4 +1,4 @@
-# Installation Guide - UCM v2.0.0
+# Installation Guide - UCM v2.1.0
 
 Complete installation guide for Ultimate CA Manager on various platforms.
 
@@ -26,14 +26,14 @@ Complete installation guide for Ultimate CA Manager on various platforms.
 ### Method 1: DEB Package (Debian/Ubuntu) ✅ Recommended
 
 ```bash
-# Download v2.0.0
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0/ucm_2.0.0_all.deb
+# Download v2.1.0
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm_2.1.0_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.0.0_all.deb
+sudo dpkg -i ucm_2.1.0_all.deb
 
 # Verify
 sudo systemctl status ucm
@@ -46,11 +46,11 @@ Access at: `https://YOUR_SERVER:8443`
 ### Method 2: RPM Package (RHEL/Rocky/Fedora) ✅ Tested
 
 ```bash
-# Download v2.0.0
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.0/ucm-2.0.0-1.fc43.noarch.rpm
+# Download v2.1.0
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm-2.1.0-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.0.0-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.1.0-1.fc43.noarch.rpm
 
 # Verify
 sudo systemctl status ucm
@@ -63,15 +63,15 @@ Access at: `https://YOUR_SERVER:8443`
 ### Method 3: Docker 🐳
 
 ```bash
-# Pull image (coming soon for v2.0.0)
-docker pull ghcr.io/neyslim/ultimate-ca-manager:2.0.0
+# Pull image (coming soon for v2.1.0)
+docker pull ghcr.io/neyslim/ultimate-ca-manager:2.1.0
 
 # Run
 docker run -d \
   --name ucm \
   -p 8443:8443 \
   -v ucm-data:/opt/ucm/data \
-  ghcr.io/neyslim/ultimate-ca-manager:2.0.0
+  ghcr.io/neyslim/ultimate-ca-manager:2.1.0
 ```
 
 **Docker Compose:**
@@ -79,7 +79,7 @@ docker run -d \
 version: '3.8'
 services:
   ucm:
-    image: ghcr.io/neyslim/ultimate-ca-manager:2.0.0
+    image: ghcr.io/neyslim/ultimate-ca-manager:2.1.0
     container_name: ucm
     ports:
       - "8443:8443"
@@ -94,15 +94,15 @@ services:
 
 ## 🔐 Default Credentials
 
-After installation, check `/etc/ucm/ucm.env` for the generated admin password, or use:
+After installation, login with:
 - **Username**: `admin`
-- **Password**: Shown during installation
+- **Password**: `changeme123`
 
-⚠️ **CHANGE THIS PASSWORD IMMEDIATELY AFTER FIRST LOGIN!**
+⚠️ **You will be forced to change the password on first login for security.**
 
 ---
 
-## 📁 File Locations (v2.0.0)
+## 📁 File Locations (v2.1.0)
 
 | Component | Path |
 |-----------|------|
@@ -150,10 +150,10 @@ Upgrades are **automatic**! The installer:
 
 ```bash
 # Debian/Ubuntu
-sudo dpkg -i ucm_2.0.0_all.deb
+sudo dpkg -i ucm_2.1.0_all.deb
 
 # RHEL/Rocky/Fedora
-sudo dnf install ./ucm-2.0.0-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.1.0-1.fc43.noarch.rpm
 ```
 
 ### What Gets Migrated
@@ -264,4 +264,4 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 ---
 
 **Last Updated**: 2026-02-06  
-**Version**: 2.0.0
+**Version**: 2.1.0

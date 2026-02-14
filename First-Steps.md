@@ -1,4 +1,4 @@
-# First Steps - UCM v1.8.2
+# First Steps - UCM v2.1.0
 
 Getting started with Ultimate CA Manager after installation.
 
@@ -203,4 +203,4 @@ sudo journalctl -u ucm -n 50
 **Need Help?** Check [Troubleshooting](Troubleshooting) or [FAQ](FAQ)
 
 **Last Updated**: 2026-01-09  
-****Version**: 2.0.0
+****Version**: 2.1.0

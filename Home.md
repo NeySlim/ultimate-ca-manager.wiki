@@ -1,13 +1,13 @@
 # Ultimate CA Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.0.3-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.1.0-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.0.3 Released!** Bug fixes for Docker deployments and input validation. [View Release Notes](Release-Notes-v2.0.3)
+> **v2.1.0 Released!** Major UI redesign, Operations center, global layout consistency, ACME multi-CA. [View Release Notes](Release-Notes-v2.1.0)
 
 ---
 
@@ -128,15 +128,15 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 🚀 Quick Links
 
-### Installation (v2.0.3)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.0.3`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.0.3`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.3/ucm_2.0.3_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.0.3/ucm-2.0.3-1.fc43.noarch.rpm`
+### Installation (v2.1.0)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.1.0`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.1.0`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm_2.1.0_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm-2.1.0-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
-- **Default Credentials**: `admin` / (check `/etc/ucm/ucm.env`) ⚠️ **Change immediately!**
+- **Default Credentials**: `admin` / `changeme123` ⚠️ **You must change on first login!**
 - **GitHub**: [NeySlim/ultimate-ca-manager](https://github.com/NeySlim/ultimate-ca-manager)
 - **Docker Hub**: [neyslim/ultimate-ca-manager](https://hub.docker.com/r/neyslim/ultimate-ca-manager)
 
@@ -144,7 +144,17 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v2.0.3 (Latest) 🔧 STABLE
+### v2.1.0 (Latest) ✨ STABLE
+- Redesigned Operations page (Import/Export/Bulk Actions)
+- Global sidebar layout consistency  
+- ACME multi-CA support
+- In-app contextual help system
+- Force password change on first login
+- Bulk actions with inline search and filters
+
+[Read Full Release Notes](Release-Notes-v2.1.0)
+
+### v2.0.3 🔧 STABLE
 - **CA Creation Fix** - Fixed crash with null validity/keySize values on Docker
 - **DN Validation** - Country code auto-uppercased, CSR validation added
 - **Docker Path Unified** - All data in `/opt/ucm/data` (same as DEB/RPM)
@@ -227,8 +237,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.0.3 |
-| Previous Stable | 2.0.0 |
+| Latest Stable | 2.1.0 |
+| Previous Stable | 2.0.3 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -240,7 +250,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.0.3 Release](Release-Notes-v2.0.3)** - Latest stable with bug fixes
+- **[v2.1.0 Release](Release-Notes-v2.1.0)** - Latest stable with Operations redesign
+- **[v2.0.3 Release](Release-Notes-v2.0.3)** - Bug fixes for Docker and validation
 - **[v2.0.0 Release](Release-Notes-v2.0.0)** - Major UI rewrite
 - **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/blob/dev/v2.0.0/docs/SCREENSHOTS.md)** - See v2.0 in action
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
