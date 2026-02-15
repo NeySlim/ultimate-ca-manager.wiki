@@ -1,51 +1,99 @@
 # Release Notes - v2.1.0
 
 **Release Date**: February 2026  
-**Type**: Feature Release
+**Type**: Feature Release  
+**Current Pre-release**: v2.1.0-beta3
 
 ## Highlights
 
-### 🎨 Operations Center Redesign
+### Architecture Refactor
+- Consolidated API routes: removed `features/` module, all routes under `api/v2/` (34 blueprints)
+- Consolidated models: removed `models/features/`, moved to `models/`
+- Removed Pro/Community distinction: all features are core
+- JWT removal: session cookies + API keys only (reduced attack surface)
+
+### PKI Chain Intelligence
+- **AKI/SKI Chain Matching** - Cryptographic chain validation replacing DN-based matching
+- **Chain Repair Scheduler** - Hourly backfill, re-chain, and deduplication task
+- **Chain Repair Widget** - Visual progress on CAs page with manual run
+- **Smart Import Dedup** - Prevent duplicate CAs via SKI matching
+
+### Floating Detail Windows
+- Click any table row to open a draggable, resizable detail window
+- Embedded content with action bar: Export (PEM, DER, PKCS#12, chain), Renew, Revoke, Delete
+- Window manager in footer: stack/tile, same-window, close-on-navigate
+- Deep-link support for certificates, CAs, and trust store items
+
+### Trust Store Enhancements
+- Chain validation with visual status (complete/partial/incomplete)
+- Export bundle (PEM), expiration alerts widget
+- Add certificates from managed CAs (backend + UI)
+- Auto-add issuer to trust store from certificate details
+
+### Operations Center
 - Unified Import, Export, and Bulk Actions under a single sidebar page
-- **Import**: Smart Import with automatic format detection + OPNsense sync
-- **Export**: Action cards per resource type with PEM and P7B download options
-- **Bulk Actions**: Resource type chips, inline search, status/CA filters, table/basket view toggle
+- Smart Import with automatic format detection + OPNsense sync
+- Export action cards per resource type with PEM and P7B download
+- Bulk Actions with resource type chips, inline search, status/CA filters
 
-### 🔧 Global Layout Consistency
-- Globalized sidebar content width via `sidebarContentClass` in ResponsiveLayout
-- All sidebar pages now share consistent max-width and padding
-- Mobile-optimized views for all pages
+### Service Reconnection
+- 30s countdown before reconnection attempts
+- Health endpoint includes WebSocket readiness status (`/api/v2/health`)
+- Automatic redirect to login page after service restart
+- Browser cache invalidation on reconnect
 
-### 🔐 Security Improvements
-- Default password changed to `changeme123` across all platforms (DEB, RPM, Docker)
-- Force password change on first login
-- No more random generated passwords that are hard to find
-
-### 🌐 ACME Multi-CA
-- Support for multiple ACME Certificate Authorities
-- Let's Encrypt, ZeroSSL, Buypass, and custom ACME servers
-
-### 📖 In-App Help System
+### In-App Help System
 - Floating contextual help panel on every page
 - Draggable, resizable, with mobile bottom-sheet mode
 - Tips, warnings, and related page links
 
-### 🎯 UI/UX Improvements
-- Refined certificate tools page with consistent button sizing
-- Improved mobile navigation with dropdown selectors
-- Short labels (CA, CSR) for compact displays
-- Global i18n short label keys for reuse
+### UI/UX Redesign
+- Dashboard: redesigned header with logo, diversified widget colors
+- New logo: shield outline, larger on dashboard, smaller in sidebar
+- Themes simplified: 3 themes (Gray, Purple, Sunset)
+- Tables: proportional column sizing, actions moved to detail windows
+- Status footer bar with window management controls
+- Mobile: all charts render, scroll fixes
+- Reconnect overlay with circular countdown ring
+
+### Internationalization
+- 9 languages: EN, FR, DE, ES, IT, PT, UK, ZH, JA
+- 1914+ translation keys per language, 0 missing
+- New namespaces: `reconnect.*`, `table.*`, `windows.*`
+
+### Security
+- Default password `changeme123` with force change on first login
+- cryptography upgraded to 46.0.5 (CVE-2026-26007)
+- Auto-update DEB postinst fix: updater systemd units
+
+### Other Features
+- **Backup v2.0** - Complete backup/restore for all database tables
+- **File Regeneration** - Startup service regenerates missing cert/key files from database
+- **Human-Readable File Names** - `{cn-slug}-{refid}.ext` instead of UUID-only
+- **SoftHSM Integration** - Automatic SoftHSM2 setup across DEB, RPM, Docker
+- **Webhooks** - Management in Settings for CRUD, test, and event filtering
+- **ACME Multi-CA** - Let's Encrypt, ZeroSSL, Buypass, custom ACME servers
+- **Template Duplication** - Clone endpoint: POST /templates/{id}/duplicate
+- **Settings About** - Version, system info, uptime, memory, links
 
 ## Bug Fixes
-- Fixed CA filter in bulk actions (was using `id` instead of `refid`)
-- Fixed content width inconsistency between Settings and Operations pages
-- Fixed Export section layout and visual design
+- Health endpoint consolidated under `/api/v2/health` (backward-compatible)
+- FloatingHelpPanel: missing SOFT_MAX_W constant
+- Dashboard: react-grid-layout v2.2.2 API compatibility
+- Toast notifications: stack vertically
+- Radix Select: filter empty value options
+- Truststore delete: returns 200 instead of broken 204
+- CRL: returns null data instead of 404 when not yet generated
+- UTC timezone handling: API timestamps include 'Z' suffix
 
 ## Breaking Changes
 - Default admin password is now `changeme123` (was randomly generated)
 - Operations page replaces the old Import/Export page
+- Themes reduced from 6 to 3 color schemes
+- JWT authentication removed (session cookies + API keys only)
 
 ## Upgrade Notes
-- Existing installations: no database migration needed
+- Existing installations: database migrations run automatically at startup
 - The default password change only affects new installations
 - All existing user passwords remain unchanged
+- Health endpoint available at both `/api/v2/health` and `/api/health`
