@@ -48,17 +48,20 @@
 - Tips, warnings, and related page links
 
 ### UI/UX Redesign
-- Dashboard: redesigned header with logo, diversified widget colors
+- Dashboard: redesigned header with logo, diversified widget colors, donut chart with gradient/shadow effects
+- Dashboard mobile: compact header with watermark logo, no redundancy with navbar
 - New logo: shield outline, larger on dashboard, smaller in sidebar
 - Themes simplified: 3 themes (Gray, Purple, Sunset)
 - Tables: proportional column sizing, actions moved to detail windows
 - Status footer bar with window management controls
-- Mobile: all charts render, scroll fixes
+- Mobile navbar: user dropdown menu with account, settings, language selector, logout
+- Mobile nav grid: short i18n labels for compact 5-column layout
 - Reconnect overlay with circular countdown ring
 
 ### Internationalization
 - 9 languages: EN, FR, DE, ES, IT, PT, UK, ZH, JA
-- 1914+ translation keys per language, 0 missing
+- 1930+ translation keys per language, 0 missing
+- Short mobile labels: 16 `*Short` keys per language for compact navigation
 - New namespaces: `reconnect.*`, `table.*`, `windows.*`
 
 ### Security
@@ -78,8 +81,12 @@
 
 ## Bug Fixes
 - Health endpoint consolidated under `/api/v2/health` (backward-compatible)
+- ACME account delete: cascade cleanup (challenges→authorizations→orders)
 - FloatingHelpPanel: missing SOFT_MAX_W constant
+- Dashboard charts: fixed width/height(-1) errors with absolute positioning
+- Dashboard donut: fixed gradient IDs using translated names (SVG invalid refs)
 - Dashboard: react-grid-layout v2.2.2 API compatibility
+- OPNsense: wrapped password inputs in form element (DOM warning)
 - Toast notifications: stack vertically
 - Radix Select: filter empty value options
 - Truststore delete: returns 200 instead of broken 204
