@@ -53,3 +53,41 @@ RATE_LIMIT_WHITELIST=127.0.0.1,::1,10.0.0.1
 > See [FAQ — UCM behind a reverse proxy](FAQ#ucm-behind-a-reverse-proxy) for full nginx configuration.
 
 See [System-Config](System-Config) for web UI configuration.
+
+---
+
+## Email & Notifications
+
+### SMTP Setup
+
+Configure email delivery under **Settings → Email**:
+
+| Setting | Description |
+|---------|-------------|
+| SMTP Host | Mail server hostname |
+| SMTP Port | Mail server port (25, 465, 587) |
+| Encryption | None, STARTTLS, or SSL/TLS |
+| Username / Password | SMTP authentication credentials |
+| From Address | Sender email for all notifications |
+| Content Type | HTML, Plain Text, or Both |
+| Alert Recipients | Email addresses for expiry alerts (tag input) |
+
+Use the **Test** button to verify connectivity with a test email.
+
+### Email Template Editor
+
+Customize notification emails with the built-in split-pane editor:
+
+1. Go to **Settings → Email → Email Template** and click **Edit Template**
+2. A floating, resizable window opens with two tabs:
+   - **HTML** — Full HTML source editor with live preview
+   - **Plain Text** — Plain text version for non-HTML clients
+3. Template variables: `{{title}}`, `{{content}}`, `{{datetime}}`, `{{instance_url}}`, `{{logo}}`, `{{title_color}}`
+4. **Save** to apply, **Reset to Default** to restore the UCM default
+
+### Expiry Alerts
+
+Enable automatic certificate expiry notifications:
+- Select warning thresholds: 90d, 60d, 30d, 14d, 7d, 3d, 1d
+- **Check Now** runs an immediate scan
+- Requires SMTP to be configured and at least one alert recipient
