@@ -10,9 +10,9 @@ Getting started with Ultimate CA Manager after installation.
 
 Access the web interface at: `https://your-server:8443`
 
-**Default Credentials:**
+**Credentials:**
 - Username: `admin`
-- Password: `changeme123`
+- Password: shown during installation (see `/etc/ucm/ucm.env` or Docker logs)
 
 ⚠️ **You will be forced to change the password on first login for security.**
 
@@ -127,7 +127,7 @@ After issuance:
 
 ### User Interface
 
-- **[Theme Customization](Themes)** - Choose from 8 themes
+- **[Theme Customization](Themes)** - Choose from 6 theme variants
 - **[Dashboard Overview](Dashboard)** - Monitor your PKI
 
 ---
@@ -202,5 +202,5 @@ sudo journalctl -u ucm -n 50
 
 **Need Help?** Check [Troubleshooting](Troubleshooting) or [FAQ](FAQ)
 
-**Last Updated**: 2026-01-09  
-****Version**: 2.1.0
+**Last Updated**: 2026-02-18  
+**Version**: 2.1.0

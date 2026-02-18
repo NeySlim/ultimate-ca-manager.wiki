@@ -1,30 +1,35 @@
 # Theme Customization Guide
 
-UCM features 8 beautiful themes with complete light and dark mode support.
+UCM features 3 color schemes with light and dark mode support (6 variants total).
 
 ---
 
 ## 🎨 Available Themes
 
-### Sentinel (Default)
-- **Light**: Professional blue/gray palette, clean and modern
-- **Dark**: Deep navy with bright accents, easy on the eyes
+### Gray (Default)
+- **Light**: Clean professional palette with neutral tones
+- **Dark**: Deep charcoal with subtle blue-gray accents
 - **Best For**: Professional environments, corporate use
 
-### Amber
-- **Light**: Warm orange and amber tones, energetic
+### Purple Night
+- **Light**: Soft lavender and purple tones
+- **Dark**: Deep purple with vibrant accents
+- **Best For**: Tech companies, modern startups
+
+### Orange Sunset
+- **Light**: Warm orange and amber tones
 - **Dark**: Rich dark background with golden highlights
-- **Best For**: Creative teams, design-focused organizations
+- **Best For**: Creative teams, energetic environments
 
-### Blossom
-- **Light**: Soft pink and purple gradients, elegant
-- **Dark**: Deep purple with vibrant pink accents
-- **Best For**: Modern startups, design agencies
+---
 
-### Nebula
-- **Light**: Purple and magenta cosmic theme, unique
-- **Dark**: Deep space purple with brilliant magenta
-- **Best For**: Tech companies, innovation teams
+## Screenshots
+
+| Theme | Light | Dark |
+|-------|-------|------|
+| Gray | ![Gray Light](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard.png) | ![Gray Dark](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard-dark.png) |
+| Purple Night | ![Purple](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/theme-purple-night.png) | |
+| Orange Sunset | ![Sunset](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/theme-orange-sunset.png) | |
 
 ---
 
@@ -32,8 +37,8 @@ UCM features 8 beautiful themes with complete light and dark mode support.
 
 ### Method 1: From Header (Logged In)
 
-1. Click the **palette icon** () in the top-right header
-2. A dropdown appears with 8 theme options
+1. Click the **palette icon** in the top-right header
+2. A dropdown appears with 3 theme options
 3. Click any theme to apply immediately
 4. **OR** use the **moon/sun toggle** to switch light/dark mode only
 
@@ -46,7 +51,7 @@ UCM features 8 beautiful themes with complete light and dark mode support.
 
 1. Go to **Settings** (sidebar or user menu)
 2. Scroll to **"Theme Preferences"** section
-3. See visual gallery of all 8 themes
+3. See visual gallery of all themes
 4. Click any theme card to select
 5. Theme applies immediately
 
@@ -156,60 +161,9 @@ All UI components respect theme colors:
 
 ## 🛠️ Customizing Themes (Advanced)
 
-### Creating a Custom Theme
+Themes are implemented via CSS variables in the React frontend. Each theme defines variables for colors, backgrounds, borders, and shadows. The theme engine uses `color-mix()` for opacity-aware theme colors.
 
-1. **Copy an existing theme file**:
-   ```bash
-   cd /opt/ucm/frontend/static/css/themes/
-   cp sentinel-light.css custom-light.css
-   ```
-
-2. **Edit CSS variables**:
-   ```css
-   :root {
-     --primary-color: #your-color;
-     --bg-primary: #your-bg;
-     /* ... modify all variables ... */
-   }
-   ```
-
-3. **Register theme in theme-switcher.js**:
-   ```javascript
-   const themes = {
-     // ... existing themes ...
-     'custom-light': 'Custom Light',
-     'custom-dark': 'Custom Dark'
-   };
-   ```
-
-4. **Add to theme selector**:
-   - Update `base.html` theme dropdown
-   - Update `settings.html` theme gallery
-   - Add theme preview card
-
-### Theme File Structure
-
-```
-frontend/static/css/themes/
-├── sentinel-light.css       # Default light theme
-├── sentinel-dark.css        # Default dark theme
-├── amber-light.css
-├── amber-dark.css
-├── blossom-light.css
-├── blossom-dark.css
-├── nebula-light.css
-└── nebula-dark.css
-```
-
-### JavaScript Integration
-
-**theme-switcher.js** handles:
-- localStorage persistence
-- Dynamic CSS loading
-- Theme switching logic
-- Light/dark mode toggle
-
-**Location**: `/opt/ucm/frontend/static/js/theme-switcher.js`
+Theme CSS is in `frontend/src/styles/themes/` with variables scoped to `[data-theme]` selectors.
 
 ---
 
@@ -217,10 +171,9 @@ frontend/static/css/themes/
 
 | Theme | Primary Color | Use Case | Mood |
 |-------|--------------|----------|------|
-| **Sentinel** | Blue (#3b82f6) | Corporate, Professional | Trust, Stability |
-| **Amber** | Orange (#f59e0b) | Creative, Energetic | Warmth, Energy |
-| **Blossom** | Pink (#ec4899) | Modern, Elegant | Beauty, Creativity |
-| **Nebula** | Purple (#a855f7) | Tech, Innovation | Mystery, Innovation |
+| **Gray** | Blue-Gray (#6b7280) | Corporate, Professional | Trust, Stability |
+| **Purple Night** | Purple (#8b5cf6) | Tech, Innovation | Creativity, Elegance |
+| **Orange Sunset** | Orange (#f59e0b) | Creative, Energetic | Warmth, Energy |
 
 ---
 
@@ -311,4 +264,4 @@ For users with visual impairments:
 
 ---
 
-**Last Updated**: 2026-01-07
+**Last Updated**: 2026-02-18

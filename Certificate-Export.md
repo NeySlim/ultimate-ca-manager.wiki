@@ -1,62 +1,64 @@
 # Certificate Export
 
-**Version:** 1.8.2
+**Version:** 2.1.0
 
 ## Export Formats
 
-UCM supports multiple export formats with JWT authentication (v1.8.2+).
+UCM supports multiple export formats via the unified ExportModal and API.
 
-### PEM Format
+### Web UI Export
 
-**Simple:**
+1. Open a certificate detail (click row or floating window)
+2. Click the **Export** button
+3. The ExportModal opens with tabs for each format:
+   - **PEM** — Certificate in PEM format, optionally with private key and chain
+   - **DER** — Binary DER format (certificate only)
+   - **PKCS#12** — Password-protected archive (.p12/.pfx) with certificate + key
+   - **Chain PEM** — Full certificate chain in PEM format
+4. Click **Download** to save the file
+
+**RBAC**: Private key access requires `write:certificates` permission. Users without this permission will see the key toggle disabled.
+
+### API Export
+
+All exports use session cookies or API keys for authentication.
+
+**PEM Format:**
 ```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  https://ucm.example.com/api/v1/certificates/123/export?format=pem
+# Certificate only
+curl -b "session=..." \
+  https://ucm.example.com/api/v2/certificates/123/export?format=pem
+
+# With private key
+curl -b "session=..." \
+  https://ucm.example.com/api/v2/certificates/123/export?format=pem&include_key=true
+
+# With chain
+curl -b "session=..." \
+  https://ucm.example.com/api/v2/certificates/123/export?format=pem&chain=true
 ```
 
-**With Private Key:**
+**DER Format:**
 ```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  https://ucm.example.com/api/v1/certificates/123/export?format=pem&include_key=true
+curl -b "session=..." \
+  https://ucm.example.com/api/v2/certificates/123/export?format=der
 ```
 
-**With Chain:**
-```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  https://ucm.example.com/api/v1/certificates/123/export?format=pem&chain=true
-```
-
-**Full Chain:**
-```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  https://ucm.example.com/api/v1/certificates/123/export?format=pem&chain=true&include_key=true
-```
-
-### DER Format
-
-```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  https://ucm.example.com/api/v1/certificates/123/export?format=der
-```
-
-### PKCS#12 (.p12/.pfx)
-
-Password-protected archive with certificate + key:
-
+**PKCS#12 (.p12/.pfx):**
 ```bash
 curl -X POST \
-  -H "Authorization: Bearer $TOKEN" \
+  -b "session=..." \
+  -H "Content-Type: application/json" \
   -d '{"password": "your-password"}' \
-  https://ucm.example.com/api/v1/certificates/123/export/pkcs12
+  https://ucm.example.com/api/v2/certificates/123/export/pkcs12
 ```
 
-## Web UI Export
+## Exportable Resources
 
-All formats available via UI:
-1. Navigate to certificate details
-2. Click "Export" dropdown
-3. Select format
-4. For PKCS#12: Enter password in modal
-5. Download automatically starts
+| Resource | Formats | Notes |
+|----------|---------|-------|
+| Certificates | PEM, DER, PKCS#12, Chain PEM | Private key requires write permission |
+| CAs | PEM, DER, Chain PEM | CA certificates and chains |
+| Trust Store | PEM, Bundle PEM | Trusted root certificates |
 
 See [Certificate-Operations](Certificate-Operations) for more.

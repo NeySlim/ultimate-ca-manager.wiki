@@ -2,7 +2,7 @@
 
 **Release Date**: February 2026  
 **Type**: Feature Release  
-**Current Pre-release**: v2.1.0-beta3
+**Current Pre-release**: v2.1.0-rc2
 
 ## Highlights
 
@@ -60,13 +60,31 @@
 
 ### Internationalization
 - 9 languages: EN, FR, DE, ES, IT, PT, UK, ZH, JA
-- 1930+ translation keys per language, 0 missing
+- 2273+ translation keys per language, 0 missing
 - Short mobile labels: 16 `*Short` keys per language for compact navigation
 - New namespaces: `reconnect.*`, `table.*`, `windows.*`
 
+### Export System
+- Unified ExportModal with tabbed interface (PEM, DER, PKCS#12, Chain PEM)
+- RBAC permission guards on private key access
+- Certificate, CA, and Trust Store export from detail windows and floating windows
+
+### Dashboard Charts
+- Certificate Activity chart with Issued/Expired/Revoked series
+- Day selector (7d/15d/30d) with optimized grouped SQL queries
+- Status distribution pie chart
+- Draggable grid layout with persistent positions
+
+### Reports & Governance
+- Scheduled compliance reports with certificate inventory
+- Certificate policies with key usage and validity constraints
+- Approval workflows for certificate issuance
+
 ### Security
-- Default password `changeme123` with force change on first login
+- Default admin password is randomly generated at install (shown in terminal and `/etc/ucm/ucm.env`)
+- Force password change on first login
 - cryptography upgraded to 46.0.5 (CVE-2026-26007)
+- RBAC with custom roles and granular permissions (read/write/delete/admin per resource)
 - Auto-update DEB postinst fix: updater systemd units
 
 ### Other Features
@@ -92,9 +110,14 @@
 - Truststore delete: returns 200 instead of broken 204
 - CRL: returns null data instead of 404 when not yet generated
 - UTC timezone handling: API timestamps include 'Z' suffix
+- Reports page: fixed infinite loop caused by unstable useCallback deps
+- Z-index hierarchy: confirm/prompt dialogs now render above floating windows
+- Table refresh: data reloads after floating window actions (revoke/renew/delete)
+- Chart labels: readable X-axis with dynamic interval, solid line styles
+- Force password change: fixed flag not being set in database_health.py admin creation
 
 ## Breaking Changes
-- Default admin password is now `changeme123` (was randomly generated)
+- Default admin password is now randomly generated (displayed during install)
 - Operations page replaces the old Import/Export page
 - Themes reduced from 6 to 3 color schemes
 - JWT authentication removed (session cookies + API keys only)

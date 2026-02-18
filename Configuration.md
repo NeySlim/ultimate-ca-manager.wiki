@@ -1,32 +1,43 @@
 # Configuration
 
-**Version:** 1.8.2
+**Version:** 2.1.0
 
 Quick guide to UCM configuration options.
 
-## Environment Variables
+## Configuration File
 
-Main configuration in `.env` file (Docker) or system environment (native).
+DEB/RPM installations store configuration in `/etc/ucm/ucm.env`. Docker uses environment variables.
+
+```bash
+# /etc/ucm/ucm.env (auto-generated on install)
+DATABASE_PATH=/opt/ucm/data/ucm.db
+DATA_DIR=/opt/ucm/data
+HTTPS_PORT=8443
+LOG_LEVEL=INFO
+
+# Security (auto-generated - keep secret)
+SECRET_KEY=<random-hex>
+JWT_SECRET_KEY=<random-hex>
+INITIAL_ADMIN_PASSWORD=<random-password>
+```
+
+## Environment Variables
 
 ### Core Settings
 ```bash
-BASE_DIR=/opt/ucm              # Installation directory
-DATA_DIR=/opt/ucm/data         # Data storage
-FQDN=ucm.example.com           # Server FQDN
-HTTPS_PORT=8443                # HTTPS port
-HTTP_PORT=8080                 # HTTP port (redirects to HTTPS)
-```
-
-### Database
-```bash
-SQLALCHEMY_DATABASE_URI=sqlite:///data/ucm.db
+DATABASE_PATH=/opt/ucm/data/ucm.db  # SQLite database path
+DATA_DIR=/opt/ucm/data              # Data storage
+HTTPS_PORT=8443                     # HTTPS port
+LOG_LEVEL=INFO                      # Logging level
 ```
 
 ### Security
 ```bash
-SECRET_KEY=your-secret-key           # Flask sessions
-JWT_SECRET_KEY=your-jwt-secret       # API tokens
-SESSION_TIMEOUT=3600                 # 1 hour
+SECRET_KEY=<random>                  # Flask session encryption
+JWT_SECRET_KEY=<random>              # API token signing
+INITIAL_ADMIN_PASSWORD=<random>      # Initial admin password (first install only)
+INITIAL_ADMIN_USERNAME=admin         # Initial admin username
+INITIAL_ADMIN_EMAIL=admin@localhost  # Initial admin email
 ```
 
 ### Features

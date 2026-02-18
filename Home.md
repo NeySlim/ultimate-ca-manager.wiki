@@ -7,7 +7,7 @@
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.1.0 Released!** Major UI redesign, Operations center, global layout consistency, ACME multi-CA. [View Release Notes](Release-Notes-v2.1.0)
+> **v2.1.0-rc2 Available!** Major UI redesign, Operations center, RBAC, dashboard charts, ACME multi-CA. [View Release Notes](Release-Notes-v2.1.0)
 
 ---
 
@@ -68,13 +68,15 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - **Session History** - Track all login sessions
 
 ### 🎨 Modern Interface
-- **12 Theme Variants** - 6 color themes × Light/Dark modes
+- **6 Theme Variants** - 3 color themes × Light/Dark modes
 - **Auto Dark Mode** - Follow system preference
 - **Command Palette** - Ctrl+K global search with quick actions
-- **Split-View Layout** - Sidebar, explorer panel, details panel
+- **Floating Detail Windows** - Draggable, resizable entity detail panels
+- **Dashboard Charts** - Certificate activity, status distribution, day selector
 - **Real-time Updates** - WebSocket-based live refresh
 - **Responsive Design** - Mobile-first with adaptive layouts
 - **Contextual Help** - Help modals on every page
+- **9 Languages** - EN, FR, DE, ES, IT, PT, UK, ZH, JA
 
 ---
 
@@ -136,7 +138,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ### Access
 - **Web UI**: `https://your-server:8443`
-- **Default Credentials**: `admin` / `changeme123` ⚠️ **You must change on first login!**
+- **Default Credentials**: `admin` / password shown during install (see `/etc/ucm/ucm.env`)
 - **GitHub**: [NeySlim/ultimate-ca-manager](https://github.com/NeySlim/ultimate-ca-manager)
 - **Docker Hub**: [neyslim/ultimate-ca-manager](https://hub.docker.com/r/neyslim/ultimate-ca-manager)
 
@@ -144,13 +146,16 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v2.1.0 (Latest) ✨ STABLE
+### v2.1.0 (Latest) ✨ RC2
 - Redesigned Operations page (Import/Export/Bulk Actions)
-- Global sidebar layout consistency  
+- Unified ExportModal with RBAC permission guards
+- Dashboard charts with day selector (7d/15d/30d)
+- RBAC with custom roles and granular permissions
 - ACME multi-CA support
 - In-app contextual help system
 - Force password change on first login
-- Bulk actions with inline search and filters
+- 9 languages, 2273+ keys each
+- Reports & governance (policies, approvals)
 
 [Read Full Release Notes](Release-Notes-v2.1.0)
 
@@ -266,5 +271,5 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
-**Last Updated**: 2026-02-10  
+**Last Updated**: 2026-02-18  
 **Maintained By**: NeySlim

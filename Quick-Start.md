@@ -65,7 +65,7 @@ docker run -d --name ucm -p 8443:8443 \
 3. **Login**
    ```
    Username: admin
-   Password: changeme123
+   Password: (shown during install — check /etc/ucm/ucm.env or Docker logs)
    ```
 
 4. **⚠️ Change password**
