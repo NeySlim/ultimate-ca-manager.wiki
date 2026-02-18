@@ -18,7 +18,7 @@ LOG_LEVEL=INFO
 # Security (auto-generated - keep secret)
 SECRET_KEY=<random-hex>
 JWT_SECRET_KEY=<random-hex>
-INITIAL_ADMIN_PASSWORD=<random-password>
+INITIAL_ADMIN_PASSWORD=changeme123
 ```
 
 ## Environment Variables
@@ -33,9 +33,9 @@ LOG_LEVEL=INFO                      # Logging level
 
 ### Security
 ```bash
-SECRET_KEY=<random>                  # Flask session encryption
-JWT_SECRET_KEY=<random>              # API token signing
-INITIAL_ADMIN_PASSWORD=<random>      # Initial admin password (first install only)
+SECRET_KEY=<random>                  # Flask session encryption (auto-generated)
+JWT_SECRET_KEY=<random>              # API token signing (auto-generated)
+INITIAL_ADMIN_PASSWORD=changeme123   # Initial admin password (first install only)
 INITIAL_ADMIN_USERNAME=admin         # Initial admin username
 INITIAL_ADMIN_EMAIL=admin@localhost  # Initial admin email
 ```

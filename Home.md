@@ -138,7 +138,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ### Access
 - **Web UI**: `https://your-server:8443`
-- **Default Credentials**: `admin` / password shown during install (see `/etc/ucm/ucm.env`)
+- **Default Credentials**: `admin` / `changeme123` ⚠️ **You must change on first login!**
 - **GitHub**: [NeySlim/ultimate-ca-manager](https://github.com/NeySlim/ultimate-ca-manager)
 - **Docker Hub**: [neyslim/ultimate-ca-manager](https://hub.docker.com/r/neyslim/ultimate-ca-manager)
 

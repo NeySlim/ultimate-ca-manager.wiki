@@ -81,8 +81,7 @@
 - Approval workflows for certificate issuance
 
 ### Security
-- Default admin password is randomly generated at install (shown in terminal and `/etc/ucm/ucm.env`)
-- Force password change on first login
+- Default admin password `changeme123` with force password change on first login
 - cryptography upgraded to 46.0.5 (CVE-2026-26007)
 - RBAC with custom roles and granular permissions (read/write/delete/admin per resource)
 - Auto-update DEB postinst fix: updater systemd units
@@ -117,7 +116,6 @@
 - Force password change: fixed flag not being set in database_health.py admin creation
 
 ## Breaking Changes
-- Default admin password is now randomly generated (displayed during install)
 - Operations page replaces the old Import/Export page
 - Themes reduced from 6 to 3 color schemes
 - JWT authentication removed (session cookies + API keys only)

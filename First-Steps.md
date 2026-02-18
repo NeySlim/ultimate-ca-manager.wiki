@@ -12,7 +12,7 @@ Access the web interface at: `https://your-server:8443`
 
 **Credentials:**
 - Username: `admin`
-- Password: shown during installation (see `/etc/ucm/ucm.env` or Docker logs)
+- Password: `changeme123`
 
 ⚠️ **You will be forced to change the password on first login for security.**
 

@@ -96,7 +96,7 @@ services:
 
 After installation, login with:
 - **Username**: `admin`
-- **Password**: shown during install (see `/etc/ucm/ucm.env` or Docker logs)
+- **Password**: `changeme123`
 
 ⚠️ **You will be forced to change the password on first login for security.**
 
