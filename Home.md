@@ -7,7 +7,7 @@
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.1.0-rc2 Available!** Major UI redesign, Operations center, RBAC, dashboard charts, ACME multi-CA. [View Release Notes](Release-Notes-v2.1.0)
+> **v2.1.0 Released!** Major UI redesign, Operations center, RBAC, SSO, dashboard charts, ACME multi-CA. [View Release Notes](Release-Notes-v2.1.0)
 
 ---
 
@@ -20,7 +20,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ![Certificates](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/certificates-detail.png)
 
 ### Certificate Toolbox
-![Toolbox](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/toolbox.png)
+![Toolbox](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/certificate-tools.png)
 
 ### Mobile & Tablet Support
 | Mobile | Tablet |
@@ -54,6 +54,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - **CRL/CDP** - Certificate Revocation List distribution points
 
 ### 🔒 Advanced Security
+- **SSO** - LDAP, OAuth2 (Azure/Google/GitHub), SAML single sign-on with role mapping
 - **WebAuthn/FIDO2** - Hardware security key support (YubiKey, Passkeys)
 - **mTLS Authentication** - Mutual TLS certificate-based authentication
 - **TOTP Two-Factor** - Time-based one-time passwords
@@ -63,6 +64,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - **Rate Limiting** - Brute force protection on login
 
 ### 👥 User & Group Management
+- **RBAC** - 4 system roles (Admin, Operator, Auditor, Viewer) plus custom roles with granular permissions
 - **User Groups** - Organize users with role-based access
 - **API Keys** - Generate keys for automation and integrations
 - **Session History** - Track all login sessions
@@ -107,6 +109,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ### Advanced Topics
 - [Import & Export](Import-Export)
 - [Import from OPNsense](Import-OPNsense)
+- [SSO Configuration](SSO-Configuration)
 - [mTLS Authentication](MTLS-Authentication)
 - [WebAuthn/FIDO2](WebAuthn-Support)
 - [Trust Store](Trust-Store)
@@ -146,11 +149,12 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v2.1.0 (Latest) ✨ RC2
+### v2.1.0 (Latest) ✨
 - Redesigned Operations page (Import/Export/Bulk Actions)
 - Unified ExportModal with RBAC permission guards
 - Dashboard charts with day selector (7d/15d/30d)
-- RBAC with custom roles and granular permissions
+- RBAC with 4 system roles (Admin, Operator, Auditor, Viewer) plus custom roles
+- SSO support: LDAP, OAuth2 (Azure/Google/GitHub), SAML with role mapping
 - ACME multi-CA support
 - In-app contextual help system
 - Force password change on first login
