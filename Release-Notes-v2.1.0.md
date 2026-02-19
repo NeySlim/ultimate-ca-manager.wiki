@@ -1,8 +1,7 @@
 # Release Notes - v2.1.0
 
-**Release Date**: February 2026  
-**Type**: Feature Release  
-**Current Pre-release**: v2.1.0-rc2
+**Release Date**: July 2025  
+**Type**: Major Feature Release
 
 ## Highlights
 
@@ -75,16 +74,40 @@
 - Status distribution pie chart
 - Draggable grid layout with persistent positions
 
+### SSO Redesign
+- SSO settings restructured with collapsible sections per provider type
+- **LDAP**: Connection → User Search → Groups & Role Mapping → Provisioning
+- **OAuth2**: Provider Preset (Azure/Google/GitHub) → Connection → Attribute Mapping → Provisioning
+- **SAML**: Identity Provider → SP Endpoints → Attribute Mapping → Provisioning
+- Test Connection and Test Mapping buttons for LDAP validation
+- OAuth2 presets auto-fill URLs for Microsoft Entra, Google, GitHub
+- 1 provider per type limit with 3-card layout: LDAP, OAuth2, SAML
+- Login page: SSO buttons shown first with "or sign in locally" separator
+- Fix: LDAP group filter with special characters in user DN
+
+### Role System
+- 4 system roles: **Admin**, **Operator**, **Auditor** (new), **Viewer** (renamed from User)
+- Auditor: read-only access to all operational data except settings/users
+- Viewer: restricted to certificates, CAs, CSRs, templates, truststore
+- Orange badge for auditor role across all UI views
+- Migration 036 auto-renames existing roles for seamless upgrade
+
 ### Reports & Governance
 - Scheduled compliance reports with certificate inventory
 - Certificate policies with key usage and validity constraints
 - Approval workflows for certificate issuance
 
-### Security
+### Security & Code Quality
 - Default admin password `changeme123` with force password change on first login
 - cryptography upgraded to 46.0.5 (CVE-2026-26007)
 - RBAC with custom roles and granular permissions (read/write/delete/admin per resource)
 - Auto-update DEB postinst fix: updater systemd units
+- ESLint (frontend) + Ruff (backend) linters added to CI pipeline
+- 17 bugs found and fixed by linters
+- Login method persistence across sessions
+- SAML SP certificate selector for multi-cert environments
+- LDAP directory presets (Active Directory, OpenLDAP, FreeIPA)
+- CSRF token fix for multi-method login (password + SSO)
 
 ### Other Features
 - **Backup v2.0** - Complete backup/restore for all database tables
@@ -114,6 +137,22 @@
 - Table refresh: data reloads after floating window actions (revoke/renew/delete)
 - Chart labels: readable X-axis with dynamic interval, solid line styles
 - Force password change: fixed flag not being set in database_health.py admin creation
+- LDAP group filter: escape special characters in user DN for group membership queries
+
+## Screenshots
+
+| Page | Screenshot |
+|------|-----------|
+| Dashboard | ![Dashboard](screenshots/dashboard.png) |
+| Certificate Detail | ![Certificate Detail](screenshots/certificates-detail.png) |
+| CA Detail | ![CA Detail](screenshots/cas-detail.png) |
+| SSO Settings | ![SSO Settings](screenshots/settings-sso.png) |
+| RBAC Roles | ![RBAC](screenshots/rbac.png) |
+| Policies | ![Policies](screenshots/policies.png) |
+| Reports | ![Reports](screenshots/reports.png) |
+| Operations | ![Operations](screenshots/operations.png) |
+| Trust Store | ![Trust Store](screenshots/truststore.png) |
+| Settings | ![Settings](screenshots/settings.png) |
 
 ## Breaking Changes
 - Operations page replaces the old Import/Export page
@@ -122,6 +161,8 @@
 
 ## Upgrade Notes
 - Existing installations: database migrations run automatically at startup
+- Migration 036 renames the "User" role to "Viewer" and creates the "Auditor" role automatically
 - The default password change only affects new installations
 - All existing user passwords remain unchanged
 - Health endpoint available at both `/api/v2/health` and `/api/health`
+- SSO configurations are preserved; the new collapsible layout activates on first load

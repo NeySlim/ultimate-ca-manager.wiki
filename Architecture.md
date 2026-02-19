@@ -78,7 +78,7 @@ Users
 ├── username (unique)
 ├── password_hash
 ├── email
-├── role (admin/operator/viewer)
+├── role (admin/operator/auditor/viewer)
 └── webauthn_credentials (JSON)
 
 Certificates
