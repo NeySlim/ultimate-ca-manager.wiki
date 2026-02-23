@@ -1,6 +1,6 @@
 # SCEP Server
 
-**Version:** 1.8.2  
+**Version:** 2.50  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8894](https://datatracker.ietf.org/doc/html/rfc8894)
 
@@ -47,7 +47,7 @@ SCEP automates certificate distribution to devices that can't use interactive en
 2. **Enable SCEP**
    ```
    ☑ Enable SCEP Server
-   SCEP URL: https://your-ucm:8443/scep
+   SCEP URL: https://your-ucm:8443/scep/pkiclient.exe
    ```
 
 3. **Configure Options**
@@ -63,14 +63,16 @@ SCEP automates certificate distribution to devices that can't use interactive en
 ### Base URL
 
 ```
-https://your-ucm-server:8443/scep
+https://your-ucm-server:8443/scep/pkiclient.exe
 ```
 
 ### Operations
 
-- `GET /scep?operation=GetCACert` - Download CA certificate
-- `GET /scep?operation=GetCACaps` - Query capabilities  
-- `POST /scep?operation=PKIOperation` - Enroll certificate
+- `GET /scep/pkiclient.exe?operation=GetCACert` - Download CA certificate
+- `GET /scep/pkiclient.exe?operation=GetCACaps` - Query capabilities  
+- `POST /scep/pkiclient.exe?operation=PKIOperation` - Enroll certificate
+
+> **Note:** The alternate path `/cgi-bin/pkiclient.exe` is also supported for compatibility with legacy SCEP clients. Configuration is available via environment variables and the Settings UI.
 
 ---
 
@@ -101,7 +103,7 @@ Create a `.mobileconfig` file:
             <key>PayloadDescription</key>
             <string>Automatically enrolls device certificate</string>
             <key>URL</key>
-            <string>https://ucm.example.com:8443/scep</string>
+            <string>https://ucm.example.com:8443/scep/pkiclient.exe</string>
             <key>Subject</key>
             <array>
                 <array>
@@ -150,7 +152,7 @@ Create a `.mobileconfig` file:
 
 1. **Download CA Certificate**
    ```
-   curl -o ca.pem https://ucm.example.com:8443/scep?operation=GetCACert
+   curl -o ca.pem "https://ucm.example.com:8443/scep/pkiclient.exe?operation=GetCACert"
    ```
 
 2. **Install CA**
@@ -216,7 +218,7 @@ sudo dnf install sscep  # RHEL/Rocky
 
 # Get CA certificate
 sscep getca \
-  -u https://ucm.example.com:8443/scep \
+  -u https://ucm.example.com:8443/scep/pkiclient.exe \
   -c ca.pem
 
 # Generate key and request
@@ -226,7 +228,7 @@ openssl req -new -key device.key -out device.csr \
 
 # Enroll
 sscep enroll \
-  -u https://ucm.example.com:8443/scep \
+  -u https://ucm.example.com:8443/scep/pkiclient.exe \
   -c ca.pem \
   -k device.key \
   -r device.csr \
@@ -442,7 +444,7 @@ sudo journalctl -u ucm -f | grep SCEP
 **Cisco IOS**
 ```ios
 crypto pki trustpoint UCM
- enrollment url https://ucm.example.com:8443/scep
+ enrollment url https://ucm.example.com:8443/scep/pkiclient.exe
  revocation-check none
  
 crypto pki authenticate UCM
@@ -453,7 +455,7 @@ crypto pki enroll UCM
 ```
 config vpn certificate local
   edit "device-cert"
-    set scep-url "https://ucm.example.com:8443/scep"
+    set scep-url "https://ucm.example.com:8443/scep/pkiclient.exe"
     set scep-password "challenge-password"
   next
 end

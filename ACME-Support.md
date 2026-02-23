@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.1.0  
+**Version:** 2.50  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -53,7 +53,7 @@ For requesting **public certificates** from Let's Encrypt:
 | Tab | Description |
 |-----|-------------|
 | **Settings** | LE client configuration, proxy settings |
-| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, etc.) for DNS-01 challenges |
+| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, DuckDNS, OVH, inwx, BookMyName) for DNS-01 challenges |
 | **Domains** | Map domains to DNS providers for automated validation |
 
 ### Local ACME (ACME Server)

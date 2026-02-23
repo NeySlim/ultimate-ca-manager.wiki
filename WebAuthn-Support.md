@@ -1,6 +1,6 @@
 # WebAuthn / FIDO2 Support
 
-**Version:** 1.8.2  
+**Version:** 2.50  
 **Status:** ✅ Production Ready  
 **Standard:** [W3C WebAuthn](https://www.w3.org/TR/webauthn/)
 
@@ -324,9 +324,33 @@ User Verification: required | preferred | discouraged
 
 ---
 
-## API Usage
+## API Endpoints
 
-See [API Reference](API-Reference) for programmatic WebAuthn operations.
+### Registration
+```
+POST /api/v2/webauthn/register/options     # Get registration options (challenge)
+POST /api/v2/webauthn/register/verify      # Verify and store credential
+```
+
+### Authentication
+```
+POST /api/v2/auth/login/webauthn/start     # Get authentication challenge
+POST /api/v2/auth/login/webauthn/verify    # Verify assertion and login
+```
+
+### Credential Management
+```
+GET    /api/v2/webauthn/credentials                    # List user credentials
+DELETE /api/v2/webauthn/credentials/<credential_id>    # Remove credential
+POST   /api/v2/webauthn/credentials/<credential_id>/toggle  # Enable/disable credential
+```
+
+### Implementation Details
+
+- Backend: `webauthn_service.py` with FIDO2 server-side verification
+- Passkey support: `residentKey: 'required'` (discoverable credentials)
+- Credentials stored in `webauthn_credentials` table
+- See [API Reference](API-Reference) for full request/response details
 
 ---
 

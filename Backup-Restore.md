@@ -1,12 +1,12 @@
 # Backup & Restore
 
-**Version:** 1.8.3  
-**Status:** Backup only (Restore UI coming in v1.8.4)
+**Version:** 2.50  
+**Status:** ✅ Production Ready
 
 ## Current Status
 
-✅ **Backup:** Available via web UI  
-⏳ **Restore:** Manual only (UI planned for v1.8.4)
+✅ **Backup:** Available via web UI and API  
+✅ **Restore:** Available via web UI and API
 
 ---
 
@@ -14,11 +14,10 @@
 
 ### Via Web UI
 
-1. Go to **Settings → System Settings**
-2. Click **Database** tab
-3. Click **"Create Backup"** button
-4. Backup is created in: `/opt/ucm/backend/data/backups/`
-5. Filename: `ucm_backup_YYYYMMDD_HHMMSS.db`
+1. Go to **Settings → Backup**
+2. Click **"Create Backup"** button
+3. Backup is created in: `/opt/ucm/backend/data/backups/`
+4. Filename: `ucm_backup_YYYYMMDD_HHMMSS.db`
 
 **What's backed up:**
 - SQLite database (all CAs, certificates, users, settings)
@@ -54,7 +53,24 @@ docker run --rm \
 
 ## Restore
 
-### Manual Restore (Current Method)
+### Via Web UI
+
+1. Go to **Settings → Backup**
+2. Select a backup from the list
+3. Click **"Restore"** and confirm
+4. UCM restarts automatically after restore
+
+### Via API
+
+```bash
+# Restore from an existing backup file
+curl -X POST https://your-ucm:8443/api/v2/system/backup/restore \
+  -H "Cookie: session=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '{"filename": "ucm_backup_20260110_020000.db"}'
+```
+
+### Manual Restore (CLI)
 
 **⚠️ Warning:** This requires stopping the UCM service
 
@@ -137,17 +153,27 @@ find /opt/ucm/backend/data/backups/ -name "ucm_backup_*.db" -mtime +30 -delete
 
 ---
 
-## Coming in v1.8.4
+## API Endpoints
 
-### Restore UI Features
+```
+POST   /api/v2/system/backup/create              # Create a new backup
+GET    /api/v2/system/backup/list                 # List available backups
+GET    /api/v2/system/backup/<filename>/download   # Download a backup file
+DELETE /api/v2/system/backup/<filename>            # Delete a backup file
+POST   /api/v2/system/backup/restore              # Restore from a backup
+```
 
-- Upload backup file via web interface
-- List available backups with metadata
-- ✅ One-click restore with confirmation
-- Automatic service restart after restore
-- Backup file validation before restore
-
-**ETA:** 1-2 days
+Additional endpoints via Settings:
+```
+GET    /api/v2/settings/backup                    # List backups (settings context)
+POST   /api/v2/settings/backup/create             # Create backup (settings context)
+POST   /api/v2/settings/backup/restore            # Restore backup (settings context)
+GET    /api/v2/settings/backup/<filename>/download # Download backup
+DELETE /api/v2/settings/backup/<filename>          # Delete backup
+GET    /api/v2/settings/backup/schedule            # Get backup schedule
+PATCH  /api/v2/settings/backup/schedule            # Update backup schedule
+GET    /api/v2/settings/backup/history             # Backup history
+```
 
 ---
 
@@ -206,4 +232,4 @@ sudo chmod 700 /opt/ucm/backend/data/backups
 **See also:**
 - [System Configuration](System-Config)
 - [Troubleshooting](Troubleshooting)
-- [ROADMAP](https://github.com/NeySlim/ultimate-ca-manager/blob/main/ROADMAP.md) (v1.8.4 features)
+- [API Reference](API-Reference) - Backup API details

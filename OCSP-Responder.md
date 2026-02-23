@@ -1,6 +1,6 @@
 # OCSP Responder
 
-**Version:** 1.8.2  
+**Version:** 2.50  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 6960](https://datatracker.ietf.org/doc/html/rfc6960)
 
@@ -45,7 +45,7 @@ OCSP is a faster alternative to CRL:
 2. **Enable OCSP Responder**
    ```
    ☑ Enable OCSP Responder
-   OCSP URL: http://ocsp.example.com/ocsp
+   OCSP URL: http://your-ucm-server:8443/ocsp
    ```
 
 3. **Configure Options**
@@ -56,8 +56,10 @@ OCSP is a faster alternative to CRL:
 ### OCSP URL
 
 ```
-http://ocsp.example.com/ocsp/{ca_id}
+http://your-ucm-server:8443/ocsp
 ```
+
+The OCSP responder accepts both GET and POST requests at `/ocsp`.
 
 **Important:** OCSP typically uses HTTP (not HTTPS) for performance and to avoid circular dependencies.
 
@@ -78,7 +80,7 @@ ISSUER=ca.pem
 openssl ocsp \
   -issuer $ISSUER \
   -cert $CERT \
-  -url http://ocsp.example.com/ocsp/1 \
+  -url http://your-ucm-server:8443/ocsp \
   -resp_text
 
 # Output:
@@ -98,7 +100,7 @@ openssl ocsp -issuer ca.pem -cert server.pem -reqout request.der
 curl -X POST \
   -H "Content-Type: application/ocsp-request" \
   --data-binary @request.der \
-  http://ocsp.example.com/ocsp/1 \
+  http://your-ucm-server:8443/ocsp \
   -o response.der
 
 # Parse response
@@ -118,7 +120,7 @@ When creating certificates, include OCSP URL:
 2. Extensions tab
 3. Authority Information Access
    ```
-   OCSP - URI: http://ocsp.example.com/ocsp/1
+   OCSP - URI: http://your-ucm-server:8443/ocsp
    ```
 
 **Via Template:**
@@ -126,7 +128,7 @@ When creating certificates, include OCSP URL:
 {
   "extensions": {
     "authority_info_access": {
-      "ocsp": ["http://ocsp.example.com/ocsp/1"]
+      "ocsp": ["http://your-ucm-server:8443/ocsp"]
     }
   }
 }
@@ -139,7 +141,7 @@ openssl x509 -in cert.pem -text -noout | grep -A2 "Authority Information Access"
 
 # Output:
 # Authority Information Access:
-#     OCSP - URI:http://ocsp.example.com/ocsp/1
+#     OCSP - URI:http://your-ucm-server:8443/ocsp
 ```
 
 ---
@@ -238,8 +240,8 @@ UCM caches OCSP responses:
 For production:
 1. **Multiple OCSP URLs**: List multiple in certificate
    ```
-   OCSP - URI:http://ocsp1.example.com/ocsp/1
-   OCSP - URI:http://ocsp2.example.com/ocsp/1
+   OCSP - URI:http://ocsp1.example.com/ocsp
+   OCSP - URI:http://ocsp2.example.com/ocsp
    ```
 
 2. **Load Balancer**: Distribute OCSP traffic
@@ -253,7 +255,7 @@ For production:
 
 **Check connectivity:**
 ```bash
-curl -I http://ocsp.example.com/ocsp/1
+curl -I http://your-ucm-server:8443/ocsp
 # Should return: HTTP/1.1 200 OK
 ```
 
@@ -265,7 +267,7 @@ openssl x509 -in cert.pem -text -noout | grep OCSP
 **Test with verbose OpenSSL:**
 ```bash
 openssl ocsp -issuer ca.pem -cert cert.pem \
-  -url http://ocsp.example.com/ocsp/1 \
+  -url http://your-ucm-server:8443/ocsp \
   -resp_text -VAfile ca.pem
 ```
 
@@ -346,7 +348,7 @@ server {
     # Enable OCSP stapling
     ssl_stapling on;
     ssl_stapling_verify on;
-    ssl_stapling_responder http://ocsp.example.com/ocsp/1;
+    ssl_stapling_responder http://your-ucm-server:8443/ocsp;
 }
 ```
 
@@ -378,7 +380,7 @@ req = builder.build()
 
 # Send to OCSP responder
 response = requests.post(
-    'http://ocsp.example.com/ocsp/1',
+    'http://your-ucm-server:8443/ocsp',
     data=req.public_bytes(serialization.Encoding.DER),
     headers={'Content-Type': 'application/ocsp-request'}
 )
