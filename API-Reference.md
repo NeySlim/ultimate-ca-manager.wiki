@@ -1,6 +1,6 @@
 # 🔌 REST API Reference
 
-Complete documentation for the Ultimate CA Manager REST API.
+Complete documentation for the Ultimate CA Manager v2.50 REST API.
 
 ---
 
@@ -21,7 +21,7 @@ Complete documentation for the Ultimate CA Manager REST API.
 ### Base URL
 
 ```
-https://<your-server>:8443/api/v1
+https://<your-server>:8443/api/v2
 ```
 
 ### Format
@@ -34,16 +34,19 @@ https://<your-server>:8443/api/v1
 
 ```http
 Content-Type: application/json
-Authorization: Bearer <token>
 ```
+
+Authentication is handled via **session cookies** (set automatically on login) or **API keys** (`X-API-Key` header).
 
 ---
 
 ## 🔐 Authentication
 
-### Obtain a Token
+UCM uses session-based authentication. On successful login, the server sets an HTTP-only session cookie that authenticates subsequent requests. For automation, API keys are also supported.
 
-**Endpoint**: `POST /api/v1/auth/login`
+### Password Login
+
+**Endpoint**: `POST /api/v2/auth/login/password`
 
 **Request**:
 ```json
@@ -57,38 +60,74 @@ Authorization: Bearer <token>
 ```json
 {
   "success": true,
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "expires_in": 3600,
-  "user": {
-    "id": 1,
-    "username": "admin",
-    "role": "admin"
+  "data": {
+    "user": {
+      "id": 1,
+      "username": "admin",
+      "role": "admin"
+    },
+    "role": "admin",
+    "permissions": ["*"],
+    "csrf_token": "abc123..."
   }
 }
 ```
 
-### Using the Token
+### mTLS Login
+
+**Endpoint**: `POST /api/v2/auth/login/mtls`
+
+Authenticate using a client certificate presented during the TLS handshake.
+
+### 2FA Completion
+
+**Endpoint**: `POST /api/v2/auth/login/2fa`
+
+Complete TOTP two-factor authentication after initial password login.
+
+### Verify Session
+
+**Endpoint**: `GET /api/v2/auth/verify`
+
+Check if the current session is valid.
+
+### Available Auth Methods
+
+**Endpoint**: `GET /api/v2/auth/methods`
+
+Detect which authentication methods are enabled on the server.
+
+### Password Reset
+
+**Request reset**: `POST /api/v2/auth/forgot-password`
+
+**Complete reset**: `POST /api/v2/auth/reset-password`
+
+### Logout
+
+**Endpoint**: `POST /api/v2/auth/logout`
+
+### Using Session Cookies
 
 ```bash
-curl -H "Authorization: Bearer eyJhbGc..." \
-     https://localhost:8443/api/v1/cas
+# Login and save session cookie to file
+curl -sk -X POST https://localhost:8443/api/v2/auth/login/password \
+     -H "Content-Type: application/json" \
+     -c cookies.txt \
+     -d '{"username":"admin","password":"your_password"}'
+
+# Use the session cookie for subsequent requests
+curl -sk -b cookies.txt \
+     https://localhost:8443/api/v2/cas
 ```
 
-### Refresh the Token
+### Using API Keys
 
-**Endpoint**: `POST /api/v1/auth/refresh`
+For automation, create an API key in Account → API Keys and pass it as `X-API-Key: ucm_ak_...` header. No login or session management is required.
 
-**Headers**:
-```http
-Authorization: Bearer <old_token>
-```
-
-**Response**:
-```json
-{
-  "token": "eyJhbGc...",
-  "expires_in": 3600
-}
+```bash
+curl -sk https://localhost:8443/api/v2/cas \
+     -H "X-API-Key: ucm_ak_your_api_key_here"
 ```
 
 ---
@@ -97,7 +136,7 @@ Authorization: Bearer <old_token>
 
 ### List CAs
 
-**Endpoint**: `GET /api/v1/cas`
+**Endpoint**: `GET /api/v2/cas`
 
 **Query Parameters**:
 ```
@@ -137,7 +176,7 @@ Authorization: Bearer <old_token>
 
 ### Get a CA
 
-**Endpoint**: `GET /api/v1/cas/{id}`
+**Endpoint**: `GET /api/v2/cas/{id}`
 
 **Response**:
 ```json
@@ -172,7 +211,7 @@ Authorization: Bearer <old_token>
 
 ### Create a CA
 
-**Endpoint**: `POST /api/v1/cas`
+**Endpoint**: `POST /api/v2/cas`
 
 **Request**:
 ```json
@@ -208,7 +247,7 @@ Authorization: Bearer <old_token>
 
 ### Export a CA
 
-**Endpoint**: `GET /api/v1/cas/{id}/export`
+**Endpoint**: `GET /api/v2/cas/{id}/export`
 
 **Query Parameters**:
 ```
@@ -233,7 +272,7 @@ Authorization: Bearer <old_token>
 
 ### Revoke a CA
 
-**Endpoint**: `POST /api/v1/cas/{id}/revoke`
+**Endpoint**: `POST /api/v2/cas/{id}/revoke`
 
 **Request**:
 ```json
@@ -264,7 +303,7 @@ Authorization: Bearer <old_token>
 
 ### List Certificates
 
-**Endpoint**: `GET /api/v1/certificates`
+**Endpoint**: `GET /api/v2/certificates`
 
 **Query Parameters**:
 ```
@@ -312,7 +351,7 @@ Authorization: Bearer <old_token>
 
 ### Get a Certificate
 
-**Endpoint**: `GET /api/v1/certificates/{id}`
+**Endpoint**: `GET /api/v2/certificates/{id}`
 
 **Response**:
 ```json
@@ -349,7 +388,7 @@ Authorization: Bearer <old_token>
 
 ### Issue a Certificate
 
-**Endpoint**: `POST /api/v1/certificates`
+**Endpoint**: `POST /api/v2/certificates`
 
 **Request**:
 ```json
@@ -393,7 +432,7 @@ Authorization: Bearer <old_token>
 
 ### Sign a CSR
 
-**Endpoint**: `POST /api/v1/certificates/sign-csr`
+**Endpoint**: `POST /api/v2/certificates/sign-csr`
 
 **Request**:
 ```json
@@ -423,7 +462,7 @@ Authorization: Bearer <old_token>
 
 ### Export a Certificate
 
-**Endpoint**: `GET /api/v1/certificates/{id}/export`
+**Endpoint**: `GET /api/v2/certificates/{id}/export`
 
 **Query Parameters**:
 ```
@@ -434,7 +473,7 @@ Authorization: Bearer <old_token>
 
 ### Renew a Certificate
 
-**Endpoint**: `POST /api/v1/certificates/{id}/renew`
+**Endpoint**: `POST /api/v2/certificates/{id}/renew`
 
 **Request**:
 ```json
@@ -446,7 +485,7 @@ Authorization: Bearer <old_token>
 
 ### Revoke a Certificate
 
-**Endpoint**: `POST /api/v1/certificates/{id}/revoke`
+**Endpoint**: `POST /api/v2/certificates/{id}/revoke`
 
 **Request**:
 ```json
@@ -461,11 +500,11 @@ Authorization: Bearer <old_token>
 
 ### List SCEP Endpoints
 
-**Endpoint**: `GET /api/v1/scep/endpoints`
+**Endpoint**: `GET /api/v2/scep/endpoints`
 
 ### Create a SCEP Endpoint
 
-**Endpoint**: `POST /api/v1/scep/endpoints`
+**Endpoint**: `POST /api/v2/scep/endpoints`
 
 **Request**:
 ```json
@@ -485,7 +524,7 @@ Authorization: Bearer <old_token>
 
 ### Generate SCEP Challenge
 
-**Endpoint**: `POST /api/v1/scep/endpoints/{id}/generate-challenge`
+**Endpoint**: `POST /api/v2/scep/endpoints/{id}/generate-challenge`
 
 **Response**:
 ```json
@@ -508,7 +547,7 @@ Authorization: Bearer <old_token>
 | 200 | OK | Success |
 | 201 | Created | Resource created |
 | 400 | Bad Request | Invalid parameters |
-| 401 | Unauthorized | Missing/invalid token |
+| 401 | Unauthorized | Missing/invalid session or API key |
 | 403 | Forbidden | Permission denied |
 | 404 | Not Found | Resource not found |
 | 409 | Conflict | Conflict (e.g., serial exists) |
@@ -540,28 +579,24 @@ Authorization: Bearer <old_token>
 ```python
 import requests
 
+# Create a session (handles cookies automatically)
+session = requests.Session()
+session.verify = False  # Only for dev/test
+
 # Login
-response = requests.post(
-    'https://localhost:8443/api/v1/auth/login',
-    json={'username': 'admin', 'password': 'admin'},
-    verify=False  # Only for dev/test
+session.post(
+    'https://localhost:8443/api/v2/auth/login/password',
+    json={'username': 'admin', 'password': 'admin'}
 )
-token = response.json()['token']
 
-# Headers
-headers = {'Authorization': f'Bearer {token}'}
-
-# List CAs
-cas = requests.get(
-    'https://localhost:8443/api/v1/cas',
-    headers=headers,
-    verify=False
+# List CAs (session cookie sent automatically)
+cas = session.get(
+    'https://localhost:8443/api/v2/cas'
 ).json()
 
 # Issue certificate
-cert = requests.post(
-    'https://localhost:8443/api/v1/certificates',
-    headers=headers,
+cert = session.post(
+    'https://localhost:8443/api/v2/certificates',
     json={
         'issuer_ca_id': 2,
         'certificate_type': 'server',
@@ -569,11 +604,17 @@ cert = requests.post(
         'key_type': 'RSA',
         'key_size': 2048,
         'validity_days': 365
-    },
-    verify=False
+    }
 ).json()
 
 print(f"Certificate serial: {cert['data']['serial_number']}")
+
+# Alternative: Using API key (no login required)
+api_response = requests.get(
+    'https://localhost:8443/api/v2/cas',
+    headers={'X-API-Key': 'ucm_ak_your_api_key_here'},
+    verify=False
+)
 ```
 
 ### Bash/cURL
@@ -581,57 +622,69 @@ print(f"Certificate serial: {cert['data']['serial_number']}")
 ```bash
 #!/bin/bash
 
-BASE_URL="https://localhost:8443/api/v1"
+BASE_URL="https://localhost:8443/api/v2"
 
-# Login
-TOKEN=$(curl -sk -X POST "$BASE_URL/auth/login" \
+# Login and save session cookie
+curl -sk -X POST "$BASE_URL/auth/login/password" \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin"}' \
-  | jq -r '.token')
+  -c cookies.txt \
+  -d '{"username":"admin","password":"admin"}'
 
 # List certificates expiring in 30 days
-curl -sk "$BASE_URL/certificates?expiring_in=30" \
-  -H "Authorization: Bearer $TOKEN" \
+curl -sk -b cookies.txt "$BASE_URL/certificates?expiring_in=30" \
   | jq '.data[] | {cn: .common_name, expiry: .not_after}'
 
 # Revoke certificate
 curl -sk -X POST "$BASE_URL/certificates/123/revoke" \
-  -H "Authorization: Bearer $TOKEN" \
+  -b cookies.txt \
   -H "Content-Type: application/json" \
   -d '{"reason":"key_compromise"}' \
+  | jq '.'
+
+# Alternative: Using API key (no login/cookies needed)
+curl -sk "$BASE_URL/certificates" \
+  -H "X-API-Key: ucm_ak_your_api_key_here" \
   | jq '.'
 ```
 
 ### JavaScript/Node.js
 
 ```javascript
-const axios = require('axios');
+// Using fetch with credentials (browser) or a cookie-aware client (Node.js)
 
-const API = axios.create({
-  baseURL: 'https://localhost:8443/api/v1',
-  httpsAgent: new (require('https').Agent)({ rejectUnauthorized: false })
-});
+// For Node.js, use a library that handles cookies (e.g., node-fetch + tough-cookie)
+// Browser example with fetch:
 
 async function main() {
-  // Login
-  const { data: auth } = await API.post('/auth/login', {
-    username: 'admin',
-    password: 'admin'
+  // Login (session cookie set automatically in browser)
+  await fetch('https://localhost:8443/api/v2/auth/login/password', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    credentials: 'include',
+    body: JSON.stringify({username: 'admin', password: 'admin'})
   });
-  
-  API.defaults.headers.common['Authorization'] = `Bearer ${auth.token}`;
-  
-  // Create certificate
-  const { data: cert } = await API.post('/certificates', {
-    issuer_ca_id: 2,
-    certificate_type: 'server',
-    common_name: 'app.example.com',
-    key_type: 'ECDSA',
-    key_size: 256,
-    validity_days: 90
+
+  // Create certificate (session cookie sent automatically)
+  const response = await fetch('https://localhost:8443/api/v2/certificates', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    credentials: 'include',
+    body: JSON.stringify({
+      issuer_ca_id: 2,
+      certificate_type: 'server',
+      common_name: 'app.example.com',
+      key_type: 'ECDSA',
+      key_size: 256,
+      validity_days: 90
+    })
   });
-  
+  const cert = await response.json();
   console.log('Certificate created:', cert.data.serial_number);
+
+  // Alternative: Using API key (no login required)
+  const apiResponse = await fetch('https://localhost:8443/api/v2/certificates', {
+    headers: {'X-API-Key': 'ucm_ak_your_api_key_here'}
+  });
 }
 
 main();
@@ -641,7 +694,7 @@ main();
 
 ## 🔗 Resources
 
-- **OpenAPI Spec**: `/api/v1/openapi.json` (coming soon)
+- **OpenAPI Spec**: `/api/v2/openapi.json` (coming soon)
 - **Postman Collection**: Available in `/docs/postman/`
 - **Rate Limiting**: 100 req/min per IP
 

@@ -1,18 +1,19 @@
 # API Documentation
 
-Ultimate CA Manager v1.8.2 provides a comprehensive REST API for certificate management and automation.
+Ultimate CA Manager v2.50 provides a comprehensive REST API for certificate management and automation.
 
 ## Overview
 
 **Base URL:**
 ```
-https://ca.example.com/api
+https://ca.example.com/api/v2
 ```
 
 **Authentication:**
-- JWT Bearer tokens
-- Token expiration: 1 hour (configurable)
-- Refresh token support
+- Session cookies (from login endpoints)
+- API keys via `X-API-Key` header (format: `ucm_ak_*`)
+
+> **For automation:** Create an API key in Account → API Keys and pass it as `X-API-Key: ucm_ak_...` header. This avoids the need for session management in scripts and CI/CD pipelines.
 
 **Content Type:**
 ```
@@ -21,12 +22,14 @@ Content-Type: application/json
 
 ## Authentication
 
-### Login
+UCM uses session-based authentication. On successful login, the server sets an HTTP-only session cookie. All subsequent requests are authenticated via that cookie. For non-interactive/automated use, API keys are supported.
 
-**Get Access Token:**
+### Password Login
+
+**Authenticate with username and password:**
 
 ```bash
-POST /api/auth/login
+POST /api/v2/auth/login/password
 ```
 
 **Request:**
@@ -40,56 +43,103 @@ POST /api/auth/login
 **Response:**
 ```json
 {
-  "access_token": "eyJ0eXAiOiJKV1QiLCJhbGc...",
-  "refresh_token": "eyJ0eXAiOiJKV1QiLCJhbGc...",
-  "expires_in": 3600,
-  "user": {
-    "id": 1,
-    "username": "admin",
-    "role": "admin"
+  "success": true,
+  "data": {
+    "user": {
+      "id": 1,
+      "username": "admin",
+      "role": "admin"
+    },
+    "role": "admin",
+    "permissions": ["*"],
+    "csrf_token": "abc123..."
   }
 }
 ```
 
 **Example:**
 ```bash
-curl -X POST https://ca.example.com/api/auth/login \
+# Login and save session cookie
+curl -sk -X POST https://ca.example.com/api/v2/auth/login/password \
   -H "Content-Type: application/json" \
+  -c cookies.txt \
   -d '{"username":"admin","password":"secret"}'
 ```
 
-### Refresh Token
+### mTLS Login
 
-**Renew Access Token:**
+**Authenticate with client certificate:**
 
 ```bash
-POST /api/auth/refresh
+POST /api/v2/auth/login/mtls
 ```
 
-**Headers:**
-```
-Authorization: Bearer <refresh_token>
+### 2FA Completion
+
+**Complete TOTP two-factor authentication:**
+
+```bash
+POST /api/v2/auth/login/2fa
 ```
 
-**Response:**
+**Request:**
 ```json
 {
-  "access_token": "eyJ0eXAiOiJKV1QiLCJhbGc...",
-  "expires_in": 3600
+  "code": "123456"
 }
+```
+
+### Verify Session
+
+**Check if current session is valid:**
+
+```bash
+GET /api/v2/auth/verify
+```
+
+### Available Auth Methods
+
+**Detect which authentication methods are enabled:**
+
+```bash
+GET /api/v2/auth/methods
+```
+
+### Password Reset
+
+**Request password reset:**
+
+```bash
+POST /api/v2/auth/forgot-password
+```
+
+**Complete password reset:**
+
+```bash
+POST /api/v2/auth/reset-password
 ```
 
 ### Logout
 
-**Invalidate Token:**
+**End session:**
 
 ```bash
-POST /api/auth/logout
+POST /api/v2/auth/logout
 ```
 
-**Headers:**
+**Example:**
+```bash
+curl -sk -X POST https://ca.example.com/api/v2/auth/logout \
+  -b cookies.txt
 ```
-Authorization: Bearer <access_token>
+
+### API Key Authentication
+
+For automation and CI/CD, use an API key instead of session cookies:
+
+```bash
+curl -sk https://ca.example.com/api/v2/certificates \
+  -H "X-API-Key: ucm_ak_your_api_key_here"
 ```
 
 ## Certificates
@@ -99,7 +149,7 @@ Authorization: Bearer <access_token>
 **Get all certificates:**
 
 ```bash
-GET /api/certificates
+GET /api/v2/certificates
 ```
 
 **Query Parameters:**
@@ -133,8 +183,8 @@ GET /api/certificates
 
 **Example:**
 ```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  https://ca.example.com/api/certificates?status=valid&limit=10
+curl -sk -b cookies.txt \
+  https://ca.example.com/api/v2/certificates?status=valid&limit=10
 ```
 
 ### Get Certificate
@@ -142,7 +192,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 **Get certificate details:**
 
 ```bash
-GET /api/certificates/{id}
+GET /api/v2/certificates/{id}
 ```
 
 **Response:**
@@ -172,8 +222,8 @@ GET /api/certificates/{id}
 
 **Example:**
 ```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  https://ca.example.com/api/certificates/1
+curl -sk -b cookies.txt \
+  https://ca.example.com/api/v2/certificates/1
 ```
 
 ### Create Certificate
@@ -181,7 +231,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 **Issue new certificate:**
 
 ```bash
-POST /api/certificates
+POST /api/v2/certificates
 ```
 
 **Request:**
@@ -225,8 +275,8 @@ POST /api/certificates
 
 **Example:**
 ```bash
-curl -X POST https://ca.example.com/api/certificates \
-  -H "Authorization: Bearer $TOKEN" \
+curl -sk -X POST https://ca.example.com/api/v2/certificates \
+  -b cookies.txt \
   -H "Content-Type: application/json" \
   -d '{
     "common_name": "server.example.com",
@@ -241,7 +291,7 @@ curl -X POST https://ca.example.com/api/certificates \
 **Revoke a certificate:**
 
 ```bash
-POST /api/certificates/{id}/revoke
+POST /api/v2/certificates/{id}/revoke
 ```
 
 **Request:**
@@ -274,8 +324,8 @@ POST /api/certificates/{id}/revoke
 
 **Example:**
 ```bash
-curl -X POST https://ca.example.com/api/certificates/1/revoke \
-  -H "Authorization: Bearer $TOKEN" \
+curl -sk -X POST https://ca.example.com/api/v2/certificates/1/revoke \
+  -b cookies.txt \
   -H "Content-Type: application/json" \
   -d '{"reason": "keyCompromise"}'
 ```
@@ -285,7 +335,7 @@ curl -X POST https://ca.example.com/api/certificates/1/revoke \
 **Download certificate files:**
 
 ```bash
-GET /api/certificates/{id}/download
+GET /api/v2/certificates/{id}/download
 ```
 
 **Query Parameters:**
@@ -297,14 +347,19 @@ GET /api/certificates/{id}/download
 **Example:**
 ```bash
 # Download PEM bundle with key and chain
-curl -H "Authorization: Bearer $TOKEN" \
-  "https://ca.example.com/api/certificates/1/download?format=pem&include_key=true&include_chain=true" \
+curl -sk -b cookies.txt \
+  "https://ca.example.com/api/v2/certificates/1/download?format=pem&include_key=true&include_chain=true" \
   -o cert-bundle.pem
 
 # Download PKCS#12 with password
-curl -H "Authorization: Bearer $TOKEN" \
-  "https://ca.example.com/api/certificates/1/download?format=p12&password=secret123" \
+curl -sk -b cookies.txt \
+  "https://ca.example.com/api/v2/certificates/1/download?format=p12&password=secret123" \
   -o cert.p12
+
+# Using API key instead of session cookie
+curl -sk -H "X-API-Key: ucm_ak_your_api_key_here" \
+  "https://ca.example.com/api/v2/certificates/1/download?format=pem" \
+  -o cert.pem
 ```
 
 ## Certificate Authority
@@ -314,7 +369,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 **Get CA certificate and details:**
 
 ```bash
-GET /api/ca
+GET /api/v2/ca
 ```
 
 **Response:**
@@ -341,7 +396,7 @@ GET /api/ca
 **Download Certificate Revocation List:**
 
 ```bash
-GET /api/ca/crl
+GET /api/v2/ca/crl
 ```
 
 **Query Parameters:**
@@ -349,8 +404,8 @@ GET /api/ca/crl
 
 **Example:**
 ```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  https://ca.example.com/api/ca/crl > ca.crl
+curl -sk -b cookies.txt \
+  https://ca.example.com/api/v2/ca/crl > ca.crl
 ```
 
 ## ACME Integration
@@ -360,7 +415,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 **Get ACME account stats:**
 
 ```bash
-GET /api/acme/stats
+GET /api/v2/acme/stats
 ```
 
 **Response:**
@@ -386,7 +441,7 @@ GET /api/acme/stats
 **Get all ACME accounts:**
 
 ```bash
-GET /api/acme/accounts
+GET /api/v2/acme/accounts
 ```
 
 **Response:**
@@ -412,7 +467,7 @@ GET /api/acme/accounts
 **Get SCEP enrollment profiles:**
 
 ```bash
-GET /api/scep/profiles
+GET /api/v2/scep/profiles
 ```
 
 **Response:**
@@ -437,7 +492,7 @@ GET /api/scep/profiles
 **Create new SCEP enrollment profile:**
 
 ```bash
-POST /api/scep/profiles
+POST /api/v2/scep/profiles
 ```
 
 **Request:**
@@ -462,7 +517,7 @@ POST /api/scep/profiles
 **Get OCSP responder stats:**
 
 ```bash
-GET /api/ocsp/stats
+GET /api/v2/ocsp/stats
 ```
 
 **Response:**
@@ -484,7 +539,7 @@ GET /api/ocsp/stats
 **Get all users:**
 
 ```bash
-GET /api/users
+GET /api/v2/users
 ```
 
 **Response:**
@@ -509,7 +564,7 @@ GET /api/users
 **Create new user:**
 
 ```bash
-POST /api/users
+POST /api/v2/users
 ```
 
 **Request:**
@@ -529,7 +584,7 @@ POST /api/users
 **Get system status:**
 
 ```bash
-GET /api/health
+GET /api/v2/health
 ```
 
 **Response:**
@@ -538,7 +593,7 @@ GET /api/health
   "status": "healthy",
   "database": "connected",
   "ca_available": true,
-  "version": "1.8.2",
+  "version": "2.50",
   "uptime": 86400,
   "certificates": {
     "total": 45,
@@ -552,7 +607,7 @@ GET /api/health
 **Get system stats:**
 
 ```bash
-GET /api/stats
+GET /api/v2/stats
 ```
 
 **Response:**
@@ -599,7 +654,7 @@ GET /api/stats
 - `200` - Success
 - `201` - Created
 - `400` - Bad Request
-- `401` - Unauthorized (invalid/missing token)
+- `401` - Unauthorized (invalid/missing session or API key)
 - `403` - Forbidden (insufficient permissions)
 - `404` - Not Found
 - `409` - Conflict (duplicate resource)
@@ -641,7 +696,7 @@ X-RateLimit-Reset: 1704067200
 X-Total-Count: 150
 X-Page-Limit: 50
 X-Page-Offset: 0
-Link: <https://ca.example.com/api/certificates?limit=50&offset=50>; rel="next"
+Link: <https://ca.example.com/api/v2/certificates?limit=50&offset=50>; rel="next"
 ```
 
 ## Code Examples
@@ -651,24 +706,26 @@ Link: <https://ca.example.com/api/certificates?limit=50&offset=50>; rel="next"
 ```python
 import requests
 
-# Login
-response = requests.post(
-    'https://ca.example.com/api/auth/login',
+# Login and create a session
+session = requests.Session()
+session.verify = False  # Only for dev/test with self-signed certs
+
+response = session.post(
+    'https://ca.example.com/api/v2/auth/login/password',
     json={'username': 'admin', 'password': 'secret'}
 )
-token = response.json()['access_token']
+
+# Session cookie is automatically stored and sent with subsequent requests
 
 # Create certificate
-headers = {'Authorization': f'Bearer {token}'}
 cert_data = {
     'common_name': 'server.example.com',
     'type': 'server',
     'validity_days': 365,
     'subject_alt_names': ['server.example.com', 'www.example.com']
 }
-response = requests.post(
-    'https://ca.example.com/api/certificates',
-    headers=headers,
+response = session.post(
+    'https://ca.example.com/api/v2/certificates',
     json=cert_data
 )
 certificate = response.json()
@@ -678,26 +735,32 @@ with open('server.crt', 'w') as f:
     f.write(certificate['certificate'])
 with open('server.key', 'w') as f:
     f.write(certificate['private_key'])
+
+# Alternative: Using API key (no login required)
+api_headers = {'X-API-Key': 'ucm_ak_your_api_key_here'}
+response = requests.get(
+    'https://ca.example.com/api/v2/certificates',
+    headers=api_headers,
+    verify=False
+)
 ```
 
 ### JavaScript
 
 ```javascript
-// Login
-const response = await fetch('https://ca.example.com/api/auth/login', {
+// Login and use session cookie
+const response = await fetch('https://ca.example.com/api/v2/auth/login/password', {
   method: 'POST',
   headers: {'Content-Type': 'application/json'},
+  credentials: 'include',  // Include cookies
   body: JSON.stringify({username: 'admin', password: 'secret'})
 });
-const {access_token} = await response.json();
 
-// Create certificate
-const certResponse = await fetch('https://ca.example.com/api/certificates', {
+// Create certificate (session cookie sent automatically)
+const certResponse = await fetch('https://ca.example.com/api/v2/certificates', {
   method: 'POST',
-  headers: {
-    'Authorization': `Bearer ${access_token}`,
-    'Content-Type': 'application/json'
-  },
+  headers: {'Content-Type': 'application/json'},
+  credentials: 'include',
   body: JSON.stringify({
     common_name: 'server.example.com',
     type: 'server',
@@ -706,6 +769,11 @@ const certResponse = await fetch('https://ca.example.com/api/certificates', {
   })
 });
 const certificate = await certResponse.json();
+
+// Alternative: Using API key (no login required)
+const apiResponse = await fetch('https://ca.example.com/api/v2/certificates', {
+  headers: {'X-API-Key': 'ucm_ak_your_api_key_here'}
+});
 ```
 
 ### Go
@@ -714,45 +782,56 @@ const certificate = await certResponse.json();
 package main
 
 import (
-    "bytes"
-    "encoding/json"
-    "net/http"
+	"bytes"
+	"crypto/tls"
+	"encoding/json"
+	"net/http"
+	"net/http/cookiejar"
 )
 
 func main() {
-    // Login
-    loginData := map[string]string{
-        "username": "admin",
-        "password": "secret",
-    }
-    body, _ := json.Marshal(loginData)
-    resp, _ := http.Post(
-        "https://ca.example.com/api/auth/login",
-        "application/json",
-        bytes.NewBuffer(body),
-    )
-    var result map[string]interface{}
-    json.NewDecoder(resp.Body).Decode(&result)
-    token := result["access_token"].(string)
-    
-    // Create certificate
-    certData := map[string]interface{}{
-        "common_name": "server.example.com",
-        "type": "server",
-        "validity_days": 365,
-        "subject_alt_names": []string{"server.example.com", "www.example.com"},
-    }
-    body, _ = json.Marshal(certData)
-    req, _ := http.NewRequest(
-        "POST",
-        "https://ca.example.com/api/certificates",
-        bytes.NewBuffer(body),
-    )
-    req.Header.Set("Authorization", "Bearer "+token)
-    req.Header.Set("Content-Type", "application/json")
-    
-    client := &http.Client{}
-    resp, _ = client.Do(req)
+	// Create HTTP client with cookie jar for session management
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{
+		Jar: jar,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // dev only
+		},
+	}
+
+	// Login
+	loginData := map[string]string{
+		"username": "admin",
+		"password": "secret",
+	}
+	body, _ := json.Marshal(loginData)
+	client.Post(
+		"https://ca.example.com/api/v2/auth/login/password",
+		"application/json",
+		bytes.NewBuffer(body),
+	)
+	// Session cookie is stored in the jar automatically
+
+	// Create certificate (session cookie sent automatically)
+	certData := map[string]interface{}{
+		"common_name":        "server.example.com",
+		"type":               "server",
+		"validity_days":      365,
+		"subject_alt_names":  []string{"server.example.com", "www.example.com"},
+	}
+	body, _ = json.Marshal(certData)
+	req, _ := http.NewRequest(
+		"POST",
+		"https://ca.example.com/api/v2/certificates",
+		bytes.NewBuffer(body),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	client.Do(req)
+
+	// Alternative: Using API key (no session needed)
+	req, _ = http.NewRequest("GET", "https://ca.example.com/api/v2/certificates", nil)
+	req.Header.Set("X-API-Key", "ucm_ak_your_api_key_here")
+	client.Do(req)
 }
 ```
 
