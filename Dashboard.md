@@ -1,6 +1,6 @@
 # Dashboard
 
-**Version:** 2.1.0
+**Version:** 2.50
 
 ## Overview
 
@@ -10,8 +10,8 @@ The Dashboard provides at-a-glance statistics, charts, and quick access to commo
 
 ## Widgets
 
-### System Overview
-- Total certificates, CAs, users, and trust store entries
+### Stats Overview
+- Total certificates, CAs, CSRs, expiring soon, and expired counts
 - Color-coded stat cards with trend indicators
 
 ### Certificate Activity Chart
@@ -21,20 +21,21 @@ The Dashboard provides at-a-glance statistics, charts, and quick access to commo
 - Optimized backend queries (3 grouped SQL queries instead of per-day)
 
 ### Status Distribution
-- Donut chart showing certificate status breakdown
+- Pie chart showing certificate status breakdown
 - Active, Expired, Revoked, Expiring Soon counts
+
+### Recent CAs
+- Recently created or updated Certificate Authorities
+- Quick access to CA details
 
 ### Expiring Certificates
 - List of certificates expiring within 30 days
 - Click to open floating detail window
 
-### Recent Activity
-- Latest certificate operations (issue, revoke, renew)
-- Timestamped entries with user attribution
-
-### System Health
-- Service status, uptime, memory usage
+### System Status
+- Service health, uptime, memory usage
 - Database size, certificate count
+- Real-time updates via WebSocket
 
 ## Layout
 
@@ -42,6 +43,10 @@ The Dashboard provides at-a-glance statistics, charts, and quick access to commo
 - **Responsive** - Adapts to mobile/tablet/desktop
 - **Persistent** - Layout saved to localStorage
 - **Reset** - Click the reset button to restore default layout
+
+## Real-Time Updates
+
+The dashboard receives real-time updates via WebSocket connections. When certificates are issued, revoked, or expire, widgets update automatically without page refresh.
 
 ## Quick Actions
 

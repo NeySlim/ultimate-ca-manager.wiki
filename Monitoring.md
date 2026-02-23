@@ -1,6 +1,6 @@
 # Monitoring
 
-Ultimate CA Manager v1.8.2 provides comprehensive monitoring capabilities through its dashboard and API endpoints.
+Ultimate CA Manager v2.50 provides comprehensive monitoring capabilities through its dashboard, API endpoints, and real-time WebSocket events.
 
 ## Dashboard Monitoring
 
@@ -35,9 +35,19 @@ Visual indicators:
 
 ### Service Health Checks
 
-**Built-in Health Endpoint:**
+**Built-in Health Endpoints:**
 ```bash
+# General health check
 curl https://ca.example.com/health
+
+# Readiness probe (dependencies ready)
+curl https://ca.example.com/health/ready
+
+# Liveness probe (process alive)
+curl https://ca.example.com/health/live
+
+# Also available at API prefix:
+# /api/v2/health, /api/v2/health/ready, /api/v2/health/live
 ```
 
 Response:
@@ -46,9 +56,18 @@ Response:
   "status": "healthy",
   "database": "connected",
   "ca_available": true,
-  "version": "1.8.2"
+  "version": "2.50"
 }
 ```
+
+### WebSocket Real-Time Events
+
+UCM pushes real-time events via WebSocket for live dashboard updates:
+- Certificate issued/revoked/expired events
+- CA status changes
+- System health updates
+
+The dashboard system status widget consumes these events to update without page refresh.
 
 ### Log Monitoring
 
@@ -58,7 +77,7 @@ Response:
 sudo journalctl -u ucm -f
 
 # Direct logs
-tail -f /opt/ucm/logs/ucm.log
+tail -f /var/log/ucm/ucm.log
 ```
 
 **Log Levels:**
@@ -78,7 +97,7 @@ flask db current
 
 **Database Size:**
 ```bash
-du -h /opt/ucm/instance/ucm.db
+du -h /opt/ucm/data/ucm.db
 ```
 
 ## ACME/SCEP Monitoring
@@ -88,7 +107,7 @@ du -h /opt/ucm/instance/ucm.db
 Monitor certificate issuance:
 ```bash
 # Check ACME logs
-grep "ACME" /opt/ucm/logs/ucm.log
+grep "ACME" /var/log/ucm/ucm.log
 
 # Recent ACME orders
 curl -H "Authorization: Bearer $TOKEN" \
@@ -100,7 +119,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 Track device enrollments:
 ```bash
 # SCEP operations
-grep "SCEP" /opt/ucm/logs/ucm.log
+grep "SCEP" /var/log/ucm/ucm.log
 
 # Active SCEP profiles
 curl -H "Authorization: Bearer $TOKEN" \
@@ -123,10 +142,10 @@ ps aux | grep gunicorn
 **Disk Usage:**
 ```bash
 # Certificate storage
-du -sh /opt/ucm/instance/certs/
+du -sh /opt/ucm/data/certs/
 
 # Database and backups
-du -sh /opt/ucm/instance/
+du -sh /opt/ucm/data/
 ```
 
 ### Response Times
@@ -160,7 +179,7 @@ test.crt: good
 
 ```bash
 # Monitor OCSP queries
-grep "OCSP" /opt/ucm/logs/ucm.log | tail -20
+grep "OCSP" /var/log/ucm/ucm.log | tail -20
 ```
 
 ## Email Notification Monitoring
@@ -179,7 +198,7 @@ curl -X POST https://ca.example.com/api/test-email \
 Check pending notifications:
 ```bash
 # Recent email activity
-grep "Email sent" /opt/ucm/logs/ucm.log | tail -10
+grep "Email sent" /var/log/ucm/ucm.log | tail -10
 ```
 
 ## Security Monitoring
@@ -188,20 +207,20 @@ grep "Email sent" /opt/ucm/logs/ucm.log | tail -10
 
 ```bash
 # Monitor failed logins
-grep "Failed login" /opt/ucm/logs/ucm.log
+grep "Failed login" /var/log/ucm/ucm.log
 
 # WebAuthn attempts
-grep "WebAuthn" /opt/ucm/logs/ucm.log
+grep "WebAuthn" /var/log/ucm/ucm.log
 ```
 
 ### Certificate Revocation Activity
 
 ```bash
 # Recent revocations
-grep "revoked" /opt/ucm/logs/ucm.log | tail -20
+grep "revoked" /var/log/ucm/ucm.log | tail -20
 
 # CRL generation
-grep "CRL" /opt/ucm/logs/ucm.log
+grep "CRL" /var/log/ucm/ucm.log
 ```
 
 ## External Monitoring Integration
@@ -301,7 +320,7 @@ sudo systemctl restart ucm
 
 ```bash
 # Check active connections
-lsof /opt/ucm/instance/ucm.db
+lsof /opt/ucm/data/ucm.db
 
 # Restart if needed
 sudo systemctl restart ucm
@@ -311,17 +330,17 @@ sudo systemctl restart ucm
 
 ```bash
 # Check CA availability
-openssl x509 -in /opt/ucm/instance/certs/ca.crt -noout -text
+openssl x509 -in /opt/ucm/data/certs/ca.crt -noout -text
 
 # Verify permissions
-ls -l /opt/ucm/instance/certs/
+ls -l /opt/ucm/data/certs/
 ```
 
 ## Best Practices
 
 1. **Regular Monitoring**: Check dashboard daily for expiring certificates
-2. **Log Rotation**: Configure logrotate for `/opt/ucm/logs/`
-3. **Disk Space**: Monitor `/opt/ucm/instance/` growth
+2. **Log Rotation**: Configure logrotate for `/var/log/ucm/`
+3. **Disk Space**: Monitor `/opt/ucm/data/` growth
 4. **Backup Verification**: Test backup restoration monthly
 5. **Security Audits**: Review authentication logs weekly
 6. **Performance Baselines**: Establish normal response times

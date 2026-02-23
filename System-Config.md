@@ -1,46 +1,18 @@
 # System Configuration
 
-**Version:** 2.1.0
+**Version:** 2.50
 
 ## Overview
 
 System-wide configuration via Web UI (System Settings).
 
-## Categories
+## Settings Tabs
 
 ### General
 - FQDN
 - Ports (HTTPS/HTTP)
-- Session timeout
 - UI language
-
-### Authentication
-- Password policy (length, complexity)
-- Session duration
-- ☑ Require WebAuthn
-- ☑ Allow password reset
-
-### ACME
-- ☑ Enable ACME server
-- Challenge timeout
-- Rate limiting
-- Default CA for ACME
-
-### SCEP
-- ☑ Enable SCEP server
-- ☑ Auto-approve from IP ranges
-- Challenge password
 - Default certificate validity
-
-### OCSP
-- ☑ Enable OCSP per CA
-- Response validity period
-- ☑ Require nonce
-
-### CRL
-- ☑ Auto-generate on revocation
-- CDP URL template
-- CRL validity period
 
 ### Email
 - SMTP server
@@ -48,6 +20,23 @@ System-wide configuration via Web UI (System Settings).
 - TLS/SSL
 - From address
 - ☑ Enable expiration notifications
+
+### Security
+- **Password policy** — minimum length, complexity requirements
+- **Session timeout** — idle and absolute session duration
+- **Rate limiting** — login attempt limits and lockout duration
+- **mTLS configuration** — client certificate authentication settings
+- **Encryption at rest** — encrypt stored private keys and sensitive data
+
+### HTTPS
+- TLS certificate and key management
+- Redirect HTTP → HTTPS
+- HSTS settings
+
+### Database
+- Database path and status
+- Database size and statistics
+- Maintenance operations (vacuum, integrity check)
 
 ### Backup
 - Backup schedule

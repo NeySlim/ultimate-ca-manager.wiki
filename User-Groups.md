@@ -1,5 +1,7 @@
 # User Groups
 
+**Version:** 2.50
+
 Organize users into groups for easier management and access control.
 
 ## Overview
@@ -40,24 +42,24 @@ Navigate to **Users** > **Groups** tab.
 |-------|-------------|
 | Name | Unique identifier |
 | Description | Purpose/notes |
+| Role | Role assigned to all group members |
 | Members | List of users |
 | Created | Creation timestamp |
 | Updated | Last modification |
 
 ## Default Groups
 
-| Group | Description |
-|-------|-------------|
-| `Administrators` | Full system access |
-| `Operators` | CA and certificate management |
-| `Auditors` | Read-only access with audit logs |
+| Group | Role | Description |
+|-------|------|-------------|
+| `Administrators` | admin | Full system access |
+| `Operators` | operator | CA and certificate management |
+| `Auditors` | auditor | Read-only access with audit logs |
 
-## Permissions (Pro Feature)
+## Group Role Assignment
 
-In UCM Pro, groups can have RBAC permissions assigned:
-- **CA Access** - Which CAs the group can use
-- **Actions** - Create, read, update, delete permissions
-- **Scopes** - Certificates, users, settings, etc.
+Groups assign a role to all their members. When a user belongs to a group, they inherit the group's role and its associated RBAC permissions:
+- **Role** - The role assigned to all group members (admin / operator / auditor / viewer / custom)
+- **Permissions** - Inherited from the assigned role (e.g., `read:certificates`, `write:certificates`)
 
 ## API Access
 

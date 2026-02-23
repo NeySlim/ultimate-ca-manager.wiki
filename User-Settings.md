@@ -1,6 +1,6 @@
 # User Settings
 
-**Version:** 2.1.0
+**Version:** 2.50
 
 ## My Account
 
@@ -10,7 +10,7 @@ Personal settings for current user.
 - Display name
 - Email address
 - Language preference
-- Theme selection (8 themes available)
+- Theme selection (3 color themes × Light/Dark = 6 variants)
 
 ## Security
 
@@ -19,18 +19,17 @@ Personal settings for current user.
 - New password (min 12 chars)
 - Confirm new password
 
-### WebAuthn / FIDO2
-- Register security key
+### 2FA / TOTP Setup
+- Enable/disable two-factor authentication
+- Scan QR code with authenticator app
+- Verify with one-time code
+
+### WebAuthn / Passkeys
+- Register security key or passkey
 - Manage registered credentials
 - Remove old keys
 
 See [WebAuthn-Support](WebAuthn-Support) for details.
-
-### API Tokens
-- Generate new token
-- View active tokens
-- Revoke tokens
-- Set expiration
 
 ### mTLS Certificates
 - Upload client certificate
@@ -39,19 +38,16 @@ See [WebAuthn-Support](WebAuthn-Support) for details.
 
 See [MTLS-Authentication](MTLS-Authentication) for details.
 
-## Notifications
+## API Keys
+- Generate new API key
+- View active keys
+- Revoke keys
+- Set expiration
 
-Subscribe to:
-- ☑ Certificate expiration warnings
-- ☑ Revocation notices
-- ☑ SCEP request approvals
-- ☑ System alerts
+## Sessions
 
-## Activity Log
-
-View your recent activity:
-- Certificates created
-- Revocations performed
-- Logins
-- API usage
+View your active and recent sessions:
+- Session timestamps and IP addresses
+- Browser/device information
+- Revoke active sessions
 
