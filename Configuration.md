@@ -1,69 +1,136 @@
 # Configuration
 
-**Version:** 2.1.0
+**Version:** 2.50
 
 Quick guide to UCM configuration options.
 
 ## Configuration File
 
-DEB/RPM installations store configuration in `/etc/ucm/ucm.env`. Docker uses environment variables.
+DEB/RPM installations store configuration in `/etc/ucm/ucm.env`. Docker uses environment variables directly.
 
-```bash
+```
 # /etc/ucm/ucm.env (auto-generated on install)
 DATABASE_PATH=/opt/ucm/data/ucm.db
 DATA_DIR=/opt/ucm/data
 HTTPS_PORT=8443
 LOG_LEVEL=INFO
 
-# Security (auto-generated - keep secret)
+# Security (auto-generated — keep secret!)
 SECRET_KEY=<random-hex>
-JWT_SECRET_KEY=<random-hex>
 INITIAL_ADMIN_PASSWORD=changeme123
 ```
+
+---
 
 ## Environment Variables
 
 ### Core Settings
-```bash
-DATABASE_PATH=/opt/ucm/data/ucm.db  # SQLite database path
-DATA_DIR=/opt/ucm/data              # Data storage
-HTTPS_PORT=8443                     # HTTPS port
-LOG_LEVEL=INFO                      # Logging level
-```
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DATA_DIR` | `/opt/ucm/data` | Data storage directory |
+| `APP_NAME` | `Ultimate CA Manager` | Application display name |
+| `HOST` | `0.0.0.0` | Server bind address |
+| `HTTPS_PORT` | `8443` | HTTPS port |
+| `HTTP_PORT` | `80` | HTTP port (for redirect) |
+| `HTTP_REDIRECT` | `true` | Redirect HTTP → HTTPS |
+| `LOG_LEVEL` | `INFO` | Logging level (DEBUG, INFO, WARNING, ERROR) |
+| `DEBUG` | `false` | Enable debug mode |
+| `FLASK_ENV` | `production` | Flask environment |
 
 ### Security
-```bash
-SECRET_KEY=<random>                  # Flask session encryption (auto-generated)
-JWT_SECRET_KEY=<random>              # API token signing (auto-generated)
-INITIAL_ADMIN_PASSWORD=changeme123   # Initial admin password (first install only)
-INITIAL_ADMIN_USERNAME=admin         # Initial admin username
-INITIAL_ADMIN_EMAIL=admin@localhost  # Initial admin email
-```
 
-### Features
-```bash
-SCEP_ENABLED=true
-ACME_ENABLED=true
-OCSP_ENABLED=true
-CRL_AUTO_REGEN=true
-EMAIL_NOTIFICATIONS=true
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SECRET_KEY` | *(auto-generated)* | **Required** — Flask session encryption key |
+| `INITIAL_ADMIN_USERNAME` | `admin` | First-run admin username |
+| `INITIAL_ADMIN_PASSWORD` | `changeme123` | First-run admin password |
+| `INITIAL_ADMIN_EMAIL` | `admin@localhost` | First-run admin email |
+| `RATE_LIMIT_ENABLED` | `true` | Enable rate limiting |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Max requests per minute |
+| `RATE_LIMIT_PER_HOUR` | `1000` | Max requests per hour |
+
+> **Note:** `JWT_SECRET_KEY` is no longer used. UCM uses session-based authentication with optional API keys.
+
+### HTTPS / TLS
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `HTTPS_CERT_PATH` | `DATA_DIR/https_cert.pem` | Path to HTTPS certificate |
+| `HTTPS_KEY_PATH` | `DATA_DIR/https_key.pem` | Path to HTTPS private key |
+| `HTTPS_AUTO_GENERATE` | `true` | Auto-generate self-signed cert if missing |
+
+### Database
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DATABASE_PATH` | `DATA_DIR/ucm.db` | SQLite database path |
+| `DATABASE_URL` | *(none)* | PostgreSQL URL — **takes precedence** over `DATABASE_PATH` |
+| `DB_POOL_SIZE` | `5` | Connection pool size (PostgreSQL only) |
+| `DB_MAX_OVERFLOW` | `10` | Max overflow connections (PostgreSQL only) |
+| `DB_POOL_TIMEOUT` | `30` | Pool timeout in seconds (PostgreSQL only) |
+| `DB_POOL_RECYCLE` | `1800` | Recycle connections after 30 min (PostgreSQL only) |
+
+> UCM uses SQLite by default. Set `DATABASE_URL=postgresql://user:pass@host:5432/ucm` for PostgreSQL (HA deployments).
+
+### Session Storage
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `REDIS_URL` | *(none)* | Redis URL for session store (e.g., `redis://host:6379`) |
+| `SESSION_KEY_PREFIX` | `ucm:session:` | Redis session key prefix |
+
+> Sessions are stored on the filesystem by default. Set `REDIS_URL` for multi-instance deployments.
+
+### SCEP Protocol
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SCEP_ENABLED` | `true` | Enable SCEP server |
+| `SCEP_CA_ID` | *(none)* | CA to use for SCEP enrollment |
+| `SCEP_CHALLENGE_PASSWORD` | *(auto-generated)* | SCEP challenge password |
+| `SCEP_AUTO_APPROVE` | `false` | Auto-approve SCEP requests |
+| `SCEP_CERT_LIFETIME` | `365` | Certificate validity (days) |
+| `SCEP_KEY_SIZE` | `2048` | Key size for SCEP certificates |
+| `SCEP_RENEWAL_DAYS` | `30` | Renewal window (days) |
 
 ### CORS / Reverse Proxy
-```bash
-# Add extra allowed origins for reverse proxy access (comma-separated)
-# Required for WebSocket (real-time updates) to work through a proxy
-CORS_EXTRA_ORIGINS=https://pki.example.com,https://ucm.internal.corp
 
-# Rate limiting (disable if reverse proxy handles it)
-RATE_LIMIT_ENABLED=true
-RATE_LIMIT_WHITELIST=127.0.0.1,::1,10.0.0.1
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `CORS_EXTRA_ORIGINS` | *(none)* | Comma-separated list of allowed origins |
 
-> If users access UCM via a reverse proxy URL (e.g., `https://pki.example.com`), that origin **must** be listed in `CORS_EXTRA_ORIGINS`. Otherwise, WebSocket connections will be blocked by CORS.
-> See [FAQ — UCM behind a reverse proxy](FAQ#ucm-behind-a-reverse-proxy) for full nginx configuration.
+> If users access UCM via a reverse proxy URL (e.g., `https://pki.example.com`), that origin **must** be listed in `CORS_EXTRA_ORIGINS`. Otherwise, WebSocket connections will be blocked by CORS. See [FAQ — UCM behind a reverse proxy](FAQ#ucm-behind-a-reverse-proxy) for full nginx configuration.
 
-See [System-Config](System-Config) for web UI configuration.
+### Docker-Specific
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `UCM_DOCKER` | *(not set)* | Set to `1` to indicate Docker environment |
+| `UCM_FQDN` | *(required in Docker)* | FQDN for Docker deployment |
+
+### Gunicorn (Advanced)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `UCM_BASE_PATH` | `/opt/ucm` | Base installation path |
+| `GUNICORN_WORKERS` | `2` | Number of Gunicorn worker processes |
+| `ACCESS_LOG` | `/var/log/ucm/access.log` | Access log file (stdout in Docker) |
+| `ERROR_LOG` | `/var/log/ucm/error.log` | Error log file (stdout in Docker) |
+
+---
+
+## Features (Toggle via Settings UI)
+
+These features are enabled/disabled from **Settings → General** in the web UI, not via environment variables:
+
+| Feature | Default | Description |
+|---------|---------|-------------|
+| ACME | Enabled | Let's Encrypt compatible auto-enrollment |
+| SCEP | Enabled | Network device auto-enrollment |
+| OCSP | Enabled | Online certificate status |
+| CRL Auto-Regeneration | Enabled | Automatic CRL rebuild on revocation |
+| Email Notifications | Disabled | Certificate expiry alerts |
 
 ---
 
@@ -99,6 +166,11 @@ Customize notification emails with the built-in split-pane editor:
 ### Expiry Alerts
 
 Enable automatic certificate expiry notifications:
+
 - Select warning thresholds: 90d, 60d, 30d, 14d, 7d, 3d, 1d
 - **Check Now** runs an immediate scan
 - Requires SMTP to be configured and at least one alert recipient
+
+---
+
+See [System-Config](System-Config) for web UI configuration.

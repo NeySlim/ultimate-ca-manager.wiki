@@ -1,13 +1,13 @@
 # Ultimate CA Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.1.0-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.50-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.1.0 Released!** Major UI redesign, Operations center, RBAC, SSO, dashboard charts, ACME multi-CA. [View Release Notes](Release-Notes-v2.1.0)
+> **v2.50 Released!** Login architecture redesign, mTLS auto-login, 6 mTLS fixes, enhanced /auth/methods endpoint. [View Release Notes](Release-Notes-v2.50)
 
 ---
 
@@ -50,6 +50,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ### 📡 Industry Standard Protocols
 - **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
 - **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management
+- **EST Protocol** - RFC 7030 Enrollment over Secure Transport
 - **OCSP** - Online Certificate Status Protocol responder
 - **CRL/CDP** - Certificate Revocation List distribution points
 
@@ -57,6 +58,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - **SSO** - LDAP, OAuth2 (Azure/Google/GitHub), SAML single sign-on with role mapping
 - **WebAuthn/FIDO2** - Hardware security key support (YubiKey, Passkeys)
 - **mTLS Authentication** - Mutual TLS certificate-based authentication
+- **EST Protocol** - RFC 7030 Enrollment over Secure Transport
 - **TOTP Two-Factor** - Time-based one-time passwords
 - **Password Strength** - Visual strength indicator with policy enforcement
 - **Session Management** - Timeout warning, force password change
@@ -133,11 +135,11 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 🚀 Quick Links
 
-### Installation (v2.1.0)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.1.0`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.1.0`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm_2.1.0_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm-2.1.0-1.fc43.noarch.rpm`
+### Installation (v2.50)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.50`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.50`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.50/ucm_2.50_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.50/ucm-2.50-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -149,7 +151,16 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v2.1.0 (Latest) ✨
+### v2.50 (Latest) ✨
+- Login architecture redesign with `sessionChecked` state guard
+- mTLS auto-login with seamless certificate-based authentication
+- 6 mTLS authentication fixes (session handling, error flows, logout)
+- Enhanced `/auth/methods` endpoint with dynamic capability detection
+- Consistent auth response contract across all login paths
+
+[Read Full Release Notes](Release-Notes-v2.50)
+
+### v2.1.0 ✨
 - Redesigned Operations page (Import/Export/Bulk Actions)
 - Unified ExportModal with RBAC permission guards
 - Dashboard charts with day selector (7d/15d/30d)
@@ -246,8 +257,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.1.0 |
-| Previous Stable | 2.0.3 |
+| Latest Stable | 2.50 |
+| Previous Stable | 2.49 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -259,7 +270,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.1.0 Release](Release-Notes-v2.1.0)** - Latest stable with Operations redesign
+- **[v2.50 Release](Release-Notes-v2.50)** - Latest stable with login architecture redesign
+- **[v2.1.0 Release](Release-Notes-v2.1.0)** - Operations redesign, RBAC, SSO
 - **[v2.0.3 Release](Release-Notes-v2.0.3)** - Bug fixes for Docker and validation
 - **[v2.0.0 Release](Release-Notes-v2.0.0)** - Major UI rewrite
 - **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/blob/dev/v2.0.0/docs/SCREENSHOTS.md)** - See v2.0 in action
@@ -275,5 +287,5 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
-**Last Updated**: 2026-02-18  
+**Last Updated**: 2026-02-23  
 **Maintained By**: NeySlim

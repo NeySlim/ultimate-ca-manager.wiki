@@ -1,6 +1,8 @@
 # Security
 
-Ultimate CA Manager implements comprehensive security features to protect your Certificate Authority infrastructure.
+Ultimate CA Manager (v2.50) implements comprehensive security features to protect your Certificate Authority infrastructure.
+
+UCM supports **8 authentication methods**: Password, mTLS auto-login, WebAuthn/FIDO2, TOTP 2FA, LDAP, OAuth2/OIDC, SAML, and API Keys. All authentication is **session-based** — UCM does not use JWT tokens.
 
 ## Authentication Methods
 
@@ -8,7 +10,7 @@ Ultimate CA Manager implements comprehensive security features to protect your C
 
 **Requirements:**
 - Minimum 8 characters
-- Password hashing with Werkzeug (PBKDF2/SHA-256)
+- All passwords hashed with **bcrypt**
 - Session management with secure cookies
 
 **Best Practices:**
@@ -45,10 +47,12 @@ See: [WebAuthn Support](WebAuthn-Support.md)
 
 ### mTLS Client Certificates
 
+mTLS auto-login happens at the TLS handshake level — no passwords transmitted. See [mTLS Authentication](MTLS-Authentication).
+
 **Configuration:**
 - Native Gunicorn mTLS support
 - Reverse proxy delegation (nginx/Apache)
-- Automatic user mapping
+- Automatic user mapping via certificate CN/SAN
 
 **Setup (Native):**
 ```bash
@@ -77,45 +81,127 @@ server {
 
 See: [mTLS Authentication](MTLS-Authentication.md)
 
+### TOTP Two-Factor Authentication
+
+**Features:**
+- Time-based one-time passwords (RFC 6238)
+- Compatible with Google Authenticator, Authy, 1Password, etc.
+- Enforced as second factor after primary authentication
+- Recovery codes for emergency access
+
+**Setup:**
+1. Navigate to User Settings → Security
+2. Click "Enable 2FA"
+3. Scan QR code with authenticator app
+4. Enter verification code to confirm
+
+### LDAP Authentication
+
+**Features:**
+- Bind-based authentication against external LDAP/AD directories
+- Automatic user provisioning on first login
+- Group-to-role mapping
+- TLS/STARTTLS support
+
+### OAuth2/OIDC Authentication
+
+**Features:**
+- Authorization Code flow with PKCE
+- Compatible with Keycloak, Azure AD, Google, Okta, etc.
+- Automatic user provisioning and role mapping
+- Configurable scopes and claims
+
+### SAML Authentication
+
+**Features:**
+- SP-initiated SSO
+- Compatible with ADFS, Okta, OneLogin, Shibboleth, etc.
+- Attribute-to-role mapping
+- Signed assertions and encrypted responses
+
+### API Keys
+
+**Features:**
+- Secure random generation with `ucm_ak_` prefix
+- Scoped to specific permissions
+- Configurable expiration
+- Sent via `X-API-Key` header
+
+```bash
+# Authenticate with API key
+curl -H "X-API-Key: ucm_ak_abc123..." \
+  https://ca.example.com/api/v2/certificates
+```
+
 ## Authorization & Access Control
 
 ### Role-Based Access Control (RBAC)
 
-**Built-in Roles:**
-- **Admin**: Full system access
-- **Operator**: Certificate management, no system config
-- **Viewer**: Read-only access
+UCM uses a permission-based RBAC model. Permissions follow the format **`action:resource`** where action is one of `read`, `write`, `delete`, or `admin`.
+
+**System Roles (built-in):**
+- **Admin**: Full system access (`['*']` — all permissions)
+- **Operator**: Certificate management (PKI read + write, 23 permissions)
+- **Auditor**: Read access plus audit log viewing
+- **Viewer**: Read-only access (13 permissions)
+
+**Custom Roles:**
+Administrators can create custom roles with any combination of permissions from Settings → Users & Roles.
 
 **Permission Matrix:**
 
-| Action | Admin | Operator | Viewer |
-|--------|-------|----------|--------|
-| Create certificates | ✅ | ✅ | ❌ |
-| Revoke certificates | ✅ | ✅ | ❌ |
-| View certificates | ✅ | ✅ | ✅ |
-| Manage users | ✅ | ❌ | ❌ |
-| System config | ✅ | ❌ | ❌ |
-| Export CA keys | ✅ | ❌ | ❌ |
+| Action | Admin | Operator | Auditor | Viewer |
+|--------|-------|----------|---------|--------|
+| Create certificates | ✅ | ✅ | ❌ | ❌ |
+| Revoke certificates | ✅ | ✅ | ❌ | ❌ |
+| View certificates | ✅ | ✅ | ✅ | ✅ |
+| View audit logs | ✅ | ❌ | ✅ | ❌ |
+| Manage users | ✅ | ❌ | ❌ | ❌ |
+| System config | ✅ | ❌ | ❌ | ❌ |
+| Export CA keys | ✅ | ❌ | ❌ | ❌ |
+
+**Permission Examples:**
+```
+read:certificates    — view certificates, CAs, CRLs
+write:certificates   — create/edit certificates
+delete:certificates  — delete/revoke certificates
+admin:settings       — modify system configuration
+```
 
 ### API Authentication
 
 **Session Cookie-Based:**
 ```bash
-# Login (get session cookie)
+# Login (get session cookie + CSRF token)
 curl -c cookies.txt -X POST https://ca.example.com/api/v2/auth/login/password \
   -H "Content-Type: application/json" \
   -d '{"username":"admin","password":"secret"}'
 
-# Use cookie
+# Response includes: user, role, permissions, csrf_token
+
+# Use cookie + CSRF token for state-changing requests
+curl -b cookies.txt \
+  -H "X-CSRF-Token: <csrf_token_from_login>" \
+  -X POST https://ca.example.com/api/v2/certificates \
+  -d '...'
+
+# Read-only requests need only the session cookie
 curl -b cookies.txt \
   https://ca.example.com/api/v2/certificates
 ```
 
 **Session Security:**
+- Sessions stored **server-side** (filesystem or Redis) — not in cookies
 - Configurable session duration (default 24h)
-- Secure cookie encryption (HttpOnly, SameSite, Secure)
-- CSRF token protection on state-changing requests
+- Secure cookie flags (HttpOnly, SameSite=Lax, Secure)
+- CSRF protection via `csrf_token` returned in all auth responses
 - Automatic session invalidation on logout
+
+**Brute-Force Protection:**
+- Configurable failed-attempt threshold with account lockout
+- Rate limiting with configurable limits per endpoint
+- Generic error messages to prevent username enumeration
+- All login attempts (success/failure) recorded in audit log
 
 ## Cryptographic Security
 
@@ -246,17 +332,17 @@ PERMANENT_SESSION_LIFETIME = 3600  # 1 hour
 
 **Automatic Protection:**
 - All POST/PUT/DELETE requests protected
-- Token provided via auth verify endpoint
-- Sent as `X-CSRF-Token` header on state-changing requests
+- `csrf_token` returned in every auth login response (password, mTLS, WebAuthn, LDAP, OAuth2, SAML)
+- Client sends token as `X-CSRF-Token` header on state-changing requests
 
 ## Data Security
 
 ### Database Encryption
 
 **Sensitive Data:**
-- Private keys: AES-256 encrypted
-- Passwords: PBKDF2/SHA-256 hashed
-- API tokens: Hashed with salt
+- Private keys: AES-256 encrypted (Fernet)
+- Passwords: **bcrypt** hashed
+- API keys: Secure random generation with `ucm_ak_` prefix, hashed for storage
 
 **Encryption at Rest:**
 ```bash
@@ -291,10 +377,14 @@ See: [Backup & Restore](Backup-Restore.md)
 ### Security Events Logged
 
 **Authentication:**
-- Successful/failed logins
+- Successful/failed logins (all 8 auth methods)
 - WebAuthn registration/usage
 - mTLS certificate authentication
+- TOTP 2FA enrollment/verification
+- LDAP/OAuth2/SAML authentication events
+- API key creation/revocation
 - Password changes
+- Account lockouts and rate-limit triggers
 
 **Certificate Operations:**
 - Certificate issuance
@@ -380,13 +470,13 @@ chmod 600 /opt/ucm/data/*.key
 
 **Rate Limiting:**
 ```python
-# Login rate limit (built-in)
-MAX_LOGIN_ATTEMPTS = 5
-LOCKOUT_DURATION = 900  # 15 minutes
+# Login brute-force protection (built-in)
+MAX_LOGIN_ATTEMPTS = 5          # configurable per auth method
+LOCKOUT_DURATION = 900          # 15 minutes (configurable)
 
-# API rate limit
+# API rate limiting (configurable in Settings → Security)
 RATELIMIT_ENABLED = True
-RATELIMIT_DEFAULT = "100/hour"
+RATELIMIT_DEFAULT = "100/hour"  # configurable per endpoint
 ```
 
 **Input Validation:**

@@ -1,581 +1,688 @@
 # Architecture
 
-Ultimate CA Manager v1.8.2 is built on a modern, modular architecture designed for security, scalability, and maintainability.
+Ultimate CA Manager (UCM) v2.50 — a full-featured, self-hosted PKI platform with an integrated ACME, SCEP, EST, and OCSP server, built on Flask + React.
+
+---
 
 ## System Overview
 
+UCM is a single-binary deployment (Python backend + compiled React SPA) served over HTTPS by Gunicorn with gevent workers. It supports mTLS, WebSocket real-time events, and multiple PKI protocols out of the box.
+
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                     Web Interface (HTTPS)                    │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐   │
-│  │Dashboard │  │  Certs   │  │  Users   │  │ Settings │   │
-│  └──────────┘  └──────────┘  └──────────┘  └──────────┘   │
-└─────────────────────────────────────────────────────────────┘
-                              │
-┌─────────────────────────────────────────────────────────────┐
-│                      Flask Application                       │
-│  ┌────────────────────────────────────────────────────────┐ │
-│  │               Authentication Layer                      │ │
-│  │  ┌──────────┐  ┌──────────┐  ┌──────────┐            │ │
-│  │  │ Password │  │ WebAuthn │  │   mTLS   │            │ │
-│  │  └──────────┘  └──────────┘  └──────────┘            │ │
-│  └────────────────────────────────────────────────────────┘ │
-│                              │                               │
-│  ┌────────────────────────────────────────────────────────┐ │
-│  │                  Core Modules                          │ │
-│  │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────┐│ │
-│  │  │   CA     │  │   ACME   │  │   SCEP   │  │  OCSP  ││ │
-│  │  │  Engine  │  │  Server  │  │  Server  │  │Responder││ │
-│  │  └──────────┘  └──────────┘  └──────────┘  └────────┘│ │
-│  │                                                        │ │
-│  │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────┐│ │
-│  │  │  Crypto  │  │   API    │  │  Email   │  │  CRL   ││ │
-│  │  │ Library  │  │ Handler  │  │  Notify  │  │  Gen   ││ │
-│  │  └──────────┘  └──────────┘  └──────────┘  └────────┘│ │
-│  └────────────────────────────────────────────────────────┘ │
-│                              │                               │
-│  ┌────────────────────────────────────────────────────────┐ │
-│  │              Data Access Layer (SQLAlchemy)            │ │
-│  └────────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
-                              │
-┌─────────────────────────────────────────────────────────────┐
-│                    Storage Layer                             │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │   SQLite DB  │  │  Cert Store  │  │   Key Store  │      │
-│  │  (Metadata)  │  │   (PEM/DER)  │  │  (Encrypted) │      │
-│  └──────────────┘  └──────────────┘  └──────────────┘      │
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         Browser / API Client                                │
+│   React 18 SPA (Vite)          REST /api/v2/*          ACME / SCEP / EST   │
+└────────────────┬──────────────────────┬──────────────────────┬──────────────┘
+                 │  HTTPS :8443         │                      │
+┌────────────────▼──────────────────────▼──────────────────────▼──────────────┐
+│                 Gunicorn + MTLSGeventWebSocketWorker                        │
+│  ┌───────────┐  ┌───────────┐  ┌──────────┐  ┌──────────┐  ┌───────────┐  │
+│  │  SSL/TLS  │  │   mTLS    │  │   CORS   │  │  Rate    │  │  CSRF     │  │
+│  │  Context  │  │Middleware │  │  Policy  │  │ Limiter  │  │  Guard    │  │
+│  └───────────┘  └───────────┘  └──────────┘  └──────────┘  └───────────┘  │
+│                                                                             │
+│  ┌──────────────────────────────────────────────────────────────────────┐   │
+│  │                    Flask Application (app.py)                        │   │
+│  │                                                                      │   │
+│  │  ┌─────────────────────────────────────────────────────────────┐    │   │
+│  │  │                  Authentication Layer                       │    │   │
+│  │  │  Password │ mTLS │ WebAuthn │ TOTP │ LDAP │ SSO/SAML/OAuth │    │   │
+│  │  └─────────────────────────────────────────────────────────────┘    │   │
+│  │                              │                                      │   │
+│  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌─────────┐  │   │
+│  │  │ REST API │ │ WebSocket│ │ Protocol │ │ Services │ │Scheduler│  │   │
+│  │  │ 35 BPs   │ │SocketIO │ │ Handlers │ │ 30+ svcs │ │  gevent │  │   │
+│  │  │/api/v2/* │ │ real-time│ │ACME/SCEP │ │ CA, cert │ │CRL,mail │  │   │
+│  │  │          │ │  events  │ │EST/OCSP  │ │ audit... │ │ expiry  │  │   │
+│  │  └──────────┘ └──────────┘ └──────────┘ └──────────┘ └─────────┘  │   │
+│  │                              │                                      │   │
+│  │  ┌──────────────────────────────────────────────────────────────┐  │   │
+│  │  │              Data Layer  (raw SQL — no ORM)                  │  │   │
+│  │  │       SQLite (default) │ PostgreSQL (DATABASE_URL)           │  │   │
+│  │  └──────────────────────────────────────────────────────────────┘  │   │
+│  └──────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│  ┌──────────────────────────────────────────────────────────────────────┐   │
+│  │                      Storage Layer                                   │   │
+│  │  /opt/ucm/data/ucm.db    /opt/ucm/data/certs/    /opt/ucm/data/crl/ │   │
+│  │  (metadata + keys)       (PEM/DER files)          (published CRLs)   │   │
+│  └──────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────────┘
+         │                                          │
+┌────────▼─────────┐                     ┌──────────▼──────────┐
+│   ucm-watcher    │                     │   Session Store     │
+│  systemd path    │                     │  Filesystem (default)│
+│  signal-file     │                     │  Redis (REDIS_URL)  │
+│  restart/update  │                     └─────────────────────┘
+└──────────────────┘
 ```
+
+---
 
 ## Technology Stack
 
-### Backend Framework
+| Layer | Technology | Version / Notes |
+|-------|-----------|-----------------|
+| **Web server** | Gunicorn + gevent | Custom `MTLSGeventWebSocketWorker` for mTLS + WebSocket |
+| **Backend** | Flask 2.x | Blueprint architecture, no ORM |
+| **Frontend** | React 18.3 + Vite 7.x | Tailwind CSS 3.4, Radix UI primitives |
+| **Database** | SQLite (default) | PostgreSQL via `DATABASE_URL` for HA |
+| **Sessions** | Filesystem (default) | Redis via `REDIS_URL` for HA |
+| **WebSocket** | Flask-SocketIO | gevent async, Socket.IO 4.x client |
+| **Crypto** | `cryptography` + `pyOpenSSL` | RSA, ECDSA, Ed25519, PKCS#12 |
+| **i18n** | i18next | 9 languages, 2273+ keys each |
+| **Packaging** | DEB, RPM, Docker | Multi-arch (amd64/arm64) |
+| **Icons** | Phosphor Icons | `@phosphor-icons/react` |
+| **Charts** | Recharts 3.x | Lazy-loaded on Dashboard |
+| **Notifications** | Sonner | Toast notifications |
 
-**Flask 3.0+**
-- Lightweight WSGI web framework
-- Modular blueprint architecture
-- Jinja2 templating
-- Werkzeug security utilities
+---
 
-**Key Extensions:**
-- `Flask-SQLAlchemy`: ORM for database
-- `Flask-Login`: User session management
-- `Flask-WTF`: Form handling and CSRF protection
-- `Flask-Migrate`: Database migrations
+## Backend
 
-### Database
+### Application Entry Point (`app.py`)
 
-**SQLite (Default)**
-- File-based database (`instance/ucm.db`)
-- Zero configuration
-- Suitable for small-to-medium deployments
+The `create_app()` factory:
 
-**Schema Design:**
-```
-Users
-├── id (PK)
-├── username (unique)
-├── password_hash
-├── email
-├── role (admin/operator/auditor/viewer)
-└── webauthn_credentials (JSON)
+1. Loads configuration from `config/settings.py` (env-var overrides)
+2. Auto-generates a self-signed HTTPS certificate if none exists
+3. Runs schema migrations from `backend/migrations/` (37 migration files)
+4. Initialises database tables with a file lock (multi-worker safe)
+5. Starts the gevent scheduler (CRL regen, expiry alerts, audit cleanup)
+6. Initialises Flask-SocketIO (gevent async mode)
 
-Certificates
-├── id (PK)
-├── serial_number (unique)
-├── common_name
-├── type (server/client/ca)
-├── status (valid/expired/revoked)
-├── not_before
-├── not_after
-├── pem_data
-├── created_by (FK → Users)
-└── revocation_date
+### Gunicorn Configuration (`gunicorn_config.py`)
 
-CertificateKeys
-├── id (PK)
-├── certificate_id (FK → Certificates)
-└── encrypted_key (AES-256)
+| Setting | Value |
+|---------|-------|
+| Bind | `0.0.0.0:8443` (env `HTTPS_PORT`) |
+| Workers | 2 (env `GUNICORN_WORKERS`) |
+| Worker class | `workers.MTLSGeventWebSocketWorker` |
+| Worker connections | 1 000 |
+| Timeout | 120 s |
+| Keep-alive | 5 s |
+| SSL | Mandatory — cert/key from `DATA_DIR` |
+| mTLS | Dynamic: reads `mtls_enabled`, `mtls_trusted_ca_id` from DB |
+| Preload | `preload_app = True` (DB init once in master) |
 
-ACMEAccounts
-├── id (PK)
-├── kid (unique)
-├── jwk (JSON)
-└── contact (JSON)
+The custom worker class extends `GeventWebSocketWorker` with a `ssl_context()` that uses ctypes/OpenSSL to send the correct CA names in the TLS CertificateRequest message.
 
-ACMEOrders
-├── id (PK)
-├── account_id (FK → ACMEAccounts)
-├── status
-└── certificate_id (FK → Certificates)
+### Middleware Pipeline
 
-SCEPProfiles
-├── id (PK)
-├── name (unique)
-├── challenge
-└── settings (JSON)
-```
-
-### Cryptographic Library
-
-**cryptography (Python)**
-- X.509 certificate generation
-- Key pair generation (RSA, ECDSA, Ed25519)
-- Certificate signing
-- CRL generation
-- OCSP response signing
-
-**pyOpenSSL**
-- Legacy certificate operations
-- PKCS#12 export
-- Certificate validation
-
-**Key Features:**
-- Constant-time operations (timing attack prevention)
-- Secure random number generation
-- FIPS 140-2 compliant algorithms
-
-### Web Server
-
-**Development: Flask Dev Server**
-```bash
-flask run --host=0.0.0.0 --port=5000
-```
-
-**Production: Gunicorn**
-```bash
-gunicorn --workers 4 \
-  --bind 0.0.0.0:8443 \
-  --certfile server.crt \
-  --keyfile server.key \
-  "app:create_app()"
-```
-
-**Features:**
-- Multi-worker process management
-- Native HTTPS support
-- mTLS client certificate verification
-- Graceful worker restart
-- Request buffering
-
-## Core Components
-
-### CA Engine (`app/ca/engine.py`)
-
-**Responsibilities:**
-- Root/Intermediate CA initialization
-- Certificate signing requests (CSR) processing
-- Certificate issuance
-- Certificate revocation
-- CRL generation
-
-**Key Methods:**
-```python
-class CAEngine:
-    def create_certificate(self, csr, validity_days, extensions)
-    def revoke_certificate(self, serial_number, reason)
-    def generate_crl(self)
-    def sign_ocsp_response(self, cert_status)
-```
-
-### ACME Server (`app/acme/`)
-
-**RFC 8555 Implementation:**
-- Account registration
-- Order creation
-- Authorization challenges (HTTP-01, DNS-01)
-- Certificate issuance
-- Certificate renewal
-
-**Endpoints:**
-```
-/acme/directory         - Service discovery
-/acme/new-nonce        - Nonce generation
-/acme/new-account      - Account registration
-/acme/new-order        - Order creation
-/acme/authz/{id}       - Authorization
-/acme/challenge/{id}   - Challenge validation
-/acme/cert/{id}        - Certificate download
-```
-
-**Challenge Types:**
-- **HTTP-01**: File on web server
-- **DNS-01**: TXT record (external validation)
-
-### SCEP Server (`app/scep/`)
-
-**RFC 8894 Implementation:**
-- PKI message processing
-- Device enrollment
-- Certificate renewal
-- Challenge-based authentication
-
-**Operations:**
-```
-GetCACert    - Retrieve CA certificate
-PKIOperation - Enrollment/renewal requests
-GetCRL       - CRL distribution
-```
-
-**Enrollment Flow:**
-```
-Device → GetCACert → Verify CA
-       → Generate CSR
-       → PKIOperation (CSR + Challenge)
-       → Receive encrypted certificate
-       → Install certificate
-```
-
-### OCSP Responder (`app/ocsp/`)
-
-**RFC 6960 Implementation:**
-- Real-time certificate status queries
-- Signed responses
-- Nonce support (replay prevention)
-
-**Response Types:**
-```
-good     - Certificate valid
-revoked  - Certificate revoked
-unknown  - Certificate not found
-```
-
-**Performance:**
-- In-memory status cache
-- Asynchronous response signing
-- Rate limiting
-
-### Authentication System
-
-**Multi-Factor Support:**
-
-1. **Password (Primary)**
-   - PBKDF2-SHA256 hashing
-   - Salted hashes
-   - Minimum complexity enforcement
-
-2. **WebAuthn/FIDO2 (Optional)**
-   - Public key cryptography
-   - Challenge-response authentication
-   - Attestation verification
-   - Multiple authenticators per user
-
-3. **mTLS (Optional)**
-   - X.509 client certificates
-   - DN-to-user mapping
-   - Certificate chain validation
-
-**Session Management:**
-- Secure HTTP-only cookies
-- 1-hour timeout (configurable)
-- CSRF protection
-- Session invalidation on logout
-
-### API Layer (`app/api/`)
-
-**RESTful Design:**
-```
-GET    /api/certificates       - List certificates
-POST   /api/certificates       - Create certificate
-GET    /api/certificates/{id}  - Get certificate details
-DELETE /api/certificates/{id}  - Revoke certificate
-POST   /api/auth/login         - Authenticate
-POST   /api/auth/refresh       - Renew token
-```
-
-**Authentication:**
-- JWT Bearer tokens
-- 1-hour access token
-- 7-day refresh token
-- Token blacklist on logout
-
-**Rate Limiting:**
-- Token bucket algorithm
-- Per-user quotas
-- Configurable limits
-
-## Data Flow
-
-### Certificate Issuance Flow
+Request processing order:
 
 ```
-User Request → Flask Route → Input Validation
-    ↓
-Form Processing → WTForms Validation
-    ↓
-Business Logic → Certificate Service
-    ↓
-Crypto Operations → CA Engine
-    ├── Generate Key Pair (RSA/ECDSA)
-    ├── Create Certificate
-    ├── Sign with CA Key
-    └── Store Certificate
-    ↓
-Database Persistence → SQLAlchemy ORM
-    ├── Save Certificate Metadata
-    └── Save Encrypted Private Key
-    ↓
-File Storage → Write PEM/DER Files
-    ↓
-Response → Return Certificate to User
+→ ProxyFix (X-Forwarded-* headers)
+  → CORS (HTTPS-only origins)
+    → Rate Limiter (200/min, 2 000/hour default)
+      → Session Middleware (filesystem or Redis)
+        → mTLS Middleware (client-cert auto-login)
+          → CSRF Guard (double-submit cookie)
+            → Security Headers (HSTS, CSP, X-Frame-Options)
+              → Route Handler
 ```
 
-### ACME Certificate Issuance
+### API Routes — 35 Blueprints
+
+All API routes are under `/api/v2`. Authentication via `@require_auth(['action:resource'])`.
+
+| Blueprint | Prefix | Purpose |
+|-----------|--------|---------|
+| `auth_bp` | `/auth/` | Login, logout, session check |
+| `auth_methods_bp` | `/auth-methods/` | Multi-method auth configuration |
+| `account_bp` | `/account/` | User profile, password change |
+| `cas_bp` | `/cas/` | CA lifecycle management |
+| `certificates_bp` | `/certificates/` | Certificate CRUD, export, revoke |
+| `csrs_bp` | `/csrs/` | Certificate signing requests |
+| `crl_bp` | `/crl/` | CRL generation & management |
+| `acme_bp` | `/acme/` | ACME account & order management |
+| `acme_client_bp` | `/acme-clients/` | ACME client configuration |
+| `acme_domains_bp` | `/acme-domains/` | ACME domain configuration |
+| `acme_local_domains_bp` | `/acme-local-domains/` | Local ACME domain management |
+| `scep_bp` | `/scep/` | SCEP profile settings |
+| `templates_bp` | `/templates/` | Certificate templates |
+| `truststore_bp` | `/truststore/` | Trusted CA store |
+| `users_bp` | `/users/` | User management |
+| `groups_bp` | `/groups/` | Group management |
+| `rbac_bp` | `/rbac/` | Roles & permissions |
+| `policies_bp` | `/policies/` | Certificate issuance policies |
+| `reports_bp` | `/reports/` | Reporting & analytics |
+| `settings_bp` | `/settings/` | System settings |
+| `system_bp` | `/system/` | System info, updates |
+| `dashboard_bp` | `/dashboard/` | Dashboard statistics |
+| `audit_bp` | `/audit/` | Audit log queries |
+| `webhooks_bp` | `/webhooks/` | Webhook management |
+| `webauthn_bp` | `/webauthn/` | WebAuthn credentials |
+| `mtls_bp` | `/mtls/` | mTLS configuration |
+| `sso_bp` | `/sso/` | SSO / SAML / OAuth2 config |
+| `hsm_bp` | `/hsm/` | HSM integration |
+| `tools_bp` | `/tools/` | Utility tools (decode, lint, convert) |
+| `search_bp` | `/search/` | Global search |
+| `dns_providers_bp` | `/dns-providers/` | DNS provider config (ACME DNS-01) |
+| `user_certificates_bp` | `/user-certificates/` | Self-service cert requests |
+| `smart_import_bp` | `/smart-import/` | Multi-format import |
+| `import_opnsense_bp` | `/import/opnsense/` | OPNsense import |
+| `websocket_bp` | `/websocket/` | WebSocket management |
+
+### Services Layer (`services/`)
+
+30+ service modules encapsulate business logic:
+
+| Service | Responsibility |
+|---------|---------------|
+| `ca_service` | CA creation, signing, chain building |
+| `cert_service` | Certificate issue, renew, revoke, export |
+| `crl_service` | CRL generation & publishing |
+| `ocsp_service` | OCSP response signing |
+| `scep_service` | SCEP enrollment processing |
+| `template_service` | Certificate template engine |
+| `trust_store` | External CA trust management |
+| `audit_service` | Audit log write & query |
+| `email_service` | SMTP notifications |
+| `expiry_alert_service` | Certificate expiry warnings |
+| `backup_service` | Backup & restore |
+| `report_service` | Report generation |
+| `webhook_service` | Webhook delivery |
+| `scheduler_service` | Gevent-based task scheduler |
+| `webauthn_service` | WebAuthn/FIDO2 |
+| `mtls_auth_service` | mTLS client-cert auth |
+| `syslog_service` | Syslog forwarding |
+| `retention_service` | Audit log retention & cleanup |
+| `acme/` | Full ACME server implementation |
+| `hsm/` | HSM key management (PKCS#11) |
+| `smart_import/` | Multi-format certificate import |
+
+### WebSocket (`websocket/`)
+
+Flask-SocketIO with gevent async mode. Connection path: `/socket.io`.
+
+**Event types** (19 constants):
+
+| Category | Events |
+|----------|--------|
+| Certificates | `issued`, `revoked`, `expiring`, `renewed`, `deleted` |
+| CAs | `created`, `updated`, `deleted`, `revoked` |
+| CRL | `regenerated`, `published` |
+| Users | `created`, `updated`, `deleted`, `login`, `logout` |
+| System | `alert`, `backup_complete`, `restore_complete` |
+| Audit | `critical_action` |
+
+Client subscribes per-type; broadcasts via `emit_to_user()` and `broadcast_to_all()`.
+
+---
+
+## Frontend
+
+### Build Toolchain
+
+| Tool | Purpose |
+|------|---------|
+| **Vite 7.x** | Dev server (port 5173, proxy to :8443) + production build |
+| **Tailwind CSS 3.4** | Utility-first styling with custom theme tokens |
+| **Radix UI** | Accessible primitives (Dialog, Select, Tabs, Tooltip, Switch, etc.) |
+| **React Router 6** | Client-side routing with lazy loading |
+
+Code splitting: `vendor` (react core), `radix` (UI primitives), `charts` (recharts — lazy).
+Build output: `frontend/dist/` — served as static files by Flask.
+
+### Pages (25 page components)
+
+| Page | Route | Permission |
+|------|-------|------------|
+| Dashboard | `/` | `read:dashboard` |
+| Certificates | `/certificates` | `read:certificates` |
+| Certificate Authorities | `/cas` | `read:cas` |
+| CSRs | `/csrs` | `read:csrs` |
+| Templates | `/templates` | `read:templates` |
+| ACME | `/acme` | `read:acme` |
+| SCEP | `/scep` | `read:scep` |
+| CRL / OCSP | `/crl-ocsp` | `read:crl` |
+| Trust Store | `/truststore` | `read:truststore` |
+| Operations | `/operations` | `read:operations` |
+| Certificate Tools | `/tools` | `read:tools` |
+| Policies | `/policies` | `read:policies` |
+| Approvals | `/approvals` | `read:approvals` |
+| Reports | `/reports` | `read:reports` |
+| Users & Groups | `/users` | `read:users` |
+| RBAC | `/rbac` | `admin:rbac` |
+| HSM | `/hsm` | `admin:hsm` |
+| Audit Logs | `/audit` | `read:audit` |
+| Settings | `/settings` | `admin:settings` |
+| Account | `/account` | *(any authenticated)* |
+| User Certificates | `/my-certificates` | *(any authenticated)* |
+| Login | `/login` | *(public)* |
+| Forgot Password | `/forgot-password` | *(public)* |
+| Reset Password | `/reset-password` | *(public)* |
+
+Route guards: `ProtectedRoute`, `AdminRoute`, `PermissionRoute`.
+All pages lazy-loaded via `lazyWithRetry()` (handles chunk reload on version updates).
+
+### State Management
+
+Five React Context providers (no Redux):
+
+| Context | Scope |
+|---------|-------|
+| `AuthContext` | User, role, permissions, session, CSRF token |
+| `ThemeContext` | Dark / light / system theme |
+| `NotificationContext` | Toast queue (via Sonner) |
+| `MobileContext` | Responsive breakpoints, device detection |
+| `WindowManagerContext` | Floating detail window state |
+
+### Services Layer (`services/`)
+
+31 service files — thin wrappers over `apiClient` (custom fetch-based, **not** Axios):
 
 ```
-ACME Client → POST /acme/new-order
-    ↓
-Order Creation → Generate Authorizations
-    ↓
-Client → GET Authorization → Challenge Details
-    ↓
-Client → Fulfill Challenge (HTTP-01/DNS-01)
-    ↓
-Client → POST Challenge Ready
-    ↓
-Server → Validate Challenge
-    ├── HTTP-01: Fetch /.well-known/acme-challenge/{token}
-    └── DNS-01: Query _acme-challenge.{domain} TXT
-    ↓
-Validation Success → Update Order Status
-    ↓
-Client → POST Finalize Order (CSR)
-    ↓
-Server → Issue Certificate
-    ↓
-Client → GET Certificate
+auth, account, certificates, cas, csrs, templates, dashboard,
+users, groups, roles, acme, scep, crl, truststore, mtls, sso,
+auth-methods, hsm, settings, system, operations, policies,
+approvals, audit, reports, search, tools, user-certificates,
+opnsense, webhooks, dns-providers
 ```
+
+All exported from `services/index.js` barrel.
+
+### Key Hooks
+
+| Hook | Purpose |
+|------|---------|
+| `useWebSocket` | Socket.IO event subscription with auto-reconnect |
+| `useServiceReconnect` | `waitForRestart()` after service restarts |
+| `usePermission` | `hasPermission()`, `canWrite()`, `canDelete()`, `isAdmin()` |
+| `useAutoPageSize` | Responsive table pagination |
+| `useFloatingWindow` | Floating detail panel management |
+| `useFavorites` | Bookmark resources |
+| `useRecentHistory` | Recent navigation tracking |
+
+### Internationalization
+
+9 languages, 2273+ translation keys each:
+
+| Code | Language |
+|------|----------|
+| `en` | English |
+| `fr` | French |
+| `de` | German |
+| `es` | Spanish |
+| `it` | Italian |
+| `pt` | Portuguese |
+| `uk` | Ukrainian |
+| `zh` | Chinese |
+| `ja` | Japanese |
+
+All strings use `t()` from `react-i18next`. Interpolation variables are always English (`{{count}}`, `{{name}}`). Browser language detection with localStorage persistence, English fallback.
+
+---
+
+## Database
+
+### Engine
+
+- **Default**: SQLite at `/opt/ucm/data/ucm.db`
+- **HA / Scale**: PostgreSQL via `DATABASE_URL` environment variable
+- **Access**: Raw SQL (no ORM) — direct `sqlite3` / `psycopg2` connections
+- **Multi-worker safety**: File lock during initial table creation
+
+### Migrations
+
+37 migration files in `backend/migrations/` (numbered `001_` through `037_`).
+Auto-run at startup by checking `migration_version` in the `system_config` table.
+
+Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
+
+### Key Tables
+
+| Table | Purpose |
+|-------|---------|
+| `users` | User accounts, password hashes, roles |
+| `groups`, `group_members` | User groups |
+| `custom_roles`, `role_permissions` | Custom RBAC roles |
+| `certificates` | Certificate metadata, PEM, status |
+| `certificate_keys` | Encrypted private keys (AES-256) |
+| `certificate_authorities` | CA hierarchy and config |
+| `certificate_requests` | Pending CSRs |
+| `certificate_templates` | Issuance templates |
+| `acme_accounts`, `acme_orders`, `acme_authorizations` | ACME state |
+| `acme_client_configs`, `acme_domains` | ACME client management |
+| `scep_profiles` | SCEP enrollment profiles |
+| `trusted_certificates` | External trust store |
+| `audit_logs` | Immutable audit trail |
+| `api_keys` | Hashed API keys |
+| `webauthn_credentials` | FIDO2 credentials |
+| `webhooks`, `webhook_deliveries` | Webhook configuration & history |
+| `system_config` | Key-value system settings |
+| `policies`, `approval_requests` | Certificate policies & approvals |
+| `hsm_keys` | HSM-managed key references |
+| `sso_providers` | SSO/SAML/OAuth2 provider config |
+
+---
+
+## Authentication & Authorization
+
+### Authentication Methods
+
+| Method | Mechanism | Notes |
+|--------|-----------|-------|
+| **Password** | PBKDF2-SHA256 salted hash | Account lockout after N failures |
+| **mTLS** | Client certificate auto-login | DN-to-user mapping, Gunicorn-level SSL |
+| **WebAuthn / FIDO2** | Public-key challenge-response | Multiple authenticators per user |
+| **TOTP 2FA** | Time-based one-time password | Optional second factor |
+| **LDAP** | Bind authentication | External directory |
+| **SSO / OAuth2** | Authorization code flow | External IdP |
+| **SAML** | SP-initiated SSO | Enterprise federation |
+| **API Key** | `X-API-Key` header | SHA-256 hash stored, scoped permissions |
+
+**Priority**: API Key → Session Cookie → mTLS auto-login.
+
+### Session Management
+
+- **Transport**: HTTPS-only, HttpOnly, SameSite=Lax cookies
+- **Storage**: Filesystem (default) or Redis (`REDIS_URL`)
+- **Lifetime**: 24 hours (configurable via `PERMANENT_SESSION_LIFETIME`)
+- **CSRF**: Double-submit cookie pattern, token in API responses
+
+### RBAC
+
+**4 system roles + custom roles:**
+
+| Role | Scope |
+|------|-------|
+| `admin` | `['*']` — full access |
+| `operator` | 23 permissions — PKI read + write |
+| `auditor` | Read + audit access |
+| `viewer` | 13 permissions — read-only |
+| *(custom)* | Arbitrary permission sets |
+
+**Permission format**: `action:resource`
+
+| Action | HTTP Methods |
+|--------|-------------|
+| `read` | GET |
+| `write` | POST, PUT, PATCH |
+| `delete` | DELETE |
+| `admin` | Admin-only operations |
+
+Enforced server-side by `@require_auth(['action:resource'])` decorator.
+Enforced client-side by `usePermission()` hook and `PermissionRoute` guard.
+
+---
+
+## Service Management
+
+### Process Model
+
+```
+systemd
+  └─ ucm.service
+       └─ Gunicorn master (preload_app)
+            ├─ Worker 1 (gevent + WebSocket)
+            └─ Worker 2 (gevent + WebSocket)
+
+  └─ ucm-watcher.path          ← watches DATA_DIR/.restart_requested
+       └─ ucm-watcher.service  ← runs: systemctl restart ucm
+```
+
+### Restart Mechanism
+
+Backend writes a signal file (`DATA_DIR/.restart_requested`) instead of calling `systemctl` directly (which would kill itself mid-request).
+
+1. Backend: `restart_service()` → creates signal file
+2. systemd: `ucm-watcher.path` detects file → triggers `ucm-watcher.service`
+3. systemd: `ucm-watcher.service` → `systemctl restart ucm`
+4. Frontend: `waitForRestart()` polls `/health` until service is back
+
+In Docker: no ucm-watcher — Gunicorn handles signals directly.
+
+### Health Check
+
+```
+GET /health  →  { "status": "ok", "version": "2.50" }
+```
+
+No authentication required. Used by load balancers, Docker health checks, and the frontend reconnect loop.
+
+---
+
+## Protocol Endpoints
+
+All protocol endpoints are **public** (no session auth) — they implement their own authentication as defined by each RFC.
+
+| Protocol | RFC | Endpoint | Handler |
+|----------|-----|----------|---------|
+| **ACME** | RFC 8555 | `/acme/*` | `api/acme/acme_api.py` |
+| **SCEP** | RFC 8894 | `/scep/pkiclient.exe` | `api/scep_protocol.py` |
+| **EST** | RFC 7030 | `/.well-known/est/*` | `api/est_protocol.py` |
+| **OCSP** | RFC 6960 | `/ocsp` | `api/ocsp_routes.py` |
+| **CRL / CDP** | RFC 5280 | `/cdp/<ca_id>.crl` | `api/cdp_routes.py` |
+
+### ACME Server
+
+Full RFC 8555 implementation with proxy mode for external CAs:
+
+```
+/acme/directory           → Service discovery
+/acme/new-nonce           → Nonce generation
+/acme/new-account         → Account registration (JWK)
+/acme/new-order           → Order creation
+/acme/authz/{id}          → Authorization details
+/acme/challenge/{id}      → Challenge validation
+/acme/order/{id}/finalize → CSR submission
+/acme/cert/{id}           → Certificate download
+/acme/revoke-cert         → Certificate revocation
+```
+
+Challenge types: **HTTP-01**, **DNS-01** (with pluggable DNS providers).
+
+### SCEP Server
+
+```
+GET  /scep/pkiclient.exe?operation=GetCACert
+GET  /scep/pkiclient.exe?operation=GetCACaps
+POST /scep/pkiclient.exe?operation=PKIOperation
+```
+
+### EST Server (RFC 7030)
+
+```
+GET  /.well-known/est/cacerts          → CA certificates
+POST /.well-known/est/simpleenroll     → Enrollment
+POST /.well-known/est/simplereenroll   → Re-enrollment
+GET  /.well-known/est/csrattrs         → CSR attributes
+```
+
+---
+
+## Deployment Models
+
+### Standalone (DEB / RPM)
+
+```
+┌──────────────────────────────────────┐
+│        UCM  (single process)         │
+│  Gunicorn + Flask + React SPA        │
+│  Built-in HTTPS  :8443               │
+│  SQLite  /opt/ucm/data/ucm.db       │
+│  Filesystem sessions                 │
+└──────────────────────────────────────┘
+```
+
+Installed via `apt install ucm` or `dnf install ucm`.
+Managed by systemd: `ucm.service` + `ucm-watcher.path`.
+
+### Docker (Multi-arch)
+
+```
+┌──────────────────────────────────────┐
+│  Docker Container  (amd64 / arm64)   │
+│  Gunicorn + Flask + React SPA        │
+│  HTTPS  :8443                        │
+│                                      │
+│  Volumes:                            │
+│    /opt/ucm/data/  → persistent DB   │
+│    /var/log/ucm/   → logs (optional) │
+└──────────────────────────────────────┘
+```
+
+No ucm-watcher in Docker — Gunicorn handles `SIGHUP` for reload.
+Logs to stdout by default.
+
+### HA / Scale-out
+
+```
+┌─────────────┐   ┌─────────────┐
+│   UCM  #1   │   │   UCM  #2   │
+│  :8443      │   │  :8443      │
+└──────┬──────┘   └──────┬──────┘
+       │                 │
+       └────────┬────────┘
+                │
+       ┌────────▼────────┐
+       │   PostgreSQL    │   ← DATABASE_URL
+       │   Redis         │   ← REDIS_URL (sessions)
+       └─────────────────┘
+```
+
+Replace SQLite with PostgreSQL and filesystem sessions with Redis for multi-instance deployments behind a load balancer.
+
+---
+
+## Directory Structure
+
+### Installed Layout (`/opt/ucm/`)
+
+```
+/opt/ucm/
+├── backend/                    # Python application
+│   ├── app.py                 # Flask app factory
+│   ├── gunicorn_config.py     # Gunicorn settings + SSL
+│   ├── workers.py             # MTLSGeventWebSocketWorker
+│   ├── config/
+│   │   └── settings.py        # Configuration (env-var overrides)
+│   ├── auth/
+│   │   ├── unified.py         # AuthManager (API key + session)
+│   │   └── permissions.py     # Permission logic
+│   ├── routes/                # 35 API blueprint files
+│   ├── api/                   # Protocol handlers
+│   │   ├── acme/acme_api.py
+│   │   ├── scep_protocol.py
+│   │   ├── est_protocol.py
+│   │   ├── ocsp_routes.py
+│   │   └── cdp_routes.py
+│   ├── services/              # 30+ business logic modules
+│   ├── websocket/             # SocketIO events & emitters
+│   ├── migrations/            # 37 numbered migration files
+│   └── utils/                 # Shared utilities
+│       ├── response.py        # success_response / error_response
+│       ├── service_manager.py # Signal-file restart
+│       └── dn_validation.py   # DN validation
+├── frontend/
+│   └── dist/                  # Compiled React SPA (Vite output)
+├── data/                      # Persistent data
+│   ├── ucm.db                # SQLite database
+│   ├── certs/                # CA & certificate PEM files
+│   ├── private/              # Encrypted private keys
+│   ├── crl/                  # Published CRLs
+│   ├── scep/                 # SCEP challenge data
+│   ├── backups/              # Backup archives
+│   └── sessions/             # Filesystem session store
+└── venv/                      # Python virtual environment
+```
+
+### Source Layout (`ucm-src/`)
+
+```
+ucm-src/
+├── VERSION                    # Version source of truth (2.50)
+├── CHANGELOG.md
+├── backend/                   # ← see installed layout above
+├── frontend/
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── tailwind.config.js
+│   └── src/
+│       ├── App.jsx            # Router + context providers
+│       ├── pages/             # 25 page components
+│       ├── components/        # Shared UI components
+│       ├── services/          # 31 API service files
+│       ├── hooks/             # Custom React hooks
+│       ├── contexts/          # 5 context providers
+│       └── i18n/
+│           └── locales/       # 9 language JSON files
+├── packaging/
+│   ├── deb/                   # Debian package config
+│   ├── rpm/                   # RPM spec
+│   └── docker/                # Dockerfile + compose
+└── scripts/                   # Build & release scripts
+```
+
+---
 
 ## Security Architecture
 
 ### Defense in Depth
 
-**Layer 1: Network**
-- HTTPS/TLS 1.2+ only
-- Strong cipher suites
-- Certificate pinning support
-- Firewall rules
+| Layer | Controls |
+|-------|----------|
+| **Transport** | HTTPS-only (TLS 1.2+), HSTS, strong cipher suites |
+| **Authentication** | Multi-factor (password + TOTP/WebAuthn), mTLS, SSO |
+| **Authorization** | RBAC with `action:resource` permissions, API key scoping |
+| **Application** | CSRF (double-submit), rate limiting (200/min), input validation |
+| **Headers** | CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy |
+| **Data** | AES-256 key encryption at rest, encrypted backups |
+| **Audit** | Immutable audit log, syslog forwarding, webhook alerts |
+| **Secrets** | No secrets in logs, generic error messages to clients |
 
-**Layer 2: Application**
-- Input validation
-- Output encoding
-- CSRF protection
-- Security headers (CSP, HSTS, X-Frame-Options)
-
-**Layer 3: Authentication**
-- Multi-factor authentication
-- Strong password requirements
-- Session timeout
-- Account lockout
-
-**Layer 4: Authorization**
-- Role-based access control
-- API token scoping
-- Resource-level permissions
-
-**Layer 5: Data**
-- Encryption at rest (AES-256)
-- Encrypted backups
-- Secure key storage
-- Audit logging
-
-### Cryptographic Key Management
+### Key Management
 
 ```
-Master Key (AES-256)
-    └── Stored: /opt/ucm/instance/master.key
-    └── Permissions: 600 (ucm user only)
-    └── Used to encrypt:
-        ├── CA Private Key
-        ├── Certificate Private Keys
-        └── ACME Account Keys
+Master encryption key
+  └── /opt/ucm/data/master.key  (mode 0600, ucm:ucm)
+  └── Encrypts:
+        ├── CA private keys (stored in DB)
+        ├── Certificate private keys
+        └── ACME account keys
 
-CA Private Key (RSA 4096/ECDSA P-384)
-    └── Encrypted with Master Key
-    └── Stored in database
-    └── Loaded to memory only when needed
-    └── Cleared after use
+CA private keys (RSA 2048–4096 / ECDSA P-256/P-384 / Ed25519)
+  └── Encrypted with master key → stored in certificate_keys table
+  └── Loaded to memory only for signing → cleared after use
 
-Certificate Private Keys
-    └── Encrypted individually
-    └── Decrypted only for export
-    └── Never logged
+HSM support (optional)
+  └── PKCS#11 interface for hardware key storage
+  └── Keys never leave the HSM
 ```
 
-## Scalability Considerations
+---
 
-### Horizontal Scaling
+## Configuration
 
-**Current Limitations:**
-- SQLite (single-file database)
-- File-based certificate storage
-- In-process OCSP cache
+Key settings from `config/settings.py` (all overridable via environment variables):
 
-**Future Enhancements:**
-- PostgreSQL/MySQL support
-- Distributed certificate storage (S3/MinIO)
-- Redis-based OCSP cache
-- Multi-instance deployment
+| Setting | Default | Env Var |
+|---------|---------|---------|
+| HTTPS port | `8443` | `HTTPS_PORT` |
+| Database | SQLite | `DATABASE_URL` |
+| Session store | Filesystem | `REDIS_URL` |
+| Session lifetime | 24 hours | `PERMANENT_SESSION_LIFETIME` |
+| Gunicorn workers | 2 | `GUNICORN_WORKERS` |
+| Rate limiting | 200/min, 2000/hour | `RATE_LIMIT_ENABLED` |
+| HTTP → HTTPS redirect | Enabled | `HTTP_REDIRECT` |
+| SCEP enabled | `true` | `SCEP_ENABLED` |
+| SCEP cert lifetime | 365 days | `SCEP_CERT_LIFETIME` |
+| SCEP key size | 2048 | `SCEP_KEY_SIZE` |
+| Data directory | `/opt/ucm/data` | `DATA_DIR` |
+| Log directory | `/var/log/ucm` | `LOG_DIR` |
 
-### Performance Optimization
-
-**Database:**
-- Indexed queries (serial_number, common_name)
-- Connection pooling
-- Query optimization
-
-**Caching:**
-- CA certificate caching
-- OCSP response caching
-- Static asset caching (nginx)
-
-**Asynchronous Operations:**
-- Email notifications (background tasks)
-- CRL generation (scheduled)
-- Certificate expiration checks (cron)
-
-## Deployment Architectures
-
-### Standalone Mode
-
-```
-┌──────────────────────┐
-│   UCM Application    │
-│  (Gunicorn + Flask)  │
-│   Built-in HTTPS     │
-│    Port 8443/tcp     │
-└──────────────────────┘
-```
-
-**Use Case:** Small deployments, testing
-
-### Reverse Proxy Mode
-
-```
-┌──────────────────────┐
-│   Nginx/Apache       │
-│   (HTTPS, mTLS)      │
-│    Port 443/tcp      │
-└──────────────────────┘
-          │
-          ↓
-┌──────────────────────┐
-│   UCM Application    │
-│  (Gunicorn + Flask)  │
-│   HTTP localhost     │
-│    Port 8000/tcp     │
-└──────────────────────┘
-```
-
-**Use Case:** Production deployments, load balancing
-
-### Container Mode
-
-```
-┌────────────────────────────────────┐
-│         Docker/Kubernetes          │
-│  ┌──────────────┐  ┌────────────┐ │
-│  │     UCM      │  │  Nginx     │ │
-│  │  Container   │  │ Sidecar    │ │
-│  └──────────────┘  └────────────┘ │
-│         │                          │
-│  ┌──────────────┐                 │
-│  │   Volumes    │                 │
-│  │ (Persistent) │                 │
-│  └──────────────┘                 │
-└────────────────────────────────────┘
-```
-
-**Use Case:** Cloud deployments, orchestration
-
-## Directory Structure
-
-```
-/opt/ucm/
-├── app/                      # Application code
-│   ├── __init__.py          # Flask app factory
-│   ├── models.py            # Database models
-│   ├── routes/              # Route blueprints
-│   │   ├── auth.py
-│   │   ├── certificates.py
-│   │   ├── dashboard.py
-│   │   └── api.py
-│   ├── ca/                  # CA engine
-│   │   ├── engine.py
-│   │   └── crypto.py
-│   ├── acme/                # ACME server
-│   │   ├── server.py
-│   │   └── challenges.py
-│   ├── scep/                # SCEP server
-│   │   └── server.py
-│   ├── ocsp/                # OCSP responder
-│   │   └── responder.py
-│   └── utils/               # Utilities
-│       ├── email.py
-│       ├── validators.py
-│       └── decorators.py
-├── instance/                # Instance-specific data
-│   ├── ucm.db              # SQLite database
-│   ├── certs/              # Certificate storage
-│   │   ├── ca.crt
-│   │   ├── ca.key (encrypted)
-│   │   └── issued/
-│   ├── master.key          # Master encryption key
-│   └── config.py           # Instance config
-├── migrations/              # Database migrations
-├── static/                  # Static assets
-│   ├── css/
-│   ├── js/
-│   └── themes/
-├── templates/               # Jinja2 templates
-│   ├── base.html
-│   ├── dashboard.html
-│   └── certificates/
-├── logs/                    # Application logs
-│   ├── ucm.log
-│   ├── access.log
-│   └── error.log
-├── venv/                    # Python virtual environment
-├── requirements.txt         # Python dependencies
-└── config.py               # Configuration
-```
-
-## Extension Points
-
-### Custom Authentication
-
-```python
-# app/auth/custom_provider.py
-class CustomAuthProvider:
-    def authenticate(self, username, password):
-        # Custom logic (LDAP, OAuth, etc.)
-        pass
-```
-
-### Custom Certificate Validators
-
-```python
-# app/ca/validators.py
-class CustomValidator:
-    def validate_csr(self, csr):
-        # Custom CSR validation
-        pass
-```
-
-### Webhook Integration
-
-```python
-# app/webhooks/handler.py
-class WebhookHandler:
-    def on_certificate_issued(self, cert):
-        # Send webhook notification
-        pass
-```
+---
 
 ## See Also
 
-- [Building](Building.md) - Build instructions
-- [Configuration](Configuration.md) - Configuration options
-- [Security](Security.md) - Security architecture details
-- [Contributing](Contributing.md) - Development guidelines
+- [Installation Guide](Installation-Guide.md) — DEB, RPM, Docker setup
+- [Configuration](Configuration.md) — All configuration options
+- [API Reference](API-Reference.md) — REST API documentation
+- [Security](Security.md) — Security architecture details
+- [Building](Building.md) — Build from source
+- [ACME Support](ACME-Support.md) — ACME server details
+- [SCEP Server](SCEP-Server.md) — SCEP configuration
+- [MTLS Authentication](MTLS-Authentication.md) — mTLS setup
+- [WebAuthn Support](WebAuthn-Support.md) — FIDO2 authentication

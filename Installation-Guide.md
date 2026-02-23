@@ -1,4 +1,4 @@
-# Installation Guide - UCM v2.1.0
+# Installation Guide - UCM v2.50
 
 Complete installation guide for Ultimate CA Manager on various platforms.
 
@@ -8,7 +8,9 @@ Complete installation guide for Ultimate CA Manager on various platforms.
 
 ### Minimum Requirements
 - **OS**: Debian 11+, Ubuntu 20.04+, RHEL/Rocky/Alma 9+, Fedora 38+
-- **Python**: 3.10 or higher (3.13 compatible)
+- **Python**: 3.10+ (3.13 compatible)
+- **Node.js**: 18+ (build only)
+- **Platforms**: Linux (Debian/Ubuntu, RHEL/Fedora, Docker)
 - **RAM**: 1 GB minimum, 2 GB recommended
 - **Disk**: 500 MB for application + space for certificates
 - **Network**: Port 8443 (HTTPS)
@@ -26,14 +28,14 @@ Complete installation guide for Ultimate CA Manager on various platforms.
 ### Method 1: DEB Package (Debian/Ubuntu) ✅ Recommended
 
 ```bash
-# Download v2.1.0
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm_2.1.0_all.deb
+# Download v2.50
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.50/ucm_2.50.0_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.1.0_all.deb
+sudo dpkg -i ucm_2.50.0_all.deb
 
 # Verify
 sudo systemctl status ucm
@@ -46,11 +48,11 @@ Access at: `https://YOUR_SERVER:8443`
 ### Method 2: RPM Package (RHEL/Rocky/Fedora) ✅ Tested
 
 ```bash
-# Download v2.1.0
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.1.0/ucm-2.1.0-1.fc43.noarch.rpm
+# Download v2.50
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.50/ucm-2.50.0-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.1.0-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.50.0-1.fc43.noarch.rpm
 
 # Verify
 sudo systemctl status ucm
@@ -63,15 +65,18 @@ Access at: `https://YOUR_SERVER:8443`
 ### Method 3: Docker 🐳
 
 ```bash
-# Pull image (coming soon for v2.1.0)
-docker pull ghcr.io/neyslim/ultimate-ca-manager:2.1.0
+# Pull image
+docker pull neyslim/ultimate-ca-manager:2.50
+
+# Or from GitHub Container Registry
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.50
 
 # Run
 docker run -d \
   --name ucm \
   -p 8443:8443 \
   -v ucm-data:/opt/ucm/data \
-  ghcr.io/neyslim/ultimate-ca-manager:2.1.0
+  neyslim/ultimate-ca-manager:2.50
 ```
 
 **Docker Compose:**
@@ -79,7 +84,7 @@ docker run -d \
 version: '3.8'
 services:
   ucm:
-    image: ghcr.io/neyslim/ultimate-ca-manager:2.1.0
+    image: neyslim/ultimate-ca-manager:2.50
     container_name: ucm
     ports:
       - "8443:8443"
@@ -102,7 +107,7 @@ After installation, login with:
 
 ---
 
-## 📁 File Locations (v2.1.0)
+## 📁 File Locations (v2.50)
 
 | Component | Path |
 |-----------|------|
@@ -141,7 +146,7 @@ sudo systemctl enable ucm
 
 ---
 
-## ⬆️ Upgrading from v1.8.x
+## ⬆️ Upgrading from Previous Versions
 
 Upgrades are **automatic**! The installer:
 1. Creates a backup in `/opt/ucm/data/backups/`
@@ -150,10 +155,10 @@ Upgrades are **automatic**! The installer:
 
 ```bash
 # Debian/Ubuntu
-sudo dpkg -i ucm_2.1.0_all.deb
+sudo dpkg -i ucm_2.50.0_all.deb
 
 # RHEL/Rocky/Fedora
-sudo dnf install ./ucm-2.1.0-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.50.0-1.fc43.noarch.rpm
 ```
 
 ### What Gets Migrated
@@ -263,5 +268,5 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 
 ---
 
-**Last Updated**: 2026-02-06  
-**Version**: 2.1.0
+**Last Updated**: 2025-07-15  
+**Version**: 2.50

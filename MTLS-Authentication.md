@@ -1,368 +1,573 @@
 # mTLS Authentication
 
-**Version:** 1.8.2  
+**Version:** 2.50  
 **Status:** ✅ Production Ready
 
 ---
 
 ## Overview
 
-**Mutual TLS (mTLS)** enables client certificate authentication. Users present a certificate instead of (or in addition to) passwords. UCM supports both native Gunicorn mTLS and reverse proxy modes.
+**Mutual TLS (mTLS)** enables certificate-based authentication in UCM. When a user presents a client certificate during the TLS handshake, UCM can automatically log them in — zero interaction required.
 
-### What is mTLS?
+UCM supports three certificate sources:
+- **Native mode** — Gunicorn handles mTLS directly (default)
+- **Nginx reverse proxy** — Certificate passed via `X-SSL-Client-*` headers
+- **Apache reverse proxy** — Certificate passed via `X-SSL-Client-*` headers
 
-Traditional TLS (HTTPS) authenticates the server to the client. **Mutual TLS** adds client authentication:
-- Server authenticates to client (normal HTTPS)
-- Client authenticates to server (certificate)
-- Both parties verified
+### How It Works (High Level)
+
+1. Browser presents client certificate during TLS handshake
+2. UCM extracts the certificate and looks it up in the `auth_certificates` table
+3. If the certificate is enrolled, valid, and enabled → session created automatically
+4. Frontend detects the active session → user redirected to dashboard
+
+No login form, no password, no interaction.
 
 ---
 
-## Features
+## Architecture
 
-### ✅ Hybrid Deployment Support
-- **Native Mode**: Gunicorn handles mTLS directly
-- **Reverse Proxy**: Nginx/Apache terminates mTLS
-- **Auto-Detection**: UCM detects certificate source
-- **Zero Configuration**: Works with both modes
+### Request Flow
 
-### 🔐 Security Benefits
-- Stronger than passwords
-- Phishing-resistant
-- Non-repudiation
-- Automated authentication
+```
+Browser (TLS handshake with client cert)
+  │
+  ▼
+Gunicorn: MTLSGeventWebSocketWorker
+  │  sock.getpeercert(binary_form=True) → DER bytes
+  │  environ['peercert'] = DER bytes
+  │
+  ▼
+Flask: mTLS Middleware (before_request)
+  │  _extract_certificate() → CertificateParser → cert_info dict
+  │  MTLSAuthService.authenticate_certificate(cert_info)
+  │  Query auth_certificates by serial (hex + decimal) and fingerprint
+  │  If matched → create Flask session (auth_method='certificate')
+  │  Set g.mtls_cert_info, g.user, g.auth_cert
+  │
+  ▼
+Frontend: AuthContext.checkSession()
+  │  GET /api/v2/auth/verify → authenticated=true
+  │  Redirect to dashboard
+  │
+  ▼
+Dashboard (auto-logged in)
+```
+
+### Key Components
+
+| Component | File | Role |
+|-----------|------|------|
+| Gunicorn Worker | `backend/workers.py` | Extracts DER peer certificate from TLS handshake |
+| SSL Context | `backend/gunicorn_config.py` | ctypes hack for OpenSSL 3.x CA name list |
+| mTLS Config Loader | `backend/gunicorn_config.py` | Reads DB config at startup, writes CA to disk |
+| mTLS Middleware | `backend/middleware/mtls_middleware.py` | Authenticates cert on every request |
+| Auth Service | `backend/services/mtls_auth_service.py` | Certificate → user resolution logic |
+| Certificate Parser | `backend/services/certificate_parser.py` | Multi-source cert extraction (native/nginx/apache) |
+| mTLS API | `backend/api/v2/mtls.py` | Config, enrollment, certificate management |
+| User Certificates API | `backend/api/v2/user_certificates.py` | List, export, revoke user certs |
+| Auth Methods API | `backend/api/v2/auth_methods.py` | Login page detection + manual mTLS login |
+| DB Model | `backend/models/auth_certificate.py` | `auth_certificates` table |
+
+### Gunicorn Worker — Certificate Extraction
+
+`MTLSGeventWebSocketWorker` (in `workers.py`) uses a custom `MTLSWebSocketHandler` that overrides `get_environ()`:
+
+```python
+peercert_der = sock.getpeercert(binary_form=True)  # DER-encoded bytes
+env['peercert'] = peercert_der
+```
+
+The DER bytes are injected into the WSGI environ so Flask middleware can access them via `request.environ['peercert']`.
+
+### OpenSSL ctypes Hack
+
+Python's `ssl.SSLContext.load_verify_locations()` populates the trust store but on **OpenSSL 3.x** it does **not** set the client CA list sent in the TLS `CertificateRequest` message. Without that list, browsers cannot determine which client certificate to offer and will not show the certificate selection dialog.
+
+`gunicorn_config.py` fixes this at startup via ctypes:
+
+```python
+import ctypes
+libssl = ctypes.CDLL('libssl.so.3')
+
+# Load CA names from file
+SSL_load_client_CA_file = libssl.SSL_load_client_CA_file
+ca_stack = SSL_load_client_CA_file(ca_path.encode())
+
+# Inject into SSL context
+SSL_CTX_set_client_CA_list = libssl.SSL_CTX_set_client_CA_list
+ssl_ctx_ptr = ctypes.c_void_p.from_address(id(ctx) + 16).value  # CPython internals
+SSL_CTX_set_client_CA_list(ssl_ctx_ptr, ca_stack)
+```
+
+If `libssl.so.3` is unavailable, this fails gracefully — mTLS still works but browsers may not auto-prompt for certificates.
+
+### mTLS Config Bootstrap
+
+At Gunicorn startup (before workers fork), `_load_mtls_config()` reads the database directly via `sqlite3`:
+
+1. Queries `system_config` for `mtls_enabled`, `mtls_required`, `mtls_trusted_ca_id`
+2. Fetches the trusted CA certificate from `certificate_authorities` table
+3. Decodes base64, validates PEM format
+4. Writes CA cert atomically to `/data/mtls_ca.pem` (temp file + rename, perms `0640`)
+5. Sets Gunicorn's `cert_reqs` (1 = OPTIONAL, 2 = REQUIRED) and `ca_certs` path
+
+### mTLS Middleware
+
+`middleware/mtls_middleware.py` registers a `@app.before_request` handler (`process_client_certificate()`) that runs on **every request**:
+
+1. **Skip conditions:**
+   - User already has an active certificate session
+   - User has an active non-certificate session (password/LDAP/WebAuthn — don't override)
+   - mTLS is disabled globally
+2. **Extract certificate** via `_extract_certificate()`:
+   - Tries `environ['peercert']` (native Gunicorn) first
+   - Falls back to `X-SSL-Client-Verify` (Nginx) or `X-SSL-Client-S-DN` (Apache) headers
+3. **Parse** with `CertificateParser` → serial, fingerprint, subject, expiry
+4. **Authenticate** via `MTLSAuthService.authenticate_certificate(cert_info)`
+5. **If matched:** Create session (`user_id`, `username`, `role`, `auth_method='certificate'`, `cert_serial`) and set `g.user`, `g.auth_cert`, `g.auth_method`
+6. **If not matched:** Store error in `g.cert_error` (non-blocking — other auth methods still work)
+
+### Serial Number Matching
+
+Certificate serial numbers can be stored as either hex or decimal in the database. The `MTLSAuthService` handles both:
+
+```
+DB stores decimal:  112234500848847116953245132130949628484470588717
+Parser returns hex: 13A8C4E249B6EE28C683F335F6D3E8B6CDBE452D
+```
+
+The service performs three lookups:
+1. Match serial as-is
+2. Convert hex → decimal, try again
+3. Convert decimal → hex, try again
+4. Fallback: match by SHA-256 fingerprint
+
+### Frontend Auto-Login
+
+`AuthContext` calls `checkSession()` on mount (including on the `/login` page). If the middleware already created a session, `checkSession()` returns `authenticated=true` and the app redirects to the dashboard — the login form never renders.
+
+The login page also calls `GET /api/v2/auth/methods` to detect certificate presence:
+
+| `mtls_status` | Meaning |
+|---------------|---------|
+| `auto_logged_in` | Certificate matched, session created — redirect to dashboard |
+| `present_not_enrolled` | Certificate presented but not enrolled to any user |
+| `enrolled` | Certificate matched but manual login needed (middleware skipped) |
+| `not_present` | No client certificate in request |
+| `error` | Exception during certificate extraction |
 
 ---
 
 ## Configuration
 
-### Option 1: Native Gunicorn mTLS
+### Via Web UI
 
-**Enable in** `.env`:
+1. Navigate to **Settings → Security → mTLS**
+2. **Enable mTLS** toggle
+3. **Mode**: `OPTIONAL` (request cert, don't require) or `REQUIRED` (cert mandatory)
+4. **Trusted CA**: Select from existing Certificate Authorities in UCM
+5. Click **Save** — UCM restarts automatically to apply TLS changes
+
+### Verification Modes
+
+| Mode | `cert_reqs` | Behavior |
+|------|-------------|----------|
+| **Disabled** | 0 (CERT_NONE) | mTLS off. Password/WebAuthn/SSO only |
+| **Optional** | 1 (CERT_OPTIONAL) | Request cert but allow connections without one. Valid cert = auto-login, no cert = show login page |
+| **Required** | 2 (CERT_REQUIRED) | TLS handshake fails without a valid client cert. All users must have enrolled certificates |
+
+### Database Configuration Keys
+
+| Key | Table | Values |
+|-----|-------|--------|
+| `mtls_enabled` | `system_config` | `true` / `false` |
+| `mtls_required` | `system_config` | `true` / `false` |
+| `mtls_trusted_ca_id` | `system_config` | CA `refid` from `certificate_authorities` |
+
+---
+
+## Certificate Enrollment
+
+### User Self-Enrollment
+
+1. Navigate to **Account → Security → mTLS Certificates**
+2. Choose one of:
+   - **Upload existing certificate** — paste or upload a PEM certificate
+   - **Generate new certificate** — issue a new cert from a CA managed by UCM
+   - **Enroll presented certificate** — enroll the certificate currently presented in the TLS session
+3. Certificate is stored in the `auth_certificates` table
+
+### Admin Enrollment
+
+1. Navigate to **Users → [select user] → mTLS Certificates**
+2. Same options: upload, generate, or import
+3. Admin can manage certificates for any user
+
+### What Gets Stored
+
+The `auth_certificates` table stores:
+
+| Column | Description |
+|--------|-------------|
+| `user_id` | FK to `users` table |
+| `cert_serial` | Certificate serial number (indexed, unique) |
+| `cert_fingerprint` | SHA-256 fingerprint (indexed) |
+| `cert_subject` | Full subject DN (e.g., `CN=user@mtls,O=UCM`) |
+| `cert_issuer` | Issuer DN |
+| `cert_pem` | Full PEM certificate (for re-download) |
+| `name` | User-friendly display name |
+| `enabled` | Boolean — set to `false` to revoke |
+| `valid_from` | Not-before date |
+| `valid_until` | Not-after date |
+| `last_used_at` | Updated on each successful authentication |
+
+---
+
+## API Endpoints
+
+### mTLS Configuration
+
+| Method | Endpoint | Permission | Description |
+|--------|----------|------------|-------------|
+| `GET` | `/api/v2/mtls/settings` | `read:settings` | Get mTLS configuration |
+| `PUT` | `/api/v2/mtls/settings` | `admin:system` | Update mTLS settings (triggers restart) |
+
+### User Certificate Management (self-service)
+
+| Method | Endpoint | Permission | Description |
+|--------|----------|------------|-------------|
+| `GET` | `/api/v2/mtls/certificates` | authenticated | List own enrolled mTLS certificates |
+| `POST` | `/api/v2/mtls/certificates` | authenticated | Generate new mTLS certificate + auto-enroll |
+| `DELETE` | `/api/v2/mtls/certificates/<id>` | authenticated | Delete enrolled certificate |
+| `GET` | `/api/v2/mtls/certificates/<id>/download` | authenticated | Export as PEM or PKCS#12 |
+| `POST` | `/api/v2/mtls/enroll` | authenticated | Enroll the certificate currently in the TLS session |
+| `POST` | `/api/v2/mtls/enroll-import` | authenticated | Import a PEM certificate + enroll |
+| `GET` | `/api/v2/mtls/available-certificates` | authenticated | List unassigned certificates available for enrollment |
+| `POST` | `/api/v2/mtls/assign` | authenticated | Assign an existing certificate to user |
+
+### User Certificate Listing & Export
+
+| Method | Endpoint | Permission | Description |
+|--------|----------|------------|-------------|
+| `GET` | `/api/v2/user-certificates` | `read:user_certificates` | List certs (pagination, search, filtering) |
+| `GET` | `/api/v2/user-certificates/stats` | `read:user_certificates` | Certificate statistics |
+| `GET` | `/api/v2/user-certificates/<id>` | `read:user_certificates` | Get single cert detail |
+| `GET` | `/api/v2/user-certificates/<id>/export` | `read:user_certificates` | Export PEM/PKCS#12 (not for auditors) |
+| `POST` | `/api/v2/user-certificates/<id>/revoke` | `write:user_certificates` | Revoke certificate (soft disable) |
+| `DELETE` | `/api/v2/user-certificates/<id>` | `delete:user_certificates` | Delete certificate |
+
+### Admin Certificate Management
+
+| Method | Endpoint | Permission | Description |
+|--------|----------|------------|-------------|
+| `GET` | `/api/v2/users/<id>/mtls/certificates` | `admin:users` | List user's mTLS certificates |
+| `POST` | `/api/v2/users/<id>/mtls/certificates` | `admin:users` | Generate or import cert for user |
+| `DELETE` | `/api/v2/users/<id>/mtls/certificates/<cert_id>` | `admin:users` | Delete user's mTLS certificate |
+
+### Authentication
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET/POST` | `/api/v2/auth/methods` | Returns `mtls_status` field for login page detection |
+| `POST` | `/api/v2/auth/login/mtls` | Explicit mTLS login (legacy — auto-login preferred) |
+
+---
+
+## curl Testing Examples
+
+### Check mTLS Configuration
+
 ```bash
-MTLS_ENABLED=true
-MTLS_CA_CERT=/opt/ucm/backend/data/ca/ca_cert.pem
-MTLS_VERIFY_MODE=required  # or optional
+# Get current mTLS settings (requires session cookie)
+curl -sk --cookie "session=<cookie>" \
+  https://ucm.example.com:8443/api/v2/mtls/settings
 ```
 
-**Restart UCM:**
+### Test Certificate Presentation
+
 ```bash
-sudo systemctl restart ucm
+# Present client cert and check auth methods response
+curl -sk --cert client.pem --key client.key \
+  https://ucm.example.com:8443/api/v2/auth/methods | jq '.data.mtls_status'
+
+# Expected responses:
+# "auto_logged_in"        — cert matched, session created
+# "present_not_enrolled"  — cert valid but not in auth_certificates
+# "not_present"           — TLS handshake didn't include a client cert
 ```
 
-### Option 2: Reverse Proxy (Nginx)
+### Auto-Login via mTLS
 
-**Nginx configuration:**
+```bash
+# Present cert + follow session cookie — should auto-login
+curl -sk --cert client.pem --key client.key \
+  -c cookies.txt \
+  https://ucm.example.com:8443/api/v2/auth/verify
+
+# Use the session for subsequent requests
+curl -sk -b cookies.txt \
+  https://ucm.example.com:8443/api/v2/certificates
+```
+
+### Explicit mTLS Login (Legacy)
+
+```bash
+# Manual login endpoint — cert must be presented in TLS handshake
+curl -sk --cert client.pem --key client.key \
+  -X POST \
+  https://ucm.example.com:8443/api/v2/auth/login/mtls | jq .
+```
+
+### Enroll a Certificate
+
+```bash
+# Import a PEM certificate for the current user
+curl -sk -b cookies.txt \
+  -X POST -H "Content-Type: application/json" \
+  -d '{
+    "certificate": "-----BEGIN CERTIFICATE-----\nMIID...base64...\n-----END CERTIFICATE-----",
+    "name": "My Workstation Cert"
+  }' \
+  https://ucm.example.com:8443/api/v2/mtls/enroll-import
+```
+
+### List Enrolled Certificates
+
+```bash
+curl -sk -b cookies.txt \
+  https://ucm.example.com:8443/api/v2/mtls/certificates | jq '.data'
+```
+
+### Export Certificate as PKCS#12
+
+```bash
+# PKCS#12 export requires 8+ character password
+curl -sk -b cookies.txt \
+  "https://ucm.example.com:8443/api/v2/mtls/certificates/5/download?format=pkcs12&password=MySecurePass123" \
+  -o client.p12
+```
+
+### Admin: Manage Another User's Certificates
+
+```bash
+# List user ID 3's mTLS certificates
+curl -sk -b cookies.txt \
+  https://ucm.example.com:8443/api/v2/users/3/mtls/certificates
+
+# Generate a new mTLS certificate for user ID 3
+curl -sk -b cookies.txt \
+  -X POST -H "Content-Type: application/json" \
+  -d '{"mode": "generate"}' \
+  https://ucm.example.com:8443/api/v2/users/3/mtls/certificates
+```
+
+---
+
+## Client Certificate Installation
+
+### Obtaining a Client Certificate
+
+1. **From UCM** — Generate via Account → Security → mTLS Certificates, or have an admin generate one via Users page
+2. **External CA** — Issue a cert with **Extended Key Usage: Client Authentication** (`1.3.6.1.5.5.7.3.2`), then import the PEM into UCM
+
+### Browser Installation
+
+**Chrome / Edge:**
+1. Settings → Privacy and Security → Security → Manage Certificates
+2. Import → Select `.p12` file → Enter password
+3. Place in **Personal** store (not Trusted Root)
+
+**Firefox:**
+1. Settings → Privacy & Security → View Certificates
+2. Your Certificates tab → Import → Select `.p12` file
+
+**Safari (macOS):**
+1. Double-click `.p12` file → Keychain Access opens
+2. Enter password → Certificate added to login keychain
+
+### Linux / curl
+
+```bash
+# Extract cert and key from PKCS#12
+openssl pkcs12 -in client.p12 -clcerts -nokeys -out client.pem
+openssl pkcs12 -in client.p12 -nocerts -nodes -out client.key
+
+# Test connection
+curl -sk --cert client.pem --key client.key \
+  https://ucm.example.com:8443/api/v2/auth/methods
+```
+
+---
+
+## Reverse Proxy Configuration
+
+UCM auto-detects the certificate source. When behind a reverse proxy, the proxy must forward certificate details via headers.
+
+### Nginx
+
 ```nginx
 server {
     listen 443 ssl;
     server_name ucm.example.com;
-    
-    ssl_certificate /path/to/server.crt;
+
+    ssl_certificate     /path/to/server.crt;
     ssl_certificate_key /path/to/server.key;
-    
-    # Client certificate authentication
-    ssl_client_certificate /path/to/ca.pem;
-    ssl_verify_client optional;  # or on
+
+    # Client certificate verification
+    ssl_client_certificate /path/to/trusted-ca.pem;
+    ssl_verify_client optional;  # or 'on' for required
     ssl_verify_depth 2;
-    
+
     location / {
         proxy_pass https://localhost:8443;
-        
-        # Pass client cert info to UCM
-        proxy_set_header X-SSL-Client-Cert $ssl_client_escaped_cert;
-        proxy_set_header X-SSL-Client-Verify $ssl_client_verify;
-        proxy_set_header X-SSL-Client-S-DN $ssl_client_s_dn;
+
+        # Forward client cert info to UCM
+        proxy_set_header X-SSL-Client-Cert      $ssl_client_escaped_cert;
+        proxy_set_header X-SSL-Client-Verify     $ssl_client_verify;
+        proxy_set_header X-SSL-Client-S-DN       $ssl_client_s_dn;
+        proxy_set_header X-SSL-Client-I-DN       $ssl_client_i_dn;
+        proxy_set_header X-SSL-Client-Serial     $ssl_client_serial;
+        proxy_set_header X-SSL-Client-Fingerprint $ssl_client_fingerprint;
     }
 }
 ```
 
-**UCM** `.env`:
-```bash
-MTLS_ENABLED=true
-MTLS_MODE=proxy  # tells UCM to read headers
-MTLS_VERIFY_MODE=optional
+### Apache
+
+```apache
+<VirtualHost *:443>
+    SSLEngine on
+    SSLCACertificateFile /path/to/trusted-ca.pem
+    SSLVerifyClient optional
+    SSLVerifyDepth 2
+
+    RequestHeader set X-SSL-Client-Verify   "%{SSL_CLIENT_VERIFY}s"
+    RequestHeader set X-SSL-Client-S-DN     "%{SSL_CLIENT_S_DN}s"
+    RequestHeader set X-SSL-Client-I-DN     "%{SSL_CLIENT_I_DN}s"
+    RequestHeader set X-SSL-Client-M-Serial "%{SSL_CLIENT_M_SERIAL}s"
+
+    ProxyPass / https://localhost:8443/
+</VirtualHost>
 ```
 
----
-
-## User Certificate Creation
-
-### Via UCM Web UI
-
-1. **Navigate to Certificates**
-2. **Create New Certificate**
-   - **Template**: User Authentication
-   - **Subject CN**: username
-   - **Key Usage**: Digital Signature
-   - **EKU**: Client Authentication
-3. **Download PKCS#12**
-   - Enter export password
-   - Save `.p12` file
-
-### Via API
-
-```bash
-curl -X POST https://ucm.example.com:8443/api/v1/certificates \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{
-    "common_name": "john.doe",
-    "key_usage": ["digital_signature"],
-    "extended_key_usage": ["client_auth"],
-    "validity_days": 365
-  }'
-```
-
----
-
-## Client Installation
-
-### Windows
-
-1. **Double-click `.p12` file**
-2. **Certificate Import Wizard**:
-   - Store Location: Current User
-   - Enter password
-   - Place in Personal store
-3. **Verify**: certmgr.msc → Personal → Certificates
-
-### macOS
-
-1. **Double-click `.p12` file**
-2. **Keychain Access opens**
-3. **Enter password**
-4. **Certificate added to login keychain**
-
-### Linux
-
-```bash
-# Convert to PEM
-openssl pkcs12 -in cert.p12 -out cert.pem -nodes
-
-# Split certificate and key
-openssl pkcs12 -in cert.p12 -clcerts -nokeys -out cert.crt
-openssl pkcs12 -in cert.p12 -nocerts -nodes -out cert.key
-
-# Use with curl
-curl --cert cert.crt --key cert.key https://ucm.example.com:8443
-```
-
-### Browser Configuration
-
-**Chrome/Edge:**
-- Settings → Privacy and Security → Security
-- Manage Certificates → Import
-- Browse to `.p12` file
-
-**Firefox:**
-- Settings → Privacy & Security
-- View Certificates → Your Certificates
-- Import → Select `.p12`
-
----
-
-## Login with mTLS
-
-### Browser
-
-1. **Navigate to UCM URL**
-2. **Browser prompts for certificate**
-3. **Select your certificate**
-4. **Automatically logged in!**
-
-### curl
-
-```bash
-curl --cert cert.pem --key key.pem \
-  https://ucm.example.com:8443/api/v1/cas
-```
-
-### Python
-
-```python
-import requests
-
-response = requests.get(
-    'https://ucm.example.com:8443/api/v1/cas',
-    cert=('cert.pem', 'key.pem'),
-    verify='ca.pem'
-)
-```
-
----
-
-## Verification Modes
-
-### Required
-
-```bash
-MTLS_VERIFY_MODE=required
-```
-- Client MUST present valid certificate
-- No certificate = access denied
-- Invalid certificate = access denied
-
-### Optional
-
-```bash
-MTLS_VERIFY_MODE=optional
-```
-- Client MAY present certificate
-- Valid cert = auto-login
-- No cert = show login page
-- Invalid cert = access denied
-
-### Off
-
-```bash
-MTLS_ENABLED=false
-```
-- mTLS disabled
-- Standard password/WebAuthn only
-
----
-
-## Certificate Mapping
-
-UCM maps client certificates to users by:
-
-1. **Subject CN** matches username
-2. **Email** matches user email (if in SAN)
-3. **Certificate serial** registered to user
-
-### Map Certificate to User
-
-**Via UI:**
-1. User → My Account → Security
-2. Upload certificate
-3. UCM stores serial number
-
-**Via API:**
-```bash
-POST /api/v1/users/{user_id}/certificates
-{
-  "certificate": "-----BEGIN CERTIFICATE-----..."
-}
-```
+> **Note:** When using a reverse proxy, set UCM mTLS mode to **Disabled** in the web UI — the proxy handles TLS verification. UCM will read the headers automatically.
 
 ---
 
 ## Troubleshooting
 
-### Certificate Not Accepted
+### Browser Doesn't Show Certificate Dialog
+
+**Cause:** The server isn't sending CA names in the TLS `CertificateRequest` message, so the browser can't determine which certificate to offer.
 
 **Check:**
 ```bash
-# Verify certificate is signed by trusted CA
-openssl verify -CAfile ca.pem client.pem
-
-# Check expiration
-openssl x509 -in client.pem -noout -enddate
-
-# View certificate details
-openssl x509 -in client.pem -text -noout
+# Verify the ctypes hack is active — look for this in startup logs:
+journalctl -u ucm --no-pager | grep "mTLS:"
+# Should see: "mTLS: client CA names will be sent in CertificateRequest"
+# If not: "mTLS: could not set client CA list (non-fatal): ..."
 ```
 
-### Browser Doesn't Prompt
+**Fix:**
+- Ensure `libssl.so.3` is installed (standard on modern distros)
+- Verify the trusted CA is configured in Settings → Security → mTLS
+- Restart UCM after changing the trusted CA
 
-**Possible causes:**
-1. Certificate not imported
-2. Wrong certificate store (use "Personal" not "Trusted Root")
-3. Certificate expired
-4. Browser already cached "no cert" choice
+### Certificate Presented but Login Fails
 
-**Fix:** Clear browser SSL state, restart browser.
+**Cause:** Serial number format mismatch between what's stored in `auth_certificates` and what the certificate parser extracts.
 
-### "Unknown CA" Error
+**Debug:**
+```bash
+# Check UCM logs for mTLS messages
+tail -100 /var/log/ucm/ucm.log | grep -i "mtls"
+
+# Extract your cert's serial in hex
+openssl x509 -in client.pem -noout -serial
+# Output: serial=13A8C4E249B6EE28C683F335F6D3E8B6CDBE452D
+
+# Check what's stored in the database
+sqlite3 /opt/ucm/data/ucm.db \
+  "SELECT cert_serial, cert_fingerprint FROM auth_certificates WHERE user_id = 1;"
+# May show decimal: 112234500848847116953245132130949628484470588717
+```
+
+The middleware tries hex, decimal, and fingerprint fallback automatically. If it still fails, the certificate may not be enrolled — check `auth_certificates`.
+
+### Certificate Enrolled but Shows "present_not_enrolled"
+
+**Check:**
+```bash
+# Verify the cert serial matches what's enrolled
+openssl x509 -in client.pem -noout -serial -fingerprint -sha256
+
+# Compare with database
+sqlite3 /opt/ucm/data/ucm.db \
+  "SELECT id, cert_serial, cert_fingerprint, enabled FROM auth_certificates;"
+```
+
+**Common causes:**
+- Certificate was revoked (`enabled = 0`)
+- Certificate expired (`valid_until` in the past)
+- Serial stored in different format — try re-enrolling
+
+### mTLS Enabled but Not Working After Restart
+
+**Check startup logs:**
+```bash
+journalctl -u ucm --no-pager -n 30 | grep "mTLS:"
+```
+
+**Expected messages:**
+```
+mTLS: OPTIONAL — trusted CA: My Root CA
+mTLS: client CA names will be sent in CertificateRequest
+```
+
+**If missing:**
+- Verify `mtls_enabled = true` in `system_config`
+- Verify `mtls_trusted_ca_id` points to a valid CA with a certificate
+- Check that the CA certificate is valid PEM format
+
+### "Certificate not enrolled" in Logs
+
+The user's certificate was presented and parsed successfully, but no matching record exists in `auth_certificates`. The user needs to enroll their certificate first:
+- Self-service: Account → Security → mTLS Certificates → Import
+- Admin: Users → [user] → mTLS Certificates → Import/Generate
+
+### Testing with openssl s_client
 
 ```bash
-# UCM doesn't trust issuing CA
-# Add CA to UCM:
-1. System Settings → Trusted CAs
-2. Upload CA certificate
-3. Enable "Trust for client authentication"
+# Verify server requests client certificates
+openssl s_client -connect ucm.example.com:8443 \
+  -cert client.pem -key client.key \
+  -CAfile ca.pem 2>&1 | grep -A5 "Acceptable client certificate CA names"
 ```
 
-### Nginx Passes Wrong Headers
-
-```nginx
-# Ensure these are set:
-proxy_set_header X-SSL-Client-Cert $ssl_client_escaped_cert;
-proxy_set_header X-SSL-Client-Verify $ssl_client_verify;
-proxy_set_header X-SSL-Client-S-DN $ssl_client_s_dn;
-
-# Debug: Check what nginx receives
-location /debug {
-    return 200 "Verify: $ssl_client_verify\nDN: $ssl_client_s_dn\n";
-}
-```
+If "Acceptable client certificate CA names" is empty, the ctypes CA list fix isn't working.
 
 ---
 
-## Security Best Practices
+## Security Considerations
 
-### Certificate Lifecycle
-
-- **Validity**: 1 year maximum
-- **Renewal**: Before expiration
-- **Revocation**: On user termination/device loss
-- **CRL/OCSP**: Enable for real-time revocation checking
-
-### Private Key Protection
-
-- ✅ Store in hardware (TPM, YubiKey PIV)
-- ✅ Encrypt PKCS#12 with strong password
-- ✅ Never email unencrypted keys
-- ❌ Don't store on shared drives
-
-### Access Control
-
-- Use strong certificate policies
-- Require PIN for key access
-- Monitor certificate usage
-- Revoke unused certificates
-
----
-
-## Integration Examples
-
-### API Access
-
-```bash
-# Automated service with certificate
-curl --cert service.pem --key service.key \
-  https://ucm.example.com:8443/api/v1/certificates/export/123
-```
-
-### VPN Integration
-
-Use UCM certificates for VPN authentication:
-- OpenVPN `--cert` and `--key`
-- WireGuard client certificates
-- IPsec certificate authentication
-
-### Container Authentication
-
-```dockerfile
-# Docker container with mTLS
-FROM alpine
-COPY client.pem /etc/ssl/certs/
-COPY client.key /etc/ssl/private/
-RUN apk add curl
-CMD curl --cert /etc/ssl/certs/client.pem \
-         --key /etc/ssl/private/client.key \
-         https://ucm.example.com:8443/api/v1/health
-```
+- **Audit logging** — All mTLS operations (enroll, revoke, delete, login) are logged via `AuditService`
+- **Atomic CA file writes** — CA certificate written via temp file + rename with `0640` permissions
+- **Session isolation** — mTLS middleware won't override existing password/LDAP/WebAuthn sessions
+- **Soft revocation** — Revoking sets `enabled=false` on the enrollment; the underlying certificate is not deleted
+- **PKCS#12 export** — Requires minimum 8-character password
+- **Access control** — Regular users see only their own certificates; admin/operator see all; auditors cannot export
 
 ---
 
 ## Related Documentation
 
-- [Certificate Operations](Certificate-Operations) - Create certificates
-- [CA Management](CA-Management) - Manage trusted CAs
-- [User Management](User-Management) - Map certs to users
-- [Security](Security) - Best practices
+- [Certificate Operations](Certificate-Operations) — Create and manage certificates
+- [CA Management](CA-Management) — Manage Certificate Authorities
+- [User Management](User-Management) — Manage users and authentication
+- [Authentication](Authentication) — All authentication methods
+- [Security Settings](Security-Settings) — System security configuration
 
 ---
 
-**Need Help?** See [Troubleshooting](Troubleshooting) or [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)
+**Need Help?** Check `/var/log/ucm/ucm.log` for `mTLS:` prefix messages, or see [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)
