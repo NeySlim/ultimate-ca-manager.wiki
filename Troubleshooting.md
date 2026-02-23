@@ -1,4 +1,4 @@
-# 🔧 Troubleshooting - UCM
+# 🔧 Troubleshooting - UCM v2.50
 
 Troubleshooting guide to resolve common issues.
 
@@ -6,13 +6,56 @@ Troubleshooting guide to resolve common issues.
 
 ## 📑 Table of Contents
 
-1. [Installation](#installation)
-2. [Login and Authentication](#login-and-authentication)
-3. [Certificates](#certificates)
-4. [SCEP](#scep)
-5. [Performance](#performance)
-6. [Database](#database)
-7. [Docker](#docker)
+1. [Quick Diagnostics](#quick-diagnostics)
+2. [Installation](#installation)
+3. [Login and Authentication](#login-and-authentication)
+4. [Certificates](#certificates)
+5. [mTLS Issues](#mtls-issues)
+6. [SCEP](#scep)
+7. [Performance](#performance)
+8. [Database](#database)
+9. [Docker](#docker)
+
+---
+
+## 🔍 Quick Diagnostics
+
+### Check Logs
+
+**Log location** (DEB/RPM installs):
+```bash
+# Application log — CHECK THIS FIRST for Python tracebacks
+tail -50 /var/log/ucm/ucm.log
+
+# Systemd journal
+journalctl -u ucm --no-pager -n 50
+```
+
+**Docker:**
+```bash
+docker logs <container_id> --tail 50
+```
+
+### Common 500 Errors
+
+If you see HTTP 500 errors, check `/var/log/ucm/ucm.log` for Python tracebacks. Common causes:
+- Missing `SECRET_KEY` in `/etc/ucm/ucm.env`
+- Database migration failure
+- Permission issues on `/opt/ucm/data/`
+
+### Service Won't Start
+
+```bash
+# Check systemd status
+systemctl status ucm
+
+# Common cause: SECRET_KEY not set
+grep SECRET_KEY /etc/ucm/ucm.env
+
+# If missing, generate one:
+echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" >> /etc/ucm/ucm.env
+sudo systemctl restart ucm
+```
 
 ---
 
@@ -108,21 +151,21 @@ UCM_HTTPS_PORT=9443
 
 **Solution for admin**:
 ```bash
-# Reset admin password
+# Use UCM CLI to reset password
 cd /opt/ucm
 source venv/bin/activate
-python3 << EOF
-from app import create_app, db
-from app.models import User
+python3 -c "
+from backend.app import create_app
+from backend.db import get_db
 from werkzeug.security import generate_password_hash
-
 app = create_app()
 with app.app_context():
-    admin = User.query.filter_by(username='admin').first()
-    admin.password_hash = generate_password_hash('newpassword')
-    db.session.commit()
-    print("Password reset to: newpassword")
-EOF
+    db = get_db()
+    db.execute('UPDATE users SET password_hash=? WHERE username=?',
+               (generate_password_hash('newpassword'), 'admin'))
+    db.commit()
+    print('Password reset to: newpassword')
+"
 ```
 
 ### Issue: "Account locked"
@@ -131,26 +174,56 @@ EOF
 
 **Solution**:
 ```bash
-# Unlock account
-cd /opt/ucm
-source venv/bin/activate
-python3 << EOF
-from app import create_app, db
-from app.models import User
-
-app = create_app()
-with app.app_context():
-    user = User.query.filter_by(username='john.doe').first()
-    user.failed_login_attempts = 0
-    user.locked_until = None
-    db.session.commit()
-    print(f"Account {user.username} unlocked")
-EOF
+# Check /var/log/ucm/ucm.log for lockout messages
+# Account unlocks automatically after the lockout period
+# Or restart UCM to clear in-memory lockout state
+sudo systemctl restart ucm
 ```
 
 ---
 
-## 📜 Certificates
+## 🔐 mTLS Issues
+
+### Issue: mTLS authentication not working
+
+**Check CA names in CertificateRequest:**
+```bash
+# Verify the server is sending the correct CA names in the TLS CertificateRequest
+openssl s_client -connect your-server:8443 -showcerts 2>&1 | grep -A5 "Acceptable client certificate CA names"
+
+# The CA names must match the CAs configured for mTLS in UCM
+# Check Settings → Security → mTLS configuration
+```
+
+**Check serial format matching:**
+```bash
+# Ensure client certificate serial number format matches what UCM expects
+openssl x509 -in client.pem -noout -serial
+
+# UCM stores serials in hex format — verify consistency
+```
+
+### Issue: Browser not showing certificate selection dialog
+
+**Cause**: OpenSSL 3.x changed the way client certificate negotiation works. UCM includes an automatic ctypes-based workaround for this.
+
+**If still not working:**
+```bash
+# Verify UCM is requesting client certificates
+openssl s_client -connect your-server:8443 2>&1 | grep "CertificateRequest"
+
+# Check /var/log/ucm/ucm.log for mTLS-related errors
+
+# Ensure the client CA is imported in UCM's Trust Store
+# and mTLS is enabled in Settings → Security
+```
+
+**Browser-specific tips:**
+- Chrome: Certificate dialog appears automatically if certs are in OS store
+- Firefox: Import .p12 into Firefox certificate manager (Settings → Privacy → Certificates)
+- Safari: Certificate must be in macOS Keychain
+
+---
 
 ### Issue: Certificate rejected by browser
 
@@ -512,30 +585,23 @@ sudo systemctl restart ucm
 ### Check logs
 
 ```bash
+# Application logs (DEB/RPM) — CHECK THIS FIRST
+tail -f /var/log/ucm/ucm.log
+
 # System logs
 sudo journalctl -u ucm -f
 
-# Application logs
-tail -f /opt/ucm/logs/ucm.log
-tail -f /opt/ucm/logs/error.log
-
-# SCEP logs
-tail -f /opt/ucm/logs/scep.log
-
 # Docker
-docker-compose logs -f ucm
+docker logs <container_id> -f
 ```
 
 ### Verify configuration
 
 ```bash
-# Environment
-cat /opt/ucm/.env
+# Configuration file
+cat /etc/ucm/ucm.env
 
-# Gunicorn
-cat /opt/ucm/gunicorn.conf.py
-
-# Systemd
+# Systemd service
 systemctl status ucm
 systemctl cat ucm
 ```

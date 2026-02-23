@@ -1,4 +1,4 @@
-# Import & Export
+# Import & Export (UCM v2.50)
 
 Comprehensive certificate and data import/export capabilities.
 
@@ -16,9 +16,7 @@ Navigate to **Import/Export** > **Import** tab.
 |--------|-----------|-------------|
 | PEM | .pem, .crt, .cer | Base64 encoded, most common |
 | DER | .der, .cer | Binary format |
-| PKCS#7 | .p7b, .p7c | Certificate chain bundle |
 | PKCS#12 | .pfx, .p12 | Certificate + private key |
-| JKS | .jks | Java KeyStore |
 
 ### Import Process
 

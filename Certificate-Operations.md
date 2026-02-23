@@ -1,4 +1,4 @@
-# Certificate Operations Guide
+# Certificate Operations Guide (UCM v2.50)
 
 Complete guide to certificate lifecycle management in UCM.
 
@@ -114,7 +114,7 @@ Complete guide to certificate lifecycle management in UCM.
 - **Certificate Only**:
   ```bash
   # Download from UI or via API
-  curl -k https://your-server:8443/api/v1/certificates/{id}/export?format=pem
+  curl -k https://your-server:8443/api/v2/certificates/{id}/export?format=pem
   ```
   
 - **Certificate + Private Key**:
@@ -139,6 +139,11 @@ Complete guide to certificate lifecycle management in UCM.
   2. Enter password (strong password required)
   3. Re-enter password
   4. Download `.p12` file
+
+#### 4. PKCS#7 (.p7b)
+- Certificate chain bundle format
+- Contains: Certificate + Chain (no private key)
+- Use for: Windows IIS, Java applications
 
 ### Use Cases
 

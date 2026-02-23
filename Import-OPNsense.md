@@ -1,6 +1,6 @@
-# Import from OPNsense
+# Import from OPNsense (UCM v2.50)
 
-**Version:** 1.8.2
+**Version:** 2.50
 
 ## Overview
 
@@ -22,8 +22,8 @@ UCM can import certificates and CAs directly from OPNsense firewalls.
    - Save key and secret
 
 2. **Configure in UCM**
-   - System Settings → Integrations
-   - OPNsense Import tab
+   - Navigate to **Operations** page
+   - OPNsense Import section
    - Enter:
      - Host: https://opnsense.example.com
      - API Key: your-key
@@ -36,7 +36,7 @@ UCM can import certificates and CAs directly from OPNsense firewalls.
 ## Import Process
 
 1. **Navigate to Import**
-   - Tools → Import from OPNsense
+   - Operations → Import from OPNsense
 
 2. **Select Items**
    - ☑ Root CAs

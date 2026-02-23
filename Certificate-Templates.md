@@ -1,4 +1,4 @@
-# Certificate Templates
+# Certificate Templates (UCM v2.50)
 
 Templates provide predefined configurations for common certificate types.
 
@@ -52,6 +52,7 @@ Instead of manually configuring each certificate, use templates for:
    - **Digest** - Hash algorithm
    - **Key Usage** - Select applicable usages
    - **Extended Key Usage** - Select purposes
+   - **SAN Types** - Allowed SAN types (DNS, IP, Email, URI)
    - **DN Template** - Default subject fields
 4. Click **Save**
 

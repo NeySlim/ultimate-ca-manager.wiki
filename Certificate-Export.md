@@ -1,6 +1,6 @@
 # Certificate Export
 
-**Version:** 2.1.0
+**Version:** 2.50
 
 ## Export Formats
 
@@ -14,6 +14,7 @@ UCM supports multiple export formats via the unified ExportModal and API.
    - **PEM** — Certificate in PEM format, optionally with private key and chain
    - **DER** — Binary DER format (certificate only)
    - **PKCS#12** — Password-protected archive (.p12/.pfx) with certificate + key
+   - **PKCS#7** — Certificate chain in PKCS#7 format (.p7b)
    - **Chain PEM** — Full certificate chain in PEM format
 4. Click **Download** to save the file
 
@@ -57,7 +58,7 @@ curl -X POST \
 
 | Resource | Formats | Notes |
 |----------|---------|-------|
-| Certificates | PEM, DER, PKCS#12, Chain PEM | Private key requires write permission |
+| Certificates | PEM, DER, PKCS#12, PKCS#7, Chain PEM | Private key requires write permission |
 | CAs | PEM, DER, Chain PEM | CA certificates and chains |
 | Trust Store | PEM, Bundle PEM | Trusted root certificates |
 

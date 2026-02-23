@@ -1,4 +1,4 @@
-# Trust Store
+# Trust Store (UCM v2.50)
 
 Manage trusted root and intermediate CA certificates.
 

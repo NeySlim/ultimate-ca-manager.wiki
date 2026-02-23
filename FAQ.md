@@ -1,4 +1,4 @@
-# ❓ FAQ - Frequently Asked Questions
+# ❓ FAQ - Frequently Asked Questions (UCM v2.50)
 
 ---
 
@@ -163,18 +163,27 @@
 ### SQLite or PostgreSQL?
 
 **SQLite** (default):
-- ✅ Simple installation
-- ✅ No separate server
-- ✅ Perfect for <2000 certificates
+- ✅ Simple installation, zero configuration
+- ✅ No separate server needed
+- ✅ Perfect for most deployments
+- ✅ Database at `/opt/ucm/data/ucm.db`
 - ❌ Write locks in concurrent access
-- ❌ Limited performance
 
-**PostgreSQL**:
+**PostgreSQL** (optional):
 - ✅ High performance
 - ✅ Concurrent writes
 - ✅ Scalable (>100k certificates)
 - ✅ Replication, advanced backups
 - ❌ Separate server required
+
+**Configuration** (`/etc/ucm/ucm.env`):
+```bash
+# SQLite (default — no config needed)
+# DATABASE_URL is auto-configured
+
+# PostgreSQL (optional)
+DATABASE_URL=postgresql://user:pass@localhost:5432/ucm
+```
 
 **Recommendation**:
 - Dev/Test: SQLite
@@ -227,10 +236,11 @@ docker-compose -f docker-compose.postgres.yml up -d
 
 ### Which port to use: 8443 or 443?
 
-**8443** (UCM default):
+**8443** (UCM default — HTTPS):
 - ✅ No root required
 - ✅ Can coexist with other web server
-- ❌ Less standard URL (https://host:8443)
+- ✅ HTTPS by default (self-signed cert on first run)
+- ❌ Non-standard port in URL (https://host:8443)
 
 **443** (standard HTTPS):
 - ✅ Standard URL (https://host)
@@ -380,21 +390,12 @@ Immediate effect:
 - OCSP responds "revoked"
 ```
 
-**Via CLI** (if UI inaccessible):
+**Via API:**
 ```bash
-cd /opt/ucm
-source venv/bin/activate
-python3 << EOF
-from app import create_app, db
-from app.models import Certificate
-from app.services.certificate_service import revoke_certificate
-
-app = create_app()
-with app.app_context():
-    cert = Certificate.query.filter_by(serial_number='1A2B3C4D').first()
-    revoke_certificate(cert.id, reason='key_compromise')
-    print(f"Certificate {cert.serial_number} revoked")
-EOF
+curl -X POST -b "session=..." \
+  https://ucm.example.com/api/v2/certificates/{id}/revoke \
+  -H "Content-Type: application/json" \
+  -d '{"reason": "key_compromise"}'
 ```
 
 ---
@@ -403,7 +404,7 @@ EOF
 
 **Options**:
 
-1. **Delta CRL** (not yet implemented in UCM v1.0.1)
+1. **Delta CRL** (not yet implemented in UCM)
 
 2. **Purge old revocations**
    ```
@@ -532,8 +533,6 @@ openssl crl -in crl.der -inform DER -text -noout
 - ✅ Distribution allowed
 - ✅ No certificate limit
 - ✅ Community support
-
-**Commercial support**: Not yet available (v1.0.1)
 
 ---
 

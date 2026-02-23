@@ -1,6 +1,6 @@
 # Building from Source
 
-This guide covers building Ultimate CA Manager v1.8.2 from source code.
+This guide covers building Ultimate CA Manager v2.50 from source code.
 
 ## Prerequisites
 
@@ -47,13 +47,26 @@ sudo dnf install -y \
 ```
 
 **Python Version:**
-- Python 3.8+ required
-- Python 3.10+ recommended
+- Python 3.10+ required
+
+**Node.js (for frontend):**
+```bash
+# Node.js 18+ and npm required for frontend build
+# Ubuntu/Debian
+curl -fsSL https://deb.nodesource.com/setup_18.x | sudo bash -
+sudo apt install -y nodejs
+
+# Rocky Linux/AlmaLinux
+curl -fsSL https://rpm.nodesource.com/setup_18.x | sudo bash -
+sudo dnf install -y nodejs
+```
 
 **Verify Installation:**
 ```bash
-python3 --version  # Should be 3.8+
+python3 --version  # Should be 3.10+
 pip3 --version
+node --version     # Should be 18+
+npm --version
 git --version
 ```
 
@@ -67,7 +80,7 @@ git clone https://github.com/fabriziosalmi/ultimate-ca-manager.git
 cd ultimate-ca-manager
 
 # Or clone specific version
-git clone --branch v1.8.2 https://github.com/fabriziosalmi/ultimate-ca-manager.git
+git clone --branch v2.50 https://github.com/fabriziosalmi/ultimate-ca-manager.git
 cd ultimate-ca-manager
 ```
 
@@ -75,11 +88,11 @@ cd ultimate-ca-manager
 
 ```bash
 # Download release tarball
-wget https://github.com/fabriziosalmi/ultimate-ca-manager/archive/refs/tags/v1.8.2.tar.gz
+wget https://github.com/fabriziosalmi/ultimate-ca-manager/archive/refs/tags/v2.50.tar.gz
 
 # Extract
-tar -xzf v1.8.2.tar.gz
-cd ultimate-ca-manager-1.8.2
+tar -xzf v2.50.tar.gz
+cd ultimate-ca-manager-2.50
 ```
 
 ## Build Process
@@ -96,7 +109,7 @@ source venv/bin/activate  # Linux/macOS
 venv\Scripts\activate  # Windows
 ```
 
-### 2. Install Dependencies
+### 2. Install Backend Dependencies
 
 ```bash
 # Upgrade pip
@@ -109,58 +122,38 @@ pip install -r requirements.txt
 pip list
 ```
 
-**Requirements.txt Contents:**
-```
-Flask>=3.0.0
-Flask-SQLAlchemy>=3.0.0
-Flask-Login>=0.6.2
-Flask-WTF>=1.1.1
-cryptography>=41.0.0
-pyOpenSSL>=23.2.0
-webauthn>=1.11.0
-acme>=2.7.0
-PyJWT>=2.8.0
-python-dotenv>=1.0.0
-gunicorn>=21.2.0
-```
-
-### 3. Initialize Database
+### 3. Build Frontend
 
 ```bash
-# Create instance directory
-mkdir -p instance
-
-# Initialize database
-flask db init
-flask db migrate -m "Initial migration"
-flask db upgrade
-
-# Verify database
-ls -l instance/ucm.db
+cd frontend
+npm install
+npm run build
+cd ..
 ```
 
-### 4. Create Admin User
+The frontend is built with Vite and outputs to `frontend/dist/`.
+
+### 4. Initialize Database
+
+The database (SQLite) is automatically initialized on first startup. Migrations in `backend/migrations/` run automatically.
 
 ```bash
-# Interactive creation
-flask create-admin
+# Data directory
+mkdir -p /opt/ucm/data
 
-# Or non-interactive
-flask create-admin --username admin --password YourSecurePassword --email admin@example.com
+# Database will be created at /opt/ucm/data/ucm.db
 ```
 
-### 5. Initialize CA
+### 5. Start UCM
+
+UCM uses Gunicorn as the application server:
 
 ```bash
-# Create Root CA
-flask init-ca \
-  --cn "Example Root CA" \
-  --org "Example Organization" \
-  --country US \
-  --validity 3650
-
-# Verify CA creation
-openssl x509 -in instance/certs/ca.crt -noout -text
+cd backend
+gunicorn --bind 0.0.0.0:8443 \
+  --certfile /opt/ucm/ssl/server.crt \
+  --keyfile /opt/ucm/ssl/server.key \
+  "app:create_app()"
 ```
 
 ## Development Build
@@ -171,30 +164,31 @@ openssl x509 -in instance/certs/ca.crt -noout -text
 # Activate venv
 source venv/bin/activate
 
-# Run Flask dev server
-flask run --host=0.0.0.0 --port=5000
+# Build frontend
+cd frontend && npm install && npm run build && cd ..
 
-# Or with debug mode
-export FLASK_ENV=development
-export FLASK_DEBUG=1
-flask run
+# Run with Gunicorn (HTTPS on port 8443)
+cd backend
+gunicorn --bind 0.0.0.0:8443 \
+  --certfile /opt/ucm/ssl/server.crt \
+  --keyfile /opt/ucm/ssl/server.key \
+  --reload \
+  "app:create_app()"
 ```
 
 **Access Application:**
 ```
-http://localhost:5000
+https://localhost:8443
 ```
 
 ### Development Configuration
 
-**Create `.env` file:**
+**Create `/etc/ucm/ucm.env`:**
 ```bash
-cat > .env << 'EOF'
-FLASK_ENV=development
-FLASK_DEBUG=1
+cat > /etc/ucm/ucm.env << 'EOF'
 SECRET_KEY=dev-secret-key-change-in-production
-DATABASE_URL=sqlite:///instance/ucm.db
 LOG_LEVEL=DEBUG
+UCM_HTTPS_PORT=8443
 EOF
 ```
 
@@ -212,30 +206,14 @@ gunicorn --version
 
 ### 2. Production Configuration
 
-**Create `config/production.py`:**
-```python
-import os
-
-class ProductionConfig:
-    SECRET_KEY = os.environ.get('SECRET_KEY') or 'change-this-in-production'
-    SQLALCHEMY_DATABASE_URI = 'sqlite:////opt/ucm/instance/ucm.db'
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
-    
-    # Security
-    SESSION_COOKIE_SECURE = True
-    SESSION_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SAMESITE = 'Lax'
-    PERMANENT_SESSION_LIFETIME = 3600
-    
-    # Logging
-    LOG_LEVEL = 'INFO'
-    LOG_FILE = '/opt/ucm/logs/ucm.log'
-    
-    # Features
-    ENABLE_ACME = True
-    ENABLE_SCEP = True
-    ENABLE_OCSP = True
+**Configure `/etc/ucm/ucm.env`:**
+```bash
+SECRET_KEY=your-secure-random-key
+LOG_LEVEL=INFO
+UCM_HTTPS_PORT=8443
 ```
+
+UCM uses session-based authentication (not JWT). Configuration is managed via `/etc/ucm/ucm.env`.
 
 ### 3. Create Installation Package
 
@@ -318,28 +296,27 @@ ls -l ../ucm_*.deb
 **Manual Build:**
 ```bash
 # Create package structure
-mkdir -p ucm_1.8.2/DEBIAN
-mkdir -p ucm_1.8.2/opt/ucm
-mkdir -p ucm_1.8.2/etc/systemd/system
+mkdir -p ucm_2.50/DEBIAN
+mkdir -p ucm_2.50/opt/ucm
+mkdir -p ucm_2.50/etc/systemd/system
 
 # Copy files
-cp -r * ucm_1.8.2/opt/ucm/
-cp packaging/debian/ucm.service ucm_1.8.2/etc/systemd/system/
+cp -r * ucm_2.50/opt/ucm/
+cp packaging/debian/ucm.service ucm_2.50/etc/systemd/system/
 
 # Create control file
-cat > ucm_1.8.2/DEBIAN/control << 'EOF'
+cat > ucm_2.50/DEBIAN/control << 'EOF'
 Package: ucm
-Version: 1.8.2
+Version: 2.50
 Architecture: all
 Maintainer: Your Name <you@example.com>
-Depends: python3, python3-pip, python3-venv
-Suggests: nginx
+Depends: python3 (>= 3.10), python3-pip, python3-venv
 Description: Ultimate CA Manager - Enterprise Certificate Authority
  Complete CA management solution with ACME, SCEP, WebAuthn, and more.
 EOF
 
 # Create postinst script
-cat > ucm_1.8.2/DEBIAN/postinst << 'EOF'
+cat > ucm_2.50/DEBIAN/postinst << 'EOF'
 #!/bin/bash
 set -e
 
@@ -353,12 +330,8 @@ source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-# Initialize database
-flask db upgrade
-
 # Set permissions
 chown -R ucm:ucm /opt/ucm
-chmod 600 /opt/ucm/instance/*.key
 
 # Enable service
 systemctl daemon-reload
@@ -367,13 +340,13 @@ systemctl enable ucm
 echo "UCM installed. Run 'sudo systemctl start ucm' to start."
 EOF
 
-chmod 755 ucm_1.8.2/DEBIAN/postinst
+chmod 755 ucm_2.50/DEBIAN/postinst
 
 # Build package
-dpkg-deb --build ucm_1.8.2
+dpkg-deb --build ucm_2.50
 
 # Install
-sudo dpkg -i ucm_1.8.2.deb
+sudo dpkg -i ucm_2.50.deb
 ```
 
 ### RPM Package (Red Hat/Rocky/Alma)
@@ -389,7 +362,7 @@ sudo dnf install -y rpm-build rpmdevtools
 rpmdev-setuptree
 
 # Copy files
-cp ultimate-ca-manager-1.8.2.tar.gz ~/rpmbuild/SOURCES/
+cp ultimate-ca-manager-2.50.tar.gz ~/rpmbuild/SOURCES/
 cp packaging/rpm/ucm.spec ~/rpmbuild/SPECS/
 
 # Build
@@ -405,14 +378,14 @@ ls -l ~/rpmbuild/RPMS/noarch/ucm-*.rpm
 **Build Image:**
 ```bash
 # Build
-docker build -t ucm:1.8.2 .
+docker build -t ucm:2.50 .
 
 # Tag
-docker tag ucm:1.8.2 ghcr.io/fabriziosalmi/ucm:1.8.2
-docker tag ucm:1.8.2 ghcr.io/fabriziosalmi/ucm:latest
+docker tag ucm:2.50 ghcr.io/fabriziosalmi/ucm:2.50
+docker tag ucm:2.50 ghcr.io/fabriziosalmi/ucm:latest
 
 # Push (if authenticated)
-docker push ghcr.io/fabriziosalmi/ucm:1.8.2
+docker push ghcr.io/fabriziosalmi/ucm:2.50
 docker push ghcr.io/fabriziosalmi/ucm:latest
 ```
 
@@ -424,53 +397,41 @@ docker buildx create --use
 # Build for multiple architectures
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t ghcr.io/fabriziosalmi/ucm:1.8.2 \
+  -t ghcr.io/fabriziosalmi/ucm:2.50 \
   --push .
 ```
 
 ## Testing Build
 
-### Unit Tests
+### Frontend Tests (Vitest)
 
 ```bash
-# Install test dependencies
-pip install pytest pytest-cov pytest-flask
-
-# Run tests
-pytest tests/
-
-# With coverage
-pytest --cov=app tests/
+cd frontend
+npm test
 ```
 
-### Integration Tests
+### Backend Tests (pytest)
 
 ```bash
-# Start test server
-flask run --port 5001 &
-TEST_PID=$!
-
-# Run integration tests
-python tests/integration/test_api.py
-python tests/integration/test_acme.py
-
-# Cleanup
-kill $TEST_PID
+cd backend
+pytest
 ```
+
+### Pre-commit Hooks
+
+Pre-commit hooks automatically run before each commit:
+- **i18n sync** — validates all 9 locale files are in sync
+- **Frontend tests** — runs Vitest test suite (~450 tests)
+- **Backend tests** — runs pytest test suite (~1364 tests)
 
 ### Verify Installation
 
 ```bash
+# Check health (HTTPS, port 8443)
+curl -k https://localhost:8443/api/v2/health
+
 # Check version
-curl http://localhost:5000/api/health
-
-# Check CA
-curl http://localhost:5000/api/ca
-
-# Create test certificate
-curl -X POST http://localhost:5000/api/certificates \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"common_name":"test.example.com","type":"server"}'
+curl -k https://localhost:8443/api/v2/version
 ```
 
 ## Build Troubleshooting
@@ -479,7 +440,7 @@ curl -X POST http://localhost:5000/api/certificates \
 
 **Python Version Mismatch:**
 ```bash
-# Check Python version
+# Check Python version (3.10+ required)
 python3 --version
 
 # Use specific version
@@ -497,11 +458,9 @@ sudo dnf install -y python3-devel openssl-devel
 
 **Database Migration Errors:**
 ```bash
-# Reset migrations
-rm -rf migrations/ instance/ucm.db
-flask db init
-flask db migrate
-flask db upgrade
+# Migrations run automatically at startup
+# Check migration status in system_config table
+# Logs: /var/log/ucm/ucm.log
 ```
 
 **Permission Errors:**
@@ -562,13 +521,24 @@ jobs:
         with:
           python-version: '3.10'
       
-      - name: Install dependencies
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+      
+      - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       
-      - name: Run tests
-        run: pytest tests/
+      - name: Install frontend dependencies
+        run: cd frontend && npm install
+      
+      - name: Run backend tests
+        run: cd backend && pytest
+      
+      - name: Run frontend tests
+        run: cd frontend && npm test
       
       - name: Build package
         run: dpkg-buildpackage -us -uc

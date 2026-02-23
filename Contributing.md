@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for considering contributing to Ultimate CA Manager v1.8.2! This guide will help you get started.
+Thank you for considering contributing to Ultimate CA Manager v2.50! This guide will help you get started.
 
 ## Table of Contents
 
@@ -40,14 +40,21 @@ We are committed to providing a welcoming and inclusive environment for all cont
 
 **Required:**
 - Git
-- Python 3.8+
-- Basic understanding of Flask
+- Python 3.10+
+- Node.js 18+ and npm
+- Basic understanding of Flask and React
 - Familiarity with X.509 certificates and PKI concepts
 
 **Recommended:**
-- Experience with SQLAlchemy
+- Experience with SQLite/SQLAlchemy
 - Knowledge of cryptography basics
 - Understanding of ACME/SCEP protocols
+
+**Stack Overview:**
+- **Frontend**: React 18 + Vite + Tailwind CSS
+- **Backend**: Flask + Gunicorn
+- **API prefix**: `/api/v2`
+- **Auth**: Session-based (not JWT)
 
 ### Fork and Clone
 
@@ -78,44 +85,39 @@ venv\Scripts\activate  # Windows
 ### 2. Install Dependencies
 
 ```bash
-# Install in development mode
-pip install -e .
+# Backend dependencies
+pip install -r requirements.txt
 
-# Install development dependencies
-pip install -r requirements-dev.txt
-```
-
-**requirements-dev.txt:**
-```
-pytest>=7.4.0
-pytest-flask>=1.2.0
-pytest-cov>=4.1.0
-black>=23.7.0
-flake8>=6.1.0
-isort>=5.12.0
-mypy>=1.5.0
-pre-commit>=3.3.0
+# Frontend dependencies
+cd frontend
+npm install
+cd ..
 ```
 
 ### 3. Initialize Database
 
 ```bash
-# Initialize development database
-flask db upgrade
-
-# Create test admin user
-flask create-admin --username dev --password dev123 --email dev@localhost
+# Database initializes automatically on first startup
+# Migrations in backend/migrations/ run automatically
+# Data stored at /opt/ucm/data/ucm.db
 ```
 
 ### 4. Run Development Server
 
 ```bash
-export FLASK_ENV=development
-export FLASK_DEBUG=1
-flask run
+# Build frontend
+cd frontend && npm run build && cd ..
+
+# Run backend
+cd backend
+gunicorn --bind 0.0.0.0:8443 \
+  --certfile /opt/ucm/ssl/server.crt \
+  --keyfile /opt/ucm/ssl/server.key \
+  --reload \
+  "app:create_app()"
 ```
 
-**Access:** http://localhost:5000
+**Access:** https://localhost:8443
 
 ### 5. Install Pre-commit Hooks
 
@@ -124,25 +126,11 @@ pre-commit install
 ```
 
 **Pre-commit config (`.pre-commit-config.yaml`):**
-```yaml
-repos:
-  - repo: https://github.com/psf/black
-    rev: 23.7.0
-    hooks:
-      - id: black
-        language_version: python3.10
 
-  - repo: https://github.com/pycqa/flake8
-    rev: 6.1.0
-    hooks:
-      - id: flake8
-        args: ['--max-line-length=100', '--ignore=E203,W503']
-
-  - repo: https://github.com/pycqa/isort
-    rev: 5.12.0
-    hooks:
-      - id: isort
-```
+Pre-commit hooks validate:
+- **i18n sync** — all 9 locale files must stay in sync
+- **Frontend tests** — ~450 Vitest tests must pass (`cd frontend && npm test`)
+- **Backend tests** — ~1364 pytest tests must pass (`cd backend && pytest`)
 
 ## How to Contribute
 
@@ -182,6 +170,8 @@ repos:
 
 3. **Create Branch**
    ```bash
+   git checkout dev
+   git pull origin dev
    git checkout -b feature/your-feature-name
    # or
    git checkout -b fix/bug-description
@@ -194,13 +184,11 @@ repos:
 
 5. **Test Locally**
    ```bash
-   # Run tests
-   pytest tests/
+   # Frontend tests (Vitest)
+   cd frontend && npm test
    
-   # Check code quality
-   black app/ tests/
-   flake8 app/ tests/
-   isort app/ tests/
+   # Backend tests (pytest)
+   cd backend && pytest
    ```
 
 6. **Commit Changes**
@@ -215,7 +203,7 @@ repos:
    ```
 
 8. **Create Pull Request**
-   - Open PR on GitHub
+   - Open PR targeting **dev** branch on GitHub
    - Describe changes
    - Reference related issues
 
@@ -438,23 +426,14 @@ def ca_engine(app):
 ### Running Tests
 
 ```bash
-# Run all tests
-pytest
+# Frontend tests (Vitest, ~450 tests)
+cd frontend && npm test
 
-# Run with coverage
-pytest --cov=app --cov-report=html
+# Backend tests (pytest, ~1364 tests)
+cd backend && pytest
 
-# Run specific test file
-pytest tests/unit/test_ca_engine.py
-
-# Run specific test
-pytest tests/unit/test_ca_engine.py::TestCAEngine::test_create_certificate
-
-# Run with verbose output
-pytest -v
-
-# Run and stop on first failure
-pytest -x
+# Backend with coverage
+cd backend && pytest --cov=. --cov-report=term-missing
 ```
 
 ### Test Coverage
@@ -569,7 +548,7 @@ Related to #456
 
 **Template:**
 ```markdown
-**Version:** 1.8.2
+**Version:** 2.50
 **OS:** Ubuntu 22.04
 **Python:** 3.10.12
 

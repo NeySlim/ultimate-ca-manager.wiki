@@ -1,6 +1,18 @@
-# CA Management Guide
+# CA Management Guide (UCM v2.50)
 
 Complete guide to managing Certificate Authorities in UCM.
+
+---
+
+### CA Operations Summary
+
+UCM supports the following CA operations:
+- **Create** Root CA or Intermediate CA
+- **Import** existing CA certificates and keys
+- **Export** CA certificates in PEM, DER, PKCS#12 formats
+- **Delete** CAs (if no active certificates issued)
+- **View hierarchy** — visual CA chain tree
+- **Sign CSRs** — sign external Certificate Signing Requests
 
 ---
 
