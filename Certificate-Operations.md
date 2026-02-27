@@ -193,9 +193,11 @@ ca /path/to/ca.crt
 5. Update server/application configuration
 6. Revoke old certificate (optional)
 
-### Auto-Renewal (via SCEP)
-- SCEP clients can auto-renew
-- See [SCEP Server Guide](SCEP-Server)
+### Auto-Renewal
+- SCEP clients can auto-renew via SCEP protocol
+- EST clients can auto-renew via `/simplereenroll` (requires mTLS)
+- UCM includes a built-in auto-renewal scheduler that checks every 12 hours for certificates nearing expiration
+- See [SCEP Server Guide](SCEP-Server), [EST Protocol](EST-Protocol)
 
 ---
 
@@ -226,6 +228,22 @@ ca /path/to/ca.crt
 - ✅ CRL automatically regenerated (if CDP enabled)
 - ✅ OCSP status updated (if OCSP enabled)
 - ✅ Certificate cannot be un-revoked (except "Certificate Hold")
+
+### Remove Hold (Unhold)
+
+If a certificate was revoked with the **Certificate Hold** reason, it can be restored to valid status:
+
+1. Open the revoked certificate details
+2. The **Remove Hold** button appears in the action bar
+3. Click **Remove Hold** to restore the certificate
+
+**What happens when you remove a hold:**
+- ✅ Certificate status returns to **Valid**
+- ✅ CRL is regenerated for the issuing CA (certificate removed from revocation list)
+- ✅ OCSP cache is invalidated (next OCSP query returns "good")
+- ✅ Audit log entry created (`certificate.unheld`)
+
+> 💡 **Certificate Hold** is useful for temporary suspensions — lost device, pending investigation, or administrative review. Unlike other revocation reasons, holds are reversible.
 
 ---
 

@@ -1,0 +1,357 @@
+# EST Protocol
+
+**Version:** 2.50  
+**Status:** ✅ Production Ready  
+**RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
+
+---
+
+## Overview
+
+**Enrollment over Secure Transport (EST)** provides certificate enrollment, re-enrollment, and CA certificate retrieval over HTTPS. EST is the modern successor to SCEP, offering stronger security through mutual TLS (mTLS) authentication and standard HTTPS transport.
+
+### Why EST?
+
+| Feature | EST | SCEP |
+|---------|-----|------|
+| Transport | HTTPS (TLS) | HTTP or HTTPS |
+| Authentication | mTLS + Basic Auth | Challenge password |
+| Standard | RFC 7030 (2013) | RFC 8894 (2020, but legacy protocol) |
+| Key generation | Server-side option | Client-only |
+| Renewal | mTLS re-enrollment | Re-enrollment |
+| Security | Strong (TLS-based) | Weaker (shared secret) |
+| Recommendation | ✅ Preferred for new deployments | Legacy devices only |
+
+---
+
+## Features
+
+### ✅ RFC 7030 Compliant
+- `/cacerts` — CA certificate retrieval
+- `/simpleenroll` — Certificate enrollment
+- `/simplereenroll` — Certificate re-enrollment (renewal)
+- `/csrattrs` — CSR attributes discovery
+- `/serverkeygen` — Server-side key generation
+
+### 🔐 Authentication
+- **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
+- **HTTP Basic Auth** — Username/password fallback over HTTPS
+
+### 📊 Monitoring
+- Enrollment statistics in the Information tab
+- Audit log integration for all EST operations
+- Dashboard system status includes EST state
+
+---
+
+## Configuration
+
+### Navigate to EST
+
+1. Click **EST** in the sidebar (under Protocols section)
+2. Go to the **Settings** tab
+
+### Enable EST
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| Enable EST | Toggle the EST protocol on or off | Off |
+| Signing CA | CA that signs EST-enrolled certificates | — |
+| Username | HTTP Basic Auth username | — |
+| Password | HTTP Basic Auth password | — |
+| Validity Days | Certificate validity period (days) | 365 |
+
+### Steps
+
+1. **Enable EST** — Toggle the switch on
+2. **Select Signing CA** — Choose a CA with a private key
+3. **Configure Authentication** — Set username and password for Basic Auth
+4. **Set Validity** — Default certificate lifetime in days
+5. **Click Save**
+
+> ⚠️ The signing CA must have a private key. CAs without private keys (imported cert-only) cannot sign EST certificates.
+
+---
+
+## Endpoints
+
+All EST endpoints are served under `/.well-known/est/`:
+
+### GET /.well-known/est/cacerts
+
+Retrieve the CA certificate chain in PKCS#7 format. **No authentication required.**
+
+Use this to bootstrap trust — clients fetch the CA certificate before enrollment.
+
+```bash
+# Fetch and decode CA certs
+curl -k https://your-server:8443/.well-known/est/cacerts | \
+  base64 -d | openssl pkcs7 -inform DER -print_certs
+```
+
+### POST /.well-known/est/simpleenroll
+
+Submit a PKCS#10 CSR (base64-encoded) and receive a signed certificate.
+
+**Requires authentication** (mTLS or Basic Auth).
+
+```bash
+# Enroll with Basic Auth
+curl -k --user est-user:est-password \
+  -H "Content-Type: application/pkcs10" \
+  --data-binary @<(openssl req -in client.csr -outform DER | base64) \
+  https://your-server:8443/.well-known/est/simpleenroll
+```
+
+### POST /.well-known/est/simplereenroll
+
+Renew an existing certificate. **Requires mTLS** — the client must present the certificate being renewed during the TLS handshake.
+
+```bash
+# Re-enroll with mTLS
+curl -k --cert client.pem --key client.key \
+  -H "Content-Type: application/pkcs10" \
+  --data-binary @<(openssl req -in renew.csr -outform DER | base64) \
+  https://your-server:8443/.well-known/est/simplereenroll
+```
+
+### GET /.well-known/est/csrattrs
+
+Get the CSR attributes (OIDs) recommended by the server. Helps clients construct proper CSRs.
+
+### POST /.well-known/est/serverkeygen
+
+Server generates a key pair and returns both the certificate and the private key. Useful when the client cannot generate keys locally.
+
+---
+
+## Authentication
+
+### Mutual TLS (mTLS) — Recommended
+
+The client presents a certificate during the TLS handshake:
+
+1. UCM's TLS layer requests a client certificate
+2. The reverse proxy (Gunicorn/Nginx) passes it via `SSL_CLIENT_CERT` environment variable
+3. UCM validates the certificate and authenticates the client
+
+**Requirements:**
+- Client must have a valid certificate (typically issued by the same CA or a trusted CA)
+- TLS termination must be configured to request and forward client certificates
+- The `/simplereenroll` endpoint **requires** mTLS (client must present the certificate being renewed)
+
+### HTTP Basic Auth — Fallback
+
+Username and password over HTTPS:
+
+1. Client sends `Authorization: Basic <base64>` header
+2. UCM validates credentials against the EST configuration
+3. Only works for `/simpleenroll` and `/serverkeygen`
+
+Configure credentials in **EST → Settings**.
+
+---
+
+## Usage Examples
+
+### Using OpenSSL
+
+```bash
+# Step 1: Fetch CA certificates
+curl -k https://your-server:8443/.well-known/est/cacerts | \
+  base64 -d > cacerts.p7
+openssl pkcs7 -in cacerts.p7 -inform DER -print_certs > ca.pem
+
+# Step 2: Generate key pair and CSR
+openssl req -new -newkey rsa:2048 -nodes \
+  -keyout device.key -out device.csr \
+  -subj "/CN=my-device.example.com/O=MyOrg/C=US"
+
+# Step 3: Enroll (Basic Auth)
+CSR_B64=$(openssl req -in device.csr -outform DER | base64 -w 0)
+curl -k --user est-user:est-password \
+  -H "Content-Type: application/pkcs10" \
+  -d "$CSR_B64" \
+  https://your-server:8443/.well-known/est/simpleenroll | \
+  base64 -d | openssl x509 -inform DER -out device.pem
+
+# Step 4: Verify
+openssl verify -CAfile ca.pem device.pem
+```
+
+### Using est client (libest)
+
+```bash
+estclient -s your-server -p 8443 \
+  --srp-user est-user --srp-password est-password \
+  -o /tmp/certs --enroll
+```
+
+### Re-enrollment (Certificate Renewal)
+
+```bash
+# Client presents its current cert for mTLS
+curl -k --cert device.pem --key device.key \
+  -H "Content-Type: application/pkcs10" \
+  -d "$(openssl req -in renew.csr -outform DER | base64 -w 0)" \
+  https://your-server:8443/.well-known/est/simplereenroll | \
+  base64 -d | openssl x509 -inform DER -out device-renewed.pem
+```
+
+### Windows (certutil)
+
+```cmd
+certutil -enrollmentServerURL add ^
+  "https://your-server:8443/.well-known/est" ^
+  kerberos
+```
+
+---
+
+## Information Tab
+
+The Information tab in the UCM interface shows:
+
+- **Endpoint URLs** — Copy-paste ready URLs for each EST operation
+- **Enrollment Statistics** — Total enrollments, re-enrollments, errors
+- **Recent Activity** — Latest EST operations from audit logs
+
+---
+
+## Monitoring
+
+### Dashboard
+
+The Dashboard System Status widget shows:
+- **EST** — Enabled/Disabled with the assigned CA name
+
+### Audit Logs
+
+All EST operations are logged:
+- `est.enroll` — Certificate enrollment
+- `est.reenroll` — Certificate re-enrollment
+- `est.cacerts` — CA certificate retrieval
+- `est.serverkeygen` — Server key generation
+
+### Logs
+
+```bash
+# View EST activity in UCM logs
+sudo journalctl -u ucm | grep EST
+tail -f /var/log/ucm/ucm.log | grep est
+```
+
+---
+
+## TLS Configuration
+
+### Reverse Proxy (Nginx)
+
+For mTLS to work, the reverse proxy must forward client certificates:
+
+```nginx
+server {
+    listen 8443 ssl;
+    
+    ssl_certificate /path/to/server.pem;
+    ssl_certificate_key /path/to/server.key;
+    
+    # Request client certificate (optional = don't reject if missing)
+    ssl_verify_client optional;
+    ssl_client_certificate /path/to/ca.pem;
+    
+    location /.well-known/est/ {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_set_header SSL_CLIENT_CERT $ssl_client_s_dn;
+    }
+}
+```
+
+### Gunicorn (Direct)
+
+UCM's built-in Gunicorn server handles TLS directly:
+- Client certificate verification is configured via `--ca-certs`
+- The `SSL_CLIENT_CERT` environment variable is set automatically
+
+---
+
+## Troubleshooting
+
+### EST Endpoints Return 404
+
+**Cause:** EST is not enabled or no signing CA configured.
+
+**Fix:**
+1. Navigate to EST → Settings
+2. Enable EST and select a signing CA
+3. Save configuration
+
+### Authentication Failed (401)
+
+**Causes:**
+- Invalid username/password for Basic Auth
+- Client certificate not trusted (mTLS)
+- Missing `SSL_CLIENT_CERT` environment variable
+
+**Fix:**
+- Verify credentials in EST Settings
+- Check that client cert is issued by a trusted CA
+- Verify reverse proxy forwards client certificates
+
+### simplereenroll Fails
+
+**Cause:** Re-enrollment requires mTLS — the client must present its current certificate.
+
+**Fix:**
+```bash
+# Include --cert and --key flags
+curl -k --cert client.pem --key client.key \
+  -H "Content-Type: application/pkcs10" \
+  --data-binary @csr.pem \
+  https://your-server:8443/.well-known/est/simplereenroll
+```
+
+### Certificate Not Signed by Expected CA
+
+**Cause:** Wrong signing CA configured.
+
+**Fix:** Go to EST → Settings and verify the Signing CA selection.
+
+---
+
+## Security Considerations
+
+### Transport Security
+EST operates exclusively over HTTPS. All communication is encrypted and authenticated.
+
+### mTLS Best Practice
+- Use mTLS authentication whenever possible
+- Basic Auth should only be used as a fallback
+- Re-enrollment always requires mTLS (by design)
+
+### Credential Storage
+- Basic Auth credentials are stored in UCM's system configuration
+- Passwords are encrypted at rest in the database
+
+---
+
+## Related Documentation
+
+- [SCEP Server](SCEP-Server) — Legacy enrollment protocol
+- [ACME Support](ACME-Support) — ACME protocol for automated enrollment
+- [Certificate Operations](Certificate-Operations) — Certificate lifecycle management
+- [CA Management](CA-Management) — Configure signing CAs
+- [mTLS Authentication](MTLS-Authentication) — Mutual TLS setup guide
+- [Security](Security) — Security features overview
+
+---
+
+## Standards Compliance
+
+- ✅ **RFC 7030** — Enrollment over Secure Transport
+- ✅ **RFC 5272** — CMC (Certificate Management over CMS)
+- ✅ **RFC 2986** — PKCS#10 (Certificate Request Syntax)
+
+---
+
+**Need Help?** See [Troubleshooting](Troubleshooting) or [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)

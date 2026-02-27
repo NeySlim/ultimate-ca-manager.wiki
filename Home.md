@@ -58,7 +58,6 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - **SSO** - LDAP, OAuth2 (Azure/Google/GitHub), SAML single sign-on with role mapping
 - **WebAuthn/FIDO2** - Hardware security key support (YubiKey, Passkeys)
 - **mTLS Authentication** - Mutual TLS certificate-based authentication
-- **EST Protocol** - RFC 7030 Enrollment over Secure Transport
 - **TOTP Two-Factor** - Time-based one-time passwords
 - **Password Strength** - Visual strength indicator with policy enforcement
 - **Session Management** - Timeout warning, force password change
@@ -101,6 +100,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - [SCEP Server](SCEP-Server)
 - [OCSP Responder](OCSP-Responder)
 - [ACME Protocol Support](ACME-Support)
+- [EST Protocol](EST-Protocol)
 
 ### User Interface
 - [Dashboard Overview](Dashboard)

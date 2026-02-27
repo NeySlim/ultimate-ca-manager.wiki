@@ -33,7 +33,12 @@ The Dashboard provides at-a-glance statistics, charts, and quick access to commo
 - Click to open floating detail window
 
 ### System Status
-- Service health, uptime, memory usage
+- Service health for 8 components: Database, ACME, SCEP, EST, OCSP, CRL/CDP, Auto-Renewal, Core
+- EST status shows enabled/disabled and assigned CA
+- CRL/CDP shows count of CAs with CDP enabled
+- Auto-renewal shows enabled/disabled status
+- OCSP shows active responder count
+- Service uptime and memory usage
 - Database size, certificate count
 - Real-time updates via WebSocket
 

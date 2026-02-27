@@ -230,10 +230,17 @@ Shows:
 
 ### Response Caching
 
+### Response Caching
+
 UCM caches OCSP responses:
 - **Duration**: Configurable (default 7 days)
-- **Invalidation**: On certificate revocation
+- **Invalidation**: On certificate revocation or unhold
+- **Auto-Cleanup**: Expired responses are purged daily by the scheduler
 - **Benefits**: Faster responses, reduced load
+
+### HSM Note
+
+OCSP response signing for CAs using an HSM provider is detected but not yet supported. For HSM-backed CAs, use CRL distribution instead of OCSP until HSM OCSP signing is implemented.
 
 ### High Availability
 
