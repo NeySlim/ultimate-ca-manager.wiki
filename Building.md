@@ -179,6 +179,7 @@ gunicorn --bind 0.0.0.0:8443 \
 **Access Application:**
 ```
 https://localhost:8443
+# Or: https://your-server-fqdn:8443
 ```
 
 ### Development Configuration

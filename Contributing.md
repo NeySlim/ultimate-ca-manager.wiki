@@ -117,7 +117,7 @@ gunicorn --bind 0.0.0.0:8443 \
   "app:create_app()"
 ```
 
-**Access:** https://localhost:8443
+**Access:** https://localhost:8443 or https://your-server-fqdn:8443
 
 ### 5. Install Pre-commit Hooks
 

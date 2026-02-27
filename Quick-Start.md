@@ -22,7 +22,7 @@ sudo dpkg -i ucm_2.50.0_all.deb
 sudo systemctl status ucm
 ```
 
-**Access**: https://localhost:8443
+**Access**: https://localhost:8443 or https://your-server-fqdn:8443
 
 ### Option 2: RHEL/Rocky/Fedora
 
@@ -37,7 +37,7 @@ sudo dnf install ./ucm-2.50.0-1.fc43.noarch.rpm
 sudo systemctl status ucm
 ```
 
-**Access**: https://localhost:8443
+**Access**: https://localhost:8443 or https://your-server-fqdn:8443
 
 ### Option 3: Docker
 
@@ -48,7 +48,7 @@ docker run -d --name ucm -p 8443:8443 \
   ghcr.io/neyslim/ultimate-ca-manager:2.50
 ```
 
-**Access**: https://localhost:8443
+**Access**: https://localhost:8443 or https://your-server-fqdn:8443
 
 ---
 
@@ -57,6 +57,7 @@ docker run -d --name ucm -p 8443:8443 \
 1. **Open browser**
    ```
    https://localhost:8443
+   # Or for remote access: https://your-server-fqdn:8443
    ```
 
 2. **Accept self-signed certificate**
