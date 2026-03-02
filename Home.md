@@ -1,13 +1,13 @@
 # Ultimate CA Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.50-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.52-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.50 Released!** Login architecture redesign, mTLS auto-login, 6 mTLS fixes, enhanced /auth/methods endpoint. [View Release Notes](Release-Notes-v2.50)
+> **v2.52 Released!** Certificate Discovery, security hardening (15 fixes), enhanced in-app help. [View Release Notes](Release-Notes-v2.52)
 
 ---
 
@@ -21,6 +21,9 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ### Certificate Toolbox
 ![Toolbox](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/certificate-tools.png)
+
+### Certificate Discovery
+![Discovery](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/discovery.png)
 
 ### Mobile & Tablet Support
 | Mobile | Tablet |
@@ -39,6 +42,15 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - **CRL & CDP** - Certificate Revocation Lists with HTTP/HTTPS distribution points
 - **OCSP Responder** - Real-time certificate status validation (RFC 6960)
 - **Trust Store** - Manage trusted root CA certificates
+
+### 🔍 Certificate Discovery
+- **Network Scanning** - Find TLS certificates on hosts, IPs, and CIDR subnets
+- **Quick Scan** - Instant scan without saving a profile
+- **Scan Profiles** - Reusable scan configurations with scheduling
+- **SNI Probing** - Multi-hostname TLS handshake for maximum coverage
+- **Certificate Inventory** - Track managed/unmanaged/expired/expiring certificates
+- **Export** - CSV and JSON export of discovered certificates
+- **SSRF Protection** - Blocks scanning of internal addresses
 
 ### 🧰 Certificate Toolbox
 - **SSL Checker** - Verify SSL certificates on any hostname (TLS version, cipher suite, expiry)
@@ -101,6 +113,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - [OCSP Responder](OCSP-Responder)
 - [ACME Protocol Support](ACME-Support)
 - [EST Protocol](EST-Protocol)
+- [Certificate Discovery](Certificate-Discovery)
 
 ### User Interface
 - [Dashboard Overview](Dashboard)
@@ -135,11 +148,11 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 🚀 Quick Links
 
-### Installation (v2.50)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.50`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.50`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.50/ucm_2.50_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.50/ucm-2.50-1.fc43.noarch.rpm`
+### Installation (v2.52)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.52`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.52`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.52/ucm_2.52_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.52/ucm-2.52-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -151,7 +164,22 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v2.50 (Latest) ✨
+### v2.52 (Latest) ✨
+- **Certificate Discovery** — Scan networks for TLS certificates with profiles, quick scan, SNI probing
+- **Security Hardening** — 15 findings fixed: SSRF protection, brute-force limits, audit logging, LDAP encryption
+- **Error Visibility** — Scan errors shown with troubleshooting hints
+- **In-App Help** — Expanded help for discovery page (profiles, filters, errors, export, security)
+
+[Read Full Release Notes](Release-Notes-v2.52)
+
+### v2.51 ✨
+- EST management page with config, stats, endpoint info
+- Certificate unhold, enriched system-status badges
+- WebSocket real-time updates, accordion sidebar
+- CSR generation form, enhanced certificate issuance
+- Global UI density harmonization
+
+### v2.50
 - Login architecture redesign with `sessionChecked` state guard
 - mTLS auto-login with seamless certificate-based authentication
 - 6 mTLS authentication fixes (session handling, error flows, logout)
@@ -257,8 +285,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.50 |
-| Previous Stable | 2.49 |
+| Latest Stable | 2.52 |
+| Previous Stable | 2.51 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -270,10 +298,9 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.50 Release](Release-Notes-v2.50)** - Latest stable with login architecture redesign
-- **[v2.1.0 Release](Release-Notes-v2.1.0)** - Operations redesign, RBAC, SSO
-- **[v2.0.3 Release](Release-Notes-v2.0.3)** - Bug fixes for Docker and validation
-- **[v2.0.0 Release](Release-Notes-v2.0.0)** - Major UI rewrite
+- **[v2.52 Release](Release-Notes-v2.52)** - Latest stable with certificate discovery and security hardening
+- **[v2.51 Release](Release-Notes-v2.51)** - EST protocol, WebSocket updates, accordion navigation
+- **[v2.50 Release](Release-Notes-v2.50)** - Login architecture redesign, mTLS auto-login
 - **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/blob/dev/v2.0.0/docs/SCREENSHOTS.md)** - See v2.0 in action
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
 
@@ -287,5 +314,5 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
-**Last Updated**: 2026-02-23  
+**Last Updated**: 2025-07-14  
 **Maintained By**: NeySlim

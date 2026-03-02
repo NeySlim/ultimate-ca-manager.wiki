@@ -1,6 +1,6 @@
 # Security
 
-Ultimate CA Manager (v2.50) implements comprehensive security features to protect your Certificate Authority infrastructure.
+Ultimate CA Manager (v2.52) implements comprehensive security features to protect your Certificate Authority infrastructure.
 
 UCM supports **8 authentication methods**: Password, mTLS auto-login, WebAuthn/FIDO2, TOTP 2FA, LDAP, OAuth2/OIDC, SAML, and API Keys. All authentication is **session-based** — UCM does not use JWT tokens.
 
@@ -102,6 +102,8 @@ See: [mTLS Authentication](MTLS-Authentication.md)
 - Automatic user provisioning on first login
 - Group-to-role mapping
 - TLS/STARTTLS support
+- **Password encryption at rest**: LDAP bind passwords are encrypted using the master key before storage — never stored in plaintext
+- **Audit logging**: All LDAP authentication attempts (success and failure) are recorded in the audit log
 
 ### OAuth2/OIDC Authentication
 
@@ -110,6 +112,7 @@ See: [mTLS Authentication](MTLS-Authentication.md)
 - Compatible with Keycloak, Azure AD, Google, Okta, etc.
 - Automatic user provisioning and role mapping
 - Configurable scopes and claims
+- **Audit logging**: All OAuth2 authentication events (success and failure) are recorded in the audit log
 
 ### SAML Authentication
 
@@ -118,6 +121,7 @@ See: [mTLS Authentication](MTLS-Authentication.md)
 - Compatible with ADFS, Okta, OneLogin, Shibboleth, etc.
 - Attribute-to-role mapping
 - Signed assertions and encrypted responses
+- **Audit logging**: All SAML authentication events (success and failure) are recorded in the audit log
 
 ### API Keys
 
@@ -202,6 +206,9 @@ curl -b cookies.txt \
 - Rate limiting with configurable limits per endpoint
 - Generic error messages to prevent username enumeration
 - All login attempts (success/failure) recorded in audit log
+- **TOTP 2FA brute-force protection**: Maximum 5 verification attempts, then 15-minute lockout
+- **WebAuthn brute-force protection**: Maximum 5 authentication attempts, then 15-minute lockout
+- **User enumeration prevention**: All credential lookup failures return identical generic error messages regardless of whether the user exists
 
 ## Cryptographic Security
 
@@ -268,7 +275,43 @@ openssl ecparam -name secp384r1 -genkey -out ca.key
 - Account key verification
 - Rate limiting per account
 
+## SSO Security
+
+All SSO authentication methods (LDAP, OAuth2/OIDC, SAML) share common security hardening:
+
+- **Comprehensive audit logging**: Every authentication attempt (success and failure) across all SSO providers is recorded in the audit log with provider type, username, and IP address
+- **LDAP password encryption at rest**: LDAP bind credentials are encrypted using the AES-256 master key — never stored as plaintext in the database
+- **Rate limiting on SSO endpoints**: Callback and login endpoints for OAuth2 and SAML are rate-limited to prevent abuse and denial-of-service attacks
+- **Generic error messages**: All SSO authentication failures return identical generic messages to prevent information leakage about provider configuration
+
 ## Network Security
+
+### Network Scanning Security
+
+UCM's certificate discovery scanner includes multiple layers of protection against SSRF and network abuse:
+
+**SSRF Protection:**
+Scan targets are validated against a comprehensive blocklist of dangerous IP ranges:
+- Loopback: `127.0.0.0/8`, `::1`
+- Link-local: `169.254.0.0/16`, `fe80::/10`
+- Multicast: `224.0.0.0/4`, `ff00::/8`
+- Reserved: `240.0.0.0/4`
+- Private ranges when configured (optional)
+
+**DNS Rebinding Protection:**
+- Resolved IP addresses undergo PTR (reverse DNS) lookup
+- The PTR hostname is forward-resolved back to verify the IP matches the original resolution
+- Prevents attackers from using DNS rebinding to redirect scans to internal hosts
+
+**Target Validation:**
+- Hostnames and IPs validated via strict regex allowing only safe characters (`a-z`, `0-9`, `.`, `-`, `:`)
+- Port numbers validated to the range 1–65535
+- Malformed or suspicious targets are rejected before any network connection is attempted
+
+**Field Length Limits:**
+- Profile name: maximum 200 characters
+- Profile description: maximum 1000 characters
+- Prevents resource exhaustion from oversized input
 
 ### HTTPS Configuration
 
@@ -485,6 +528,12 @@ RATELIMIT_DEFAULT = "100/hour"  # configurable per endpoint
 - XSS protection (Jinja2 autoescaping)
 - Path traversal prevention
 
+**API Error Handling:**
+- All error responses use generic messages — internal details are never leaked to clients
+- Stack traces and detailed error information are logged server-side only (`/var/log/ucm/ucm.log`)
+- Database errors, file system errors, and third-party service failures all return safe, generic messages
+- Error responses follow a consistent format via centralized `error_response()` helper
+
 **Security Headers:**
 ```python
 # Flask-Talisman (enabled by default)
@@ -493,6 +542,24 @@ X-Frame-Options: SAMEORIGIN
 X-Content-Type-Options: nosniff
 X-XSS-Protection: 1; mode=block
 ```
+
+### Reverse Proxy Trust
+
+When UCM runs behind a reverse proxy that handles mTLS, the proxy forwards client certificate data via headers. UCM must verify that these headers come from a trusted proxy, not from an attacker injecting forged certificate headers.
+
+**Configuration:**
+```bash
+# Environment variable — comma-separated list of trusted proxy IPs
+UCM_TRUSTED_PROXIES=127.0.0.1,::1
+
+# Default: 127.0.0.1,::1 (localhost only)
+# Only these IPs are allowed to set X-Client-Cert headers
+```
+
+**Behavior:**
+- Requests from untrusted IPs with `X-Client-Cert` or `X-SSL-Client-*` headers are rejected
+- If no trusted proxies are configured, only localhost is trusted by default
+- Add your reverse proxy's IP to `UCM_TRUSTED_PROXIES` when running nginx/Apache on a separate host
 
 ### Reverse Proxy Hardening
 
