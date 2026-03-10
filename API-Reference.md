@@ -1,6 +1,6 @@
 # 🔌 REST API Reference
 
-Complete documentation for the Ultimate CA Manager v2.50 REST API.
+Complete documentation for the Ultimate CA Manager v2.69 REST API.
 
 ---
 
@@ -10,9 +10,10 @@ Complete documentation for the Ultimate CA Manager v2.50 REST API.
 2. [Authentication](#authentication)
 3. [CA Endpoints](#ca-endpoints)
 4. [Certificate Endpoints](#certificate-endpoints)
-5. [SCEP Endpoints](#scep-endpoints)
-6. [Error Codes](#error-codes)
-7. [Examples](#examples)
+5. [Reports Endpoints](#reports-endpoints)
+6. [SCEP Endpoints](#scep-endpoints)
+7. [Error Codes](#error-codes)
+8. [Examples](#examples)
 
 ---
 
@@ -491,6 +492,189 @@ curl -sk https://localhost:8443/api/v2/cas \
 ```json
 {
   "reason": "key_compromise"
+}
+```
+
+---
+
+## 📊 Reports Endpoints
+
+### List Report Types
+
+**Endpoint**: `GET /api/v2/reports/types`
+
+Returns all available report types.
+
+**Permission**: `read:audit`
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "type": "expiring_certificates",
+      "description": "Certificates expiring within specified days",
+      "formats": ["csv", "json"]
+    },
+    {
+      "type": "revoked_certificates",
+      "description": "All revoked certificates with revocation details",
+      "formats": ["csv", "json"]
+    },
+    {
+      "type": "ca_hierarchy",
+      "description": "CA structure and per-CA statistics",
+      "formats": ["csv", "json"]
+    },
+    {
+      "type": "audit_summary",
+      "description": "Security events and user activity summary",
+      "formats": ["csv", "json"]
+    },
+    {
+      "type": "compliance_status",
+      "description": "Policy compliance and violation summary",
+      "formats": ["csv", "json"]
+    },
+    {
+      "type": "certificate_inventory",
+      "description": "Complete certificate list with status and metadata",
+      "formats": ["csv", "json"]
+    }
+  ]
+}
+```
+
+### Generate Report
+
+**Endpoint**: `POST /api/v2/reports/generate`
+
+**Permission**: `read:audit`, `export:audit`
+
+**Request**:
+```json
+{
+  "report_type": "expiring_certificates",
+  "format": "csv"
+}
+```
+
+### Download Report
+
+**Endpoint**: `GET /api/v2/reports/download/{report_type}`
+
+**Query Parameters**:
+```
+?format=csv            # csv, json
+```
+
+**Permission**: `read:audit`, `export:audit`
+
+**Example**:
+```bash
+curl -sk -b cookies.txt \
+  "https://localhost:8443/api/v2/reports/download/expiring_certificates?format=csv" \
+  -o expiring-certs.csv
+```
+
+### Download Executive PDF
+
+**Endpoint**: `GET /api/v2/reports/executive-pdf`
+
+Returns a multi-section PDF report with cover page, executive summary, risk assessment, certificate inventory, compliance status, lifecycle analysis, CA infrastructure, and recommendations.
+
+**Permission**: `read:audit`, `export:audit`
+
+**Response**: Binary PDF (`Content-Type: application/pdf`, filename: `ucm-executive-report.pdf`)
+
+**Example**:
+```bash
+curl -sk -b cookies.txt \
+  https://localhost:8443/api/v2/reports/executive-pdf \
+  -o ucm-executive-report.pdf
+```
+
+### Get Schedule Configuration
+
+**Endpoint**: `GET /api/v2/reports/schedule`
+
+**Permission**: `read:audit`
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "expiring_certificates": {
+      "enabled": true,
+      "frequency": "daily",
+      "time": "07:00",
+      "day_of_week": 1,
+      "day_of_month": 1,
+      "recipients": ["admin@example.com"],
+      "format": "csv"
+    },
+    "revoked_certificates": {
+      "enabled": false,
+      "frequency": "weekly",
+      "time": "08:00",
+      "day_of_week": 1,
+      "day_of_month": 1,
+      "recipients": [],
+      "format": "csv"
+    }
+  }
+}
+```
+
+### Update Schedule Configuration
+
+**Endpoint**: `PUT /api/v2/reports/schedule`
+
+**Permission**: `write:settings`
+
+**Request**:
+```json
+{
+  "expiring_certificates": {
+    "enabled": true,
+    "frequency": "daily",
+    "time": "07:00",
+    "recipients": ["pki-team@example.com"],
+    "format": "csv"
+  },
+  "compliance_status": {
+    "enabled": true,
+    "frequency": "weekly",
+    "time": "09:00",
+    "day_of_week": 1,
+    "recipients": ["security@example.com"],
+    "format": "json"
+  }
+}
+```
+
+**Validation**:
+- `frequency`: `daily`, `weekly`, or `monthly`
+- `time`: `HH:MM` format (00:00–23:59)
+- `day_of_week`: 0–6 (0=Sunday, required for weekly)
+- `day_of_month`: 1–28 (required for monthly)
+- `recipients`: valid emails, max 50 per report type
+- `format`: `csv` or `json` (`pdf` forced for executive_pdf)
+
+### Send Test Report
+
+**Endpoint**: `POST /api/v2/reports/send-test`
+
+**Permission**: `write:settings`
+
+**Request**:
+```json
+{
+  "report_type": "expiring_certificates",
+  "recipients": ["admin@example.com"],
+  "format": "csv"
 }
 ```
 

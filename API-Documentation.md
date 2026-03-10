@@ -1,6 +1,6 @@
 # API Documentation
 
-Ultimate CA Manager v2.50 provides a comprehensive REST API for certificate management and automation.
+Ultimate CA Manager v2.69 provides a comprehensive REST API for certificate management and automation.
 
 ## Overview
 
@@ -834,6 +834,143 @@ func main() {
 	client.Do(req)
 }
 ```
+
+## Reports
+
+### List Report Types
+
+**Get all available report types:**
+
+```bash
+GET /api/v2/reports/types
+```
+
+**Permission:** `read:audit`
+
+### Generate & Download Reports
+
+**Generate a report on-demand:**
+
+```bash
+POST /api/v2/reports/generate
+```
+
+**Request:**
+```json
+{
+  "report_type": "expiring_certificates",
+  "format": "csv"
+}
+```
+
+**Download a report directly:**
+
+```bash
+GET /api/v2/reports/download/{report_type}?format=csv
+```
+
+**Available report types:**
+- `expiring_certificates` — Certificates expiring within specified days
+- `revoked_certificates` — All revoked certificates with revocation details
+- `ca_hierarchy` — CA structure and per-CA statistics
+- `audit_summary` — Security events and user activity summary
+- `compliance_status` — Policy compliance and violation summary
+- `certificate_inventory` — Complete certificate list with status
+
+**Permission:** `read:audit`, `export:audit`
+
+**Example:**
+```bash
+curl -sk -b cookies.txt \
+  "https://ca.example.com/api/v2/reports/download/expiring_certificates?format=csv" \
+  -o expiring-certs.csv
+```
+
+### Executive PDF Report
+
+**Download executive PDF report:**
+
+```bash
+GET /api/v2/reports/executive-pdf
+```
+
+Returns a comprehensive PDF with cover page, executive summary, risk assessment, certificate inventory, compliance status, lifecycle analysis, CA infrastructure, and recommendations.
+
+**Response:** Binary PDF (`Content-Type: application/pdf`)
+
+**Permission:** `read:audit`, `export:audit`
+
+**Example:**
+```bash
+curl -sk -b cookies.txt \
+  https://ca.example.com/api/v2/reports/executive-pdf \
+  -o ucm-executive-report.pdf
+```
+
+### Report Schedule
+
+**Get schedule configuration:**
+
+```bash
+GET /api/v2/reports/schedule
+```
+
+**Update schedule configuration:**
+
+```bash
+PUT /api/v2/reports/schedule
+```
+
+**Request:**
+```json
+{
+  "expiring_certificates": {
+    "enabled": true,
+    "frequency": "daily",
+    "time": "07:00",
+    "recipients": ["pki-team@example.com"],
+    "format": "csv"
+  },
+  "compliance_status": {
+    "enabled": true,
+    "frequency": "weekly",
+    "time": "09:00",
+    "day_of_week": 1,
+    "recipients": ["security@example.com"],
+    "format": "json"
+  }
+}
+```
+
+**Schedule fields:**
+- `enabled` (bool) — Enable/disable scheduling
+- `frequency` — `daily`, `weekly`, or `monthly`
+- `time` — `HH:MM` format (24-hour)
+- `day_of_week` — 0–6 (0=Sunday, for weekly)
+- `day_of_month` — 1–28 (for monthly)
+- `recipients` — Array of email addresses (max 50)
+- `format` — `csv`, `json`, or `pdf` (executive only)
+
+**Permission:** `read:audit` (GET), `write:settings` (PUT)
+
+### Send Test Report
+
+**Verify email configuration:**
+
+```bash
+POST /api/v2/reports/send-test
+```
+
+**Request:**
+```json
+{
+  "report_type": "expiring_certificates",
+  "recipients": ["admin@example.com"],
+  "format": "csv"
+}
+```
+
+**Permission:** `write:settings`
 
 ## See Also
 

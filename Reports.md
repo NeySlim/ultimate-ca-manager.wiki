@@ -1,0 +1,384 @@
+# 📊 Reports & Analytics
+
+Complete documentation for the UCM Reports feature, including on-demand report generation, executive PDF reports, and the report scheduler.
+
+---
+
+## 📑 Table of Contents
+
+1. [Overview](#overview)
+2. [Reports Page](#reports-page)
+3. [Available Report Types](#available-report-types)
+4. [Executive PDF Report](#executive-pdf-report)
+5. [Report Scheduler](#report-scheduler)
+6. [API Endpoints](#api-endpoints)
+7. [Permissions](#permissions)
+8. [Screenshots](#screenshots)
+
+---
+
+## Overview
+
+The Reports feature provides comprehensive reporting and analytics for your PKI infrastructure. You can:
+
+- **Generate on-demand reports** in CSV or JSON format
+- **Download an executive PDF** with charts, risk assessment, and recommendations
+- **Schedule automated reports** with email delivery on a daily, weekly, or monthly basis
+
+Access Reports from the sidebar: **Reports** (requires `read:audit` permission).
+
+---
+
+## Reports Page
+
+The Reports page uses a modern list-based layout with:
+
+- **Stat cards** at the top showing report overview (total types, scheduled count, last generated)
+- **Report type list** with description, available formats, and inline schedule status
+- **Quick actions** — generate, download, or configure schedule for each report type
+- **Mobile-responsive** layout that adapts to all screen sizes
+
+---
+
+## Available Report Types
+
+UCM provides 6 schedulable report types:
+
+| Report Type | Description | Formats |
+|------------|-------------|---------|
+| **Expiring Certificates** | Certificates expiring within a configurable window (default 30 days) | CSV, JSON |
+| **Revoked Certificates** | All revoked certificates with revocation date and reason | CSV, JSON |
+| **CA Hierarchy** | Certificate Authority structure, chain depth, and per-CA statistics | CSV, JSON |
+| **Audit Summary** | Security events, user activity, and login summary | CSV, JSON |
+| **Compliance Status** | Policy compliance overview and violation summary | CSV, JSON |
+| **Certificate Inventory** | Complete list of all certificates with status, issuer, and expiry | CSV, JSON |
+
+### Generating a Report
+
+1. Navigate to **Reports** in the sidebar
+2. Find the report type you want
+3. Click **Generate** or **Download**
+4. Select the output format (CSV or JSON)
+5. The report downloads immediately
+
+---
+
+## Executive PDF Report
+
+The Executive PDF is a comprehensive multi-section document designed for management review and compliance audits.
+
+### Contents
+
+The PDF report includes the following sections:
+
+1. **Cover Page** — Report title, organization name, generation date, and UCM branding
+2. **Table of Contents** — Clickable section navigation
+3. **Executive Summary** — High-level PKI health overview with key metrics
+4. **Risk Assessment** — Identified risks with severity levels and mitigation recommendations
+5. **Certificate Inventory** — Total certificates by status (valid, expired, revoked, expiring)
+6. **Compliance Status** — Policy compliance breakdown with violation details
+7. **Lifecycle Analysis** — Certificate issuance and expiry trends with charts
+8. **CA Infrastructure** — CA hierarchy overview with chain statistics
+9. **Recommendations** — Actionable recommendations based on current PKI state
+
+### Charts
+
+The PDF includes matplotlib-generated charts:
+- Certificate status distribution (pie chart)
+- Expiry timeline (bar chart)
+- Issuance trend over time (line chart)
+
+### How to Download
+
+1. Navigate to **Reports**
+2. Click the **Executive PDF** button
+3. The PDF downloads as `ucm-executive-report.pdf`
+
+Or via API:
+```bash
+curl -sk -b cookies.txt \
+  https://your-server:8443/api/v2/reports/executive-pdf \
+  -o ucm-executive-report.pdf
+```
+
+---
+
+## Report Scheduler
+
+The scheduler allows automated report generation and email delivery on a recurring basis.
+
+### Configuration Options
+
+Each report type can be independently scheduled with:
+
+| Setting | Description | Values |
+|---------|-------------|--------|
+| **Enabled** | Turn scheduling on/off | `true` / `false` |
+| **Frequency** | How often to generate | `daily`, `weekly`, `monthly` |
+| **Time** | Time of day to generate | `HH:MM` (24-hour format, e.g., `08:00`) |
+| **Day of Week** | Day for weekly reports | `0`–`6` (0=Sunday, 1=Monday, ..., 6=Saturday) |
+| **Day of Month** | Day for monthly reports | `1`–`28` |
+| **Recipients** | Email addresses for delivery | Up to 50 email addresses per report |
+| **Format** | Output format | `csv`, `json` (or `pdf` for executive report) |
+
+### Setting Up a Schedule
+
+1. Navigate to **Reports**
+2. Click the **Schedule** icon next to any report type
+3. Toggle **Enabled** on
+4. Select **Frequency** (daily, weekly, or monthly)
+5. Set the **Time** (e.g., `08:00` for 8 AM)
+6. For weekly: select the **Day of Week**
+7. For monthly: select the **Day of Month** (1–28)
+8. Add **Recipients** — enter email addresses (up to 50)
+9. Choose the **Format** (CSV or JSON)
+10. Click **Save**
+
+### Schedule Examples
+
+**Daily expiring certificates report at 7 AM:**
+```json
+{
+  "expiring_certificates": {
+    "enabled": true,
+    "frequency": "daily",
+    "time": "07:00",
+    "recipients": ["pki-team@example.com"],
+    "format": "csv"
+  }
+}
+```
+
+**Weekly compliance report every Monday at 9 AM:**
+```json
+{
+  "compliance_status": {
+    "enabled": true,
+    "frequency": "weekly",
+    "time": "09:00",
+    "day_of_week": 1,
+    "recipients": ["security@example.com", "compliance@example.com"],
+    "format": "json"
+  }
+}
+```
+
+**Monthly executive PDF on the 1st at 8 AM:**
+```json
+{
+  "executive_pdf": {
+    "enabled": true,
+    "frequency": "monthly",
+    "time": "08:00",
+    "day_of_month": 1,
+    "recipients": ["ciso@example.com", "it-director@example.com"],
+    "format": "pdf"
+  }
+}
+```
+
+### Testing Email Delivery
+
+Before relying on scheduled reports, verify your SMTP configuration:
+
+1. Configure SMTP in **Settings → Email**
+2. Go to **Reports** and click **Send Test Report**
+3. Select a report type and enter a recipient
+4. Check the inbox for the test report
+
+Or via API:
+```bash
+curl -sk -X POST https://your-server:8443/api/v2/reports/send-test \
+  -b cookies.txt \
+  -H "Content-Type: application/json" \
+  -d '{"report_type": "expiring_certificates", "recipients": ["admin@example.com"], "format": "csv"}'
+```
+
+---
+
+## API Endpoints
+
+### List Report Types
+
+```
+GET /api/v2/reports/types
+```
+
+Returns all available report types with descriptions.
+
+**Permission:** `read:audit`
+
+### Generate Report
+
+```
+POST /api/v2/reports/generate
+```
+
+Generate a report on-demand.
+
+**Request:**
+```json
+{
+  "report_type": "expiring_certificates",
+  "format": "csv"
+}
+```
+
+**Permission:** `read:audit`, `export:audit`
+
+### Download Report
+
+```
+GET /api/v2/reports/download/<report_type>
+```
+
+Download a report as CSV or JSON.
+
+**Query Parameters:**
+- `format`: `csv` or `json` (default: `csv`)
+
+**Permission:** `read:audit`, `export:audit`
+
+**Example:**
+```bash
+curl -sk -b cookies.txt \
+  "https://your-server:8443/api/v2/reports/download/expiring_certificates?format=csv" \
+  -o expiring-certs.csv
+```
+
+### Download Executive PDF
+
+```
+GET /api/v2/reports/executive-pdf
+```
+
+Generate and download the executive PDF report.
+
+**Response:** Binary PDF file (`Content-Type: application/pdf`)
+
+**Permission:** `read:audit`, `export:audit`
+
+### Get Schedule Configuration
+
+```
+GET /api/v2/reports/schedule
+```
+
+Returns the schedule configuration for all report types.
+
+**Permission:** `read:audit`
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "expiring_certificates": {
+      "enabled": true,
+      "frequency": "daily",
+      "time": "07:00",
+      "day_of_week": 1,
+      "day_of_month": 1,
+      "recipients": ["admin@example.com"],
+      "format": "csv"
+    },
+    "compliance_status": {
+      "enabled": false,
+      "frequency": "weekly",
+      "time": "08:00",
+      "day_of_week": 1,
+      "day_of_month": 1,
+      "recipients": [],
+      "format": "csv"
+    }
+  }
+}
+```
+
+### Update Schedule Configuration
+
+```
+PUT /api/v2/reports/schedule
+```
+
+Update the schedule for one or more report types.
+
+**Request:**
+```json
+{
+  "expiring_certificates": {
+    "enabled": true,
+    "frequency": "daily",
+    "time": "07:00",
+    "recipients": ["pki-team@example.com"],
+    "format": "csv"
+  }
+}
+```
+
+**Validation:**
+- `frequency`: must be `daily`, `weekly`, or `monthly`
+- `time`: must be `HH:MM` format (00:00–23:59)
+- `day_of_week`: 0–6 (required for weekly)
+- `day_of_month`: 1–28 (required for monthly)
+- `recipients`: valid email addresses, maximum 50 per report
+- `format`: `csv` or `json` (`pdf` forced for executive_pdf)
+
+**Permission:** `write:settings`
+
+### Send Test Report
+
+```
+POST /api/v2/reports/send-test
+```
+
+Send a test report email to verify SMTP configuration.
+
+**Request:**
+```json
+{
+  "report_type": "expiring_certificates",
+  "recipients": ["admin@example.com"],
+  "format": "csv"
+}
+```
+
+**Permission:** `write:settings`
+
+---
+
+## Permissions
+
+| Action | Required Permissions |
+|--------|---------------------|
+| View report types | `read:audit` |
+| Generate/download reports | `read:audit` + `export:audit` |
+| Download executive PDF | `read:audit` + `export:audit` |
+| View schedule settings | `read:audit` |
+| Modify schedule settings | `write:settings` |
+| Send test report | `write:settings` |
+
+**Roles:**
+- **Admin** — Full access to all report features
+- **Operator** — Can generate and download reports
+- **Auditor** — Can generate and download reports
+- **Viewer** — Can view report types (read-only)
+
+---
+
+## Screenshots
+
+*Screenshots will be added in a future update.*
+
+<!-- TODO: Add screenshots
+- Reports page overview with stat cards
+- Report scheduler modal
+- Executive PDF cover page
+- Executive PDF charts section
+-->
+
+---
+
+**See also:** [Dashboard](Dashboard) | [Audit Logs](Audit-Logs) | [API Reference](API-Reference)
+
+[← Back to Wiki Home](Home)

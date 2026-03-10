@@ -1,13 +1,13 @@
 # Ultimate CA Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.52-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.69-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.52 Released!** Certificate Discovery, security hardening (15 fixes), enhanced in-app help. [View Release Notes](Release-Notes-v2.52)
+> **v2.69 Released!** Executive PDF reports, full report scheduler (6 types, email delivery), redesigned Reports page, security & accessibility fixes. [View Release Notes](Release-Notes-v2.69)
 
 ---
 
@@ -58,6 +58,12 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - **Certificate Decoder** - Analyze certificate details (extensions, SANs, key usage)
 - **Key Matcher** - Verify certificate and private key match
 - **SSL Converter** - Convert between PEM, DER, PKCS#12, PKCS#7 formats
+
+### 📊 Reports & Analytics
+- **Executive PDF Report** - Multi-section PDF with cover page, risk assessment, compliance, charts (fpdf2/matplotlib)
+- **Report Scheduler** - 6 report types with daily/weekly/monthly scheduling and email delivery
+- **On-Demand Reports** - Generate and download CSV/JSON reports for certificates, CAs, compliance, audit
+- **Stat Cards** - At-a-glance report overview with schedule status
 
 ### 📡 Industry Standard Protocols
 - **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
@@ -114,6 +120,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 - [ACME Protocol Support](ACME-Support)
 - [EST Protocol](EST-Protocol)
 - [Certificate Discovery](Certificate-Discovery)
+- [Reports & Analytics](Reports)
 
 ### User Interface
 - [Dashboard Overview](Dashboard)
@@ -148,11 +155,11 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 🚀 Quick Links
 
-### Installation (v2.52)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.52`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.52`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.52/ucm_2.52_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.52/ucm-2.52-1.fc43.noarch.rpm`
+### Installation (v2.69)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.69`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.69`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.69/ucm_2.69_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.69/ucm-2.69-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -164,7 +171,24 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ## 📖 What's New
 
-### v2.52 (Latest) ✨
+### v2.69 (Latest) ✨
+- **Executive PDF Report** — Multi-section PDF with cover page, risk assessment, compliance, charts
+- **Report Scheduler** — 6 report types with daily/weekly/monthly frequency and email delivery
+- **Reports Page Redesign** — List layout with stat cards, inline schedule status, mobile-responsive
+- **Security Hardening** — Input validation, email signature fix, info disclosure removal
+- **Accessibility** — `type="button"` on 18 buttons, `aria-label` on 9 icon-only buttons
+- **Performance** — Memoization, N+1 query fix, DB-level GROUP BY
+
+[Read Full Release Notes](Release-Notes-v2.69)
+
+### v2.68
+- **ACME Wildcard CSR Fix** — Corrected wildcard certificate handling in ACME CSR generation
+- **Certificate Import Metadata** — Imported certificates now preserve original metadata
+- **Discord UI Fixes** — 4 visual fixes for the Discord theme variant
+
+[Read Full Release Notes](Release-Notes-v2.68)
+
+### v2.52 ✨
 - **Certificate Discovery** — Scan networks for TLS certificates with profiles, quick scan, SNI probing
 - **Security Hardening** — 15 findings fixed: SSRF protection, brute-force limits, audit logging, LDAP encryption
 - **Error Visibility** — Scan errors shown with troubleshooting hints
@@ -172,7 +196,7 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 [Read Full Release Notes](Release-Notes-v2.52)
 
-### v2.51 ✨
+### v2.51
 - EST management page with config, stats, endpoint info
 - Certificate unhold, enriched system-status badges
 - WebSocket real-time updates, accordion sidebar
@@ -285,8 +309,8 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.52 |
-| Previous Stable | 2.51 |
+| Latest Stable | 2.69 |
+| Previous Stable | 2.68 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -298,8 +322,9 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.52 Release](Release-Notes-v2.52)** - Latest stable with certificate discovery and security hardening
-- **[v2.51 Release](Release-Notes-v2.51)** - EST protocol, WebSocket updates, accordion navigation
+- **[v2.69 Release](Release-Notes-v2.69)** - Latest stable with executive PDF reports, report scheduler, accessibility
+- **[v2.68 Release](Release-Notes-v2.68)** - ACME wildcard CSR fix, cert import metadata, Discord UI fixes
+- **[v2.52 Release](Release-Notes-v2.52)** - Certificate discovery and security hardening
 - **[v2.50 Release](Release-Notes-v2.50)** - Login architecture redesign, mTLS auto-login
 - **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/blob/dev/v2.0.0/docs/SCREENSHOTS.md)** - See v2.0 in action
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
@@ -314,5 +339,5 @@ Welcome to the **Ultimate CA Manager (UCM)** documentation! This wiki provides c
 
 ---
 
-**Last Updated**: 2025-07-14  
+**Last Updated**: 2025-07-22  
 **Maintained By**: NeySlim

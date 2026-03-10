@@ -10,10 +10,11 @@ Complete guide for using Ultimate CA Manager.
 2. [Dashboard](#dashboard)
 3. [CA Management](#ca-management)
 4. [Certificate Management](#certificate-management)
-5. [SCEP Server](#scep-server)
-6. [User Management](#user-management)
-7. [System Settings](#system-settings)
-8. [Common Operations](#common-operations)
+5. [Reports](#reports)
+6. [SCEP Server](#scep-server)
+7. [User Management](#user-management)
+8. [System Settings](#system-settings)
+9. [Common Operations](#common-operations)
 
 ---
 
@@ -389,6 +390,35 @@ Type: Server / Client / Code Signing
 Issuer: Select a CA
 Validity: Expiring in 30/60/90 days
 ```
+
+---
+
+## 📊 Reports
+
+UCM provides comprehensive reporting and analytics for your PKI infrastructure. For full details, see the dedicated **[Reports & Analytics](Reports)** page.
+
+### Overview
+
+- **6 Report Types** — Expiring certificates, revoked certificates, CA hierarchy, audit summary, compliance status, certificate inventory
+- **Executive PDF** — Downloadable multi-section PDF with cover page, risk assessment, charts, and recommendations
+- **Report Scheduler** — Automate report generation with daily/weekly/monthly email delivery (up to 50 recipients)
+- **On-Demand Download** — Generate any report instantly in CSV or JSON format
+
+### Quick Start
+
+1. Navigate to **Reports** in the sidebar
+2. Browse available report types with descriptions and schedule status
+3. Click **Generate** to download a report immediately
+4. Click **Executive PDF** for the comprehensive PDF report
+5. Click the **Schedule** icon to set up automated email delivery
+
+### Permissions
+
+- **View reports**: `read:audit`
+- **Generate/download**: `read:audit` + `export:audit`
+- **Configure schedules**: `write:settings`
+
+→ **[Full Reports Documentation](Reports)**
 
 ---
 
