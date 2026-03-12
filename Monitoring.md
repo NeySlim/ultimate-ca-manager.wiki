@@ -1,6 +1,6 @@
 # Monitoring
 
-Ultimate CA Manager v2.50 provides comprehensive monitoring capabilities through its dashboard, API endpoints, and real-time WebSocket events.
+Ultimate Certificate Manager v2.50 provides comprehensive monitoring capabilities through its dashboard, API endpoints, and real-time WebSocket events.
 
 ## Dashboard Monitoring
 

@@ -1,6 +1,6 @@
 # Installation Guide - UCM v2.50
 
-Complete installation guide for Ultimate CA Manager on various platforms.
+Complete installation guide for Ultimate Certificate Manager on various platforms.
 
 ---
 

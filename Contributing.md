@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for considering contributing to Ultimate CA Manager v2.50! This guide will help you get started.
+Thank you for considering contributing to Ultimate Certificate Manager v2.50! This guide will help you get started.
 
 ## Table of Contents
 
@@ -686,4 +686,4 @@ By contributing, you agree that your contributions will be licensed under the sa
 
 **Questions?** Open an issue or discussion on GitHub!
 
-**Thank you for contributing to Ultimate CA Manager! **
+**Thank you for contributing to Ultimate Certificate Manager! **

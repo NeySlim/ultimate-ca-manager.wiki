@@ -1,6 +1,6 @@
 # 📖 UCM User Manual
 
-Complete guide for using Ultimate CA Manager.
+Complete guide for using Ultimate Certificate Manager.
 
 ---
 

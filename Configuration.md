@@ -29,7 +29,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DATA_DIR` | `/opt/ucm/data` | Data storage directory |
-| `APP_NAME` | `Ultimate CA Manager` | Application display name |
+| `APP_NAME` | `Ultimate Certificate Manager` | Application display name |
 | `HOST` | `0.0.0.0` | Server bind address |
 | `HTTPS_PORT` | `8443` | HTTPS port |
 | `HTTP_PORT` | `80` | HTTP port (for redirect) |

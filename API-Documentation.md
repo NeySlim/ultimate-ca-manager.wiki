@@ -1,6 +1,6 @@
 # API Documentation
 
-Ultimate CA Manager v2.69 provides a comprehensive REST API for certificate management and automation.
+Ultimate Certificate Manager v2.69 provides a comprehensive REST API for certificate management and automation.
 
 ## Overview
 

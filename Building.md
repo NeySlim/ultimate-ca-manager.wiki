@@ -1,6 +1,6 @@
 # Building from Source
 
-This guide covers building Ultimate CA Manager v2.50 from source code.
+This guide covers building Ultimate Certificate Manager v2.50 from source code.
 
 ## Prerequisites
 
@@ -235,7 +235,7 @@ chmod 755 /opt/ucm/venv/bin/*
 **Create `/etc/systemd/system/ucm.service`:**
 ```ini
 [Unit]
-Description=Ultimate CA Manager
+Description=Ultimate Certificate Manager
 After=network.target
 
 [Service]
@@ -312,7 +312,7 @@ Version: 2.50
 Architecture: all
 Maintainer: Your Name <you@example.com>
 Depends: python3 (>= 3.10), python3-pip, python3-venv
-Description: Ultimate CA Manager - Enterprise Certificate Authority
+Description: Ultimate Certificate Manager - Enterprise Certificate Authority
  Complete CA management solution with ACME, SCEP, WebAuthn, and more.
 EOF
 

@@ -1,6 +1,6 @@
 # 🔌 REST API Reference
 
-Complete documentation for the Ultimate CA Manager v2.69 REST API.
+Complete documentation for the Ultimate Certificate Manager v2.69 REST API.
 
 ---
 

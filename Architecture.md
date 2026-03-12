@@ -1,6 +1,6 @@
 # Architecture
 
-Ultimate CA Manager (UCM) v2.50 — a full-featured, self-hosted PKI platform with an integrated ACME, SCEP, EST, and OCSP server, built on Flask + React.
+Ultimate Certificate Manager (UCM) v2.50 — a full-featured, self-hosted PKI platform with an integrated ACME, SCEP, EST, and OCSP server, built on Flask + React.
 
 ---
 

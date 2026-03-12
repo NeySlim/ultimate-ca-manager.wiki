@@ -1,6 +1,6 @@
 # First Steps - UCM v2.50
 
-Getting started with Ultimate CA Manager after installation.
+Getting started with Ultimate Certificate Manager after installation.
 
 ---
 
