@@ -1,9 +1,9 @@
 # CRL & CDP Distribution Guide
 
-**Version:** 2.50  
+**Version:** 2.75  
 **Status:** ✅ Production Ready
 
-Complete guide to Certificate Revocation Lists (CRL) and Distribution Points (CDP) in UCM.
+Complete guide to Certificate Revocation Lists (CRL), Delta CRLs, and Distribution Points (CDP) in UCM.
 
 ---
 
@@ -23,6 +23,8 @@ UCM implements RFC 5280-compliant CRLs with:
 - Authority Key Identifier (links to CA)
 - Revocation Reason codes
 - Next Update time
+- **Delta CRL Indicator** (RFC 5280 §5.2.4) — incremental CRL updates
+- **FreshestCRL** extension (RFC 5280 §5.2.6) — points base CRLs to delta CRL CDP
 
 ---
 
@@ -61,17 +63,25 @@ http://backup-server/cdp/{ca_id}.crl
 
 ---
 
-## 📤 CRL Distribution Endpoint
+## 📤 CRL Distribution Endpoints
 
-UCM provides a **public CRL endpoint** per CA (no authentication required):
+UCM provides **public CRL endpoints** per CA (no authentication required):
 
-### CRL Download
+### Full CRL Download
 ```bash
 GET https://your-server:8443/cdp/{ca_id}.crl
 ```
-- Returns the CRL for the specified CA
+- Returns the full (base) CRL for the specified CA
 - No authentication required
-- Public access for revocation checking
+- Includes `Cache-Control` and `Last-Modified` headers
+
+### Delta CRL Download
+```bash
+GET https://your-server:8443/cdp/{ca_id}-delta.crl
+```
+- Returns the latest delta CRL (only revocations since last base CRL)
+- Only available when delta CRL is enabled for the CA
+- Smaller payload — ideal for frequent polling
 
 ---
 
@@ -190,6 +200,78 @@ Revoked Certificates:
 
 ---
 
+## 🔄 Delta CRL Support (RFC 5280 §5.2.4)
+
+Delta CRLs contain only the revocations that occurred since the last full (base) CRL was generated. This significantly reduces the download size for clients that already have a recent base CRL.
+
+### What are Delta CRLs?
+
+| Aspect | Full (Base) CRL | Delta CRL |
+|--------|----------------|-----------|
+| Content | All revoked certificates | Only new revocations since last base |
+| Size | Grows over time | Always small |
+| Use case | Initial download | Frequent updates |
+| RFC Extension | CRL Number | DeltaCRLIndicator (CRITICAL) |
+
+### Enabling Delta CRL
+
+#### From the CRL/OCSP Page
+1. Navigate to **CRL/OCSP** in the sidebar
+2. Find the CA in the table
+3. **CDP must be enabled first** (the Delta CRL toggle is disabled otherwise)
+4. Toggle the **"Delta CRL"** column ON
+5. Click the CA row to open the detail panel
+6. Configure the **interval** (1h to 168h) — how often delta CRLs are auto-generated
+
+#### Via API
+```bash
+# Enable delta CRL with 4-hour interval
+curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/delta-config \
+  -H "Cookie: session=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '{"enabled": true, "interval": 4}'
+```
+
+### How It Works
+
+1. **Base CRL generated** → includes `FreshestCRL` extension pointing to `https://server/cdp/{ca_id}-delta.crl`
+2. **Delta CRL generated** → includes `DeltaCRLIndicator` (CRITICAL) with base CRL number reference
+3. **CRL numbers are shared** → base and delta CRLs use the same monotonically increasing sequence
+4. **Scheduler auto-generates** delta CRLs at the configured interval (e.g., every 4 hours)
+
+### Delta CRL API Endpoints
+
+| Method | Endpoint | Permission | Description |
+|--------|----------|------------|-------------|
+| GET | `/api/v2/crl/{ca_id}/delta` | `read:crl` | Get latest delta CRL metadata + PEM |
+| POST | `/api/v2/crl/{ca_id}/delta/regenerate` | `write:crl` | Force delta CRL generation |
+| POST | `/api/v2/crl/{ca_id}/delta-config` | `write:crl` | Configure enabled/interval |
+
+### Delta CRL Configuration
+
+| Parameter | Type | Range | Default | Description |
+|-----------|------|-------|---------|-------------|
+| `enabled` | boolean | — | `false` | Enable/disable delta CRL for this CA |
+| `interval` | integer | 1–168 hours | 4 | How often to auto-generate delta CRLs |
+
+### Verifying Delta CRLs
+
+```bash
+# Download delta CRL
+curl -k https://your-server:8443/cdp/{ca_id}-delta.crl -o delta.crl
+
+# View delta CRL contents
+openssl crl -in delta.crl -inform DER -text -noout
+
+# Expected output includes:
+#   X509v3 Delta CRL Indicator: critical
+#       4                              ← base CRL number
+#   X509v3 CRL Number:
+#       5                              ← delta CRL number
+```
+
+---
+
 ## 🛠️ Testing CRL Distribution
 
 ### Test 1: Download CRL
@@ -299,4 +381,4 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ---
 
-**Last Updated**: 2026-07-14
+**Last Updated**: 2026-03-15

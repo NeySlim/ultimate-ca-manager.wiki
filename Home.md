@@ -7,7 +7,7 @@
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.69 Released!** Executive PDF reports, full report scheduler (6 types, email delivery), redesigned Reports page, security & accessibility fixes. [View Release Notes](Release-Notes-v2.69)
+> **v2.75 Released!** Delta CRL support (RFC 5280 §5.2.4), comprehensive security audit (76 findings), PDF report templates, PKI protocol hardening. [View Release Notes](Release-Notes-v2.75)
 
 ---
 
@@ -155,11 +155,11 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 🚀 Quick Links
 
-### Installation (v2.69)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.69`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.69`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.69/ucm_2.69_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.69/ucm-2.69-1.fc43.noarch.rpm`
+### Installation (v2.75)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.75`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.75`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.75/ucm_2.75_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.75/ucm-2.75-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -171,13 +171,19 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.69 (Latest) ✨
+### v2.75 (Latest) ✨
+- **Delta CRL Support (RFC 5280 §5.2.4)** — Incremental CRL updates with DeltaCRLIndicator, FreshestCRL, CDP endpoint, scheduler
+- **Security Audit** — 76 findings across 6 phases, 38 fixed (CRITICAL: RSA-512 removal, ACME JWS bypass, XXE)
+- **PKI Protocol Hardening** — ACME, EST, SCEP, CRL hardened per RFC specifications
+- **PDF Report Templates** — Professional PDF reports with custom builder and scheduling
+- **Roadmap** — 9-item roadmap from market comparison gap analysis
+
+[Read Full Release Notes](Release-Notes-v2.75)
+
+### v2.69
 - **Executive PDF Report** — Multi-section PDF with cover page, risk assessment, compliance, charts
 - **Report Scheduler** — 6 report types with daily/weekly/monthly frequency and email delivery
 - **Reports Page Redesign** — List layout with stat cards, inline schedule status, mobile-responsive
-- **Security Hardening** — Input validation, email signature fix, info disclosure removal
-- **Accessibility** — `type="button"` on 18 buttons, `aria-label` on 9 icon-only buttons
-- **Performance** — Memoization, N+1 query fix, DB-level GROUP BY
 
 [Read Full Release Notes](Release-Notes-v2.69)
 
@@ -322,7 +328,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.69 Release](Release-Notes-v2.69)** - Latest stable with executive PDF reports, report scheduler, accessibility
+- **[v2.75 Release](Release-Notes-v2.75)** - Latest stable with Delta CRL, security audit, PDF templates
+- **[v2.69 Release](Release-Notes-v2.69)** - Executive PDF reports, report scheduler, accessibility
 - **[v2.68 Release](Release-Notes-v2.68)** - ACME wildcard CSR fix, cert import metadata, Discord UI fixes
 - **[v2.52 Release](Release-Notes-v2.52)** - Certificate discovery and security hardening
 - **[v2.50 Release](Release-Notes-v2.50)** - Login architecture redesign, mTLS auto-login
