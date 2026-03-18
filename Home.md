@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.69-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.93-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.75 Released!** Delta CRL support (RFC 5280 §5.2.4), comprehensive security audit (76 findings), PDF report templates, PKI protocol hardening. [View Release Notes](Release-Notes-v2.75)
+> **v2.93 Released!** ADCS Enroll on Behalf Of (EOBO), ACME ECDSA keys & EAB support, custom ACME servers, RFC compliance audit. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
 
 ---
 
@@ -119,6 +119,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [OCSP Responder](OCSP-Responder)
 - [ACME Protocol Support](ACME-Support)
 - [EST Protocol](EST-Protocol)
+- [Microsoft CA Integration](Microsoft-CA-Integration)
 - [Certificate Discovery](Certificate-Discovery)
 - [Reports & Analytics](Reports)
 
