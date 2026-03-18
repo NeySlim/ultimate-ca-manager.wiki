@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.50  
+**Version:** 2.92  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -8,9 +8,9 @@
 
 ## Overview
 
-UCM provides a **full ACME v2 server** implementation, making it compatible with all Let's Encrypt clients like certbot, acme.sh, and more. Run your own internal certificate authority with automated certificate issuance!
+UCM provides a **full ACME v2 server** implementation, making it compatible with all ACME clients like certbot, acme.sh, and more. Run your own internal certificate authority with automated certificate issuance!
 
-UCM also includes an integrated **Let's Encrypt client** with DNS-01 proxy support for requesting public certificates.
+UCM also includes an integrated **ACME client** with support for any RFC 8555-compliant CA — not just Let's Encrypt. Connect to ZeroSSL, Buypass, HARICA, Google Trust Services, or any custom ACME CA.
 
 ### What is ACME?
 
@@ -27,6 +27,34 @@ UCM also includes an integrated **Let's Encrypt client** with DNS-01 proxy suppo
 - **Certificate Issuance** - Automated signing and delivery
 - **Renewal Support** - Seamless certificate renewal
 - **Multi-CA Support** - Per-domain CA selection
+
+### 🔑 Key Type Support
+- **RSA-2048** - Standard, widely compatible
+- **RSA-4096** - Higher security
+- **ECDSA P-256** - Modern, efficient (recommended)
+- **ECDSA P-384** - Higher security
+
+### 🔐 Account Key Algorithms
+- **ES256** - ECDSA P-256 (recommended, default)
+- **ES384** - ECDSA P-384
+- **RS256** - RSA 2048
+
+### 🌐 Custom ACME Server Support
+Connect to any RFC 8555-compliant CA:
+
+| CA Provider | Directory URL |
+|---|---|
+| **Let's Encrypt** | *(default, leave empty)* |
+| **ZeroSSL** | `https://acme.zerossl.com/v2/DV90` |
+| **Buypass** | `https://api.buypass.com/acme/directory` |
+| **HARICA** | `https://acme-v02.harica.gr/acme/<token>/directory` |
+| **Google Trust** | `https://dv.acme-v02.api.pki.goog/directory` |
+
+### 🔗 External Account Binding (EAB)
+Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4), UCM supports EAB for CAs that require pre-registration:
+- ZeroSSL, HARICA, Google Trust Services, and most enterprise CAs
+- Configure **EAB Key ID** and **HMAC Key** in client settings
+- HMAC key is base64url-encoded (as provided by the CA)
 
 ### 🔐 Challenge Types Supported
 
@@ -46,13 +74,13 @@ UCM also includes an integrated **Let's Encrypt client** with DNS-01 proxy suppo
 
 UCM ACME is organized into two distinct sections:
 
-### Let's Encrypt (ACME Client)
+### ACME Client
 
-For requesting **public certificates** from Let's Encrypt:
+For requesting certificates from **any RFC 8555-compliant CA**:
 
 | Tab | Description |
 |-----|-------------|
-| **Settings** | LE client configuration, proxy settings |
+| **Settings** | Client configuration: environment, key type, account algorithm, custom server URL, EAB credentials |
 | **DNS Providers** | Configure DNS providers (Cloudflare, Route53, DuckDNS, OVH, inwx, BookMyName) for DNS-01 challenges |
 | **Domains** | Map domains to DNS providers for automated validation |
 
@@ -145,7 +173,7 @@ export ACME_DIR="https://ucm.example.com:8443/acme/directory"
 ### HTTP-01 Challenge
 
 ```bash
-# Request a certificate
+# Request a certificate (RSA key, default)
 sudo certbot certonly \
   --standalone \
   --server $ACME_DIR \
@@ -155,6 +183,17 @@ sudo certbot certonly \
   --email admin@example.com \
   --agree-tos \
   --no-eff-email
+
+# Request with ECDSA key
+sudo certbot certonly \
+  --standalone \
+  --server $ACME_DIR \
+  --preferred-challenges http \
+  --key-type ecdsa \
+  --elliptic-curve secp256r1 \
+  -d example.com \
+  --email admin@example.com \
+  --agree-tos
 ```
 
 ### DNS-01 Challenge (Wildcard)
@@ -169,6 +208,30 @@ sudo certbot certonly \
   -d example.com \
   --email admin@example.com \
   --agree-tos
+```
+
+### Using a Custom CA with EAB
+
+```bash
+# Register with ZeroSSL (requires EAB)
+certbot register \
+  --server 'https://acme.zerossl.com/v2/DV90' \
+  --eab-kid 'your-key-id' \
+  --eab-hmac-key 'your-hmac-key' \
+  --agree-tos --email admin@example.com
+
+# Register with HARICA (requires EAB)
+certbot register \
+  --server 'https://acme-v02.harica.gr/acme/TOKEN/directory' \
+  --eab-kid 'your-key-id' \
+  --eab-hmac-key 'your-hmac-key' \
+  --agree-tos --email admin@example.com
+
+# Then request certificate with ECDSA
+certbot certonly \
+  --server 'https://acme.zerossl.com/v2/DV90' \
+  --standalone --key-type ecdsa \
+  -d example.com
 ```
 
 ### Auto-Renewal
@@ -199,9 +262,16 @@ source ~/.bashrc
 # Set ACME server
 export ACME_SERVER="https://ucm.example.com:8443/acme/directory"
 
-# HTTP-01 validation
+# HTTP-01 validation (RSA key)
 acme.sh --issue \
   --server $ACME_SERVER \
+  -d example.com \
+  -w /var/www/html
+
+# HTTP-01 with ECDSA P-256 key
+acme.sh --issue \
+  --server $ACME_SERVER \
+  --keylength ec-256 \
   -d example.com \
   -w /var/www/html
 
@@ -214,6 +284,25 @@ acme.sh --issue \
   --dns dns_cf \
   -d example.com \
   -d "*.example.com"
+```
+
+### Using a Custom CA with EAB
+
+```bash
+# Register with HARICA using EAB + ECDSA
+acme.sh --issue \
+  --server 'https://acme-v02.harica.gr/acme/TOKEN/directory' \
+  --eab-kid 'your-key-id' \
+  --eab-hmac-key 'your-hmac-key' \
+  --keylength ec-256 \
+  -d example.com --standalone
+
+# Register with ZeroSSL using EAB
+acme.sh --issue \
+  --server 'https://acme.zerossl.com/v2/DV90' \
+  --eab-kid 'your-key-id' \
+  --eab-hmac-key 'your-hmac-key' \
+  -d example.com --standalone
 ```
 
 ### Auto-Renewal
@@ -379,12 +468,28 @@ GET    /api/v2/acme/settings          # Get server settings
 PATCH  /api/v2/acme/settings          # Update server settings
 ```
 
-#### Let's Encrypt Client Settings
+#### ACME Client Settings
 ```
-GET    /api/v2/acme/client/settings   # Get client settings (includes proxy)
+GET    /api/v2/acme/client/settings   # Get client settings (key type, EAB, custom server, proxy)
 PATCH  /api/v2/acme/client/settings   # Update client settings
 POST   /api/v2/acme/client/proxy/register    # Register proxy account
 DELETE /api/v2/acme/client/proxy/unregister  # Unregister proxy account
+```
+
+**Client Settings Fields:**
+```json
+{
+  "environment": "staging",
+  "email": "admin@example.com",
+  "key_type": "EC-P256",
+  "account_key_type": "ES256",
+  "directory_url": "https://acme.zerossl.com/v2/DV90",
+  "eab_kid": "key-id-from-ca",
+  "eab_hmac_key": "hmac-key-from-ca",
+  "renewal_enabled": true,
+  "renewal_days": 30,
+  "proxy_enabled": false
+}
 ```
 
 #### ACME Accounts
@@ -480,6 +585,11 @@ certbot certonly --server $ACME_DIR \
 
 - ✅ **RFC 8555** - ACME Protocol
 - ✅ **RFC 8738** - ACME IP Identifier Validation
+- ✅ **RFC 7515** - JSON Web Signature (JWS) — RS256, ES256, ES384
+- ✅ **RFC 7517** - JSON Web Key (JWK) — RSA and EC key representation
+- ✅ **RFC 7518** - JWA — ECDSA r‖s signature encoding (§3.4)
+- ✅ **RFC 7638** - JWK Thumbprint — RSA and EC key thumbprints
+- ✅ **RFC 8555 §7.3.4** - External Account Binding (EAB)
 - ✅ **HTTP-01** - Web-based validation
 - ✅ **DNS-01** - DNS-based validation
 
