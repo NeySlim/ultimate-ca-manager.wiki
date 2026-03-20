@@ -230,6 +230,6 @@ curl -X POST https://ucm:8443/api/v2/msca/<msca_id>/check-status/<request_id>
 | **EOBO denied** | Verify enrollment agent certificate is valid and template allows EOBO |
 | **Request stuck pending** | Approve/deny on the Windows CA console (`certsrv.msc`) |
 | **Kerberos fails** | Check keytab, domain join, and `requests-kerberos` package |
-| **SSL certificate error** | The CA's web server cert may not be trusted — UCM uses verify=False by default |
+| **SSL certificate error** | The CA's web server cert may not be trusted — check the "Verify SSL" option and provide a CA bundle if needed |
 
 > 💡 Enable debug logging in UCM Settings to see detailed certsrv communication logs.

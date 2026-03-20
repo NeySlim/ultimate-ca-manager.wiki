@@ -1,6 +1,6 @@
 # 🔌 REST API Reference
 
-Complete documentation for the Ultimate Certificate Manager v2.69 REST API.
+Complete documentation for the Ultimate Certificate Manager v2.98 REST API.
 
 ---
 
@@ -218,18 +218,16 @@ curl -sk https://localhost:8443/api/v2/cas \
 ```json
 {
   "type": "intermediate",
-  "parent_ca_id": 1,
-  "common_name": "My Issuing CA",
+  "parentCAId": 1,
+  "commonName": "My Issuing CA",
   "organization": "Example Inc.",
-  "organizational_unit": "PKI Services",
+  "organizationalUnit": "PKI Services",
   "country": "FR",
   "state": "Ile-de-France",
   "locality": "Paris",
-  "key_type": "RSA",
-  "key_size": 4096,
-  "hash_algorithm": "SHA256",
-  "validity_days": 3650,
-  "path_length": 0
+  "keyAlgo": "RSA",
+  "keySize": "4096",
+  "validityYears": 10
 }
 ```
 
@@ -308,13 +306,12 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 **Query Parameters**:
 ```
-?status=active              # active, revoked, expired
-?type=server               # server, client, code_signing, email
-?issuer_id=1
-&search=example.com        # CN, serial, subject
+?status=valid              # valid, revoked, expired, expiring
+?ca_id=1                   # Filter by CA ID
+&search=example.com        # CN, serial, subject, description
 &page=1
-&limit=20
-&sort_by=created_at        # created_at, expiry_date, serial_number
+&per_page=20               # default: 20, max: 100
+&sort_by=subject           # subject, issuer, valid_to, valid_from, created_at, serial_number, key_algo, status
 &sort_order=desc           # asc, desc
 ```
 
@@ -325,25 +322,28 @@ curl -sk https://localhost:8443/api/v2/cas \
   "data": [
     {
       "id": 123,
+      "refid": "a1b2c3d4-e5f6-...",
       "serial_number": "4F5E6D7C8B9A",
       "common_name": "www.example.com",
-      "type": "server",
-      "status": "active",
-      "issuer_ca_id": 2,
-      "issuer_cn": "My Issuing CA",
+      "descr": "Production web server",
+      "cert_type": "server",
+      "status": "valid",
+      "caref": "f7e8d9c0-b1a2-...",
+      "issuer": "CN=My Issuing CA,O=Example Inc.,C=FR",
+      "key_algo": "RSA",
       "not_before": "2026-01-01T00:00:00Z",
       "not_after": "2027-01-01T00:00:00Z",
-      "days_until_expiry": 365,
-      "subject_alternative_names": [
-        "www.example.com",
-        "example.com"
-      ],
+      "days_remaining": 365,
+      "san_dns": ["www.example.com", "example.com"],
+      "san_ip": [],
+      "san_email": [],
+      "san_uri": [],
       "created_at": "2026-01-01T00:00:00Z"
     }
   ],
   "pagination": {
     "page": 1,
-    "limit": 20,
+    "per_page": 20,
     "total": 150,
     "pages": 8
   }
@@ -360,28 +360,35 @@ curl -sk https://localhost:8443/api/v2/cas \
   "success": true,
   "data": {
     "id": 123,
+    "refid": "a1b2c3d4-e5f6-...",
     "serial_number": "4F5E6D7C8B9A",
     "common_name": "www.example.com",
+    "descr": "Production web server",
     "organization": "Example Inc.",
-    "type": "server",
-    "status": "active",
-    "issuer_ca_id": 2,
+    "cert_type": "server",
+    "status": "valid",
+    "caref": "f7e8d9c0-b1a2-...",
+    "key_algo": "RSA",
     "key_type": "RSA",
     "key_size": 2048,
-    "hash_algorithm": "SHA256",
+    "has_private_key": true,
+    "signature_algorithm": "SHA256withRSA",
     "not_before": "2026-01-01T00:00:00Z",
     "not_after": "2027-01-01T00:00:00Z",
+    "days_remaining": 365,
     "subject_dn": "CN=www.example.com,O=Example Inc.,C=FR",
     "issuer_dn": "CN=My Issuing CA,O=Example Inc.,C=FR",
-    "subject_alternative_names": [
-      "DNS:www.example.com",
-      "DNS:example.com"
-    ],
-    "key_usage": ["digitalSignature", "keyEncipherment"],
-    "extended_key_usage": ["serverAuth"],
-    "certificate_pem": "-----BEGIN CERTIFICATE-----\n...",
-    "revocation_date": null,
-    "revocation_reason": null,
+    "san_dns": ["www.example.com", "example.com"],
+    "san_ip": [],
+    "san_email": [],
+    "san_uri": [],
+    "extensions": {
+      "key_usage": ["digitalSignature", "keyEncipherment"],
+      "extended_key_usage": ["serverAuth"]
+    },
+    "pem": "-----BEGIN CERTIFICATE-----\n...",
+    "revoked_at": null,
+    "revoke_reason": null,
     "created_at": "2026-01-01T00:00:00Z"
   }
 }
@@ -394,26 +401,19 @@ curl -sk https://localhost:8443/api/v2/cas \
 **Request**:
 ```json
 {
-  "issuer_ca_id": 2,
-  "certificate_type": "server",
-  "common_name": "www.example.com",
+  "ca_id": 2,
+  "cert_type": "server",
+  "cn": "www.example.com",
   "organization": "Example Inc.",
   "organizational_unit": "IT",
   "country": "FR",
   "state": "Ile-de-France",
   "locality": "Paris",
-  "email": null,
-  "subject_alternative_names": [
-    "DNS:www.example.com",
-    "DNS:example.com",
-    "IP:192.168.1.100"
-  ],
+  "san_dns": ["www.example.com", "example.com"],
+  "san_ip": ["192.168.1.100"],
   "key_type": "RSA",
-  "key_size": 2048,
-  "hash_algorithm": "SHA256",
-  "validity_days": 365,
-  "key_usage": ["digitalSignature", "keyEncipherment"],
-  "extended_key_usage": ["serverAuth"]
+  "key_size": "2048",
+  "validity_days": 365
 }
 ```
 
@@ -433,18 +433,14 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 ### Sign a CSR
 
-**Endpoint**: `POST /api/v2/certificates/sign-csr`
+**Endpoint**: `POST /api/v2/csrs/{id}/sign`
 
 **Request**:
 ```json
 {
-  "issuer_ca_id": 2,
-  "csr_pem": "-----BEGIN CERTIFICATE REQUEST-----\n...",
-  "certificate_type": "server",
-  "validity_days": 365,
-  "subject_alternative_names": [
-    "DNS:www.example.com"
-  ]
+  "ca_id": 2,
+  "cert_type": "server",
+  "validity_days": 365
 }
 ```
 
@@ -695,10 +691,10 @@ curl -sk -b cookies.txt \
 {
   "name": "Mobile Devices",
   "description": "SCEP for iOS/Android",
-  "issuer_ca_id": 2,
+  "ca_id": 2,
   "challenge_type": "dynamic",
   "challenge_password": "auto",
-  "certificate_type": "client",
+  "cert_type": "client",
   "validity_days": 365,
   "auto_approval": true,
   "auto_renewal": true,
@@ -770,7 +766,7 @@ session.verify = False  # Only for dev/test
 # Login
 session.post(
     'https://localhost:8443/api/v2/auth/login/password',
-    json={'username': 'admin', 'password': 'admin'}
+    json={'username': 'admin', 'password': 'your_password'}
 )
 
 # List CAs (session cookie sent automatically)
@@ -782,11 +778,11 @@ cas = session.get(
 cert = session.post(
     'https://localhost:8443/api/v2/certificates',
     json={
-        'issuer_ca_id': 2,
-        'certificate_type': 'server',
-        'common_name': 'api.example.com',
+        'ca_id': 2,
+        'cert_type': 'server',
+        'cn': 'api.example.com',
         'key_type': 'RSA',
-        'key_size': 2048,
+        'key_size': '2048',
         'validity_days': 365
     }
 ).json()
@@ -812,11 +808,11 @@ BASE_URL="https://localhost:8443/api/v2"
 curl -sk -X POST "$BASE_URL/auth/login/password" \
   -H "Content-Type: application/json" \
   -c cookies.txt \
-  -d '{"username":"admin","password":"admin"}'
+  -d '{"username":"admin","password":"your_password"}'
 
-# List certificates expiring in 30 days
-curl -sk -b cookies.txt "$BASE_URL/certificates?expiring_in=30" \
-  | jq '.data[] | {cn: .common_name, expiry: .not_after}'
+# List certificates with expiring status
+curl -sk -b cookies.txt "$BASE_URL/certificates?status=expiring" \
+  | jq '.data[] | {cn: .cn, expiry: .not_after}'
 
 # Revoke certificate
 curl -sk -X POST "$BASE_URL/certificates/123/revoke" \
@@ -845,7 +841,7 @@ async function main() {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     credentials: 'include',
-    body: JSON.stringify({username: 'admin', password: 'admin'})
+    body: JSON.stringify({username: 'admin', password: 'your_password'})
   });
 
   // Create certificate (session cookie sent automatically)
@@ -854,11 +850,11 @@ async function main() {
     headers: {'Content-Type': 'application/json'},
     credentials: 'include',
     body: JSON.stringify({
-      issuer_ca_id: 2,
-      certificate_type: 'server',
-      common_name: 'app.example.com',
+      ca_id: 2,
+      cert_type: 'server',
+      cn: 'app.example.com',
       key_type: 'ECDSA',
-      key_size: 256,
+      key_size: 'secp256r1',
       validity_days: 90
     })
   });

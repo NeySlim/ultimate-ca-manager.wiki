@@ -1,6 +1,6 @@
 # API Documentation
 
-Ultimate Certificate Manager v2.69 provides a comprehensive REST API for certificate management and automation.
+Ultimate Certificate Manager v2.98 provides a comprehensive REST API for certificate management and automation.
 
 ## Overview
 
@@ -153,10 +153,10 @@ GET /api/v2/certificates
 ```
 
 **Query Parameters:**
-- `status`: Filter by status (valid, expired, revoked)
-- `type`: Filter by type (server, client, ca)
-- `limit`: Results per page (default: 50)
-- `offset`: Pagination offset
+- `status`: Filter by status (valid, expired, revoked, expiring)
+- `ca_id`: Filter by CA ID
+- `per_page`: Results per page (default: 20, max: 100)
+- `page`: Page number (default: 1)
 
 **Response:**
 ```json
@@ -237,26 +237,19 @@ POST /api/v2/certificates
 **Request:**
 ```json
 {
-  "common_name": "server.example.com",
-  "type": "server",
+  "cn": "server.example.com",
+  "ca_id": 1,
+  "cert_type": "server",
   "validity_days": 365,
-  "subject": {
-    "O": "Example Org",
-    "OU": "IT Department",
-    "C": "US",
-    "ST": "California",
-    "L": "San Francisco"
-  },
-  "subject_alt_names": [
-    "server.example.com",
-    "www.example.com",
-    "IP:192.168.1.100"
-  ],
-  "key_type": "rsa",
-  "key_size": 4096,
-  "key_usage": ["digitalSignature", "keyEncipherment"],
-  "extended_key_usage": ["serverAuth", "clientAuth"],
-  "ocsp_must_staple": false
+  "organization": "Example Org",
+  "organizational_unit": "IT Department",
+  "country": "US",
+  "state": "California",
+  "locality": "San Francisco",
+  "san_dns": ["server.example.com", "www.example.com"],
+  "san_ip": ["192.168.1.100"],
+  "key_type": "RSA",
+  "key_size": "4096"
 }
 ```
 
@@ -279,10 +272,11 @@ curl -sk -X POST https://ca.example.com/api/v2/certificates \
   -b cookies.txt \
   -H "Content-Type: application/json" \
   -d '{
-    "common_name": "server.example.com",
-    "type": "server",
+    "cn": "server.example.com",
+    "ca_id": 1,
+    "cert_type": "server",
     "validity_days": 365,
-    "subject_alt_names": ["server.example.com", "www.example.com"]
+    "san_dns": ["server.example.com", "www.example.com"]
   }'
 ```
 
@@ -645,7 +639,7 @@ GET /api/v2/stats
 ```json
 {
   "error": "invalid_request",
-  "message": "Missing required field: common_name",
+  "message": "Missing required field: cn",
   "status_code": 400
 }
 ```
@@ -668,13 +662,6 @@ GET /api/v2/stats
 - API endpoints: 100 requests/hour
 - Certificate creation: 10 requests/minute
 
-**Rate Limit Headers:**
-```
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 95
-X-RateLimit-Reset: 1704067200
-```
-
 **Rate Limit Exceeded:**
 ```json
 {
@@ -688,15 +675,12 @@ X-RateLimit-Reset: 1704067200
 ## Pagination
 
 **Query Parameters:**
-- `limit`: Results per page (default: 50, max: 100)
-- `offset`: Pagination offset (default: 0)
+- `page`: Page number (default: 1)
+- `per_page`: Results per page (default: 20, max: 100)
 
 **Response Headers:**
 ```
 X-Total-Count: 150
-X-Page-Limit: 50
-X-Page-Offset: 0
-Link: <https://ca.example.com/api/v2/certificates?limit=50&offset=50>; rel="next"
 ```
 
 ## Code Examples
@@ -719,10 +703,11 @@ response = session.post(
 
 # Create certificate
 cert_data = {
-    'common_name': 'server.example.com',
-    'type': 'server',
+    'cn': 'server.example.com',
+    'ca_id': 1,
+    'cert_type': 'server',
     'validity_days': 365,
-    'subject_alt_names': ['server.example.com', 'www.example.com']
+    'san_dns': ['server.example.com', 'www.example.com']
 }
 response = session.post(
     'https://ca.example.com/api/v2/certificates',
@@ -762,10 +747,11 @@ const certResponse = await fetch('https://ca.example.com/api/v2/certificates', {
   headers: {'Content-Type': 'application/json'},
   credentials: 'include',
   body: JSON.stringify({
-    common_name: 'server.example.com',
-    type: 'server',
+    cn: 'server.example.com',
+    ca_id: 1,
+    cert_type: 'server',
     validity_days: 365,
-    subject_alt_names: ['server.example.com', 'www.example.com']
+    san_dns: ['server.example.com', 'www.example.com']
   })
 });
 const certificate = await certResponse.json();
@@ -814,10 +800,11 @@ func main() {
 
 	// Create certificate (session cookie sent automatically)
 	certData := map[string]interface{}{
-		"common_name":        "server.example.com",
-		"type":               "server",
-		"validity_days":      365,
-		"subject_alt_names":  []string{"server.example.com", "www.example.com"},
+		"cn":          "server.example.com",
+		"ca_id":       1,
+		"cert_type":   "server",
+		"validity_days": 365,
+		"san_dns":     []string{"server.example.com", "www.example.com"},
 	}
 	body, _ = json.Marshal(certData)
 	req, _ := http.NewRequest(
