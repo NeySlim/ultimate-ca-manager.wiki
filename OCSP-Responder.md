@@ -1,6 +1,6 @@
 # OCSP Responder
 
-**Version:** 2.50  
+**Version:** 2.99  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 6960](https://datatracker.ietf.org/doc/html/rfc6960)
 
@@ -31,6 +31,25 @@ OCSP is a faster alternative to CRL:
 - OCSP responses signed by CA
 - Optional nonce validation
 - SHA-256 signing (configurable)
+- **POST Content-Type validation** — `application/ocsp-request` required per RFC 6960 §4.2.2; invalid content types receive a `malformedRequest` response
+
+---
+
+## HTTP Protocol Server
+
+The OCSP responder is also available on the **HTTP protocol server** (port 8080) in addition to the main HTTPS server.
+
+Using the HTTP endpoint avoids TLS verification loops — when a client needs to check the revocation status of a TLS certificate, it should not have to establish another TLS connection (which would itself require revocation checking) just to reach the OCSP responder.
+
+```
+# HTTP protocol server (recommended for OCSP)
+POST http://your-server:8080/ocsp
+
+# HTTPS main server (also available)
+POST https://your-server:8443/ocsp
+```
+
+See [CRL & CDP — HTTP Protocol Server](CRL-CDP#-http-protocol-server) for configuration details (port, firewall, Docker).
 
 ---
 
@@ -45,7 +64,7 @@ OCSP is a faster alternative to CRL:
 2. **Enable OCSP Responder**
    ```
    ☑ Enable OCSP Responder
-   OCSP URL: http://your-ucm-server:8443/ocsp
+   OCSP URL: http://your-ucm-server:8080/ocsp
    ```
 
 3. **Configure Options**
@@ -56,7 +75,7 @@ OCSP is a faster alternative to CRL:
 ### OCSP URL
 
 ```
-http://your-ucm-server:8443/ocsp
+http://your-ucm-server:8080/ocsp
 ```
 
 The OCSP responder accepts both GET and POST requests at `/ocsp`.
@@ -80,7 +99,7 @@ ISSUER=ca.pem
 openssl ocsp \
   -issuer $ISSUER \
   -cert $CERT \
-  -url http://your-ucm-server:8443/ocsp \
+  -url http://your-ucm-server:8080/ocsp \
   -resp_text
 
 # Output:
@@ -100,7 +119,7 @@ openssl ocsp -issuer ca.pem -cert server.pem -reqout request.der
 curl -X POST \
   -H "Content-Type: application/ocsp-request" \
   --data-binary @request.der \
-  http://your-ucm-server:8443/ocsp \
+  http://your-ucm-server:8080/ocsp \
   -o response.der
 
 # Parse response
@@ -120,7 +139,7 @@ When creating certificates, include OCSP URL:
 2. Extensions tab
 3. Authority Information Access
    ```
-   OCSP - URI: http://your-ucm-server:8443/ocsp
+   OCSP - URI: http://your-ucm-server:8080/ocsp
    ```
 
 **Via Template:**
@@ -128,7 +147,7 @@ When creating certificates, include OCSP URL:
 {
   "extensions": {
     "authority_info_access": {
-      "ocsp": ["http://your-ucm-server:8443/ocsp"]
+      "ocsp": ["http://your-ucm-server:8080/ocsp"]
     }
   }
 }
@@ -141,7 +160,7 @@ openssl x509 -in cert.pem -text -noout | grep -A2 "Authority Information Access"
 
 # Output:
 # Authority Information Access:
-#     OCSP - URI:http://your-ucm-server:8443/ocsp
+#     OCSP - URI:http://your-ucm-server:8080/ocsp
 ```
 
 ---
@@ -262,7 +281,7 @@ For production:
 
 **Check connectivity:**
 ```bash
-curl -I http://your-ucm-server:8443/ocsp
+curl -I http://your-ucm-server:8080/ocsp
 # Should return: HTTP/1.1 200 OK
 ```
 
@@ -274,7 +293,7 @@ openssl x509 -in cert.pem -text -noout | grep OCSP
 **Test with verbose OpenSSL:**
 ```bash
 openssl ocsp -issuer ca.pem -cert cert.pem \
-  -url http://your-ucm-server:8443/ocsp \
+  -url http://your-ucm-server:8080/ocsp \
   -resp_text -VAfile ca.pem
 ```
 
@@ -304,12 +323,12 @@ Response status: malformedRequest
 **Causes:**
 - Invalid OCSP request format
 - Corrupted certificate data
-- Wrong content-type header
+- Missing or wrong Content-Type header — **POST requests must include `Content-Type: application/ocsp-request`** (RFC 6960 §4.2.2)
 
 **Fix:**
 - Verify request generation
 - Use OpenSSL to test
-- Check Content-Type: application/ocsp-request
+- Ensure the Content-Type header is set: `Content-Type: application/ocsp-request`
 
 ---
 
@@ -355,7 +374,7 @@ server {
     # Enable OCSP stapling
     ssl_stapling on;
     ssl_stapling_verify on;
-    ssl_stapling_responder http://your-ucm-server:8443/ocsp;
+    ssl_stapling_responder http://your-ucm-server:8080/ocsp;
 }
 ```
 
@@ -387,7 +406,7 @@ req = builder.build()
 
 # Send to OCSP responder
 response = requests.post(
-    'http://your-ucm-server:8443/ocsp',
+    'http://your-ucm-server:8080/ocsp',
     data=req.public_bytes(serialization.Encoding.DER),
     headers={'Content-Type': 'application/ocsp-request'}
 )

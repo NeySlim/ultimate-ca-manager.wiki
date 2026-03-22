@@ -1,9 +1,9 @@
 # CRL & CDP Distribution Guide
 
-**Version:** 2.75  
+**Version:** 2.99  
 **Status:** ✅ Production Ready
 
-Complete guide to Certificate Revocation Lists (CRL), Delta CRLs, and Distribution Points (CDP) in UCM.
+Complete guide to Certificate Revocation Lists (CRL), Delta CRLs, Distribution Points (CDP), and the HTTP Protocol Server in UCM.
 
 ---
 
@@ -28,6 +28,70 @@ UCM implements RFC 5280-compliant CRLs with:
 
 ---
 
+## 🌐 HTTP Protocol Server
+
+UCM includes a dedicated **HTTP-only protocol server** for serving CDP and OCSP endpoints on a separate port.
+
+### Why a Separate HTTP Server?
+
+When a client connects to UCM over TLS, it may need to verify UCM's certificate by checking the CRL or OCSP responder. If those endpoints are also served over TLS on the same server, the client enters a **TLS verification loop** — it can't verify the certificate because it needs to fetch the CRL, but it can't fetch the CRL without first verifying the certificate.
+
+The HTTP protocol server on port 8080 breaks this cycle by serving CDP and OCSP responses over plain HTTP. Since CRLs and OCSP responses are **cryptographically signed** by the CA, transport-layer encryption is not required for integrity.
+
+### Configuration
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| **HTTP_PROTOCOL_PORT** | `8080` | Port for the HTTP protocol server. Set to `0` to disable. |
+| **Protocol Base URL** | Auto-generated | Configurable in **Settings → General**. Used in CDP/OCSP URLs embedded in certificates. |
+
+The port can be configured via:
+1. Environment variable: `HTTP_PROTOCOL_PORT=8080`
+2. Database setting: `http_protocol_port` in SystemConfig
+3. Default: `8080`
+
+### Protocol Base URL
+
+The protocol base URL determines how CDP and OCSP URLs are embedded in issued certificates. UCM resolves it with this priority:
+
+1. **Explicit configuration** — `protocol_base_url` set in Settings → General (highest priority)
+2. **Auto-generated from HTTP port** — `http://{hostname}:{http_protocol_port}` (if HTTP server is enabled)
+3. **Current request URL** — falls back to the HTTPS URL of the main server
+
+Example: If the protocol base URL is `http://pki.example.com:8080`, CDP URLs will be `http://pki.example.com:8080/cdp/{refid}.crl`.
+
+### Endpoints Served
+
+The HTTP protocol server only responds to:
+- `/cdp/*` — CRL Distribution Point downloads
+- `/ocsp` — OCSP responder
+- `/health` — Health check
+
+All other paths return `404 Not Found`.
+
+### Docker Configuration
+
+When running UCM in Docker, you must expose the HTTP protocol port in addition to the HTTPS port:
+
+```bash
+docker run -p 8443:8443 -p 8080:8080 ucm:latest
+```
+
+### Firewall
+
+Port 8080 must be open for external clients to fetch CRLs and OCSP responses:
+
+```bash
+# UFW (Debian/Ubuntu)
+sudo ufw allow 8080/tcp
+
+# firewalld (RHEL/Rocky)
+sudo firewall-cmd --permanent --add-port=8080/tcp
+sudo firewall-cmd --reload
+```
+
+---
+
 ## 🔐 Enabling CDP for a CA
 
 ### Step 1: Navigate to CA Details
@@ -43,17 +107,19 @@ UCM implements RFC 5280-compliant CRLs with:
 
 Enter the template URL where CRLs will be published:
 ```
-https://your-server:8443/cdp/{ca_id}.crl
+http://your-server:8080/cdp/{ca_refid}.crl
 ```
 
 **Template Variables**:
-- `{ca_id}` - Automatically replaced with the CA's ID
-- Example: `{ca_id}` = `5` → URL becomes `https://your-server:8443/cdp/5.crl`
+- `{ca_refid}` - Automatically replaced with the CA's refid (UUID)
+- Example: `{ca_refid}` = `550e8400-e29b-41d4-a716-446655440000` → URL becomes `http://your-server:8080/cdp/550e8400-e29b-41d4-a716-446655440000.crl`
+
+> **Why refid instead of numeric ID?** Using UUIDs (refid) prevents CA enumeration — sequential numeric IDs would allow an attacker to guess and probe for other CAs. Legacy numeric ID URLs (e.g., `/cdp/5.crl`) are still supported for backward compatibility.
 
 **Multiple URLs** (optional):
 ```
-https://primary-server:8443/cdp/{ca_id}.crl
-http://backup-server/cdp/{ca_id}.crl
+http://primary-server:8080/cdp/{ca_refid}.crl
+http://backup-server/cdp/{ca_refid}.crl
 ```
 
 ### Step 4: Save Configuration
@@ -65,19 +131,27 @@ http://backup-server/cdp/{ca_id}.crl
 
 ## 📤 CRL Distribution Endpoints
 
-UCM provides **public CRL endpoints** per CA (no authentication required):
+UCM provides **public CRL endpoints** per CA (no authentication required). These are served on both the main HTTPS server (port 8443) and the HTTP protocol server (port 8080).
 
 ### Full CRL Download
 ```bash
-GET https://your-server:8443/cdp/{ca_id}.crl
+# Via HTTP protocol server (recommended — avoids TLS verification loops)
+GET http://your-server:8080/cdp/{ca_refid}.crl
+
+# Via HTTPS main server
+GET https://your-server:8443/cdp/{ca_refid}.crl
+
+# Legacy numeric ID (backward compatible)
+GET http://your-server:8080/cdp/{ca_id}.crl
 ```
 - Returns the full (base) CRL for the specified CA
 - No authentication required
+- Accepts both refid (UUID) and legacy numeric ID
 - Includes `Cache-Control` and `Last-Modified` headers
 
 ### Delta CRL Download
 ```bash
-GET https://your-server:8443/cdp/{ca_id}-delta.crl
+GET http://your-server:8080/cdp/{ca_refid}-delta.crl
 ```
 - Returns the latest delta CRL (only revocations since last base CRL)
 - Only available when delta CRL is enabled for the CA
@@ -143,7 +217,7 @@ Access: **Sidebar → CRL Management**
 ## 🔍 Viewing CRL Information
 
 ### CRL Download
-**URL**: `https://your-server:8443/cdp/{ca_id}.crl`
+**URL**: `http://your-server:8080/cdp/{ca_refid}.crl`
 - No authentication required
 - Public access for revocation checking
 
@@ -234,7 +308,7 @@ curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/delta-config \
 
 ### How It Works
 
-1. **Base CRL generated** → includes `FreshestCRL` extension pointing to `https://server/cdp/{ca_id}-delta.crl`
+1. **Base CRL generated** → includes `FreshestCRL` extension pointing to `http://server:8080/cdp/{ca_refid}-delta.crl`
 2. **Delta CRL generated** → includes `DeltaCRLIndicator` (CRITICAL) with base CRL number reference
 3. **CRL numbers are shared** → base and delta CRLs use the same monotonically increasing sequence
 4. **Scheduler auto-generates** delta CRLs at the configured interval (e.g., every 4 hours)
@@ -258,7 +332,7 @@ curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/delta-config \
 
 ```bash
 # Download delta CRL
-curl -k https://your-server:8443/cdp/{ca_id}-delta.crl -o delta.crl
+curl http://your-server:8080/cdp/{ca_refid}-delta.crl -o delta.crl
 
 # View delta CRL contents
 openssl crl -in delta.crl -inform DER -text -noout
@@ -276,8 +350,8 @@ openssl crl -in delta.crl -inform DER -text -noout
 
 ### Test 1: Download CRL
 ```bash
-# Download CRL
-curl -k https://your-server:8443/cdp/{ca_id}.crl -o crl.crl
+# Download CRL via HTTP protocol server
+curl http://your-server:8080/cdp/{ca_refid}.crl -o crl.crl
 ```
 
 ### Test 2: Verify CRL Signature
@@ -307,7 +381,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 # Should show:
 #   X509v3 CRL Distribution Points:
 #       Full Name:
-#           URI:https://your-server:8443/cdp/5.crl
+#           URI:http://your-server:8080/cdp/550e8400-e29b-41d4-a716-446655440000.crl
 ```
 
 ---
@@ -323,7 +397,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
   - Low-risk: 30 days
 
 ### CDP URL Configuration
-1. ✅ Use HTTPS for security (or HTTP if firewall-protected)
+1. ✅ Use the HTTP protocol server (port 8080) for CDP URLs to avoid TLS verification loops
 2. ✅ Ensure URL is publicly accessible
 3. ✅ Test URL from external network
 4. ✅ Use reliable hostname (not IP address)
@@ -355,10 +429,10 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 - ✅ Verify database connectivity
 
 ### CDP URL Not Accessible
-- ✅ Verify firewall allows port 8443
-- ✅ Test locally: `curl -k https://localhost:8443/cdp/{ca_id}.crl`
+- ✅ Verify firewall allows port 8080 (HTTP protocol server) or 8443 (HTTPS)
+- ✅ Test locally: `curl http://localhost:8080/cdp/{ca_refid}.crl`
 - ✅ Check DNS resolution
-- ✅ Verify HTTPS certificate is valid (or use `-k` for testing)
+- ✅ In Docker, ensure `-p 8080:8080` is set
 
 ### Certificate Doesn't Include CDP Extension
 - ✅ CDP must be enabled **before** certificate issuance
@@ -381,4 +455,4 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ---
 
-**Last Updated**: 2026-03-15
+**Last Updated**: 2026-07-10
