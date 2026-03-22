@@ -1,4 +1,4 @@
-# Installation Guide - UCM v2.50
+# Installation Guide - UCM v2.99
 
 Complete installation guide for Ultimate Certificate Manager on various platforms.
 
@@ -13,7 +13,7 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 - **Platforms**: Linux (Debian/Ubuntu, RHEL/Fedora, Docker)
 - **RAM**: 1 GB minimum, 2 GB recommended
 - **Disk**: 500 MB for application + space for certificates
-- **Network**: Port 8443 (HTTPS)
+- **Network**: Port 8443 (HTTPS), Port 8080 (HTTP — CDP/OCSP protocol endpoints)
 
 ### Recommended Requirements
 - **OS**: Ubuntu 22.04 LTS, Debian 12, Rocky Linux 9, or Fedora 43
@@ -28,14 +28,14 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 ### Method 1: DEB Package (Debian/Ubuntu) ✅ Recommended
 
 ```bash
-# Download v2.50
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.50/ucm_2.50.0_all.deb
+# Download v2.99
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.99/ucm_2.99_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.50.0_all.deb
+sudo dpkg -i ucm_2.99_all.deb
 
 # Verify
 sudo systemctl status ucm
@@ -48,11 +48,11 @@ Access at: `https://YOUR_SERVER:8443`
 ### Method 2: RPM Package (RHEL/Rocky/Fedora) ✅ Tested
 
 ```bash
-# Download v2.50
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.50/ucm-2.50.0-1.fc43.noarch.rpm
+# Download v2.99
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.99/ucm-2.99-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.50.0-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.99-1.fc43.noarch.rpm
 
 # Verify
 sudo systemctl status ucm
@@ -66,17 +66,18 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:2.50
+docker pull neyslim/ultimate-ca-manager:2.99
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.50
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.99
 
 # Run
 docker run -d \
   --name ucm \
   -p 8443:8443 \
+  -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
-  neyslim/ultimate-ca-manager:2.50
+  neyslim/ultimate-ca-manager:2.99
 ```
 
 **Docker Compose:**
@@ -84,10 +85,11 @@ docker run -d \
 version: '3.8'
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.50
+    image: neyslim/ultimate-ca-manager:2.99
     container_name: ucm
     ports:
-      - "8443:8443"
+      - "8443:8443"   # HTTPS (Web UI + API)
+      - "8080:8080"   # HTTP (CDP/OCSP protocol endpoints)
     volumes:
       - ./data:/opt/ucm/data
     environment:
@@ -107,7 +109,7 @@ After installation, login with:
 
 ---
 
-## 📁 File Locations (v2.50)
+## 📁 File Locations (v2.99)
 
 | Component | Path |
 |-----------|------|
@@ -155,10 +157,10 @@ Upgrades are **automatic**! The installer:
 
 ```bash
 # Debian/Ubuntu
-sudo dpkg -i ucm_2.50.0_all.deb
+sudo dpkg -i ucm_2.99_all.deb
 
 # RHEL/Rocky/Fedora
-sudo dnf install ./ucm-2.50.0-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.99-1.fc43.noarch.rpm
 ```
 
 ### What Gets Migrated
@@ -195,11 +197,13 @@ sudo systemctl restart ucm
 **UFW (Ubuntu/Debian):**
 ```bash
 sudo ufw allow 8443/tcp
+sudo ufw allow 8080/tcp   # CDP/OCSP protocol endpoints
 ```
 
 **firewalld (RHEL/Fedora):**
 ```bash
 sudo firewall-cmd --permanent --add-port=8443/tcp
+sudo firewall-cmd --permanent --add-port=8080/tcp   # CDP/OCSP protocol endpoints
 sudo firewall-cmd --reload
 ```
 
@@ -268,5 +272,5 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 
 ---
 
-**Last Updated**: 2025-07-15  
-**Version**: 2.50
+**Last Updated**: 2025-07-27  
+**Version**: 2.99

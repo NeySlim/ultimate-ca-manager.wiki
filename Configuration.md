@@ -1,6 +1,6 @@
 # Configuration
 
-**Version:** 2.50
+**Version:** 2.99
 
 Quick guide to UCM configuration options.
 
@@ -32,6 +32,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `APP_NAME` | `Ultimate Certificate Manager` | Application display name |
 | `HOST` | `0.0.0.0` | Server bind address |
 | `HTTPS_PORT` | `8443` | HTTPS port |
+| `HTTP_PROTOCOL_PORT` | `8080` | HTTP port for CDP/OCSP protocol endpoints (0 = disabled) |
 | `HTTP_PORT` | `80` | HTTP port (for redirect) |
 | `HTTP_REDIRECT` | `true` | Redirect HTTP → HTTPS |
 | `LOG_LEVEL` | `INFO` | Logging level (DEBUG, INFO, WARNING, ERROR) |

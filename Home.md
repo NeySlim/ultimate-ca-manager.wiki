@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.93-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.99-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.93 Released!** ADCS Enroll on Behalf Of (EOBO), ACME ECDSA keys & EAB support, custom ACME servers, RFC compliance audit. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
+> **v2.99 Released!** JKS export, EST full chain responses, ACME ECDSA keys & EAB, ADCS Enroll on Behalf Of, HTTP protocol server. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
 
 ---
 
@@ -39,9 +39,15 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Certificate Lifecycle** - Generate, sign, revoke, renew, export certificates
 - **CSR Management** - Create, import, sign Certificate Signing Requests
 - **Certificate Templates** - Predefined configurations for server, client, code signing
+- **X.509 Extension Viewer** - Full certificate extension display with RFC 5280 compliance (v2.76)
+- **JKS Export** - Java KeyStore export format for Java applications (v2.99)
+- **RFC 5280 SAN Compliance** - All 4 SAN types: DNS, IP, Email, URI (v2.91)
 - **CRL & CDP** - Certificate Revocation Lists with HTTP/HTTPS distribution points
+- **Delta CRL** - Incremental CRL updates per RFC 5280 §5.2.4 (v2.75)
 - **OCSP Responder** - Real-time certificate status validation (RFC 6960)
+- **HTTP Protocol Server** - Dedicated HTTP server for CDP/OCSP on port 8080 (v2.80)
 - **Trust Store** - Manage trusted root CA certificates
+- **Approval Workflows** - Policy-based certificate issuance with approval enforcement (v2.77)
 
 ### 🔍 Certificate Discovery
 - **Network Scanning** - Find TLS certificates on hosts, IPs, and CIDR subnets
@@ -67,8 +73,9 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ### 📡 Industry Standard Protocols
 - **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
-- **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management
-- **EST Protocol** - RFC 7030 Enrollment over Secure Transport
+- **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, custom CA servers (v2.92)
+- **EST Protocol** - RFC 7030 Enrollment over Secure Transport with full chain responses (v2.95)
+- **Microsoft AD CS Integration** - CSR submission, status polling, Enroll on Behalf Of (v2.70, EOBO v2.93)
 - **OCSP** - Online Certificate Status Protocol responder
 - **CRL/CDP** - Certificate Revocation List distribution points
 
@@ -156,11 +163,11 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 🚀 Quick Links
 
-### Installation (v2.75)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.75`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.75`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.75/ucm_2.75_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.75/ucm-2.75-1.fc43.noarch.rpm`
+### Installation (v2.99)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.99`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.99`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.99/ucm_2.99_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.99/ucm-2.99-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -172,7 +179,17 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.75 (Latest) ✨
+### v2.99 (Latest) ✨
+- **JKS Export** — Java KeyStore export format for Java applications
+- **EST Full Chain** — EST responses now include the full certificate chain (RFC 7030)
+- **HTTP Protocol Server** — Dedicated HTTP server on port 8080 for CDP/OCSP endpoints
+- **Approval Workflows** — Policy-based certificate issuance with approval enforcement
+- **ACME Enhancements** — ECDSA keys, External Account Binding (EAB), custom CA servers
+- **ADCS Enroll on Behalf Of** — Submit CSRs on behalf of other users via Microsoft AD CS
+- **RFC 5280 SAN Compliance** — All 4 SAN types: DNS, IP, Email, URI
+- **X.509 Extension Viewer** — Full certificate extension display with RFC compliance
+
+### v2.75
 - **Delta CRL Support (RFC 5280 §5.2.4)** — Incremental CRL updates with DeltaCRLIndicator, FreshestCRL, CDP endpoint, scheduler
 - **Security Audit** — 76 findings across 6 phases, 38 fixed (CRITICAL: RSA-512 removal, ACME JWS bypass, XXE)
 - **PKI Protocol Hardening** — ACME, EST, SCEP, CRL hardened per RFC specifications
@@ -316,8 +333,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.69 |
-| Previous Stable | 2.68 |
+| Latest Stable | 2.99 |
+| Previous Stable | 2.93 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -329,7 +346,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.75 Release](Release-Notes-v2.75)** - Latest stable with Delta CRL, security audit, PDF templates
+- **[v2.99 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.99)** - Latest stable with JKS export, EST full chain, HTTP protocol server
+- **[v2.75 Release](Release-Notes-v2.75)** - Delta CRL, security audit, PDF templates
 - **[v2.69 Release](Release-Notes-v2.69)** - Executive PDF reports, report scheduler, accessibility
 - **[v2.68 Release](Release-Notes-v2.68)** - ACME wildcard CSR fix, cert import metadata, Discord UI fixes
 - **[v2.52 Release](Release-Notes-v2.52)** - Certificate discovery and security hardening
@@ -347,5 +365,5 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-**Last Updated**: 2025-07-22  
+**Last Updated**: 2025-07-27  
 **Maintained By**: NeySlim
