@@ -1,6 +1,6 @@
 # 🔌 REST API Reference
 
-Complete documentation for the Ultimate Certificate Manager v2.98 REST API.
+Complete documentation for the Ultimate Certificate Manager v2.99 REST API.
 
 ---
 
@@ -10,10 +10,13 @@ Complete documentation for the Ultimate Certificate Manager v2.98 REST API.
 2. [Authentication](#authentication)
 3. [CA Endpoints](#ca-endpoints)
 4. [Certificate Endpoints](#certificate-endpoints)
-5. [Reports Endpoints](#reports-endpoints)
-6. [SCEP Endpoints](#scep-endpoints)
-7. [Error Codes](#error-codes)
-8. [Examples](#examples)
+5. [Dashboard & Stats Endpoints](#dashboard--stats-endpoints)
+6. [CRL & OCSP Endpoints](#crl--ocsp-endpoints)
+7. [Discovery Endpoints](#discovery-endpoints)
+8. [Reports Endpoints](#reports-endpoints)
+9. [SCEP Endpoints](#scep-endpoints)
+10. [Error Codes](#error-codes)
+11. [Examples](#examples)
 
 ---
 
@@ -139,12 +142,14 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 **Endpoint**: `GET /api/v2/cas`
 
+**Permission**: `read:cas`
+
 **Query Parameters**:
 ```
-?status=active          # active, revoked, all
-?type=root             # root, intermediate
+?search=example          # Search by name or subject
+?type=root               # root, intermediate
 ?page=1
-&limit=20
+&per_page=20             # default: 20, max: 100
 ```
 
 **Response**:
@@ -168,7 +173,7 @@ curl -sk https://localhost:8443/api/v2/cas \
   ],
   "pagination": {
     "page": 1,
-    "limit": 20,
+    "per_page": 20,
     "total": 3,
     "pages": 1
   }
@@ -178,6 +183,8 @@ curl -sk https://localhost:8443/api/v2/cas \
 ### Get a CA
 
 **Endpoint**: `GET /api/v2/cas/{id}`
+
+**Permission**: `read:cas`
 
 **Response**:
 ```json
@@ -214,6 +221,8 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 **Endpoint**: `POST /api/v2/cas`
 
+**Permission**: `write:cas`
+
 **Request**:
 ```json
 {
@@ -247,6 +256,8 @@ curl -sk https://localhost:8443/api/v2/cas \
 ### Export a CA
 
 **Endpoint**: `GET /api/v2/cas/{id}/export`
+
+**Permission**: `read:cas`
 
 **Query Parameters**:
 ```
@@ -296,6 +307,88 @@ curl -sk https://localhost:8443/api/v2/cas \
 }
 ```
 
+### Update a CA
+
+**Endpoint**: `PATCH /api/v2/cas/{id}`
+
+**Permission**: `write:cas`
+
+**Request** (all fields optional):
+```json
+{
+  "name": "Updated CA Name",
+  "ocsp_enabled": true,
+  "ocsp_url": "http://ocsp.example.com",
+  "cdp_enabled": true,
+  "cdp_url": "http://pki.example.com/crl/1.crl",
+  "is_active": true
+}
+```
+
+### Delete a CA
+
+**Endpoint**: `DELETE /api/v2/cas/{id}`
+
+**Permission**: `delete:cas`
+
+**Response**: `204 No Content`
+
+> CAs with issued certificates cannot be deleted. Delete or revoke all issued certificates first.
+
+### Import a CA
+
+**Endpoint**: `POST /api/v2/cas/import`
+
+**Permission**: `write:cas`
+
+Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM content.
+
+### Export All CAs
+
+**Endpoint**: `GET /api/v2/cas/export`
+
+**Permission**: `read:cas`
+
+**Query Parameters**:
+```
+?format=pem            # pem, pkcs7, p7b
+```
+
+### List CA Certificates
+
+**Endpoint**: `GET /api/v2/cas/{id}/certificates`
+
+**Permission**: `read:certificates`
+
+**Query Parameters**: `page`, `per_page`
+
+### Bulk Delete CAs
+
+**Endpoint**: `POST /api/v2/cas/bulk/delete`
+
+**Permission**: `delete:cas`
+
+**Request**:
+```json
+{
+  "ids": [1, 2, 3]
+}
+```
+
+### Bulk Export CAs
+
+**Endpoint**: `POST /api/v2/cas/bulk/export`
+
+**Permission**: `read:cas`
+
+**Request**:
+```json
+{
+  "ids": [1, 2, 3],
+  "format": "pem"
+}
+```
+
 ---
 
 ## 📜 Certificate Endpoints
@@ -303,6 +396,8 @@ curl -sk https://localhost:8443/api/v2/cas \
 ### List Certificates
 
 **Endpoint**: `GET /api/v2/certificates`
+
+**Permission**: `read:certificates`
 
 **Query Parameters**:
 ```
@@ -354,6 +449,8 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 **Endpoint**: `GET /api/v2/certificates/{id}`
 
+**Permission**: `read:certificates`
+
 **Response**:
 ```json
 {
@@ -397,6 +494,8 @@ curl -sk https://localhost:8443/api/v2/cas \
 ### Issue a Certificate
 
 **Endpoint**: `POST /api/v2/certificates`
+
+**Permission**: `write:certificates`
 
 **Request**:
 ```json
@@ -461,16 +560,29 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 **Endpoint**: `GET /api/v2/certificates/{id}/export`
 
+**Permission**: `read:certificates`
+
 **Query Parameters**:
 ```
 ?format=pkcs12         # pem, der, pkcs12
+&include_key=true      # true/false
 &include_chain=true    # true/false
 &password=xxx          # required for pkcs12
 ```
 
+### Delete a Certificate
+
+**Endpoint**: `DELETE /api/v2/certificates/{id}`
+
+**Permission**: `delete:certificates`
+
+**Response**: `204 No Content`
+
 ### Renew a Certificate
 
 **Endpoint**: `POST /api/v2/certificates/{id}/renew`
+
+**Permission**: `write:certificates`
 
 **Request**:
 ```json
@@ -484,12 +596,401 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 **Endpoint**: `POST /api/v2/certificates/{id}/revoke`
 
+**Permission**: `write:certificates`
+
 **Request**:
 ```json
 {
   "reason": "key_compromise"
 }
 ```
+
+### Remove Certificate Hold
+
+**Endpoint**: `POST /api/v2/certificates/{id}/unhold`
+
+**Permission**: `write:certificates`
+
+### Import Certificate
+
+**Endpoint**: `POST /api/v2/certificates/import`
+
+**Permission**: `write:certificates`
+
+Upload a certificate file (PEM, DER, or PKCS#12) as multipart form data, with optional private key.
+
+### Upload Private Key
+
+**Endpoint**: `POST /api/v2/certificates/{id}/key`
+
+**Permission**: `write:certificates`
+
+Upload a private key file for an existing certificate.
+
+### Certificate Statistics
+
+**Endpoint**: `GET /api/v2/certificates/stats`
+
+**Permission**: `read:certificates`
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "total": 150,
+    "valid": 120,
+    "expiring": 10,
+    "expired": 15,
+    "revoked": 5
+  }
+}
+```
+
+### Compliance Statistics
+
+**Endpoint**: `GET /api/v2/certificates/compliance`
+
+**Permission**: `read:certificates`
+
+### Bulk Export Certificates
+
+**Endpoint**: `GET /api/v2/certificates/export`
+
+**Permission**: `read:certificates`
+
+**Query Parameters**: `?format=pem` (pem, csv), `&include_chain=true`
+
+### Bulk Revoke Certificates
+
+**Endpoint**: `POST /api/v2/certificates/bulk/revoke`
+
+**Permission**: `write:certificates`
+
+**Request**:
+```json
+{
+  "ids": [1, 2, 3],
+  "reason": "superseded"
+}
+```
+
+### Bulk Renew Certificates
+
+**Endpoint**: `POST /api/v2/certificates/bulk/renew`
+
+**Permission**: `write:certificates`
+
+**Request**:
+```json
+{
+  "ids": [1, 2, 3]
+}
+```
+
+### Bulk Delete Certificates
+
+**Endpoint**: `POST /api/v2/certificates/bulk/delete`
+
+**Permission**: `delete:certificates`
+
+**Request**:
+```json
+{
+  "ids": [1, 2, 3]
+}
+```
+
+### Bulk Export Selected Certificates
+
+**Endpoint**: `POST /api/v2/certificates/bulk/export`
+
+**Permission**: `read:certificates`
+
+**Request**:
+```json
+{
+  "ids": [1, 2, 3],
+  "format": "pem"
+}
+```
+
+---
+
+## 📈 Dashboard & Stats Endpoints
+
+### Dashboard Statistics
+
+**Endpoint**: `GET /api/v2/dashboard/stats`
+
+**Permission**: Authenticated (any role)
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "total_cas": 3,
+    "total_certificates": 150,
+    "expiring_certificates": 10,
+    "revoked_certificates": 5,
+    "valid_certificates": 120
+  }
+}
+```
+
+### Overview Statistics (Public)
+
+**Endpoint**: `GET /api/v2/stats/overview`
+
+**Permission**: None (public, used on login page)
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "total_cas": 3,
+    "total_certificates": 150,
+    "version": "2.99"
+  }
+}
+```
+
+### Recent CAs
+
+**Endpoint**: `GET /api/v2/dashboard/recent-cas`
+
+**Permission**: `read:cas`
+
+**Query Parameters**: `?limit=5`
+
+### Expiring Certificates
+
+**Endpoint**: `GET /api/v2/dashboard/expiring-certs`
+
+**Permission**: `read:certificates`
+
+**Query Parameters**: `?limit=10`
+
+### Recent Activity
+
+**Endpoint**: `GET /api/v2/dashboard/activity`
+
+**Permission**: Authenticated (any role)
+
+**Query Parameters**: `?limit=20`
+
+### Certificate Trend
+
+**Endpoint**: `GET /api/v2/dashboard/certificate-trend`
+
+**Permission**: Authenticated (any role)
+
+**Query Parameters**: `?days=7` (1–90)
+
+### System Status (Public)
+
+**Endpoint**: `GET /api/v2/dashboard/system-status`
+
+**Permission**: None (public, used on login page)
+
+---
+
+## 🔒 CRL & OCSP Endpoints
+
+### List CRLs
+
+**Endpoint**: `GET /api/v2/crl`
+
+**Permission**: `read:crl`
+
+Returns the latest base CRL per CA with delta CRL info.
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "ca_id": 1,
+      "ca_name": "Example Root CA",
+      "last_update": "2026-01-15T00:00:00Z",
+      "next_update": "2026-01-16T00:00:00Z",
+      "entries_count": 3,
+      "delta_enabled": true
+    }
+  ]
+}
+```
+
+### Get CRL for CA
+
+**Endpoint**: `GET /api/v2/crl/{ca_id}`
+
+**Permission**: `read:crl`
+
+### Regenerate CRL
+
+**Endpoint**: `POST /api/v2/crl/{ca_id}/regenerate`
+
+**Permission**: `write:crl`
+
+### Auto-Regeneration
+
+**Endpoint**: `POST /api/v2/crl/{ca_id}/auto-regen`
+
+**Permission**: `write:crl`
+
+**Request**:
+```json
+{
+  "enabled": true
+}
+```
+
+### Get Delta CRL
+
+**Endpoint**: `GET /api/v2/crl/{ca_id}/delta`
+
+**Permission**: `read:crl`
+
+### Regenerate Delta CRL
+
+**Endpoint**: `POST /api/v2/crl/{ca_id}/delta/regenerate`
+
+**Permission**: `write:crl`
+
+### Configure Delta CRL
+
+**Endpoint**: `POST /api/v2/crl/{ca_id}/delta-config`
+
+**Permission**: `write:crl`
+
+**Request**:
+```json
+{
+  "enabled": true,
+  "interval": 6
+}
+```
+
+`interval` is in hours (1–168).
+
+### OCSP Service Status
+
+**Endpoint**: `GET /api/v2/ocsp/status`
+
+**Permission**: `read:certificates`
+
+### OCSP Statistics
+
+**Endpoint**: `GET /api/v2/ocsp/stats`
+
+**Permission**: `read:certificates`
+
+---
+
+## 🔍 Discovery Endpoints
+
+### List Discovered Certificates
+
+**Endpoint**: `GET /api/v2/discovery`
+
+**Permission**: `read:certificates`
+
+**Query Parameters**: `?limit=50&offset=0&profile_id=1&status=valid`
+
+### Discovery Statistics
+
+**Endpoint**: `GET /api/v2/discovery/stats`
+
+**Permission**: `read:certificates`
+
+**Query Parameters**: `?profile_id=1` (optional)
+
+### Get Discovered Certificate
+
+**Endpoint**: `GET /api/v2/discovery/{id}`
+
+**Permission**: `read:certificates`
+
+### Delete Discovered Certificate
+
+**Endpoint**: `DELETE /api/v2/discovery/{id}`
+
+**Permission**: `delete:certificates`
+
+### Delete All Discovered Certificates
+
+**Endpoint**: `DELETE /api/v2/discovery`
+
+**Permission**: `admin:system`
+
+**Query Parameters**: `?profile_id=1` (optional, filter by profile)
+
+### Export Discovered Certificates
+
+**Endpoint**: `GET /api/v2/discovery/export`
+
+**Permission**: `read:certificates`
+
+**Query Parameters**: `?format=csv` (csv, json), `&profile_id=1`, `&status=valid`
+
+### Bulk Resolve DNS
+
+**Endpoint**: `POST /api/v2/discovery/bulk-resolve-dns`
+
+**Permission**: `admin:system`
+
+### Scan Profiles
+
+**List profiles**: `GET /api/v2/discovery/profiles` — Permission: `read:certificates`
+
+**Create profile**: `POST /api/v2/discovery/profiles` — Permission: `admin:system`
+
+**Request**:
+```json
+{
+  "name": "Production Servers",
+  "targets": ["10.0.1.0/24", "web.example.com"],
+  "ports": [443, 8443],
+  "timeout": 10,
+  "max_workers": 50,
+  "resolve_dns": true
+}
+```
+
+**Get profile**: `GET /api/v2/discovery/profiles/{id}` — Permission: `read:certificates`
+
+**Update profile**: `PUT /api/v2/discovery/profiles/{id}` — Permission: `admin:system`
+
+**Delete profile**: `DELETE /api/v2/discovery/profiles/{id}` — Permission: `admin:system`
+
+### Trigger Scans
+
+**Profile scan**: `POST /api/v2/discovery/profiles/{id}/scan` — Permission: `admin:system`
+
+**Ad-hoc scan**: `POST /api/v2/discovery/scan` — Permission: `admin:system`
+
+**Request**:
+```json
+{
+  "targets": ["192.168.1.0/24"],
+  "ports": [443],
+  "timeout": 10,
+  "max_workers": 50,
+  "resolve_dns": true
+}
+```
+
+### Scan History
+
+**List runs**: `GET /api/v2/discovery/runs` — Permission: `read:certificates`
+
+**Query Parameters**: `?limit=20&offset=0&profile_id=1`
+
+**Get run details**: `GET /api/v2/discovery/runs/{id}` — Permission: `read:certificates`
 
 ---
 
@@ -678,45 +1179,102 @@ curl -sk -b cookies.txt \
 
 ## 🔄 SCEP Endpoints
 
-### List SCEP Endpoints
+### Get SCEP Configuration
 
-**Endpoint**: `GET /api/v2/scep/endpoints`
+**Endpoint**: `GET /api/v2/scep/config`
 
-### Create a SCEP Endpoint
-
-**Endpoint**: `POST /api/v2/scep/endpoints`
-
-**Request**:
-```json
-{
-  "name": "Mobile Devices",
-  "description": "SCEP for iOS/Android",
-  "ca_id": 2,
-  "challenge_type": "dynamic",
-  "challenge_password": "auto",
-  "cert_type": "client",
-  "validity_days": 365,
-  "auto_approval": true,
-  "auto_renewal": true,
-  "renewal_window_days": 30
-}
-```
-
-### Generate SCEP Challenge
-
-**Endpoint**: `POST /api/v2/scep/endpoints/{id}/generate-challenge`
+**Permission**: `read:scep`
 
 **Response**:
 ```json
 {
   "success": true,
   "data": {
-    "challenge": "A1B2C3D4E5F6",
-    "scep_url": "https://pki.example.com:8443/scep/mobile-devices?challenge=A1B2C3D4E5F6",
-    "expires_at": "2026-01-02T00:00:00Z"
+    "enabled": true,
+    "url": "https://pki.example.com:8443/scep",
+    "ca_id": 1,
+    "ca_ident": "scep-ca",
+    "auto_approve": false,
+    "challenge_validity": 3600
   }
 }
 ```
+
+### Update SCEP Configuration
+
+**Endpoint**: `PATCH /api/v2/scep/config`
+
+**Permission**: `write:scep`
+
+**Request** (all fields optional):
+```json
+{
+  "enabled": true,
+  "url": "https://pki.example.com:8443/scep",
+  "ca_id": 1,
+  "ca_ident": "scep-ca",
+  "auto_approve": false,
+  "challenge_validity": 3600
+}
+```
+
+### List SCEP Requests
+
+**Endpoint**: `GET /api/v2/scep/requests`
+
+**Permission**: `read:scep`
+
+**Query Parameters**: `?status=pending` (optional)
+
+### Approve SCEP Request
+
+**Endpoint**: `POST /api/v2/scep/{request_id}/approve`
+
+**Permission**: `write:scep`
+
+### Reject SCEP Request
+
+**Endpoint**: `POST /api/v2/scep/{request_id}/reject`
+
+**Permission**: `write:scep`
+
+**Request**:
+```json
+{
+  "reason": "Unauthorized device"
+}
+```
+
+### SCEP Statistics
+
+**Endpoint**: `GET /api/v2/scep/stats`
+
+**Permission**: `read:scep`
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "total": 42,
+    "pending": 2,
+    "approved": 38,
+    "rejected": 2
+  }
+}
+```
+
+### Get SCEP Challenge
+
+**Endpoint**: `GET /api/v2/scep/challenge/{ca_id}`
+
+**Permission**: `read:scep`
+
+### Regenerate SCEP Challenge
+
+**Endpoint**: `POST /api/v2/scep/challenge/{ca_id}/regenerate`
+
+**Permission**: `write:scep`
 
 ---
 
@@ -730,23 +1288,16 @@ curl -sk -b cookies.txt \
 | 401 | Unauthorized | Missing/invalid session or API key |
 | 403 | Forbidden | Permission denied |
 | 404 | Not Found | Resource not found |
-| 409 | Conflict | Conflict (e.g., serial exists) |
+| 409 | Conflict | Conflict (e.g., serial exists, FK dependency) |
 | 422 | Unprocessable Entity | Validation failed |
+| 429 | Too Many Requests | Rate limit exceeded |
 | 500 | Internal Server Error | Server error |
 
 **Error Format**:
 ```json
 {
   "success": false,
-  "error": {
-    "code": "INVALID_PARAMETER",
-    "message": "Invalid key size for ECDSA",
-    "details": {
-      "field": "key_size",
-      "provided": "2048",
-      "allowed": ["256", "384", "521"]
-    }
-  }
+  "error": "Invalid key size for ECDSA"
 }
 ```
 
