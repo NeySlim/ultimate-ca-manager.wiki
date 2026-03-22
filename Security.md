@@ -1,6 +1,6 @@
 # Security
 
-Ultimate Certificate Manager (v2.52) implements comprehensive security features to protect your Certificate Authority infrastructure.
+Ultimate Certificate Manager (v2.99) implements comprehensive security features to protect your Certificate Authority infrastructure.
 
 UCM supports **8 authentication methods**: Password, mTLS auto-login, WebAuthn/FIDO2, TOTP 2FA, LDAP, OAuth2/OIDC, SAML, and API Keys. All authentication is **session-based** — UCM does not use JWT tokens.
 
@@ -588,6 +588,33 @@ UCM uses WebSocket for real-time notifications. Ensure your reverse proxy forwar
 The proxy origin must be added to `CORS_EXTRA_ORIGINS` in UCM configuration, otherwise WebSocket handshake will be rejected by CORS policy.
 
 ## Vulnerability Management
+
+### Security Audit (v2.75)
+
+A comprehensive security audit was performed in v2.75, identifying **76 total findings** across the codebase:
+
+| Severity | Found | Fixed |
+|----------|-------|-------|
+| CRITICAL | 3 | 3 |
+| HIGH | 6 | 6 |
+| MEDIUM | 29 | 16 |
+| LOW | 38 | 13 |
+| **Total** | **76** | **38** |
+
+**CRITICAL fixes:**
+- **RSA-512/1024 key size removal** — Weak key sizes removed from all key generation paths. Minimum key size enforced at 2048 bits for RSA.
+- **ACME JWS bypass prevention** — JWS signature validation hardened to prevent authentication bypass in ACME protocol endpoints.
+- **XXE/SSRF protection on XML parsing** — XML parsing across SCEP, SAML, and other XML-handling code paths hardened with `defusedxml` to prevent XML External Entity and Server-Side Request Forgery attacks.
+
+**HIGH fixes:**
+- **EST timing-safe authentication** — HTTP Basic Auth credential comparison changed to constant-time comparison (`hmac.compare_digest`) to prevent timing side-channel attacks.
+- **SCEP decrypt fix** — SCEP envelope decryption corrected to properly validate message integrity.
+- **str(e) leak prevention** — All `except` blocks reviewed to ensure internal error details (stack traces, file paths, SQL errors) are never returned to clients. Generic error messages used via `error_response()` helper.
+
+**MEDIUM fixes (selected):**
+- **RBAC operator permission tightening** — Operator role permissions reduced to minimum required set; removed unnecessary admin-level capabilities.
+- **CSR signature verification on upload** — Uploaded CSRs are now cryptographically verified to ensure the requester possesses the corresponding private key.
+- **Certificate validity clamped to CA expiry** — Certificates can no longer be issued with a validity period extending beyond their issuing CA's expiration date.
 
 ### Security Updates
 

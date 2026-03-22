@@ -1,4 +1,4 @@
-# Certificate Toolbox (UCM v2.50)
+# Certificate Toolbox (UCM v2.99)
 
 A comprehensive suite of tools for working with certificates and keys.
 
@@ -133,15 +133,21 @@ Convert certificates and keys between formats.
 | PKCS#12 | PEM |
 | PEM | PKCS#7 |
 | PKCS#7 | PEM |
+| PEM | JKS |
+| JKS | PEM |
+| PKCS#12 | JKS |
+| JKS | PKCS#12 |
 
 ### Usage
 1. Navigate to **Toolbox** > **SSL Converter**
 2. Select source format
 3. Upload or paste input
 4. Select target format
-5. Enter password (for PKCS#12)
+5. Enter password (for PKCS#12 or JKS)
 6. Click **Convert**
 7. Download result
+
+> **Note:** JKS conversion requires a private key and a password. The password protects the resulting keystore.
 
 ### API
 ```bash

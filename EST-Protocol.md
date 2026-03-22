@@ -1,6 +1,6 @@
 # EST Protocol
 
-**Version:** 2.50  
+**Version:** 2.99  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
 
@@ -27,11 +27,11 @@
 ## Features
 
 ### ✅ RFC 7030 Compliant
-- `/cacerts` — CA certificate retrieval
-- `/simpleenroll` — Certificate enrollment
-- `/simplereenroll` — Certificate re-enrollment (renewal)
+- `/cacerts` — CA certificate retrieval (returns complete CA hierarchy)
+- `/simpleenroll` — Certificate enrollment (returns certificate + full CA chain)
+- `/simplereenroll` — Certificate re-enrollment / renewal (returns certificate + full CA chain)
 - `/csrattrs` — CSR attributes discovery
-- `/serverkeygen` — Server-side key generation
+- `/serverkeygen` — Server-side key generation (returns key + certificate + full CA chain)
 
 ### 🔐 Authentication
 - **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
@@ -79,19 +79,21 @@ All EST endpoints are served under `/.well-known/est/`:
 
 ### GET /.well-known/est/cacerts
 
-Retrieve the CA certificate chain in PKCS#7 format. **No authentication required.**
+Retrieve the complete CA certificate hierarchy in PKCS#7 format. **No authentication required.**
+
+The response includes all certificates in the chain from the signing CA up to the root CA, allowing clients to build the complete trust path.
 
 Use this to bootstrap trust — clients fetch the CA certificate before enrollment.
 
 ```bash
-# Fetch and decode CA certs
+# Fetch and decode CA certs (returns full chain: signing CA → intermediates → root)
 curl -k https://your-server:8443/.well-known/est/cacerts | \
   base64 -d | openssl pkcs7 -inform DER -print_certs
 ```
 
 ### POST /.well-known/est/simpleenroll
 
-Submit a PKCS#10 CSR (base64-encoded) and receive a signed certificate.
+Submit a PKCS#10 CSR (base64-encoded) and receive a signed certificate with the full CA chain in a PKCS#7 response (RFC 7030 §4.2.3).
 
 **Requires authentication** (mTLS or Basic Auth).
 
@@ -105,7 +107,7 @@ curl -k --user est-user:est-password \
 
 ### POST /.well-known/est/simplereenroll
 
-Renew an existing certificate. **Requires mTLS** — the client must present the certificate being renewed during the TLS handshake.
+Renew an existing certificate. Returns the renewed certificate with the full CA chain in a PKCS#7 response (RFC 7030 §4.2.3). **Requires mTLS** — the client must present the certificate being renewed during the TLS handshake.
 
 ```bash
 # Re-enroll with mTLS
@@ -121,7 +123,18 @@ Get the CSR attributes (OIDs) recommended by the server. Helps clients construct
 
 ### POST /.well-known/est/serverkeygen
 
-Server generates a key pair and returns both the certificate and the private key. Useful when the client cannot generate keys locally.
+Server generates a key pair and returns both the private key and the certificate with the full CA chain (RFC 7030 §4.2.3). The response is a multipart message containing the PKCS#8 private key and a PKCS#7 certs-only message with the enrolled certificate and issuing CA chain. Useful when the client cannot generate keys locally.
+
+## Full CA Chain in Enrollment Responses
+
+Per RFC 7030 §4.2.3, all enrollment responses (`/simpleenroll`, `/simplereenroll`, `/serverkeygen`) return a PKCS#7 certs-only message that includes the enrolled certificate **and** the complete issuing CA chain (all intermediates up to the root CA).
+
+This allows clients to:
+- Build the full trust path without a separate `/cacerts` call
+- Validate the certificate chain immediately after enrollment
+- Configure TLS servers with the complete chain in a single step
+
+The chain is built by traversing the CA hierarchy from the signing CA to the root, using the `CAService.get_certificate_chain()` method.
 
 ---
 

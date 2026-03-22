@@ -1,4 +1,4 @@
-# Certificate Operations Guide (UCM v2.50)
+# Certificate Operations Guide (UCM v2.99)
 
 Complete guide to certificate lifecycle management in UCM.
 
@@ -317,6 +317,51 @@ SANs:
 - [Certificate Export](Certificate-Export)
 - [SCEP Server](SCEP-Server)
 - [API Reference - Certificate Endpoints](API-Reference#certificate-endpoints)
+
+---
+
+## ✅ Approval Workflows
+
+Policies can require approval before certificate issuance. When a certificate request matches an active policy, the request is held in a pending state until the required number of approvals is met.
+
+### How It Works
+
+1. **Policy evaluation** — When a certificate is requested, `PolicyEvaluationService.check_approval_required()` evaluates all active policies ordered by priority (lower number = higher priority).
+2. **Pattern matching** — Policies match against CN and SAN DNS names using prefix/suffix matching. A wildcard policy (`*.` pattern) specifically triggers for certificates with wildcard names (e.g., `*.example.com`).
+3. **Approval request created** — If a policy matches, an `ApprovalRequest` is created with status `pending`. The full certificate request data is stored for later issuance.
+4. **Admin review** — Users with `write:approvals` permission can approve or reject pending requests. A rejection reason is required for denials.
+5. **Auto-issuance** — When the required number of approvals is met, the certificate is automatically generated and signed using the stored request parameters.
+
+### Policy Matching Rules
+
+| Pattern Type | Example Pattern | Matches |
+|-------------|----------------|---------|
+| Prefix match | `internal` | `internal.example.com`, `internal-api.dev` |
+| Suffix match | `.example.com` | `www.example.com`, `api.example.com` |
+| Wildcard policy | `*.` | Any certificate with `*.domain` CN or SAN |
+| CA scope | (CA ID) | Only certificates issued by a specific CA |
+| Template scope | (Template ID) | Only certificates using a specific template |
+
+### Approval States
+
+| State | Description |
+|-------|-------------|
+| `pending` | Awaiting required approvals |
+| `approved` | Approval threshold met; certificate auto-issued |
+| `rejected` | Any reviewer denied the request (rejection is final) |
+| `expired` | Request expired without sufficient approvals (7-day window) |
+
+### API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/v2/approvals` | GET | List approval requests (filterable by status) |
+| `/api/v2/approvals/<id>` | GET | Get approval request details |
+| `/api/v2/approvals/<id>/approve` | POST | Approve a pending request |
+| `/api/v2/approvals/<id>/reject` | POST | Reject a pending request (comment required) |
+| `/api/v2/approvals/stats` | GET | Approval statistics (pending/approved/rejected counts) |
+
+> 💡 A single rejection from any reviewer immediately denies the request, regardless of how many approvals have been collected.
 
 ---
 
