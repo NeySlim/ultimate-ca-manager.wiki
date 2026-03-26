@@ -421,6 +421,7 @@ print(f"Certificate status: {ocsp_response.certificate_status}")
 ## Related Documentation
 
 - [CRL & CDP](CRL-CDP) - Alternative revocation method
+- [AIA CA Issuers](AIA-CA-Issuers) - CA certificate download for chain building
 - [Certificate Operations](Certificate-Operations) - Certificate management
 - [CA Management](CA-Management) - Configure OCSP per CA
 

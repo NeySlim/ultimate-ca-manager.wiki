@@ -65,6 +65,7 @@ Example: If the protocol base URL is `http://pki.example.com:8080`, CDP URLs wil
 The HTTP protocol server only responds to:
 - `/cdp/*` — CRL Distribution Point downloads
 - `/ocsp` — OCSP responder
+- `/ca/*` — AIA CA Issuers certificate downloads
 - `/health` — Health check
 
 All other paths return `404 Not Found`.
@@ -79,7 +80,7 @@ docker run -p 8443:8443 -p 8080:8080 ucm:latest
 
 ### Firewall
 
-Port 8080 must be open for external clients to fetch CRLs and OCSP responses:
+Port 8080 must be open for external clients to fetch CRLs, OCSP responses, and CA certificates:
 
 ```bash
 # UFW (Debian/Ubuntu)
@@ -451,8 +452,9 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 - [CA Management](CA-Management)
 - [Certificate Operations](Certificate-Operations)
 - [OCSP Responder](OCSP-Responder)
+- [AIA CA Issuers](AIA-CA-Issuers)
 - [API Reference - CRL Endpoints](API-Reference#crl-endpoints)
 
 ---
 
-**Last Updated**: 2026-07-10
+**Last Updated**: 2026-03-26

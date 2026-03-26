@@ -12,11 +12,12 @@ Complete documentation for the Ultimate Certificate Manager v2.99 REST API.
 4. [Certificate Endpoints](#certificate-endpoints)
 5. [Dashboard & Stats Endpoints](#dashboard--stats-endpoints)
 6. [CRL & OCSP Endpoints](#crl--ocsp-endpoints)
-7. [Discovery Endpoints](#discovery-endpoints)
-8. [Reports Endpoints](#reports-endpoints)
-9. [SCEP Endpoints](#scep-endpoints)
-10. [Error Codes](#error-codes)
-11. [Examples](#examples)
+7. [AIA CA Issuers Endpoints](#aia-ca-issuers-endpoints)
+8. [Discovery Endpoints](#discovery-endpoints)
+9. [Reports Endpoints](#reports-endpoints)
+10. [SCEP Endpoints](#scep-endpoints)
+11. [Error Codes](#error-codes)
+12. [Examples](#examples)
 
 ---
 
@@ -888,6 +889,33 @@ Returns the latest base CRL per CA with delta CRL info.
 **Endpoint**: `GET /api/v2/ocsp/stats`
 
 **Permission**: `read:certificates`
+
+---
+
+## 🔗 AIA CA Issuers Endpoints
+
+Public endpoints for downloading CA certificates (RFC 5280 §4.2.2.1). No authentication required.
+
+### Download CA Certificate (DER)
+
+**Endpoint**: `GET /ca/{ca_refid}.cer`
+
+**Response**: `application/pkix-cert` — DER-encoded X.509 certificate
+
+Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
+
+### Download CA Certificate (PEM)
+
+**Endpoint**: `GET /ca/{ca_refid}.pem`
+
+**Response**: `application/x-pem-file` — PEM-encoded X.509 certificate
+
+### Notes
+
+- No authentication — public access for certificate chain building
+- Available on both HTTPS (8443) and HTTP protocol server (8080)
+- Cache-Control: `public, max-age=86400`
+- Returns `404` if CA not found or has no certificate
 
 ---
 

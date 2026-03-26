@@ -96,7 +96,7 @@ Complete guide to certificate lifecycle management in UCM.
 - Extended Key Usage
 - Subject Alternative Names
 - CRL Distribution Points (if enabled on CA)
-- Authority Information Access
+- Authority Information Access (OCSP + CA Issuers URLs)
 
 **Files Available**:
 - Certificate (PEM/DER)

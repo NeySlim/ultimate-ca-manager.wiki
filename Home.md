@@ -1,6 +1,6 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.99-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.101-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
@@ -45,7 +45,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **CRL & CDP** - Certificate Revocation Lists with HTTP/HTTPS distribution points
 - **Delta CRL** - Incremental CRL updates per RFC 5280 §5.2.4 (v2.75)
 - **OCSP Responder** - Real-time certificate status validation (RFC 6960)
-- **HTTP Protocol Server** - Dedicated HTTP server for CDP/OCSP on port 8080 (v2.80)
+- **AIA CA Issuers** - CA certificate download for chain building (RFC 5280 §4.2.2.1) (v2.101)
+- **HTTP Protocol Server** - Dedicated HTTP server for CDP/OCSP/AIA on port 8080 (v2.80)
 - **Trust Store** - Manage trusted root CA certificates
 - **Approval Workflows** - Policy-based certificate issuance with approval enforcement (v2.77)
 
@@ -122,6 +123,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [Certificate Templates](Certificate-Templates)
 - [Certificate Toolbox](Certificate-Tools)
 - [CRL & CDP Distribution](CRL-CDP)
+- [AIA CA Issuers](AIA-CA-Issuers)
 - [SCEP Server](SCEP-Server)
 - [OCSP Responder](OCSP-Responder)
 - [ACME Protocol Support](ACME-Support)
