@@ -1,4 +1,4 @@
-# Certificate Operations Guide (UCM v2.99)
+# Certificate Operations Guide (UCM v2.107)
 
 Complete guide to certificate lifecycle management in UCM.
 

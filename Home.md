@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.101-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.107-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.99 Released!** JKS export, EST full chain responses, ACME ECDSA keys & EAB, ADCS Enroll on Behalf Of, HTTP protocol server. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
+> **v2.107 Released!** SoftHSM auto-register in Docker, CDP auto-enable on CA creation, ACME Proxy RFC 8555 compliance, AIA CA Issuers. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
 
 ---
 
@@ -165,11 +165,11 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 🚀 Quick Links
 
-### Installation (v2.99)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.99`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.99`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.99/ucm_2.99_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.99/ucm-2.99-1.fc43.noarch.rpm`
+### Installation (v2.107)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.107`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.107`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.107/ucm_2.107_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.107/ucm-2.107-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -181,7 +181,21 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.99 (Latest) ✨
+### v2.107 (Latest) ✨
+- **SoftHSM Auto-Register** — Docker automatically creates HSM provider when SoftHSM token is initialized
+- **CDP Auto-Enable** — CRL Distribution Point auto-enabled on new CAs when Protocol Base URL is configured
+- **SoftHSM Status Fix** — HSM providers no longer show "Disabled" incorrectly
+- **Docker Key Encryption** — Fixed `/etc/ucm/` permissions for master key in Docker containers
+
+### v2.100 – v2.106
+- **ACME Proxy** — Full RFC 8555 compliance, dns-01 challenge fix, EAB support for upstream CAs (v2.105-v2.106)
+- **AIA CA Issuers** — CA certificate download endpoints for chain building (RFC 5280 §4.2.2.1) (v2.101)
+- **Protocol URL Fixes** — Auto-repair incorrect https:// URLs, localhost protection (v2.103)
+- **API Key Permissions** — Fixed creation from UI with permission scope selector (v2.102)
+- **Migration System** — Upgrades from pre-v2.52 no longer fail; added docker-compose.simple.yml (v2.100)
+- **Security** — Updated requests, cbor2, cryptography for CVE fixes (v2.106)
+
+### v2.99
 - **JKS Export** — Java KeyStore export format for Java applications
 - **EST Full Chain** — EST responses now include the full certificate chain (RFC 7030)
 - **HTTP Protocol Server** — Dedicated HTTP server on port 8080 for CDP/OCSP endpoints
@@ -335,8 +349,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.99 |
-| Previous Stable | 2.93 |
+| Latest Stable | 2.107 |
+| Previous Stable | 2.106 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -348,7 +362,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.99 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.99)** - Latest stable with JKS export, EST full chain, HTTP protocol server
+- **[v2.107 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.107)** - Latest stable with SoftHSM auto-register, CDP auto-enable, ACME Proxy improvements
 - **[v2.75 Release](Release-Notes-v2.75)** - Delta CRL, security audit, PDF templates
 - **[v2.69 Release](Release-Notes-v2.69)** - Executive PDF reports, report scheduler, accessibility
 - **[v2.68 Release](Release-Notes-v2.68)** - ACME wildcard CSR fix, cert import metadata, Discord UI fixes
@@ -367,5 +381,5 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-**Last Updated**: 2025-07-27  
+**Last Updated**: 2026-04-02  
 **Maintained By**: NeySlim

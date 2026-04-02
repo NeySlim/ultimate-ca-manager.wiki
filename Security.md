@@ -1,6 +1,6 @@
 # Security
 
-Ultimate Certificate Manager (v2.99) implements comprehensive security features to protect your Certificate Authority infrastructure.
+Ultimate Certificate Manager (v2.107) implements comprehensive security features to protect your Certificate Authority infrastructure.
 
 UCM supports **8 authentication methods**: Password, mTLS auto-login, WebAuthn/FIDO2, TOTP 2FA, LDAP, OAuth2/OIDC, SAML, and API Keys. All authentication is **session-based** — UCM does not use JWT tokens.
 

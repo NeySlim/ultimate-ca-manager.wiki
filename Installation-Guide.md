@@ -1,4 +1,4 @@
-# Installation Guide - UCM v2.99
+# Installation Guide - UCM v2.107
 
 Complete installation guide for Ultimate Certificate Manager on various platforms.
 
@@ -28,14 +28,14 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 ### Method 1: DEB Package (Debian/Ubuntu) ✅ Recommended
 
 ```bash
-# Download v2.99
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.99/ucm_2.99_all.deb
+# Download v2.107
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.107/ucm_2.107_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.99_all.deb
+sudo dpkg -i ucm_2.107_all.deb
 
 # Verify
 sudo systemctl status ucm
@@ -48,11 +48,11 @@ Access at: `https://YOUR_SERVER:8443`
 ### Method 2: RPM Package (RHEL/Rocky/Fedora) ✅ Tested
 
 ```bash
-# Download v2.99
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.99/ucm-2.99-1.fc43.noarch.rpm
+# Download v2.107
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.107/ucm-2.107-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.99-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.107-1.fc43.noarch.rpm
 
 # Verify
 sudo systemctl status ucm
@@ -66,10 +66,10 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:2.99
+docker pull neyslim/ultimate-ca-manager:2.107
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.99
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.107
 
 # Run
 docker run -d \
@@ -77,7 +77,7 @@ docker run -d \
   -p 8443:8443 \
   -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
-  neyslim/ultimate-ca-manager:2.99
+  neyslim/ultimate-ca-manager:2.107
 ```
 
 **Docker Compose:**
@@ -85,7 +85,7 @@ docker run -d \
 version: '3.8'
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.99
+    image: neyslim/ultimate-ca-manager:2.107
     container_name: ucm
     ports:
       - "8443:8443"   # HTTPS (Web UI + API)
@@ -109,7 +109,7 @@ After installation, login with:
 
 ---
 
-## 📁 File Locations (v2.99)
+## 📁 File Locations (v2.107)
 
 | Component | Path |
 |-----------|------|
@@ -157,10 +157,10 @@ Upgrades are **automatic**! The installer:
 
 ```bash
 # Debian/Ubuntu
-sudo dpkg -i ucm_2.99_all.deb
+sudo dpkg -i ucm_2.107_all.deb
 
 # RHEL/Rocky/Fedora
-sudo dnf install ./ucm-2.99-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.107-1.fc43.noarch.rpm
 ```
 
 ### What Gets Migrated
@@ -273,4 +273,4 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 ---
 
 **Last Updated**: 2025-07-27  
-**Version**: 2.99
+**Version**: 2.107
