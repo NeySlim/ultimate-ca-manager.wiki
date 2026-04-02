@@ -95,6 +95,16 @@ sudo firewall-cmd --reload
 
 ## 🔐 Enabling CDP for a CA
 
+### Automatic CDP
+
+Starting with v2.107, UCM **automatically enables CDP** when creating a new CA — provided a **Protocol Base URL** or HTTP protocol server is configured. The CDP URL is auto-generated as `http://{base_url}/cdp/{ca_refid}.crl`. No manual steps required.
+
+> 💡 To benefit from auto-CDP, configure your **FQDN** and/or **Protocol Base URL** in Settings → General **before** creating CAs.
+
+### Manual CDP Configuration
+
+If CDP was not auto-enabled (e.g., no protocol base URL was configured at creation time), enable it manually:
+
 ### Step 1: Navigate to CA Details
 1. Go to **CAs** page
 2. Click on the CA you want to configure
@@ -436,7 +446,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 - ✅ In Docker, ensure `-p 8080:8080` is set
 
 ### Certificate Doesn't Include CDP Extension
-- ✅ CDP must be enabled **before** certificate issuance
+- ✅ CDP must be enabled **before** certificate issuance (since v2.107, CDP is auto-enabled for new CAs when a protocol base URL is configured)
 - ✅ Existing certificates don't get CDP extension (reissue required)
 - ✅ Verify in certificate: `openssl x509 -in cert.pem -text -noout | grep CRL`
 
@@ -457,4 +467,4 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ---
 
-**Last Updated**: 2026-03-26
+**Last Updated**: 2026-04-02

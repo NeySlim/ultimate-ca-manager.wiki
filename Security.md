@@ -230,6 +230,8 @@ chmod 600 /etc/ucm/master.key
 chown ucm:ucm /etc/ucm/master.key
 ```
 
+**Docker Note:** The `/etc/ucm/` directory is created automatically by the Docker entrypoint with correct ownership (UID 1000). If you override the entrypoint or use a custom image, ensure the directory exists and is writable by the UCM process. The error message provides Docker-specific hints if permissions are wrong.
+
 **Enable/Disable from UI:**
 1. Navigate to Settings → Security → Private Key Encryption
 2. Click "Enable Encryption" — generates a master key and encrypts all private keys
