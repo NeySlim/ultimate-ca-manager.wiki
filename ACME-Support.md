@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.107  
+****Version:** 2.111  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -146,6 +146,15 @@ When a certificate is requested, UCM determines which CA signs it:
    - Default CA for ACME certificates
    - Challenge timeout (default: 300s)
    - Rate limiting (optional)
+
+### Auto-Supersede on Renewal (v2.110)
+
+When enabled, UCM automatically revokes previous certificates with reason `superseded` when a new certificate is issued for the same ACME account and identifiers (domains). This keeps your certificate inventory clean during automated renewals.
+
+- **Setting**: `Revoke on Renewal` toggle in ACME Settings
+- **Behavior**: After a new certificate is finalized, UCM finds all previous orders for the same account + domains and revokes their certificates
+- **Revocation reason**: `superseded` (RFC 5280)
+- **Non-blocking**: Errors during supersede are logged as warnings and never fail the new certificate issuance
 
 ### ACME Directory URL
 

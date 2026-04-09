@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.107-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.111-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.107 Released!** SoftHSM auto-register in Docker, CDP auto-enable on CA creation, ACME Proxy RFC 8555 compliance, AIA CA Issuers. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
+> **v2.111 Released!** ACME auto-supersede, universal DER detection, PKCS7/PKCS12 decode, CT logs, OCSP delegated responders, TSA, full security audit. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
 
 ---
 
@@ -45,7 +45,11 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **CRL & CDP** - Certificate Revocation Lists with HTTP/HTTPS distribution points
 - **Delta CRL** - Incremental CRL updates per RFC 5280 §5.2.4 (v2.75)
 - **OCSP Responder** - Real-time certificate status validation (RFC 6960)
+- **OCSP Delegated Responder** - Per-CA delegated OCSP responders with EKU validation (v2.109)
 - **AIA CA Issuers** - CA certificate download for chain building (RFC 5280 §4.2.2.1) (v2.101)
+- **Certificate Transparency** - CT log submission, SCT parsing, auto-submit on issuance (RFC 6962) (v2.109)
+- **Certificate Practice Statement** - Per-CA CPS URI and Policy OID in CertificatePolicies extension (v2.109)
+- **Multiple CDP/OCSP/AIA URLs** - Multiple distribution points and access descriptions per CA (v2.109)
 - **HTTP Protocol Server** - Dedicated HTTP server for CDP/OCSP/AIA on port 8080 (v2.80)
 - **Trust Store** - Manage trusted root CA certificates
 - **Approval Workflows** - Policy-based certificate issuance with approval enforcement (v2.77)
@@ -62,7 +66,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### 🧰 Certificate Toolbox
 - **SSL Checker** - Verify SSL certificates on any hostname (TLS version, cipher suite, expiry)
 - **CSR Decoder** - Parse and display CSR contents
-- **Certificate Decoder** - Analyze certificate details (extensions, SANs, key usage)
+- **Certificate Decoder** - Analyze certificate details including PKCS7 bundles and PKCS12 files (v2.111)
 - **Key Matcher** - Verify certificate and private key match
 - **SSL Converter** - Convert between PEM, DER, PKCS#12, PKCS#7 formats
 
@@ -74,8 +78,9 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ### 📡 Industry Standard Protocols
 - **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
-- **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, custom CA servers (v2.92)
+- **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, auto-supersede on renewal (v2.92, v2.110)
 - **EST Protocol** - RFC 7030 Enrollment over Secure Transport with full chain responses (v2.95)
+- **TSA** - RFC 3161 Time Stamp Authority for trusted timestamps (v2.109)
 - **Microsoft AD CS Integration** - CSR submission, status polling, Enroll on Behalf Of (v2.70, EOBO v2.93)
 - **OCSP** - Online Certificate Status Protocol responder
 - **CRL/CDP** - Certificate Revocation List distribution points
@@ -88,7 +93,9 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Password Strength** - Visual strength indicator with policy enforcement
 - **Session Management** - Timeout warning, force password change
 - **Audit Logs** - Full action logging with hash chain integrity verification
-- **Rate Limiting** - Brute force protection on login
+- **Rate Limiting** - Brute force protection on all auth endpoints (v2.109)
+- **CSP Headers** - Content Security Policy, X-Frame-Options (v2.109)
+- **Account Lockout** - Configurable lockout on failed login attempts (v2.109)
 
 ### 👥 User & Group Management
 - **RBAC** - 4 system roles (Admin, Operator, Auditor, Viewer) plus custom roles with granular permissions
@@ -128,9 +135,12 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [OCSP Responder](OCSP-Responder)
 - [ACME Protocol Support](ACME-Support)
 - [EST Protocol](EST-Protocol)
+- [TSA — Timestamp Authority](TSA-Timestamp-Authority)
+- [Certificate Transparency](Certificate-Transparency)
 - [Microsoft CA Integration](Microsoft-CA-Integration)
 - [Certificate Discovery](Certificate-Discovery)
 - [Reports & Analytics](Reports)
+- [Approval Workflows](Approval-Workflows)
 
 ### User Interface
 - [Dashboard Overview](Dashboard)
@@ -165,11 +175,11 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 🚀 Quick Links
 
-### Installation (v2.107)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.107`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.107`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.107/ucm_2.107_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.107/ucm-2.107-1.fc43.noarch.rpm`
+### Installation (v2.111)
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.111`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.111`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.111/ucm_2.111_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.111/ucm-2.111-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -181,7 +191,27 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.107 (Latest) ✨
+### v2.111 (Latest) ✨
+- **PKCS7/PKCS12 Decode** — Certificate decoder handles P7B bundles and PKCS12 files with chain info
+- **Security** — cryptography 46.0.7 (CVE-2026-39892)
+
+### v2.110
+- **ACME Auto-Supersede** — Automatically revoke old certificates on ACME renewal (controlled by `revoke_on_renewal` setting)
+- **DER File Upload Detection** — All file uploads detect PEM vs DER by content instead of extension
+- **CA Template Fix** — Remove CA template from Certificates page dropdown
+
+### v2.108 – v2.109
+- **Certificate Transparency (RFC 6962)** — CT log submission, SCT parsing, auto-submit on issuance
+- **OCSP Delegated Responder (RFC 5019)** — Per-CA delegated responder assignment with EKU validation
+- **Certificate Practice Statement (CPS)** — Per-CA CPS URI and Policy OID in certificates
+- **Multiple CDP/OCSP/AIA URLs** — Multiple distribution points and access descriptions per CA
+- **RFC 3161 Timestamp Authority (TSA)** — Time stamping server with configurable policy and accuracy
+- **RFC 5280 Extensions** — PathLength, NameConstraints, PolicyConstraints, InhibitAnyPolicy, SIA, OCSP Must-Staple
+- **ACME Enhancements** — Order management, newAuthz, External Account Binding (EAB)
+- **In-App Help Translations** — 208 help files across 8 languages for all 26 sections
+- **Security Audit** — 38 fixes across CRITICAL/HIGH/MEDIUM: CSP headers, rate limiting, account lockout, CSRF rotation
+
+### v2.107
 - **SoftHSM Auto-Register** — Docker automatically creates HSM provider when SoftHSM token is initialized
 - **CDP Auto-Enable** — CRL Distribution Point auto-enabled on new CAs when Protocol Base URL is configured
 - **SoftHSM Status Fix** — HSM providers no longer show "Disabled" incorrectly
@@ -349,8 +379,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.107 |
-| Previous Stable | 2.106 |
+| Latest Stable | 2.111 |
+| Previous Stable | 2.110 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -362,7 +392,9 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.107 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.107)** - Latest stable with SoftHSM auto-register, CDP auto-enable, ACME Proxy improvements
+- **[v2.111 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.111)** - Latest stable with PKCS7/PKCS12 decode, ACME auto-supersede, DER detection
+- **[v2.109 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.109)** - CT logs, OCSP delegated, TSA, CPS, security audit
+- **[v2.107 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.107)** - SoftHSM auto-register, CDP auto-enable, ACME Proxy
 - **[v2.75 Release](Release-Notes-v2.75)** - Delta CRL, security audit, PDF templates
 - **[v2.69 Release](Release-Notes-v2.69)** - Executive PDF reports, report scheduler, accessibility
 - **[v2.68 Release](Release-Notes-v2.68)** - ACME wildcard CSR fix, cert import metadata, Discord UI fixes
@@ -381,5 +413,5 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-**Last Updated**: 2026-04-02  
+**Last Updated**: 2026-04-09  
 **Maintained By**: NeySlim

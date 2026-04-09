@@ -1,6 +1,6 @@
 # OCSP Responder
 
-**Version:** 2.107  
+****Version:** 2.111  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 6960](https://datatracker.ietf.org/doc/html/rfc6960)
 
@@ -32,6 +32,12 @@ OCSP is a faster alternative to CRL:
 - Optional nonce validation
 - SHA-256 signing (configurable)
 - **POST Content-Type validation** — `application/ocsp-request` required per RFC 6960 §4.2.2; invalid content types receive a `malformedRequest` response
+
+### 🔄 Delegated OCSP Responder (v2.109)
+- Assign a dedicated OCSP signing certificate per CA instead of using the CA key directly
+- Delegated responder must have the `id-kp-OCSPSigning` Extended Key Usage (EKU)
+- API to list eligible certificates with OCSPSigning EKU
+- Configure via CRL/OCSP page in the Delegated Responder section
 
 ---
 

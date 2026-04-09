@@ -1,4 +1,4 @@
-# Certificate Toolbox (UCM v2.107)
+# Certificate Toolbox (UCM v2.111)
 
 A comprehensive suite of tools for working with certificates and keys.
 
@@ -60,12 +60,18 @@ curl -X POST "https://ucm:8443/api/v2/tools/decode-csr" \
 
 ## Certificate Decoder
 
-Parse and display certificate contents.
+Parse and display certificate contents. Supports PEM, DER, PKCS7 (.p7b/.p7c), and passwordless PKCS12 (.p12/.pfx) files. *(v2.111: added PKCS7/PKCS12 support)*
 
 ### Usage
 1. Navigate to **Toolbox** > **Cert Decoder**
-2. Paste certificate in PEM format
+2. Paste certificate PEM or upload a file (PEM, DER, P7B, P12)
 3. Click **Decode**
+
+### Supported Formats
+- **PEM** — Standard base64-encoded certificate
+- **DER** — Binary-encoded certificate (auto-detected by content, not extension)
+- **PKCS7/P7B** — Certificate bundles (DER or PEM); returns first cert + chain
+- **PKCS12/PFX** — Certificate containers without password; returns cert + chain
 
 ### Shows
 - Subject and Issuer DN
@@ -78,6 +84,7 @@ Parse and display certificate contents.
 - CRL Distribution Points
 - OCSP URLs
 - Authority/Subject Key Identifiers
+- Chain certificates (when decoding PKCS7/PKCS12 bundles)
 
 ### API
 ```bash
