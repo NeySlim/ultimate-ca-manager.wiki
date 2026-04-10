@@ -137,7 +137,7 @@ Create a new approval policy.
 
 ## See Also
 
-- [Policies](Policies) — Managing approval policies
+- [Approval Policies](Approval-Workflows) — Managing approval policies
 - [RBAC](User-Management) — Role-based access control
 - [Audit Logs](Audit-Logs) — Viewing approval history
 - [Certificate Templates](Certificate-Templates) — Template-based issuance

@@ -188,7 +188,7 @@ Return to Dashboard to see:
 Now that your PKI is operational:
 
 1. **[Read User Manual](User-Manual)** - Complete documentation
-2. **[Configure CRL/OCSP](System-Configuration)** - Certificate revocation
+2. **[Configure CRL/OCSP](CRL-CDP)** - Certificate revocation
 3. **[Create users](User-Management)** - Delegate tasks
 4. **[Configure backups](System-Configuration#backup)** - Secure your data
 5. **[Deploy to production](Installation-Guide#production-deployment)** - Best practices

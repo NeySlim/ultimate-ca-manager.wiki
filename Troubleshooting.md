@@ -623,4 +623,4 @@ If the problem persists:
 
 ---
 
-**Related sections**: [FAQ](FAQ) | [Installation Guide](Installation-Guide) | [System Configuration](System-Configuration)
+**Related sections**: [FAQ](FAQ) | [Installation Guide](Installation-Guide) | [Configuration](Configuration)

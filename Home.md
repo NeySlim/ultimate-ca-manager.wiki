@@ -159,7 +159,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### Advanced Topics
 - [Import & Export](Import-Export)
 - [Import from OPNsense](Import-OPNsense)
-- [SSO Configuration](SSO-Configuration)
+- [SSO Configuration](Configuration)
 - [mTLS Authentication](MTLS-Authentication)
 - [WebAuthn/FIDO2](WebAuthn-Support)
 - [Trust Store](Trust-Store)
@@ -186,8 +186,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### Installation
 - **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.112`
 - **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.112`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm_2.112_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm-2.112-1.fc43.noarch.rpm`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm_2.112_all.deb
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm-2.112-1.fc43.noarch.rpm
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -408,7 +408,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **[v2.68 Release](Release-Notes-v2.68)** - ACME wildcard CSR fix, cert import metadata, Discord UI fixes
 - **[v2.52 Release](Release-Notes-v2.52)** - Certificate discovery and security hardening
 - **[v2.50 Release](Release-Notes-v2.50)** - Login architecture redesign, mTLS auto-login
-- **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/blob/dev/v2.0.0/docs/SCREENSHOTS.md)** - See v2.0 in action
+- **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/wiki)** - See v2.0 in action
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
 
 ---

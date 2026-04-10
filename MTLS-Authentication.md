@@ -565,8 +565,8 @@ If "Acceptable client certificate CA names" is empty, the ctypes CA list fix isn
 - [Certificate Operations](Certificate-Operations) — Create and manage certificates
 - [CA Management](CA-Management) — Manage Certificate Authorities
 - [User Management](User-Management) — Manage users and authentication
-- [Authentication](Authentication) — All authentication methods
-- [Security Settings](Security-Settings) — System security configuration
+- [Authentication](Security) — All authentication methods
+- [Security Settings](Security) — System security configuration
 
 ---
 
