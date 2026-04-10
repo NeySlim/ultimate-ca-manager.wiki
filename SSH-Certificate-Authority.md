@@ -1,0 +1,182 @@
+# SSH Certificate Authority
+
+UCM provides full SSH Certificate Authority (CA) management, allowing you to issue, sign, and manage SSH host and user certificates — eliminating the need for manual key distribution and `known_hosts` management.
+
+## Overview
+
+SSH certificates provide centralized trust for SSH connections:
+
+- **Host certificates** — Servers prove their identity to clients (no more "unknown host key" warnings)
+- **User certificates** — Users authenticate to servers without distributing public keys to every machine
+
+Unlike X.509 certificates, SSH certificates use OpenSSH's native format and are signed with `ssh-keygen`.
+
+## Creating an SSH CA
+
+Navigate to **SSH → Certificate Authorities** and click **Create SSH CA**.
+
+| Field | Description |
+|-------|-------------|
+| **Name** | Descriptive name (e.g., "Production Host CA") |
+| **Description** | Optional notes |
+| **Key Type** | `ed25519` (recommended), `rsa` (2048/4096), or `ecdsa` (256/384/521) |
+
+The CA generates a key pair automatically. The public key is available for download and distribution.
+
+### Importing an Existing SSH CA
+
+Click **Import SSH CA** to import an existing CA:
+
+- Paste or upload the **private key** (OpenSSH format)
+- Paste or upload the **public key**
+- Both must form a valid key pair
+
+## Signing SSH Certificates
+
+From the SSH CAs page, click **Sign Certificate** on any CA.
+
+### Host Certificates
+
+| Field | Description |
+|-------|-------------|
+| **Type** | Host |
+| **Public Key** | The server's SSH public key (`/etc/ssh/ssh_host_ed25519_key.pub`) |
+| **Principals** | Hostnames the certificate is valid for (e.g., `server1.example.com`) |
+| **Validity** | Duration (e.g., `+52w` for 1 year, `+520w` for 10 years) |
+| **Key ID** | Identifier for audit logs (defaults to first principal) |
+
+### User Certificates
+
+| Field | Description |
+|-------|-------------|
+| **Type** | User |
+| **Public Key** | The user's SSH public key (`~/.ssh/id_ed25519.pub`) |
+| **Principals** | Usernames the certificate authorizes (e.g., `deploy`, `admin`) |
+| **Validity** | Duration (e.g., `+12h` for temporary access, `+52w` for long-term) |
+| **Key ID** | Identifier for audit logs (e.g., `john.doe@company`) |
+
+## Client Trust Setup
+
+UCM provides a **curl-friendly setup script** for each SSH CA to automate client trust configuration.
+
+### One-Command Setup
+
+From the SSH CAs detail panel, copy the setup command:
+
+```bash
+curl -sk https://your-ucm-server:8443/api/v2/ssh/cas/1/setup-script | sudo bash
+```
+
+This script automatically:
+1. Downloads the CA public key to `/etc/ssh/`
+2. Configures `sshd_config` with `TrustedUserCAKeys` (for user CAs) or `HostCertificate` directives
+3. Restarts the SSH daemon
+
+### Manual Setup
+
+#### Trust a Host CA (client-side)
+
+Add to `~/.ssh/known_hosts` or `/etc/ssh/ssh_known_hosts`:
+
+```
+@cert-authority *.example.com <CA-PUBLIC-KEY>
+```
+
+#### Trust a User CA (server-side)
+
+Add to `/etc/ssh/sshd_config`:
+
+```
+TrustedUserCAKeys /etc/ssh/user_ca.pub
+```
+
+## Importing SSH Certificates
+
+Click **Import Certificate** on the SSH Certificates page to import existing certificates:
+
+- Paste or upload the SSH certificate (`-cert.pub` file)
+- The certificate is parsed and validated
+- CA association is automatically detected if the signing CA exists in UCM
+
+## RBAC Permissions
+
+SSH operations are governed by 6 dedicated permissions:
+
+| Permission | Roles | Description |
+|-----------|-------|-------------|
+| `read:ssh` | Admin, Operator, Viewer | View SSH CAs and certificates |
+| `write:ssh` | Admin, Operator | Create CAs, sign certificates |
+| `delete:ssh` | Admin, Operator | Delete CAs and certificates |
+
+Custom roles can include any combination of these permissions.
+
+## Dashboard Integration
+
+The Dashboard includes an **SSH Certificates** widget showing:
+- Total SSH certificates
+- Valid / Expired counts
+- Expiring soon (within 30 days)
+
+## API Reference
+
+### SSH CAs
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v2/ssh/cas` | List all SSH CAs |
+| POST | `/api/v2/ssh/cas` | Create SSH CA |
+| GET | `/api/v2/ssh/cas/:id` | Get SSH CA details |
+| DELETE | `/api/v2/ssh/cas/:id` | Delete SSH CA |
+| POST | `/api/v2/ssh/cas/:id/sign` | Sign a certificate |
+| GET | `/api/v2/ssh/cas/:id/setup-script` | Get trust setup script |
+| POST | `/api/v2/ssh/cas/import` | Import existing SSH CA |
+
+### SSH Certificates
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v2/ssh/certificates` | List SSH certificates |
+| GET | `/api/v2/ssh/certificates/:id` | Get certificate details |
+| DELETE | `/api/v2/ssh/certificates/:id` | Delete certificate |
+| POST | `/api/v2/ssh/certificates/import` | Import SSH certificate |
+
+### Example: Create CA and Sign Certificate
+
+```bash
+# Create an SSH CA
+curl -sk -X POST https://ucm:8443/api/v2/ssh/cas \
+  -H "Cookie: session=..." \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Production Host CA", "key_type": "ed25519"}'
+
+# Sign a host certificate
+curl -sk -X POST https://ucm:8443/api/v2/ssh/cas/1/sign \
+  -H "Cookie: session=..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "host",
+    "public_key": "ssh-ed25519 AAAA... server1",
+    "principals": ["server1.example.com"],
+    "validity": "+520w",
+    "key_id": "server1.example.com"
+  }'
+```
+
+## Key Types Comparison
+
+| Type | Size | Speed | Compatibility | Recommendation |
+|------|------|-------|---------------|----------------|
+| ED25519 | 256-bit | Fastest | OpenSSH 6.5+ | ✅ Recommended |
+| ECDSA | 256/384/521 | Fast | OpenSSH 5.7+ | Good alternative |
+| RSA | 2048/4096 | Slower | Universal | Legacy compatibility |
+
+## Differences from X.509
+
+| Feature | X.509 (CAs page) | SSH (SSH CAs page) |
+|---------|-------------------|---------------------|
+| Format | ASN.1/DER/PEM | OpenSSH native |
+| Signing tool | OpenSSL | ssh-keygen |
+| Chain of trust | CA hierarchy | Single CA per scope |
+| Revocation | CRL/OCSP | KRL (Key Revocation List) |
+| Use case | TLS, S/MIME, code signing | SSH authentication |
+| Interoperability | Cannot sign SSH certs | Cannot sign X.509 certs |

@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.111-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.112-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.111 Released!** ACME auto-supersede, universal DER detection, PKCS7/PKCS12 decode, CT logs, OCSP delegated responders, TSA, full security audit. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
+> **v2.112 Released!** SSH Certificate Authority, HTTPS certificate picker modal, comprehensive security audit. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
 
 ---
 
@@ -53,6 +53,13 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **HTTP Protocol Server** - Dedicated HTTP server for CDP/OCSP/AIA on port 8080 (v2.80)
 - **Trust Store** - Manage trusted root CA certificates
 - **Approval Workflows** - Policy-based certificate issuance with approval enforcement (v2.77)
+
+### 🔑 SSH Certificate Authority (v2.112)
+- **SSH CA Management** - Create and manage SSH Certificate Authorities (Ed25519, RSA, ECDSA)
+- **Certificate Signing** - Sign user and host SSH certificates with principals, validity, extensions
+- **Import Support** - Import existing SSH CAs and certificates
+- **Setup Scripts** - curl-friendly one-command server trust setup
+- **Dashboard Widget** - SSH certificate stats on dashboard
 
 ### 🔍 Certificate Discovery
 - **Network Scanning** - Find TLS certificates on hosts, IPs, and CIDR subnets
@@ -141,6 +148,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [Certificate Discovery](Certificate-Discovery)
 - [Reports & Analytics](Reports)
 - [Approval Workflows](Approval-Workflows)
+- [SSH Certificate Authority](SSH-Certificate-Authority)
 
 ### User Interface
 - [Dashboard Overview](Dashboard)
