@@ -29,13 +29,13 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 
 ```bash
 # Download v2.107
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.107/ucm_2.107_all.deb
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm_2.112_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.107_all.deb
+sudo dpkg -i ucm_2.112_all.deb
 
 # Verify
 sudo systemctl status ucm
@@ -49,10 +49,10 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Download v2.107
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.107/ucm-2.107-1.fc43.noarch.rpm
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm-2.112-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.107-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.112-1.fc43.noarch.rpm
 
 # Verify
 sudo systemctl status ucm
@@ -66,10 +66,10 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:2.107
+docker pull neyslim/ultimate-ca-manager:2.112
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.107
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.112
 
 # Run
 docker run -d \
@@ -157,10 +157,10 @@ Upgrades are **automatic**! The installer:
 
 ```bash
 # Debian/Ubuntu
-sudo dpkg -i ucm_2.107_all.deb
+sudo dpkg -i ucm_2.112_all.deb
 
 # RHEL/Rocky/Fedora
-sudo dnf install ./ucm-2.107-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.112-1.fc43.noarch.rpm
 ```
 
 ### What Gets Migrated

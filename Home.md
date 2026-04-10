@@ -183,11 +183,11 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 🚀 Quick Links
 
-### Installation (v2.111)
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.111`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.111`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.111/ucm_2.111_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.111/ucm-2.111-1.fc43.noarch.rpm`
+### Installation
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.112`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.112`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm_2.112_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm-2.112-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -199,7 +199,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.111 (Latest) ✨
+### v2.112 (Latest) ✨
 - **PKCS7/PKCS12 Decode** — Certificate decoder handles P7B bundles and PKCS12 files with chain info
 - **Security** — cryptography 46.0.7 (CVE-2026-39892)
 
@@ -387,7 +387,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.111 |
+| Latest Stable | 2.112 |
 | Previous Stable | 2.110 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
@@ -400,7 +400,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.111 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.111)** - Latest stable with PKCS7/PKCS12 decode, ACME auto-supersede, DER detection
+- **[v2.112 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.112)** - SSH Certificate Authority, HTTPS cert picker, security audit
 - **[v2.109 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.109)** - CT logs, OCSP delegated, TSA, CPS, security audit
 - **[v2.107 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.107)** - SoftHSM auto-register, CDP auto-enable, ACME Proxy
 - **[v2.75 Release](Release-Notes-v2.75)** - Delta CRL, security audit, PDF templates

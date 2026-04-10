@@ -1,4 +1,4 @@
-# Certificate Toolbox (UCM v2.111)
+# Certificate Toolbox
 
 A comprehensive suite of tools for working with certificates and keys.
 

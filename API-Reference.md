@@ -1,6 +1,6 @@
 # 🔌 REST API Reference
 
-Complete documentation for the Ultimate Certificate Manager v2.107 REST API.
+Complete documentation for the Ultimate Certificate Manager v2.112 REST API.
 
 ---
 
@@ -753,7 +753,7 @@ Upload a private key file for an existing certificate.
   "data": {
     "total_cas": 3,
     "total_certificates": 150,
-    "version": "2.107"
+    "version": "2.112"
   }
 }
 ```
