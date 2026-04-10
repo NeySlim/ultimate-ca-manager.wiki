@@ -2,7 +2,7 @@
 
 Certificate Discovery scans your network to find TLS certificates on hosts, endpoints, and services. It connects to targets on specified ports, performs TLS handshakes, extracts certificate data, and compares findings against the UCM managed certificate inventory — giving you full visibility into managed and unmanaged certificates across your infrastructure.
 
-![Discovery](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/discovery.png)
+![Discovery](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/discovery.png)
 
 ---
 

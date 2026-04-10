@@ -6,7 +6,7 @@
 
 The Dashboard provides at-a-glance statistics, charts, and quick access to common tasks. It features a draggable grid layout with persistent widget positions.
 
-![Dashboard](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard-dark.png)
+![Dashboard](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/dashboard-dark.png)
 
 ## Widgets
 

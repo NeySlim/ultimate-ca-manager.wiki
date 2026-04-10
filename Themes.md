@@ -29,9 +29,9 @@ UCM features 3 color schemes with light and dark mode support (6 variants total)
 
 | Theme | Light | Dark |
 |-------|-------|------|
-| Gray | ![Gray Light](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard.png) | ![Gray Dark](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard-dark.png) |
-| Purple Night | ![Purple](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/theme-purple-night.png) | |
-| Orange Sunset | ![Sunset](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/theme-orange-sunset.png) | |
+| Gray | ![Gray Light](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/dashboard.png) | ![Gray Dark](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/dashboard-dark.png) |
+| Purple Night | ![Purple](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/theme-purple-night.png) | |
+| Orange Sunset | ![Sunset](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/theme-orange-sunset.png) | |
 
 ---
 
