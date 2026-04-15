@@ -149,6 +149,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [Reports & Analytics](Reports)
 - [Approval Workflows](Approval-Workflows)
 - [SSH Certificate Authority](SSH-Certificate-Authority)
+- [HSM Support](HSM-Support)
 
 ### User Interface
 - [Dashboard Overview](Dashboard)

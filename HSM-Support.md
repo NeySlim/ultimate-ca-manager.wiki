@@ -1,0 +1,259 @@
+# HSM Support
+
+> Hardware Security Module integration for secure key storage and cryptographic operations.
+
+---
+
+## Overview
+
+UCM supports Hardware Security Modules (HSMs) for protecting CA private keys. HSM integration ensures that private keys never leave the secure hardware boundary, providing the highest level of key protection.
+
+### Supported Providers
+
+| Provider | Protocol | Description |
+|----------|----------|-------------|
+| **PKCS#11** | PKCS#11 v2.40 | Industry-standard HSM interface (SoftHSM, Thales Luna, SafeNet, YubiHSM) |
+| **AWS CloudHSM** | PKCS#11 | AWS-managed HSM clusters |
+| **Azure Key Vault** | REST API | Azure-managed key vault with HSM-backed keys |
+| **Google Cloud KMS** | REST API | Google Cloud Key Management Service |
+| **OpenBao / Vault Transit** | REST API | OpenBao or HashiCorp Vault Transit Secrets Engine |
+
+---
+
+## Architecture
+
+```
+┌─────────────┐     ┌──────────────┐     ┌─────────────┐
+│  UCM Web UI │────▶│  HSM Service  │────▶│  HSM Device  │
+│             │     │  (Provider    │     │  (Keys never │
+│  Create CA  │     │   Abstraction)│     │   leave HSM) │
+└─────────────┘     └──────────────┘     └─────────────┘
+```
+
+- **HSM Service** abstracts all provider-specific logic
+- **Provider plugins** implement a common interface (test connection, generate key, sign, list keys)
+- **Keys stay in HSM** — UCM only stores key references (IDs/labels), never raw private keys
+
+---
+
+## Provider Configuration
+
+### PKCS#11
+
+Standard PKCS#11 interface for hardware HSMs and SoftHSM:
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| **Library Path** | Path to PKCS#11 shared library | `/usr/lib/softhsm/libsofthsm2.so` |
+| **Token Label** | HSM token/partition label | `ucm-token` |
+| **PIN** | User PIN for authentication | (stored encrypted) |
+| **Slot ID** | Optional slot number | `0` |
+
+**Supported HSMs:**
+- SoftHSM v2 (development/testing)
+- Thales Luna Network HSM
+- SafeNet (Gemalto) HSMs
+- YubiHSM 2
+- Utimaco SecurityServer
+
+### AWS CloudHSM
+
+AWS-managed HSM using the CloudHSM PKCS#11 provider:
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| **Library Path** | CloudHSM PKCS#11 library | `/opt/cloudhsm/lib/libcloudhsm_pkcs11.so` |
+| **HSM IP** | CloudHSM cluster IP | `10.0.1.100` |
+| **CU Username** | Crypto User username | `admin` |
+| **CU Password** | Crypto User password | (stored encrypted) |
+
+### Azure Key Vault
+
+Azure Key Vault with HSM-backed keys:
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| **Vault URL** | Key Vault URL | `https://my-vault.vault.azure.net` |
+| **Tenant ID** | Azure AD tenant ID | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
+| **Client ID** | Application (client) ID | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
+| **Client Secret** | Application secret | (stored encrypted) |
+
+### Google Cloud KMS
+
+Google Cloud Key Management Service:
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| **Project** | GCP project ID | `my-project-123` |
+| **Location** | KMS key ring location | `us-east1` |
+| **Key Ring** | Key ring name | `ucm-keyring` |
+| **Credentials** | Service account JSON key | (stored encrypted) |
+
+### OpenBao / Vault Transit (v2.117+)
+
+OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via the Transit API — no PKCS#11 library required.
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| **URL** | Server address | `https://openbao.example.com:8200` |
+| **Token** | Authentication token | (stored encrypted) |
+| **Mount Path** | Transit engine mount point | `transit` (default) |
+| **Namespace** | Optional namespace (multi-tenant) | `admin/pki` |
+| **Skip TLS Verify** | Skip TLS certificate verification | For self-signed certs |
+
+**Supported key types:**
+- RSA 2048, 3072, 4096
+- ECDSA P-256, P-384, P-521
+- AES-256-GCM (symmetric)
+
+> **Note:** OpenBao is a community fork of HashiCorp Vault. UCM works with both OpenBao and Vault.
+
+#### OpenBao/Vault Setup
+
+1. **Enable Transit secrets engine:**
+   ```bash
+   bao secrets enable transit
+   # or for Vault:
+   vault secrets enable transit
+   ```
+
+2. **Create a policy for UCM:**
+   ```hcl
+   path "transit/keys/*" {
+     capabilities = ["create", "read", "update", "delete", "list"]
+   }
+   path "transit/sign/*" {
+     capabilities = ["update"]
+   }
+   path "transit/verify/*" {
+     capabilities = ["update"]
+   }
+   ```
+
+3. **Create a token:**
+   ```bash
+   bao token create -policy=ucm-transit -period=768h
+   ```
+
+4. **Add provider in UCM:**
+   - Navigate to **HSM** page
+   - Click **Add Provider**
+   - Select **OpenBao/Vault Transit**
+   - Enter URL, token, and optional mount path
+   - Click **Test Connection** to verify
+   - Click **Save**
+
+---
+
+## Key Management
+
+### Generating Keys
+
+1. Navigate to the **HSM** page
+2. Select a provider
+3. Click **Generate Key**
+4. Choose:
+   - **Key Label** — Descriptive name
+   - **Algorithm** — RSA or ECDSA
+   - **Key Size** — 2048/3072/4096 (RSA) or P-256/P-384/P-521 (ECDSA)
+5. The key is generated inside the HSM — only a reference is stored in UCM
+
+### Using HSM Keys for CAs
+
+When creating a Certificate Authority, you can select an HSM-stored key instead of generating a software key:
+
+1. Go to **CAs** → **Create CA**
+2. In the key section, select **HSM Key**
+3. Choose the HSM provider and key
+4. The CA's private key operations will use the HSM
+
+### Key Operations
+
+| Operation | Description |
+|-----------|-------------|
+| **Generate** | Create a new key pair in the HSM |
+| **List** | View all keys in a provider |
+| **Delete** | Remove a key from the HSM |
+| **Sign** | Sign data using an HSM key (used internally for CA operations) |
+
+---
+
+## API Endpoints
+
+### Providers
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v2/hsm/providers` | List all HSM providers |
+| POST | `/api/v2/hsm/providers` | Create a new provider |
+| GET | `/api/v2/hsm/providers/{id}` | Get provider details |
+| PUT | `/api/v2/hsm/providers/{id}` | Update provider config |
+| DELETE | `/api/v2/hsm/providers/{id}` | Delete provider |
+| POST | `/api/v2/hsm/providers/{id}/test` | Test connection |
+| POST | `/api/v2/hsm/providers/{id}/keys` | Generate a key |
+
+### Keys
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v2/hsm/keys?provider_id={id}` | List keys for a provider |
+| DELETE | `/api/v2/hsm/keys/{id}` | Delete a key |
+
+---
+
+## Docker SoftHSM
+
+The UCM Docker image includes SoftHSM v2 for testing HSM features without physical hardware.
+
+### Auto-Registration
+
+When a SoftHSM token is initialized in Docker, UCM automatically registers it as an HSM provider on startup.
+
+### Manual Setup
+
+```bash
+# Inside Docker container
+softhsm2-util --init-token --slot 0 --label "ucm-token" --pin 1234 --so-pin 5678
+
+# UCM will auto-detect and register the token
+```
+
+---
+
+## Security Considerations
+
+- **PIN/secrets** are stored encrypted in the UCM database (AES-256-GCM)
+- **Private keys** never leave the HSM boundary
+- HSM operations are **audited** in UCM's audit log
+- Use **network HSMs** (not SoftHSM) for production deployments
+- Rotate HSM authentication credentials regularly
+- For OpenBao/Vault: use short-lived tokens with minimal policies
+
+---
+
+## Troubleshooting
+
+### Connection Issues
+
+- **PKCS#11:** Verify library path exists and is readable by the UCM process
+- **Cloud providers:** Check credentials and network connectivity
+- **OpenBao/Vault:** Verify URL, token validity, and Transit engine is enabled
+
+### Common Errors
+
+| Error | Cause | Solution |
+|-------|-------|----------|
+| `PKCS#11 library not found` | Wrong library path | Check path in provider config |
+| `Token not found` | Wrong token label or slot | Verify with `softhsm2-util --show-slots` |
+| `PIN incorrect` | Wrong PIN | Re-enter PIN in provider settings |
+| `Connection refused` | HSM not reachable | Check network and firewall rules |
+| `403 Forbidden` | Insufficient permissions | Check token policy (OpenBao/Vault) |
+| `mount not found` | Wrong mount path | Verify Transit engine mount path |
+
+---
+
+## Related Documentation
+
+- [CA Management](CA-Management) — Creating CAs with HSM keys
+- [Configuration](Configuration) — HSM-related settings
+- [Architecture](Architecture) — System design overview

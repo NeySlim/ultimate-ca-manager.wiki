@@ -95,6 +95,66 @@ For running your **own ACME server** with internal CAs:
 | **Accounts** | Manage ACME client accounts |
 | **History** | View order and certificate history |
 
+### ACME Proxy Mode (v2.116+)
+
+ACME Proxy lets internal clients request certificates from a **public CA** (Let's Encrypt, ZeroSSL, etc.) through UCM, without direct internet access. UCM acts as an intermediary, handling DNS-01 challenges and forwarding requests to the upstream CA.
+
+#### When to Use Proxy Mode
+
+- Internal clients have **no direct internet access**
+- You want to **centralize** all certificate management through UCM
+- You need to **audit** all certificate issuance through a single point
+- Network policies **prohibit direct connections** to public CAs
+
+#### Configuration
+
+1. Navigate to **ACME** → **Settings**
+2. Enable **Proxy Mode**
+3. Enter the **Upstream ACME URL** (e.g., `https://acme-v02.api.letsencrypt.org/directory`)
+4. If the upstream CA requires EAB, enter the **Proxy EAB Key ID** and **HMAC Key**
+5. Click **Save**
+
+#### Proxy Directory URL
+
+Internal ACME clients should use the proxy directory endpoint:
+
+```
+https://your-ucm-server:8443/acme/proxy/directory
+```
+
+#### Example: certbot via proxy
+
+```bash
+# Request a certificate through UCM proxy
+certbot certonly \
+  --server https://your-ucm-server:8443/acme/proxy/directory \
+  --preferred-challenges dns \
+  -d example.com
+```
+
+#### How It Works
+
+1. Internal client sends ACME requests to UCM's proxy directory
+2. UCM rewrites all upstream URLs to route through the proxy
+3. DNS-01 challenges are handled by UCM using configured DNS providers
+4. Certificate is issued by the upstream CA and returned to the client
+5. All operations are logged in UCM's audit trail
+
+> **Note:** Proxy EAB credentials are separate from client EAB — they authenticate UCM with the upstream CA, not your clients with UCM.
+
+> **Important:** Proxy mode requires at least one DNS provider configured in UCM for challenge resolution.
+
+#### Proxy API Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/v2/acme/client/proxy/register` | Register proxy account with upstream CA |
+| DELETE | `/api/v2/acme/client/proxy/unregister` | Unregister proxy account |
+| GET | `/acme/proxy/directory` | Proxy ACME directory |
+| POST | `/acme/proxy/new-nonce` | Get new nonce from upstream |
+| POST | `/acme/proxy/new-account` | Create account via proxy |
+| POST | `/acme/proxy/new-order` | Create order via proxy |
+
 ---
 
 ## Multi-CA Support
