@@ -10,13 +10,13 @@ Quick start guide to get operational in 10 minutes.
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm_2.112_all.deb
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.127/ucm_2.127_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.112_all.deb
+sudo dpkg -i ucm_2.127_all.deb
 
 # Check status
 sudo systemctl status ucm
@@ -28,10 +28,10 @@ sudo systemctl status ucm
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm-2.112-1.fc43.noarch.rpm
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.127/ucm-2.127-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.112-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.127-1.fc43.noarch.rpm
 
 # Check status
 sudo systemctl status ucm

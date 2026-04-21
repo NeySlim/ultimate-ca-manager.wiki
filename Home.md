@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.112-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.127-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.112 Released!** SSH Certificate Authority, HTTPS certificate picker modal, comprehensive security audit. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
+> **v2.127 Released!** Native PostgreSQL backend with bidirectional migration UI and safety checks. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
 
 ---
 
@@ -54,7 +54,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Trust Store** - Manage trusted root CA certificates
 - **Approval Workflows** - Policy-based certificate issuance with approval enforcement (v2.77)
 
-### 🔑 SSH Certificate Authority (v2.112)
+### 🔑 SSH Certificate Authority (v2.127)
 - **SSH CA Management** - Create and manage SSH Certificate Authorities (Ed25519, RSA, ECDSA)
 - **Certificate Signing** - Sign user and host SSH certificates with principals, validity, extensions
 - **Import Support** - Import existing SSH CAs and certificates
@@ -171,6 +171,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [User Management](User-Management)
 - [User Groups](User-Groups)
 - [System Configuration](System-Config)
+- [Database Backend](Database-Backend)
 - [Backup & Restore](Backup-Restore)
 - [Monitoring](Monitoring)
 
@@ -185,10 +186,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.112`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.112`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm_2.112_all.deb
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.112/ucm-2.112-1.fc43.noarch.rpm
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.127`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.127`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.127/ucm_2.127_all.deb
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.127/ucm-2.127-1.fc43.noarch.rpm
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -200,9 +201,16 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.112 (Latest) ✨
-- **PKCS7/PKCS12 Decode** — Certificate decoder handles P7B bundles and PKCS12 files with chain info
-- **Security** — cryptography 46.0.7 (CVE-2026-39892)
+### v2.127 (Latest) ✨
+- **PostgreSQL native backend** — UCM now supports PostgreSQL 13+ alongside SQLite via `DATABASE_URL`. New **Settings → Database** UI to test, switch and migrate between backends bidirectionally with safety checks (PG version validation, non-empty target refusal, source backup on failure). See [Database Backend](Database-Backend) for details.
+- **Bidirectional migration** — `/api/v2/database/migrate` migrates data SQLite ↔ PostgreSQL (47 tables, FK-safe, sequence reset).
+- **In-app help & docs** — Database section documented in 9 languages.
+
+### v2.126
+- **SSRF guard relaxed for on-prem** — Local ACME (HTTP-01 / TLS-ALPN-01), webhooks, OPNsense import and discovery scans now allow RFC1918 / `.lan` / loopback targets again. Cloud metadata IPs remain blocked.
+
+### v2.125
+- **Backup format v2** — Encrypted container with Argon2id KDF (memory-hard), AES-256-GCM, magic header bound as AAD. Backward-compatible restore.
 
 ### v2.110
 - **ACME Auto-Supersede** — Automatically revoke old certificates on ACME renewal (controlled by `revoke_on_renewal` setting)
@@ -388,7 +396,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.112 |
+| Latest Stable | 2.127 |
 | Previous Stable | 2.110 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
@@ -401,7 +409,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.112 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.112)** - SSH Certificate Authority, HTTPS cert picker, security audit
+- **[v2.127 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.127)** - Native PostgreSQL backend, bidirectional migration UI, safety checks
 - **[v2.109 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.109)** - CT logs, OCSP delegated, TSA, CPS, security audit
 - **[v2.107 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.107)** - SoftHSM auto-register, CDP auto-enable, ACME Proxy
 - **[v2.75 Release](Release-Notes-v2.75)** - Delta CRL, security audit, PDF templates
