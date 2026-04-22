@@ -165,12 +165,18 @@ OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via
 
 ### Using HSM Keys for CAs
 
-When creating a Certificate Authority, you can select an HSM-stored key instead of generating a software key:
+When creating a Certificate Authority, you can store the CA private key inside the HSM instead of in the UCM database.
 
 1. Go to **CAs** → **Create CA**
-2. In the key section, select **HSM Key**
-3. Choose the HSM provider and key
-4. The CA's private key operations will use the HSM
+2. Fill in DN, validity, type as usual
+3. Under **Key Storage**, select **HSM**
+4. Pick the **HSM Provider**
+5. Either **Generate new key** (UCM creates the key in the HSM with the label/algorithm you specify) or **Use existing key** (pick an unused signing key from the provider)
+6. Submit — the CA certificate is signed by the HSM and stored
+
+Once the CA is HSM-backed, every certificate it issues, every CRL it generates and every OCSP response it produces is signed by the HSM. The private key never leaves the HSM and **cannot be exported** — PKCS#12 / JKS / raw-key export endpoints return HTTP 409.
+
+Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](CA-Management#-hsm-backed-cas).
 
 ### Key Operations
 

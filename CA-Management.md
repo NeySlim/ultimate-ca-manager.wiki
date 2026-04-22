@@ -57,11 +57,51 @@ UCM supports the following CA operations:
 - **Root CA** - Self-signed, top of the trust chain
 - **Intermediate CA** - Signed by another CA (select parent CA)
 
+#### Key Storage
+- **Local** (default) - Private key generated and stored encrypted in the UCM database
+- **HSM** - Private key generated and stored in an HSM provider (OpenBao/Vault, AWS CloudHSM, Azure Key Vault, GCP KMS, PKCS#11). See [HSM-backed CAs](#-hsm-backed-cas) below.
+
 ### Step 3: Create CA
 
 1. Review all settings
 2. Click **"Create CA"**
-3. CA is generated and stored securely in `/opt/ucm/data/ca/`
+3. CA is generated and stored securely in `/opt/ucm/data/ca/` (or in the HSM if HSM storage was selected)
+
+---
+
+## 🔐 HSM-backed CAs
+
+UCM can keep a CA's private key inside an HSM provider so it never touches the UCM filesystem. The HSM signs every certificate, CRL and OCSP response on demand.
+
+### When to use
+- Compliance requires keys to be generated and used inside FIPS 140-2 / 140-3 hardware
+- You want isolation between the PKI signing material and the UCM application server
+- You already operate OpenBao / HashiCorp Vault Transit, AWS CloudHSM, Azure Key Vault or GCP KMS
+
+### Prerequisites
+1. Configure at least one HSM provider on the **HSM** page and confirm the connection test succeeds. See [HSM Support](HSM-Support).
+2. The provider must be active (`is_active=true`) and reachable.
+
+### Create an HSM-backed CA
+1. Open **CAs → Create CA**
+2. Fill in the DN, validity, type as usual
+3. Under **Key Storage**, select **HSM**
+4. Pick the **HSM Provider** from the dropdown
+5. Choose the key source:
+   - **Generate new key** — UCM creates a fresh key in the HSM. Provide a label (e.g. `ucm-root-2026`) and pick the algorithm (RSA 2048/3072/4096 or EC P-256/P-384/P-521).
+   - **Use existing key** — pick an unused signing key already present in the HSM.
+6. Submit. The CA certificate is built locally, signed by the HSM, and stored. The private key never leaves the HSM.
+
+The CA detail panel will show an **HSM-backed** badge along with the provider and key label.
+
+### Sub-CAs
+A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's signing key is loaded from wherever it lives — local sub-CAs can be signed by HSM-backed roots and vice versa.
+
+### Limitations
+- **No key export.** Exports requesting the private key (PKCS#12, JKS, raw key, `?include_key=true`) return HTTP 409. The certificate-only exports (PEM, DER, PKCS#7) work normally.
+- **No in-place migration.** Existing local CAs cannot currently be moved to an HSM (the key would have to be re-imported, which defeats the isolation guarantee). Create a new HSM-backed CA and rotate downstream certs to it.
+- **Provider must stay reachable.** Issuance, CRL generation and OCSP responses fail if the HSM is unreachable. Plan HA / failover at the HSM level.
+- **AWS / Azure / GCP** providers use the same code path as OpenBao but only OpenBao is exercised by UCM's automated tests. Validate end-to-end before going to production.
 
 ---
 
