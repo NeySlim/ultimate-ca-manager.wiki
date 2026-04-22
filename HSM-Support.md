@@ -119,6 +119,11 @@ OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via
 
 2. **Create a policy for UCM:**
    ```hcl
+   # Required: read sys/mounts so UCM can verify the transit engine is enabled
+   # during the connection test ("Test" button on the provider page).
+   path "sys/mounts" {
+     capabilities = ["read"]
+   }
    path "transit/keys/*" {
      capabilities = ["create", "read", "update", "delete", "list"]
    }
