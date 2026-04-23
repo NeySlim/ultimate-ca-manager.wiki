@@ -160,7 +160,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### Advanced Topics
 - [Import & Export](Import-Export)
 - [Import from OPNsense](Import-OPNsense)
-- [SSO Configuration](Configuration)
+- [SSO Configuration](SSO-Authentication)
 - [mTLS Authentication](MTLS-Authentication)
 - [WebAuthn/FIDO2](WebAuthn-Support)
 - [Trust Store](Trust-Store)

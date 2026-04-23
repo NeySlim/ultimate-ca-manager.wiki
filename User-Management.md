@@ -1,6 +1,6 @@
 # User Management
 
-**Version:** 2.127
+**Version:** 2.133
 
 ## Overview
 
@@ -73,6 +73,23 @@ Each user record includes:
 - **mTLS certificates** — mapped client certificates
 - **API keys** — for programmatic access
 - **Session history** — login timestamps and IP addresses
+- **Source** *(since v2.133)* — `local`, `ldap`, `oauth2`, or `saml`. SSO-provisioned users also expose the originating provider name.
+
+## Authentication Source (since v2.133)
+
+The user list shows a **Source** badge next to each account so admins can tell at a glance whether a user is local or has been provisioned by an SSO provider:
+
+- **Local** — created and managed in UCM (local password)
+- **LDAP / OAuth2 / SAML** — auto-provisioned on first SSO login. The badge shows the originating provider (e.g. `LDAP · Corporate AD`).
+
+Backed by two new columns on the `users` table:
+- `auth_source` — `local` | `ldap` | `oauth2` | `saml`
+- `sso_provider_id` — FK to the `pro_sso_providers` table (nullable)
+
+Existing SSO users are backfilled automatically by migration `024_user_auth_source` (using `pro_sso_sessions` history) and by an in-place backfill on the next SSO login.
+
+> ℹ️ Role preservation: since v2.133, a role changed manually in UCM on an SSO user is **kept** between logins, unless the provider has **"Sync role on every login"** enabled. See [SSO-Authentication](SSO-Authentication).
+
 
 ## API Keys
 
