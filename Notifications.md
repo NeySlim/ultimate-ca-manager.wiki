@@ -1,0 +1,155 @@
+# Notifications — Email & Webhooks
+
+UCM can notify operators (and external systems) when meaningful events happen: a certificate is about to expire, a CA is revoked, an approval request is pending, a discovery scan finishes, etc.
+
+Two delivery channels are supported:
+
+| Channel | Use case | Configured in |
+|---|---|---|
+| **Email (SMTP)** | Human notifications, expiry alerts, scheduled reports | Settings → Notifications → SMTP |
+| **Webhooks** | Machine notifications to Slack, Teams, Mattermost, Jenkins, n8n, Home Assistant, custom backends | Settings → Notifications → Webhooks |
+
+Both channels coexist — you can route the same event to email *and* a webhook.
+
+---
+
+## Email (SMTP)
+
+UCM supports both classic password-based SMTP and OAuth2 (currently Microsoft 365 / Exchange Online).
+
+### SMTP with password
+
+| Field | Notes |
+|---|---|
+| Host / Port | e.g. `smtp.gmail.com:587` |
+| Encryption | `STARTTLS` (587) or `SSL/TLS` (465) |
+| Username | Full mailbox address |
+| Password | App password recommended for Gmail / Outlook |
+| From address | Must match (or be allowed as alias of) the authenticated mailbox |
+
+Use **Test Connection** in the SMTP card to send a probe email before saving.
+
+### SMTP with OAuth2 (Microsoft 365)
+
+For Exchange Online tenants that disabled Basic Auth, configure OAuth2 instead:
+
+1. Register an Entra ID app with **SMTP.Send** API permission (delegated)
+2. Grant admin consent
+3. In UCM: Settings → Notifications → SMTP → choose **OAuth2 / Microsoft 365**
+4. Enter Tenant ID, Client ID, Client Secret, From address
+5. Click **Connect** to complete the OAuth flow
+
+UCM stores the refresh token encrypted and renews access tokens automatically.
+
+---
+
+## Webhooks
+
+A webhook is just an HTTP POST to a URL you control. UCM sends a JSON payload describing the event.
+
+### Adding a webhook
+
+Settings → Notifications → Webhooks → **Add Webhook**
+
+| Field | Notes |
+|---|---|
+| Name | Display label |
+| URL | Target endpoint (HTTP or HTTPS) |
+| Secret | Optional — used to compute the `X-UCM-Signature` HMAC-SHA256 header |
+| Events | Subscribe to one or more event types (see table below) |
+| Headers | Optional extra HTTP headers (e.g. `Authorization: Bearer …`) |
+| Enabled | Turn delivery on/off without deleting the webhook |
+
+### Subscribed event types
+
+| Event | Fired when |
+|---|---|
+| `certificate.issued` | A new cert is signed (UI, ACME, SCEP, EST, MS-CA) |
+| `certificate.revoked` | A cert is revoked (any reason) |
+| `certificate.expiring` | An expiry-alert threshold is crossed |
+| `ca.created` / `ca.revoked` | CA lifecycle |
+| `approval.requested` | A policy requires approval |
+| `approval.approved` / `approval.denied` | Decision recorded |
+| `discovery.completed` | A scheduled discovery scan finishes |
+| `audit.security` | A security-relevant audit event (login failure burst, anomaly, etc.) |
+
+### Payload format
+
+```json
+{
+  "id": "evt_abc123",
+  "event": "certificate.expiring",
+  "timestamp": "2025-04-24T15:30:00Z",
+  "data": {
+    "certificate_id": 42,
+    "common_name": "api.example.com",
+    "expires_at": "2025-05-08T00:00:00Z",
+    "days_remaining": 14,
+    "ca": "Internal Issuing CA"
+  }
+}
+```
+
+### Signature verification
+
+When a secret is set, UCM signs each request:
+
+```
+X-UCM-Signature: sha256=<hex>
+```
+
+Where `<hex>` is `HMAC-SHA256(secret, raw_request_body)`. Always verify it server-side before trusting the payload.
+
+### LAN / on-prem targets
+
+UCM is designed for on-prem deployments. Webhooks to RFC1918 addresses, `.lan` / `.local` / `.corp` hostnames are **allowed by design** — Slack/Mattermost/Jenkins/Gitea/n8n/Home Assistant on your LAN all work out of the box.
+
+Cloud metadata IPs (`169.254.169.254` and the AWS/GCP/Azure equivalents) are blocked to prevent SSRF abuse.
+
+### Delivery, retries and logs
+
+- Webhooks are dispatched **asynchronously** — the UI action that triggered the event is not blocked
+- Each delivery attempt is recorded in the **Webhook delivery log** (Settings → Notifications → Webhooks → row → **History**)
+- Failed deliveries (HTTP non-2xx, connection error, timeout) are retried with exponential backoff (3 attempts by default)
+- After the final failure, the webhook stays enabled — only that single event is dropped
+
+---
+
+## Expiry alerts
+
+Independent of the channels above, UCM has a dedicated **expiry alert** scheduler:
+
+Settings → Notifications → Expiry Alerts
+
+| Setting | Default |
+|---|---|
+| Thresholds (days) | 90, 60, 30, 14, 7, 1 |
+| Recipients (email) | Comma-separated list |
+| Webhook event | `certificate.expiring` is emitted at every threshold crossing |
+| Daily digest | One summary email per day instead of one per cert |
+
+The scheduler runs every hour; only certificates whose state crossed a threshold since the previous run trigger a notification (no spam).
+
+---
+
+## Scheduled reports
+
+PDF reports (compliance, inventory, expiry) can be emailed on a schedule.
+
+Reports → **Schedule** → choose template, frequency, recipients.
+
+Recipients receive the PDF as an attachment using the SMTP configuration above. If SMTP is not configured the schedule is created but not delivered.
+
+---
+
+## Troubleshooting
+
+| Symptom | Where to look |
+|---|---|
+| **Test Connection** fails for SMTP | `tail -f /var/log/ucm/error.log`, check firewall, app password |
+| Webhook never fires | Verify the event is in the subscription list; check the delivery log |
+| Webhook fires but receiver returns 401 | Confirm the secret server-side, or add an `Authorization` header in the webhook config |
+| Expiry alerts not arriving | Check that SMTP test passes and that the certificate's `notAfter` is within a configured threshold |
+| Slack/Teams payload doesn't render | UCM sends a generic JSON envelope; pass it through n8n or a custom webhook to format for Slack/Teams |
+
+See also: [Audit Logs](Audit-Logs.md) — every notification dispatch is recorded with success/failure status.
