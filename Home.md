@@ -145,6 +145,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [TSA — Timestamp Authority](TSA-Timestamp-Authority)
 - [Certificate Transparency](Certificate-Transparency)
 - [Microsoft CA Integration](Microsoft-CA-Integration)
+- [Kubernetes & cert-manager Integration](Kubernetes-cert-manager)
 - [Certificate Discovery](Certificate-Discovery)
 - [Reports & Analytics](Reports)
 - [Approval Workflows](Approval-Workflows)

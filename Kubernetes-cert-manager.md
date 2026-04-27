@@ -1,0 +1,421 @@
+# Kubernetes & cert-manager Integration
+
+UCM acts as a private ACME server (RFC 8555). Combined with
+[cert-manager](https://cert-manager.io/), it issues, auto-renews and
+rotates TLS certificates for any workload running in Kubernetes —
+including wildcards, internal `.lan` / `.local` hosts, and RFC1918 IPs.
+
+This guide walks through both challenge types and the EAB workflow.
+Reference manifests live in
+[`examples/kubernetes/cert-manager/`](https://github.com/NeySlim/ultimate-ca-manager/tree/main/examples/kubernetes/cert-manager).
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Quick Start — HTTP-01 (no EAB)](#quick-start--http-01-no-eab)
+- [Quick Start — DNS-01 + EAB (wildcards / internal-only)](#quick-start--dns-01--eab-wildcards--internal-only)
+- [External Account Binding (EAB)](#external-account-binding-eab)
+- [Trusting UCM's TLS certificate](#trusting-ucms-tls-certificate)
+- [Multi-SAN and wildcards](#multi-san-and-wildcards)
+- [Renewals and account rotation](#renewals-and-account-rotation)
+- [RBAC](#rbac)
+- [Audit log](#audit-log)
+- [Backup & restore](#backup--restore)
+- [Troubleshooting](#troubleshooting)
+- [References](#references)
+
+---
+
+## Overview
+
+| Concept | UCM side | cert-manager side |
+|---|---|---|
+| ACME directory | `https://<ucm-host>:8443/acme/directory` | `spec.acme.server` on the Issuer |
+| Account | `AcmeAccount` row, JWK-keyed | Secret holding the account private key |
+| EAB credential | `AcmeEabCredential` (admin issues, single use) | `externalAccountBinding` block + Secret |
+| Order / Authz / Challenge | RFC 8555 endpoints under `/acme/*` | Order / Challenge resources |
+| Issued certificate | `Certificate` row + audit entry | TLS Secret in target namespace |
+
+UCM is on-prem PKI by design. Internal domains (`*.lan`, `*.local`,
+`*.corp`) and RFC1918 IPs are first-class targets — no `allow_private_ips`
+config, no domain whitelist, no SSRF gate to disable.
+
+---
+
+## Prerequisites
+
+- Kubernetes cluster (any distribution: k3s, k3d, kind, EKS, AKS, ...).
+- cert-manager **≥ 1.13** installed:
+  ```bash
+  helm repo add jetstack https://charts.jetstack.io
+  helm install cert-manager jetstack/cert-manager \
+    -n cert-manager --create-namespace \
+    --set crds.enabled=true
+  ```
+- UCM ≥ **2.140** (for `delete:acme` operator permission and
+  `acme.dns01_nameservers` SystemConfig).
+- Network reachability from cluster pods to UCM's HTTPS port
+  (default `8443`).
+
+For DNS-01 only:
+- An authoritative DNS server accepting **RFC 2136** dynamic updates
+  with **TSIG** (BIND9, Knot, PowerDNS, ...).
+
+---
+
+## Quick Start — HTTP-01 (no EAB)
+
+Use HTTP-01 when your workloads are exposed via an Ingress controller
+that UCM can reach on TCP/80.
+
+### 1. Create the ClusterIssuer
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: ucm-acme-http01
+spec:
+  acme:
+    server: https://ucm.example.lan:8443/acme/directory
+    email: pki-admin@example.lan
+    privateKeySecretRef:
+      name: ucm-acme-http01-account-key
+    skipTLSVerify: true     # see "Trusting UCM's TLS certificate"
+    solvers:
+      - http01:
+          ingress:
+            class: nginx
+```
+
+```bash
+kubectl apply -f clusterissuer-ucm.yaml
+kubectl wait --for=condition=Ready clusterissuer/ucm-acme-http01 --timeout=60s
+```
+
+### 2. Issue a certificate
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: app-tls
+  namespace: default
+spec:
+  secretName: app-tls
+  issuerRef:
+    name: ucm-acme-http01
+    kind: ClusterIssuer
+  commonName: app.example.lan
+  dnsNames: [app.example.lan]
+  duration: 2160h      # 90 days
+  renewBefore: 720h    # renew 30 days before expiry
+```
+
+```bash
+kubectl apply -f certificate-example.yaml
+kubectl wait --for=condition=Ready certificate/app-tls --timeout=300s
+```
+
+The TLS material lands in the `app-tls` Secret (`tls.crt`, `tls.key`,
+`ca.crt`).
+
+---
+
+## Quick Start — DNS-01 + EAB (wildcards / internal-only)
+
+Use DNS-01 when:
+
+- You need wildcards (`*.example.lan`) — only DNS-01 supports them.
+- Workloads are not reachable on port 80 from UCM (Ingress-less,
+  internal-only, mTLS, etc.).
+- You want UCM admins to gate ACME account creation behind a
+  one-shot credential (EAB).
+
+### 1. Issue an EAB credential in UCM
+
+1. Log in as **admin** → **Settings → ACME** → enable **External Account Required**.
+2. Open **ACME → EAB Credentials → Create**. UCM returns once:
+   ```
+   kid:  XPD3ZsFCbGrWWib9pWYIMw
+   hmac: sVbRLYu-AHNZz52yq69Leld02zVMU68GIIkLjHbVzlM
+   ```
+3. The HMAC is shown **only at creation**. UCM stores a hash. If you
+   lose it, revoke and create a new one.
+
+### 2. Create the EAB Secret
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ucm-acme-eab
+  namespace: cert-manager
+type: Opaque
+stringData:
+  hmac: sVbRLYu-AHNZz52yq69Leld02zVMU68GIIkLjHbVzlM
+```
+
+```bash
+kubectl apply -f eab-secret.yaml
+```
+
+### 3. Create the TSIG Secret
+
+```bash
+kubectl create secret generic tsig-secret \
+  --namespace cert-manager \
+  --from-literal=tsig-secret-key='<base64-tsig-secret-from-your-DNS-server>'
+```
+
+### 4. Create the ClusterIssuer
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: ucm-acme-dns01
+spec:
+  acme:
+    server: https://ucm.example.lan:8443/acme/directory
+    email: pki-admin@example.lan
+    privateKeySecretRef:
+      name: ucm-acme-dns01-account-key
+    skipTLSVerify: true
+    externalAccountBinding:
+      keyID: XPD3ZsFCbGrWWib9pWYIMw
+      keySecretRef:
+        name: ucm-acme-eab
+        key: hmac
+    solvers:
+      - dns01:
+          rfc2136:
+            nameserver: 192.168.1.10:53
+            tsigKeyName: cert-manager-key.
+            tsigAlgorithm: HMACSHA256
+            tsigSecretSecretRef:
+              name: tsig-secret
+              key: tsig-secret-key
+```
+
+```bash
+kubectl apply -f clusterissuer-ucm-dns01.yaml
+kubectl wait --for=condition=Ready clusterissuer/ucm-acme-dns01 --timeout=60s
+```
+
+### 5. Issue a wildcard
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-example
+  namespace: default
+spec:
+  secretName: wildcard-example-tls
+  issuerRef:
+    name: ucm-acme-dns01
+    kind: ClusterIssuer
+  commonName: example.lan
+  dnsNames:
+    - example.lan
+    - "*.example.lan"
+    - api.example.lan
+    - admin.example.lan
+```
+
+cert-manager will create one Order, one Authorization per dnsName, and
+one DNS-01 Challenge per dnsName — all validated in parallel.
+
+---
+
+## External Account Binding (EAB)
+
+EAB (RFC 8555 §7.3.4) lets UCM admins **gate ACME account creation**.
+A credential is a one-shot `(kid, hmac)` pair.
+
+| Field | Where it lives | Notes |
+|---|---|---|
+| `kid` | `externalAccountBinding.keyID` on the Issuer | Plain text, safe to log |
+| `hmac` | Secret referenced by `keySecretRef` | Sensitive — UCM stores a hash, you keep the original |
+| Lifecycle | UCM `AcmeEabCredential.status` | `active → used` after first registration; or `revoked` |
+| Reuse | Not allowed | One credential = one ACME account |
+| Renewals | Don't need EAB | cert-manager reuses the existing account |
+
+### Rotating an EAB
+
+1. Create a fresh credential in UCM (admin or operator).
+2. Update the secret `ucm-acme-eab` with the new HMAC.
+3. Update `keyID` on the ClusterIssuer.
+4. Delete the cert-manager account-key Secret to force re-registration:
+   ```bash
+   kubectl delete secret -n cert-manager ucm-acme-dns01-account-key
+   ```
+5. cert-manager will register a new ACME account with the new EAB on
+   the next reconcile. The previous account stays in UCM (revoke it
+   manually if you want to clean up).
+
+---
+
+## Trusting UCM's TLS certificate
+
+The examples above set `skipTLSVerify: true` for convenience. In
+production, distribute UCM's serving certificate (or its CA) to
+cert-manager instead.
+
+Two options:
+
+**Option A — UCM serves a publicly-trusted cert.** Set
+`skipTLSVerify: false` and you're done.
+
+**Option B — UCM serves a private cert.** Mount UCM's CA into
+cert-manager:
+
+```bash
+# 1. On the UCM host:
+openssl s_client -connect ucm.example.lan:8443 -showcerts < /dev/null \
+  | sed -n '/BEGIN CERT/,/END CERT/p' > ucm-ca.crt
+
+# 2. Create a ConfigMap with the CA:
+kubectl create configmap ucm-ca-bundle \
+  --namespace cert-manager \
+  --from-file=ca.crt=ucm-ca.crt
+
+# 3. Patch the cert-manager Deployment to mount the bundle and pass
+#    --acme-http01-solver-image-pull-policy / SSL_CERT_FILE.
+# See https://cert-manager.io/docs/configuration/acme/#using-a-private-acme-server
+```
+
+Then set `skipTLSVerify: false` on the ClusterIssuer.
+
+---
+
+## Multi-SAN and wildcards
+
+UCM honours arbitrary `dnsNames` lists. Each name produces its own
+Authorization and Challenge. cert-manager processes them in parallel.
+
+Verified scenarios:
+
+- 3 separate non-wildcard SANs (`a.dns01.test`, `b.dns01.test`,
+  `c.dns01.test`) — issued with all 3 SANs in `X509v3 Subject Alternative Name`.
+- Wildcard + apex + named hosts (`example.lan`, `*.example.lan`,
+  `api.example.lan`).
+- Mixed internal domains (`api.dev.lan`, `admin.staging.local`).
+
+UCM does **not** require the DNS names to share a common suffix and
+does not enforce a SAN count cap.
+
+---
+
+## Renewals and account rotation
+
+| Trigger | UCM behaviour |
+|---|---|
+| `renewBefore` reached | cert-manager creates a new Order. Same ACME account. No EAB consumed. UCM issues a new certificate; the previous one is **not** revoked unless `revoke_on_renewal` is enabled in UCM Settings → ACME. |
+| Account key compromise | Issuer's `key-change` (RFC 8555 §7.3.5) is supported and audited. Or rotate the EAB and force re-registration (see above). |
+| EAB revoked mid-life | Existing certs keep working. cert-manager renews fine (it doesn't re-present the EAB). New ACME account creation will fail until you issue a new EAB. |
+
+UCM has **no rate limit** on ACME issuance / renewal — useful for short
+internal cert lifetimes.
+
+---
+
+## RBAC
+
+Permissions touching the ACME machinery:
+
+| Permission | Default roles | What it gates |
+|---|---|---|
+| `read:acme` | admin, operator, auditor, viewer | Read accounts/orders/EAB list (UI + API) |
+| `write:acme` | admin, operator | Create/update EAB credentials, toggle settings |
+| `delete:acme` | admin, operator | Revoke EAB credentials |
+
+The public ACME RFC 8555 endpoints (`/acme/*`) are unauthenticated by
+design — they're protected by the JWS signature + (optional) EAB. They
+are exempt from the auth middleware, CSRF, and the SPA catch-all.
+
+---
+
+## Audit log
+
+UCM writes audit entries (Operations → Audit Logs, source `acme`) for
+every meaningful state transition:
+
+| Action | When |
+|---|---|
+| `acme.account.create` | A new ACME account is registered (with or without EAB) |
+| `acme.account.key_change` | RFC 8555 §7.3.5 key rotation |
+| `acme.order.create` | A new Order is created |
+| `acme.order.finalize` | CSR submitted (success or failure) |
+| `acme.challenge.respond` | Challenge reaches `valid` or `invalid` (polls are not logged to avoid noise) |
+| `acme.cert.revoke` | RFC 8555 revoke-cert |
+| `acme.eab.*` | EAB credential CRUD (UCM API, not RFC 8555) |
+
+Filter by `source = acme` to follow a cert-manager session end-to-end.
+
+---
+
+## Backup & restore
+
+UCM's encrypted backup (`*.ucmbkp`, AES-256-GCM + Argon2id) includes:
+
+- `acme_accounts` — JWK, thumbprint, contact, status, EAB binding
+- `acme_eab_credentials` — kid + HMAC (plaintext inside the encrypted
+  container) + lifecycle state
+- `acme_orders`, `acme_authorizations`, `acme_challenges` — the active
+  ACME state machine
+
+After restore on a fresh UCM instance, cert-manager keeps working with
+the same account keys (no re-registration required) as long as the
+ACME server URL stays the same.
+
+> **Versions older than 2.140** had a bug where `acme_eab_credentials`
+> was not exported and `acme_accounts` exported empty rows. Restoring
+> such a backup silently dropped both. Re-export with 2.140+.
+
+---
+
+## Troubleshooting
+
+```bash
+# ClusterIssuer not Ready
+kubectl describe clusterissuer ucm-acme-dns01
+
+# Cert stuck pending
+kubectl describe certificate <name> -n <ns>
+kubectl describe order   -n <ns>
+kubectl describe challenge -n <ns>
+kubectl logs -n cert-manager deploy/cert-manager --tail=200 | grep -i <name>
+
+# UCM side
+sudo tail -200 /var/log/ucm/ucm.log   | grep -i acme
+sudo tail -200 /var/log/ucm/error.log | grep -i acme   # python tracebacks land here
+```
+
+| Symptom | Likely cause |
+|---|---|
+| `externalAccountRequired` | UCM has EAB ON but the Issuer has no `externalAccountBinding` |
+| `unauthorized` (during register) | Wrong `kid`/`hmac`, HMAC re-used, or HMAC base64 corrupted |
+| `EAB credential not usable (status=used)` | Same EAB used twice — issue a new one |
+| `EAB credential not usable (status=revoked)` | Admin revoked it — issue a new one |
+| `x509: certificate signed by unknown authority` | UCM's TLS cert isn't trusted — set `skipTLSVerify: true` or distribute UCM's CA |
+| `TSIG: bad key` | Mismatch on TSIG name / algorithm / secret with the DNS server |
+| `DNS-01 self-check failed` | Recursive resolver doesn't see the TXT record yet — set `--dns01-recursive-nameservers-only=192.168.1.10:53` on cert-manager |
+| Cert stuck `pending` 4h+ | Old Challenge holds finalizers — force-delete and recreate the Certificate |
+| `error cleaning up challenge: data entry with key "secret" not found` | Stale Challenge from a deleted TSIG secret — delete the Challenge, leave the new ones |
+
+---
+
+## References
+
+- Reference manifests: [`examples/kubernetes/cert-manager/`](https://github.com/NeySlim/ultimate-ca-manager/tree/main/examples/kubernetes/cert-manager)
+- [ACME Protocol Support](ACME-Support) (UCM-side ACME server documentation)
+- [cert-manager docs — ACME issuer](https://cert-manager.io/docs/configuration/acme/)
+- [cert-manager docs — RFC 2136 / TSIG solver](https://cert-manager.io/docs/configuration/acme/dns01/rfc2136/)
+- [RFC 8555 — ACME](https://datatracker.ietf.org/doc/html/rfc8555)
+- [RFC 8555 §7.3.4 — External Account Binding](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4)
+- [RFC 2136 — DNS UPDATE](https://datatracker.ietf.org/doc/html/rfc2136)
