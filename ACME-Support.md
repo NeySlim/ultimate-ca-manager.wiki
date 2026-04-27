@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-****Version:** 2.127  
+****Version:** 2.140  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -51,10 +51,33 @@ Connect to any RFC 8555-compliant CA:
 | **Google Trust** | `https://dv.acme-v02.api.pki.goog/directory` |
 
 ### 🔗 External Account Binding (EAB)
-Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4), UCM supports EAB for CAs that require pre-registration:
+Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4), UCM supports EAB on **both sides**:
+
+**As a client** — UCM connects to a CA that requires EAB:
 - ZeroSSL, HARICA, Google Trust Services, and most enterprise CAs
 - Configure **EAB Key ID** and **HMAC Key** in client settings
 - HMAC key is base64url-encoded (as provided by the CA)
+
+**As a server (v2.139+)** — UCM issues EAB credentials of its own:
+- Manage credentials under **ACME → EAB Credentials** (issue, list, rotate, revoke `kid` / `hmac` pairs)
+- Distribute the `kid` + HMAC to clients (cert-manager, certbot, acme.sh)
+- Clients sign a JWS over the MAC key on `newAccount` to bind their account
+- Revoking a `kid` refuses new bindings; existing bound accounts continue to work
+- All issuance / rotation / revocation operations are audited under the operator who performed them
+- Brings UCM in line with public ACME CAs (Let's Encrypt EAB, ZeroSSL, Google Trust Services)
+- Backup/restore round-trips `acme_eab_credentials` alongside `acme_accounts`
+
+### 🌐 Custom DNS Resolvers (DNS-01, v2.139+)
+Per-account override of system resolvers when validating `_acme-challenge` TXT records:
+- Useful for split-horizon DNS where the public view caches stale records
+- Useful when the authoritative server is internal and not reachable from public resolvers
+- Avoids public-resolver caching during fast automated renewals
+
+### 🏠 ACME on Internal / Private IPs (v2.139+)
+HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `.lan` / `.local` / `.corp` targets — UCM's primary deployment model:
+- Gated by SystemConfig `acme.allow_private_ips` (default: **true**)
+- Cloud metadata IPs (`169.254.169.254`, `fd00:ec2::254`, etc.) are blocked unconditionally regardless of this setting
+- Disable to force public-only validation
 
 ### 🔐 Challenge Types Supported
 

@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.127-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.140-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.127 Released!** Native PostgreSQL backend with bidirectional migration UI and safety checks. [View Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
+> **v2.140 Released!** ACME EAB credentials, custom DNS resolvers, ACME on internal IPs, Kubernetes/cert-manager integration, on-disk certificate files, SAN database columns derived from final SAN list. See [Release Notes v2.128 → v2.140](Release-Notes-v2.128-to-v2.140) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 ---
 
@@ -187,10 +187,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.127`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.127`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.127/ucm_2.127_all.deb
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.127/ucm-2.127-1.fc43.noarch.rpm
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.140`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.140`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.140/ucm_2.140_all.deb
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.140/ucm-2.140-1.fc43.noarch.rpm
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -202,10 +202,57 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.127 (Latest) ✨
-- **PostgreSQL native backend** — UCM now supports PostgreSQL 13+ alongside SQLite via `DATABASE_URL`. New **Settings → Database** UI to test, switch and migrate between backends bidirectionally with safety checks (PG version validation, non-empty target refusal, source backup on failure). See [Database Backend](Database-Backend) for details.
-- **Bidirectional migration** — `/api/v2/database/migrate` migrates data SQLite ↔ PostgreSQL (47 tables, FK-safe, sequence reset).
-- **In-app help & docs** — Database section documented in 9 languages.
+### v2.140 (Latest) ✨
+- **SAN database columns derived from final SAN list (#94)** — when a CN is auto-promoted to an `rfc822Name` SAN at issuance, the `san_email` / `san_dns` / `san_ip` / `san_uri` columns are now written from the canonical SAN list (matching the X.509 extension). Migration `027` re-parses existing certificate PEMs and backfills out-of-sync rows.
+- **Certificate and CA files written to disk on creation (#95)** — `.crt` / `.key` files are auto-materialized under `data/certs/` and `data/cas/` for every creation path (UI, CSR signing, ACME, SCEP, import). Startup file-regeneration scan kept as a safety net.
+
+### v2.139
+- **ACME External Account Binding (RFC 8555 §7.3.4)** — full server-side EAB credentials manager (issue, list, rotate, revoke `kid` / `hmac` pairs). Brings UCM in line with public ACME CAs (Let's Encrypt EAB, ZeroSSL, Google Trust Services). See [ACME Support](ACME-Support).
+- **ACME custom DNS resolvers for DNS-01** — per-account override of system resolvers when validating `_acme-challenge` TXT records (split-horizon DNS, internal authoritatives).
+- **ACME on internal / private IPs** — gated by `acme.allow_private_ips` SystemConfig (default `true`). HTTP-01 and TLS-ALPN-01 work out of the box for RFC1918, loopback, `.lan` / `.local` / `.corp` targets.
+- **Kubernetes & cert-manager integration** — reference manifests under `examples/kubernetes/cert-manager/` (HTTP-01 ClusterIssuer, DNS-01 ClusterIssuer with EAB, sample Certificate). See [Kubernetes / cert-manager](Kubernetes-cert-manager).
+
+### v2.138
+- **CAs page returns the full set when no pagination requested (#89)** — fresh imports beyond 20 CAs no longer disappear silently.
+- **API key creation UX overhaul (#90)** — full-key reveal modal, `key_prefix` column for list-view copy affordance, support for never-expiring keys.
+
+### v2.134
+- **SMTP OAuth2 (XOAUTH2)** — modern OAuth2 authentication for outbound mail (Gmail, Microsoft 365, Outlook.com), replacing legacy app passwords.
+
+### v2.133
+- **SSO `sync_role_on_login` (#81)** — opt-in, per-provider toggle that stops UCM-managed roles being silently reverted by the provider's `default_role` on every login. `auto_update_users` now governs userinfo (email / full name) only.
+- **User authentication source tracking** — `users.auth_source` + `users.sso_provider_id`. Users & Groups page shows a colour-coded **Source** column (e.g. `LDAP · Corporate AD`).
+
+### v2.132
+- **HSM provider dropdown fix in Create CA wizard (#80)** — uses the actual `enabled` field returned by `/api/v2/hsm/providers`.
+
+### v2.131
+- **PostgreSQL backend on DEB/RPM (#78)** — `psycopg2-binary` declared in `requirements.txt`; `Test connection` no longer fails with `No module named 'psycopg2'` on a fresh package install.
+- **SSO callback no longer crashes on role auto-update (#79)** — `AuditService.log_action` call signature corrected.
+- **HSM warning is now provider-aware** — "SoftHSM not detected" only shows when SoftHSM is actually configured.
+
+### v2.130
+- **HSM-backed Certificate Authorities (#77.3)** — CA private signing keys can now be generated or stored inside an HSM and never leave it. Certificate issuance, CRL generation and OCSP responses are signed by the HSM. PKCS#12 / JKS / raw-key export return HTTP 409 for HSM-backed CAs. See [HSM Support](HSM-Support).
+
+### v2.129
+- **ACME client / proxy SSL verification toggles** — `verify_ssl` / `proxy_verify_ssl` persisted per-instance; default **on**; UI warning when disabled.
+- **Outbound HTTP TLS verification on by default** in `utils.safe_requests.create_session()`.
+- **CSRF exemptions narrowed for SSO and mTLS** — admin-write endpoints under those prefixes are now CSRF-protected.
+- **WebSocket admin endpoints require `admin:system`**, forgot-password is rate-limited, API keys for deactivated users are rejected.
+- **Migration runner is fail-closed** and uses `DATABASE_URL` as single source of truth.
+- **Background-task audit logs** are no longer attributed to `anonymous` (now `system` / `scheduler` / `acme`).
+
+### v2.128
+- **Custom Extra EKUs (RFC 5280 §4.2.1.12, #76)** — *Issue Certificate* form and *Sign CSR* modal expose an "Extra EKUs" multi-select (18-EKU catalog + free-text dotted OIDs, capped at 16). For CSR signing, the existing EKU is rebuilt with the merged set.
+- **Filter state persisted across reloads (#57)** — Certificates, CAs, Audit, Templates, Policies, TrustStore, HSM, RBAC, SSH Certificates, SSH CAs, Users/Groups, User Certificates.
+- **Windows quick-install script for SSH CA trust (#75)** — PowerShell `.ps1` for Windows OpenSSH Server, alongside the existing Linux/macOS `.sh`.
+- **User UI preferences persisted server-side (#73)** — language, theme family, theme mode in `users.preferences`. Restored across browsers / devices.
+- **ACME proxy orders linked to local accounts (#71)** — proxy orders display the originating account; account detail "Orders" tab merges local + proxy with a "Proxy" badge.
+- **ACME renewal storm with Let's Encrypt fixed (#74)** — `expires_at` now stores the leaf certificate's `notAfter`, not the order's 7-day `expires`.
+- **No more compilation toolchain at install time** — `gcc` / `python3-dev` / `python3-devel` removed from package deps; `pyjks` installed via `pip --no-deps`.
+
+### v2.127
+- **Native PostgreSQL backend** — UCM now supports PostgreSQL 13+ alongside SQLite via `DATABASE_URL`. New **Settings → Database** UI with bidirectional migration and safety checks (PG version validation, non-empty target refusal, source backup on failure). See [Database Backend](Database-Backend).
 
 ### v2.126
 - **SSRF guard relaxed for on-prem** — Local ACME (HTTP-01 / TLS-ALPN-01), webhooks, OPNsense import and discovery scans now allow RFC1918 / `.lan` / loopback targets again. Cloud metadata IPs remain blocked.
@@ -397,7 +444,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.127 |
+| Latest Stable | 2.140 |
 | Previous Stable | 2.110 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
@@ -410,6 +457,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
+- **[v2.140 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.140)** - SAN DB columns from final SAN list, on-disk certificate files
+- **[v2.139 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.139)** - ACME EAB credentials, custom DNS resolvers, ACME on private IPs, Kubernetes/cert-manager integration
+- **[v2.130 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.130)** - HSM-backed CAs (signing key never leaves the HSM)
+- **[v2.128 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.128)** - Custom EKU OIDs, persisted filters, server-side preferences, Windows SSH .ps1
 - **[v2.127 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.127)** - Native PostgreSQL backend, bidirectional migration UI, safety checks
 - **[v2.109 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.109)** - CT logs, OCSP delegated, TSA, CPS, security audit
 - **[v2.107 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.107)** - SoftHSM auto-register, CDP auto-enable, ACME Proxy
