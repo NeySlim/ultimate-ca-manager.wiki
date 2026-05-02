@@ -1,6 +1,6 @@
 # Database Backend
 
-**Version:** 2.140+
+**Version:** 2.142+
 
 UCM supports two database backends:
 
@@ -27,6 +27,8 @@ The backend is selected at runtime via the `DATABASE_URL` environment variable. 
 - Network reachability from UCM to the PostgreSQL server (port 5432 by default)
 
 The `psycopg2-binary` driver is bundled in DEB, RPM and Docker images.
+
+> **Admin lockout fix (v2.141)** — switching the active backend from PostgreSQL back to SQLite no longer locks out the admin account. The bcrypt password hash from the SQLite source-of-truth is preserved across the swap and the in-process SQLAlchemy session pool is rebuilt before the next login attempt. Previously the swap could leave a stale connection pool pointing at the old backend, causing the next admin login to fail with `Invalid credentials`.
 
 ## Settings → Database
 

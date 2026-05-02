@@ -75,6 +75,12 @@ Navigate to **Governance → Approvals** to view and manage pending requests.
 - The requester **cannot** approve their own request (enforced by the system)
 - Admins can approve any request
 
+### Race-safe quorum (since v2.142)
+
+Concurrent approvals on the same request are serialised with a per-request DB lock and the quorum is **recounted inside the transaction** before the request is marked approved. Two simultaneous approvals can no longer both observe `quorum - 1` and double-trip the request to approved state.
+
+Re-submitting an approval from the **same user** is **idempotent** — it is not double-counted and does not return `409`. The UI's "Approve" button is therefore safe to click twice.
+
 ## RBAC Integration
 
 Approval workflows integrate with UCM's Role-Based Access Control:

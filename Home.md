@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.140-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.142-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.140 Released!** ACME EAB credentials, custom DNS resolvers, ACME on internal IPs, Kubernetes/cert-manager integration, on-disk certificate files, SAN database columns derived from final SAN list. See [Release Notes v2.128 → v2.140](Release-Notes-v2.128-to-v2.140) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.142 Released!** Major security hardening sweep (16 fixes: EST/SCEP mTLS trusted-proxy gating, 2FA backup codes hashed at rest, race-safe approvals, per-CA CRL serialisation, webhook DNS-rebinding closed, opt-in runtime HSM `pip install`, encrypted ACME keys at rest, SCEP RFC 8894 hardening, PKCS12 `include_chain` honoured) plus a large modular refactor of backend services and frontend pages. See [Release Notes v2.141 → v2.142](Release-Notes-v2.141-v2.142) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 ---
 
@@ -187,10 +187,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.140`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.140`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.140/ucm_2.140_all.deb
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.140/ucm-2.140-1.fc43.noarch.rpm
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.142`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.142`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.142/ucm_2.142_all.deb
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.142/ucm-2.142-1.fc43.noarch.rpm
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -202,7 +202,27 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.140 (Latest) ✨
+### v2.142 (Latest) ✨
+- **Major security hardening sweep (16 fixes)** — EST `/cacerts` / `/simpleenroll` / `/simplereenroll` / `/serverkeygen` / `/csrattrs` enforce `est_enabled` per-request (503 EST disabled instead of SPA fallthrough); EST + SCEP mTLS client certs only honoured behind a trusted proxy (`security.trusted_proxies`); same gate on the mTLS login route. See [EST Protocol](EST-Protocol), [SCEP Server](SCEP-Server), [mTLS Authentication](MTLS-Authentication).
+- **2FA backup codes hashed at rest (Argon2id)** and consumed atomically; plaintext returned only at generation time. See [WebAuthn Support](WebAuthn-Support).
+- **Approval quorum is race-safe and idempotent** — concurrent approvals can no longer over-approve, double-submits dedup. See [Approval Workflows](Approval-Workflows).
+- **On-demand CRL generation serialised per-CA** with `503 Retry-After: 5` under contention — closes a CPU/IO DoS vector on `/cdp/<ca>.crl`. See [CRL CDP](CRL-CDP).
+- **Outbound webhooks revalidate the resolved IP at delivery time** (DNS-rebinding window closed) and reject cloud-metadata IPs everywhere (SSO/IdP, ACME proxy, OPNsense import share the same SSRF helper). RFC1918 / `.lan` / `.local` remain allowed by design. See [Notifications](Notifications).
+- **CSV bulk user-import capped at 5 MB / 10 000 rows** with `413` on overflow. See [User Management](User-Management).
+- **Runtime HSM `pip install` disabled by default** — returns `403` with a hint to set `UCM_ALLOW_RUNTIME_PIP=1` or install via the system package manager. See [HSM Support](HSM-Support).
+- **SCEP CSR KU/EKU whitelist** + RFC 8894 P0/P1/P2 hardening (PKCS#7 parsing, transaction-ID, signed/encrypted envelopes); iOS/macOS enrollment fixes (#102). See [SCEP Server](SCEP-Server).
+- **ACME account private keys encrypted at rest** with the application key. See [ACME Support](ACME-Support).
+- **`ProxyFix` is opt-in** via `security.trusted_proxies` (prevents `X-Forwarded-For` spoofing); session directory enforced at `0o700` with boot-time refusal if loose; CSRF token entropy raised; password hash algorithm tightened; DB migration identifiers allow-listed; password-change endpoint ignores client-supplied `force_change`. See [Security](Security), [Installation Guide](Installation-Guide).
+- **PKCS12/PFX export honours the `include_chain` flag (#100)** — previously the chain was always included.
+- **Dashboard chart cards no longer overflow the grid (#99)** and System Health gained an internal scrollbar.
+- **Massive backend modularisation** — `system.py`, `certificates.py`, `cas.py`, `ssh_cas.py`, `acme_service`, `trust_store`, `scep_service`, `discovery_service`, `pdf_generator` and ~15 more split into focused submodules; identical behaviour, smaller review surface. Frontend `CAsPage`, `CertificatesPage`, `DiscoveryPage`, `ACMEPage`, `SettingsPage`, `SsoProviderForm` split per-section. New `useCRUDPage` hook covers 4 list/create/edit pages.
+
+### v2.141
+- **Admin lockout prevented on database backend switch (#96)** — boolean/JSON columns coerced correctly during SQLite ↔ PostgreSQL migration, per-table transactions so a single bad row no longer aborts the whole switch, active admin session survives the cutover. See [Database Backend](Database-Backend).
+- **PostgreSQL backups via `pg_dump`** — Docker image now ships `postgresql-client` so PostgreSQL-backed instances produce native `pg_dump` backups during backend migrations and scheduled backups. See [Backup & Restore](Backup-Restore).
+- **In-app help covers v2.128 → v2.140 features** in English plus all 8 translated languages (fr, de, es, it, ja, pt, uk, zh).
+
+### v2.140
 - **SAN database columns derived from final SAN list (#94)** — when a CN is auto-promoted to an `rfc822Name` SAN at issuance, the `san_email` / `san_dns` / `san_ip` / `san_uri` columns are now written from the canonical SAN list (matching the X.509 extension). Migration `027` re-parses existing certificate PEMs and backfills out-of-sync rows.
 - **Certificate and CA files written to disk on creation (#95)** — `.crt` / `.key` files are auto-materialized under `data/certs/` and `data/cas/` for every creation path (UI, CSR signing, ACME, SCEP, import). Startup file-regeneration scan kept as a safety net.
 
@@ -444,8 +464,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.140 |
-| Previous Stable | 2.110 |
+| Latest Stable | 2.142 |
+| Previous Stable | 2.141 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -457,6 +477,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
+- **[v2.142 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.142)** - Major security hardening sweep (16 fixes) + large modular refactor; PKCS12 `include_chain` honoured; Dashboard chart fix
+- **[v2.141 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.141)** - Admin lockout prevented on DB backend switch; `pg_dump` in Docker image
 - **[v2.140 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.140)** - SAN DB columns from final SAN list, on-disk certificate files
 - **[v2.139 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.139)** - ACME EAB credentials, custom DNS resolvers, ACME on private IPs, Kubernetes/cert-manager integration
 - **[v2.130 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.130)** - HSM-backed CAs (signing key never leaves the HSM)

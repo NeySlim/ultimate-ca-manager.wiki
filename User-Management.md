@@ -130,3 +130,26 @@ curl -X DELETE "https://ucm:8443/api/v2/users/{id}" -H "Cookie: session=..."
 ```
 
 See [API-Reference](API-Reference) for details.
+
+## Bulk import (CSV)
+
+`POST /api/v2/users/import` accepts a CSV body of users to create in one shot.
+
+**Caps (since v2.142):**
+
+| Limit | Value | Response on overflow |
+|-------|-------|----------------------|
+| Body size | **5 MB** | `413 Payload Too Large` |
+| Row count | **10 000 rows** | `413 Payload Too Large` |
+
+The error message names the cap that was hit. Split larger imports into multiple chunks (recommended: ≤ 5 000 rows per request to leave headroom for retries).
+
+```bash
+# Upload a CSV
+curl -X POST "https://ucm:8443/api/v2/users/import" \
+  -H "Cookie: session=..." \
+  -H "Content-Type: text/csv" \
+  --data-binary @users.csv
+```
+
+CSV format: `username,email,full_name,role,password` (header row required).

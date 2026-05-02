@@ -1,6 +1,6 @@
 # SCEP Server
 
-****Version:** 2.140  
+****Version:** 2.142  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8894](https://datatracker.ietf.org/doc/html/rfc8894)
 
@@ -34,6 +34,16 @@ SCEP automates certificate distribution to devices that can't use interactive en
 - Certificate renewal
 - Certificate revocation
 - Challenge-based authentication
+
+### 🛡️ Security hardening (since v2.142)
+
+- **RFC 8894 P0/P1/P2 hardening** — stricter PKCS#7 parsing, transaction-ID validation, signed/encrypted response envelope checks. iOS / macOS enrollment regressions (#102) are fixed.
+- **KU / EKU whitelist on CSR copy** — when SCEP issues a certificate from an incoming CSR, only a whitelisted set of Key Usage and Extended Key Usage bits is propagated:
+  - **KU**: `digitalSignature`, `keyEncipherment`
+  - **EKU**: `serverAuth`, `clientAuth`
+  
+  Arbitrary KU/EKU bits supplied by the client (`codeSigning`, `OCSPSigning`, raw OIDs, etc.) are stripped. Templates and policies remain the only path to grant non-default usages.
+- **Proxy-injected mTLS gated.** SCEP mTLS client certificates passed via `X-SSL-Client-*` headers are only honoured when the request comes from a CIDR listed in `security.trusted_proxies`. Direct deployments (UCM terminates TLS itself) are unaffected.
 
 ---
 

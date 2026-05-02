@@ -1,6 +1,6 @@
 # EST Protocol
 
-****Version:** 2.140  
+****Version:** 2.142  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
 
@@ -36,6 +36,12 @@
 ### 🔐 Authentication
 - **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
 - **HTTP Basic Auth** — Username/password fallback over HTTPS
+
+> **Since v2.142 — proxy-injected mTLS is gated.** EST mTLS client certificates passed via `X-SSL-Client-*` (or equivalent) headers are only honoured when the request originates from a CIDR listed in `security.trusted_proxies`. Direct hits without TLS termination by UCM no longer accept proxy-injected client cert headers. Direct deployments (UCM terminates TLS itself) are unaffected.
+
+### 🛡️ Per-request enable check (since v2.142)
+
+Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeygen`, `/csrattrs`) enforces the `est_enabled` flag on each request. If EST is disabled, the endpoint returns `503 EST disabled` instead of falling through to the SPA — clients now get a deterministic protocol-level error instead of an HTML page. The `/serverkeygen` request body is also size-capped and stricter about content negotiation.
 
 ### 📊 Monitoring
 - Enrollment statistics in the Information tab

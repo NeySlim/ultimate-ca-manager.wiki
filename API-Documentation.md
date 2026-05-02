@@ -1,6 +1,6 @@
 # API Documentation
 
-Ultimate Certificate Manager v2.140 provides a comprehensive REST API for certificate management and automation.
+Ultimate Certificate Manager v2.142 provides a comprehensive REST API for certificate management and automation.
 
 ## Overview
 
@@ -1049,7 +1049,7 @@ GET /api/v2/stats/overview
   "data": {
     "total_cas": 3,
     "total_certificates": 150,
-    "version": "2.140"
+    "version": "2.142"
   }
 }
 ```

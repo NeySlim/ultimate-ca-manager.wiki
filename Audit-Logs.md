@@ -1,6 +1,6 @@
 # Audit Logs
 
-**Version:** 2.140
+**Version:** 2.142
 
 UCM provides comprehensive audit logging with tamper-proof integrity verification.
 
@@ -12,7 +12,7 @@ All significant actions in UCM are logged with:
 - **Action Type** - What was done (create, update, delete, login, etc.)
 - **Resource** - What was affected
 - **Details** - Additional context
-- **IP Address** - Source of the request
+- **IP Address** - Source of the request (since v2.142, resolved via `client_ip()` — honours `X-Forwarded-For` **only** when the request comes from a CIDR listed in `security.trusted_proxies`, otherwise falls back to the direct `remote_addr`. Spoofed `X-Forwarded-For` headers from untrusted networks are ignored.)
 - **Hash Chain** - Integrity verification
 
 ## Accessing Audit Logs

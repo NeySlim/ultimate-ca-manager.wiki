@@ -1,6 +1,6 @@
 # Backup & Restore
 
-**Version:** 2.140  
+**Version:** 2.142  
 **Status:** ✅ Production Ready
 
 ## Current Status
@@ -30,14 +30,22 @@
 ### Via CLI
 
 ```bash
-# Manual database backup
+# Manual database backup (SQLite)
 sudo -u ucm cp /opt/ucm/backend/data/ucm.db \
   /opt/ucm/backend/data/backups/ucm_backup_$(date +%Y%m%d_%H%M%S).db
+
+# Manual database backup (PostgreSQL backend, since v2.141)
+# UCM auto-detects the active backend and uses pg_dump when PostgreSQL is active.
+# Manual equivalent:
+PGPASSWORD=... pg_dump -h <host> -U <user> -d <db> -Fc \
+  -f /opt/ucm/backend/data/backups/ucm_backup_$(date +%Y%m%d_%H%M%S).pgdump
 
 # Full system backup (includes all files)
 sudo tar czf /root/ucm-backup-$(date +%Y%m%d).tar.gz \
   /opt/ucm/backend/data/
 ```
+
+> **Since v2.141**, the **Backup** action in the UI and `/api/v2/system/backup` automatically dispatch to `pg_dump` when the active backend is PostgreSQL (custom format, `-Fc`). SQLite backends continue to receive a file copy. Restore handles both formats transparently.
 
 ### Docker Backup
 

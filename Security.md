@@ -488,6 +488,28 @@ Audit logs use a cryptographic hash chain (SHA-256). Each entry's hash includes 
 
 ## Security Hardening
 
+### v2.142 hardening summary
+
+A consolidated audit pass landed in v2.142. All changes are operator-transparent except where noted.
+
+| Area | Change | Action required |
+|------|--------|-----------------|
+| **HSM runtime installer** | `POST /api/v2/hsm/install-dependencies` is opt-in (`UCM_ALLOW_RUNTIME_PIP=1`), returns `403` by default | Set env var **or** install `python3-pkcs11` / `PyKCS11` via OS package manager |
+| **Session directory** | Boot refuses to start if perms are not `0o700` | DEB/RPM/Docker handle this; manual installs must `chmod 0700 <session-dir>` |
+| **Reverse-proxy mTLS** (mTLS / EST / SCEP) | Proxy-injected `X-SSL-Client-*` headers only honoured from CIDRs in `security.trusted_proxies` | Set `security.trusted_proxies` if you terminate TLS on a reverse proxy |
+| **CSV bulk import** (`/api/v2/users/import`) | Capped at 5 MB / 10 000 rows, returns `413` on overflow | Split larger imports |
+| **CRL on-demand** (`/cdp/<ca>.crl`) | Per-CA serialisation lock, returns `503` + `Retry-After: 5` under contention | None — clients honour `Retry-After` |
+| **Webhooks** | DNS revalidated at delivery time (closes DNS-rebinding window) | None |
+| **2FA backup codes** | Hashed at rest (Argon2id), atomic single-use consumption | None — re-generate codes if you want fresh ones |
+| **Approval quorum** | Per-request DB lock, recount-in-transaction, idempotent re-submit | None |
+| **ACME account keys** | Encrypted at rest with master key | None — migrated transparently |
+| **Audit IP** | `client_ip()` honours `X-Forwarded-For` only behind trusted proxy | None — same as mTLS row |
+| **SCEP CSR copy** | KU/EKU stripped to whitelist (`digitalSignature`, `keyEncipherment`, `serverAuth`, `clientAuth`) | Use templates/policies for non-default usages |
+| **EST endpoints** | Per-request `est_enabled` check returns `503` instead of HTML when disabled | None |
+| **Database commits** | All `api/v2/*` go through `safe_commit()` (rollback + log on failure) | None |
+
+See [Release-Notes-v2.141-v2.142](Release-Notes-v2.141-v2.142) for the full changelog.
+
 ### System Hardening
 
 **User Isolation:**

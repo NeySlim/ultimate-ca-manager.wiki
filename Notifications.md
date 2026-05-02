@@ -106,6 +106,14 @@ UCM is designed for on-prem deployments. Webhooks to RFC1918 addresses, `.lan` /
 
 Cloud metadata IPs (`169.254.169.254` and the AWS/GCP/Azure equivalents) are blocked to prevent SSRF abuse.
 
+### DNS-rebinding protection (since v2.142)
+
+The resolved IP is **revalidated at the moment the HTTP request is sent**, not just at configuration time. This closes a DNS-rebinding window where:
+1. The webhook URL `https://attacker.example.com` resolves to a public IP at *configuration time* (passes the SSRF check).
+2. The attacker switches the DNS record to `169.254.169.254` before the actual delivery.
+
+With v2.142 the second resolution is checked again against the cloud-metadata block-list, so a rebound DNS record cannot trick UCM into hitting cloud metadata or loopback. RFC1918 / `.lan` / `.local` targets remain allowed in both checks.
+
 ### Delivery, retries and logs
 
 - Webhooks are dispatched **asynchronously** — the UI action that triggered the event is not blocked

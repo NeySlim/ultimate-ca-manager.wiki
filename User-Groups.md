@@ -1,6 +1,6 @@
 # User Groups
 
-**Version:** 2.140
+**Version:** 2.142
 
 Organize users into groups for easier management and access control.
 

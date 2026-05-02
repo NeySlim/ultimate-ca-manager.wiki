@@ -1,4 +1,4 @@
-# Installation Guide - UCM v2.111
+# Installation Guide - UCM v2.142
 
 Complete installation guide for Ultimate Certificate Manager on various platforms.
 
@@ -29,13 +29,13 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 
 ```bash
 # Download v2.107
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.140/ucm_2.140_all.deb
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.142/ucm_2.142_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.140_all.deb
+sudo dpkg -i ucm_2.142_all.deb
 
 # Verify
 sudo systemctl status ucm
@@ -49,10 +49,10 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Download v2.107
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.140/ucm-2.140-1.fc43.noarch.rpm
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.142/ucm-2.142-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.140-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.142-1.fc43.noarch.rpm
 
 # Verify
 sudo systemctl status ucm
@@ -66,10 +66,10 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:2.140
+docker pull neyslim/ultimate-ca-manager:2.142
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.140
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.142
 
 # Run
 docker run -d \
@@ -106,6 +106,34 @@ After installation, login with:
 - **Password**: `changeme123`
 
 ⚠️ **You will be forced to change the password on first login for security.**
+
+---
+
+## 🔒 Filesystem permissions (since v2.142)
+
+UCM enforces strict permissions on its **session directory** at boot. If the directory has any group or world bits set, the application **refuses to start** with:
+
+```
+RuntimeError: Refusing to boot: session dir <path> has perms 0o755, expected 0o700
+```
+
+The default session directory is:
+
+| Install method | Path |
+|----------------|------|
+| DEB / RPM (systemd) | `/var/lib/ucm/sessions/` |
+| Source / `/opt/ucm` | `/opt/ucm/data/sessions/` |
+| Docker | `/app/data/sessions/` (inside container) |
+
+The DEB / RPM post-install scripts and the Docker entrypoint already set `0o700` and the correct ownership. **Manual installs** (or after a `cp -r` migration that lost permissions) must run:
+
+```bash
+sudo chown -R ucm:ucm /var/lib/ucm/sessions
+sudo chmod 0700 /var/lib/ucm/sessions
+sudo systemctl restart ucm
+```
+
+The same check is recommended for any directory holding TLS keys or HSM PINs (`/etc/ucm/`, `/var/lib/ucm/keys/`).
 
 ---
 
@@ -157,10 +185,10 @@ Upgrades are **automatic**! The installer:
 
 ```bash
 # Debian/Ubuntu
-sudo dpkg -i ucm_2.140_all.deb
+sudo dpkg -i ucm_2.142_all.deb
 
 # RHEL/Rocky/Fedora
-sudo dnf install ./ucm-2.140-1.fc43.noarch.rpm
+sudo dnf install ./ucm-2.142-1.fc43.noarch.rpm
 ```
 
 ### What Gets Migrated

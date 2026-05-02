@@ -202,6 +202,51 @@ Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](
 | DELETE | `/api/v2/hsm/providers/{id}` | Delete provider |
 | POST | `/api/v2/hsm/providers/{id}/test` | Test connection |
 | POST | `/api/v2/hsm/providers/{id}/keys` | Generate a key |
+| POST | `/api/v2/hsm/install-dependencies` | Install missing PKCS#11 Python deps (opt-in, see below) |
+
+#### Runtime dependency installer (`UCM_ALLOW_RUNTIME_PIP`)
+
+Since **v2.142**, `POST /api/v2/hsm/install-dependencies` is **disabled by default** and returns:
+
+```http
+403 Forbidden
+{
+  "success": false,
+  "error": "Runtime pip install is disabled. Set UCM_ALLOW_RUNTIME_PIP=1 to opt in, or install the dependency via your system package manager."
+}
+```
+
+This closes a remote-code-installation surface in default deployments. Two ways to install missing PKCS#11 packages:
+
+**Recommended — system package manager**
+```bash
+# Debian / Ubuntu
+sudo apt install python3-pkcs11
+
+# Fedora / RHEL
+sudo dnf install python3-PyKCS11
+
+# Then restart UCM
+sudo systemctl restart ucm
+```
+
+**Opt-in — runtime pip**
+```bash
+# Add to the service environment (e.g. /etc/default/ucm or systemd drop-in)
+UCM_ALLOW_RUNTIME_PIP=1
+
+# Restart, then click "Install dependencies" in Settings → HSM
+sudo systemctl restart ucm
+```
+
+For the Docker image, set the env var on the container:
+```yaml
+services:
+  ucm:
+    image: neyslim/ultimate-ca-manager:2.142
+    environment:
+      - UCM_ALLOW_RUNTIME_PIP=1
+```
 
 ### Keys
 

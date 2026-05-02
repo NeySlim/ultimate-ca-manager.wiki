@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-****Version:** 2.140  
+****Version:** 2.142  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -38,6 +38,8 @@ UCM also includes an integrated **ACME client** with support for any RFC 8555-co
 - **ES256** - ECDSA P-256 (recommended, default)
 - **ES384** - ECDSA P-384
 - **RS256** - RSA 2048
+
+> **Account keys encrypted at rest (since v2.142).** ACME account private keys stored in the UCM database are encrypted with the master key. Stolen DB snapshots no longer expose ACME account credentials. Existing accounts are migrated transparently on first read.
 
 ### 🌐 Custom ACME Server Support
 Connect to any RFC 8555-compliant CA:
