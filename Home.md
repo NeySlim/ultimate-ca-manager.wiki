@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.143-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.144-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.143 Released!** Stable hotfix: PostgreSQL migration runner now applies pending migrations correctly (#103, #104) — fresh PG deployments boot, existing PG instances can apply future migrations. ACME proxy account private key is now encrypted at rest (#105) with transparent migration of existing plaintext keys. Cross-target release validation now covers PostgreSQL in addition to SQLite for DEB/RPM/Docker. SQLite deployments were not affected by the #103 regression. See [Release Notes v2.143](Release-Notes-v2.143), [Release Notes v2.141 → v2.142](Release-Notes-v2.141-v2.142) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.144 Released!** Stable hardening + refactor release. New `utils/key_codec.py` consolidates 26 duplicated PEM-load sites with caller-context error messages. New `commit_or_rollback()` fixes 10 bare `db.session.commit()` calls in auth/mTLS/WebAuthn paths. New `encrypt_text()`/`decrypt_text()` close the input-contract footgun that caused #105. Silent `except Exception: pass` blocks across auth/CSRF/email/syslog now log with `exc_info=True`. Generic release tooling + PostgreSQL CI matrix. Suite: 1645 backend / 461 frontend. RC validated 30/30 on DEB+RPM+Docker. No breaking changes, no schema migration. See [Release Notes v2.144](Release-Notes-v2.144), [Release Notes v2.143](Release-Notes-v2.143) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 ---
 
@@ -188,10 +188,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.143`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.143`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.143/ucm_2.143_all.deb
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.143/ucm-2.143-1.fc43.noarch.rpm
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.144`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.144`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.144/ucm_2.144_all.deb
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.144/ucm-2.144-1.fc43.noarch.rpm
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -203,7 +203,15 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.143 (Latest) ✨
+### v2.144 (Latest) ✨
+- **`utils/key_codec.py` — 26-site refactor.** New `load_pem_bytes(prv, *, context)` / `store_pem_bytes(pem)` consolidate the duplicated `base64.b64decode(decrypt_private_key(model.prv))` pattern. Errors now surface a caller-supplied context (`"CA 42"`, `"certificate 17"`) instead of an opaque `binascii.Error`. See [Developer Patterns](Developer-Patterns#keycodec--load_pem_bytes--store_pem_bytes).
+- **`commit_or_rollback()` fixes 10 bare commits in critical auth/mTLS/WebAuthn paths** that previously could leak partial transactions on `IntegrityError`. See [Developer Patterns](Developer-Patterns#dbtransaction--commit_or_rollback).
+- **`encrypt_text()` / `decrypt_text()` close the input-contract footgun that caused #105.** Text-oriented helpers (PEM, JSON blobs, plain strings) sharing the same wire format as `encrypt_string()` but with an unambiguous contract. 4 additional latent #105-class sites migrated.
+- **Silent `except Exception: pass` blocks in critical auth/security paths now log with `exc_info=True`** — `auth/unified.py`, `api/v2/auth.py`, `security/csrf.py`, `security/encryption.py`, `services/audit/core.py`, `services/email_service.py`, `services/syslog_service.py` and more. Post-mortem debugging of auth failures is no longer impossible.
+- **Generic release tooling + PostgreSQL CI matrix** — `scripts/smoke_release.py` parameterised via `--target LABEL=URL`, `tests.yml` runs the backend suite against both SQLite **and** PostgreSQL on every push (closes the gap that let #103 ship), `release-smoke.yml` validates published artefacts after every `v*` tag.
+- **No breaking changes, no schema migration.** Drop-in replacement for v2.143. Suite: 1645 backend / 461 frontend. RC validated 30/30 on DEB+RPM+Docker. See [Release Notes v2.144](Release-Notes-v2.144).
+
+### v2.143 ✨
 - **PostgreSQL migration runner crashed on startup (#103, #104)** — `_run_pending_pg()` now opens a transactional `Connection` via `engine.begin()` and passes it to `mod.upgrade(conn)`, matching the SQLite path. Without this fix, fresh PostgreSQL deployments couldn't boot past first start and existing PG instances couldn't apply any future migration. SQLite deployments were not affected. See [Release Notes v2.143](Release-Notes-v2.143), [Database Backend](Database-Backend).
 - **ACME proxy account private key now encrypted at rest (#105)** — previously stored in plaintext in `system_config`, now encrypted with the application key via `encrypt_private_key()` / `decrypt_private_key()`. Existing plaintext keys are migrated transparently on first read. See [ACME Support](ACME-Support).
 - **`KeyEncryption.decrypt()` tolerant of plaintext PEM input** — base64 detection isolated from Fernet decryption so legacy plaintext keys round-trip cleanly through the new ACME proxy decrypt path.
@@ -471,7 +479,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.143 |
+| Latest Stable | 2.144 |
 | Previous Stable | 2.142 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
@@ -484,6 +492,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
+- **[v2.144 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.144)** - Backend hardening: `key_codec` 26-site refactor, `commit_or_rollback()` for auth/mTLS/WebAuthn, `encrypt_text`/`decrypt_text` helpers, `exc_info=True` across silent excepts, generic release tooling + PostgreSQL CI matrix
 - **[v2.143 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.143)** - PostgreSQL migration runner hotfix (#103, #104); ACME proxy account key encrypted at rest (#105); cross-target validation extended to PostgreSQL
 - **[v2.142 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.142)** - Major security hardening sweep (16 fixes) + large modular refactor; PKCS12 `include_chain` honoured; Dashboard chart fix
 - **[v2.141 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.141)** - Admin lockout prevented on DB backend switch; `pg_dump` in Docker image
