@@ -179,6 +179,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### Development
 - [Building from Source](Building)
 - [Contributing](Contributing)
+- [Developer Patterns](Developer-Patterns)
 - [API Reference](API-Reference)
 - [Architecture](Architecture)
 
