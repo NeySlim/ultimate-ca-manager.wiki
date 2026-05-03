@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.142-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.143-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.142 Released!** Major security hardening sweep (16 fixes: EST/SCEP mTLS trusted-proxy gating, 2FA backup codes hashed at rest, race-safe approvals, per-CA CRL serialisation, webhook DNS-rebinding closed, opt-in runtime HSM `pip install`, encrypted ACME keys at rest, SCEP RFC 8894 hardening, PKCS12 `include_chain` honoured) plus a large modular refactor of backend services and frontend pages. See [Release Notes v2.141 → v2.142](Release-Notes-v2.141-v2.142) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.143 Released!** Stable hotfix: PostgreSQL migration runner now applies pending migrations correctly (#103, #104) — fresh PG deployments boot, existing PG instances can apply future migrations. ACME proxy account private key is now encrypted at rest (#105) with transparent migration of existing plaintext keys. Cross-target release validation now covers PostgreSQL in addition to SQLite for DEB/RPM/Docker. SQLite deployments were not affected by the #103 regression. See [Release Notes v2.143](Release-Notes-v2.143), [Release Notes v2.141 → v2.142](Release-Notes-v2.141-v2.142) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 ---
 
@@ -187,10 +187,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.142`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.142`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.142/ucm_2.142_all.deb
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.142/ucm-2.142-1.fc43.noarch.rpm
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.143`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.143`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.143/ucm_2.143_all.deb
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.143/ucm-2.143-1.fc43.noarch.rpm
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -202,7 +202,13 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.142 (Latest) ✨
+### v2.143 (Latest) ✨
+- **PostgreSQL migration runner crashed on startup (#103, #104)** — `_run_pending_pg()` now opens a transactional `Connection` via `engine.begin()` and passes it to `mod.upgrade(conn)`, matching the SQLite path. Without this fix, fresh PostgreSQL deployments couldn't boot past first start and existing PG instances couldn't apply any future migration. SQLite deployments were not affected. See [Release Notes v2.143](Release-Notes-v2.143), [Database Backend](Database-Backend).
+- **ACME proxy account private key now encrypted at rest (#105)** — previously stored in plaintext in `system_config`, now encrypted with the application key via `encrypt_private_key()` / `decrypt_private_key()`. Existing plaintext keys are migrated transparently on first read. See [ACME Support](ACME-Support).
+- **`KeyEncryption.decrypt()` tolerant of plaintext PEM input** — base64 detection isolated from Fernet decryption so legacy plaintext keys round-trip cleanly through the new ACME proxy decrypt path.
+- **Cross-target release validation extended to PostgreSQL** in addition to SQLite for every supported package (DEB, RPM, Docker) — the #103 regression only manifested on PostgreSQL and would have shipped silently against a SQLite-only matrix.
+
+### v2.142 ✨
 - **Major security hardening sweep (16 fixes)** — EST `/cacerts` / `/simpleenroll` / `/simplereenroll` / `/serverkeygen` / `/csrattrs` enforce `est_enabled` per-request (503 EST disabled instead of SPA fallthrough); EST + SCEP mTLS client certs only honoured behind a trusted proxy (`security.trusted_proxies`); same gate on the mTLS login route. See [EST Protocol](EST-Protocol), [SCEP Server](SCEP-Server), [mTLS Authentication](MTLS-Authentication).
 - **2FA backup codes hashed at rest (Argon2id)** and consumed atomically; plaintext returned only at generation time. See [WebAuthn Support](WebAuthn-Support).
 - **Approval quorum is race-safe and idempotent** — concurrent approvals can no longer over-approve, double-submits dedup. See [Approval Workflows](Approval-Workflows).
@@ -464,8 +470,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.142 |
-| Previous Stable | 2.141 |
+| Latest Stable | 2.143 |
+| Previous Stable | 2.142 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -477,6 +483,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
+- **[v2.143 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.143)** - PostgreSQL migration runner hotfix (#103, #104); ACME proxy account key encrypted at rest (#105); cross-target validation extended to PostgreSQL
 - **[v2.142 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.142)** - Major security hardening sweep (16 fixes) + large modular refactor; PKCS12 `include_chain` honoured; Dashboard chart fix
 - **[v2.141 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.141)** - Admin lockout prevented on DB backend switch; `pg_dump` in Docker image
 - **[v2.140 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.140)** - SAN DB columns from final SAN list, on-disk certificate files
@@ -504,5 +511,5 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-**Last Updated**: 2026-04-09  
+**Last Updated**: 2026-05-03  
 **Maintained By**: NeySlim
