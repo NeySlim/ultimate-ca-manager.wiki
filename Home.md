@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.144-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.152-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.144 Released!** Stable hardening + refactor release. New `utils/key_codec.py` consolidates 26 duplicated PEM-load sites with caller-context error messages. New `commit_or_rollback()` fixes 10 bare `db.session.commit()` calls in auth/mTLS/WebAuthn paths. New `encrypt_text()`/`decrypt_text()` close the input-contract footgun that caused #105. Silent `except Exception: pass` blocks across auth/CSRF/email/syslog now log with `exc_info=True`. Generic release tooling + PostgreSQL CI matrix. Suite: 1645 backend / 461 frontend. RC validated 30/30 on DEB+RPM+Docker. No breaking changes, no schema migration. See [Release Notes v2.144](Release-Notes-v2.144), [Release Notes v2.143](Release-Notes-v2.143) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.152 Released!** Security and RFC-compliance hardening pass across all PKI protocols (OCSP, CRL, ACME, EST, SCEP, TSA) and resource APIs. 6 RFC-compliance fixes (RFC 6960, 5280, 8555/8737, 3161, 7030, 8894), 6 ACME server bypasses closed, 20+ resource APIs hardened with input whitelists, validity caps, and encrypted-at-rest secrets. Silent regression fixed: CA / certificate import paths now encrypt private keys. One new migration (`033`) for ACME pre-authorisation. Suite: 1676 backend / 461 frontend. RC validated 6/6 on DEB+RPM+Docker × SQLite+PostgreSQL. See [Release Notes v2.152](Release-Notes-v2.152) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 ---
 
@@ -188,10 +188,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.144`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.144`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.144/ucm_2.144_all.deb
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.144/ucm-2.144-1.fc43.noarch.rpm
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.152`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.152`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.152/ucm_2.152_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.152/ucm-2.152-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -203,7 +203,14 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.144 (Latest) ✨
+### v2.152 (Latest) ✨
+- **6 RFC-compliance fixes** — OCSP (RFC 6960): mixed-format serial lookup, cache invalidation on revoke, correct `keyHash`, `nonce` bypasses cache, delegated responder must carry `id-pkix-ocsp-nocheck`. CRL/profile (RFC 5280): mixed-format serials, no truncation >159 bits, auto-regen on CDP fetch, 5 cert-profile fixes (SKI/AKI, BasicConstraints, EKU, KU bits, validity). ACME (RFC 8555/8737): EAB JWK thumbprint match, JWS algorithm allowlist, wildcard restricted to DNS-01, ALPN extension marked critical, case-insensitive domains, pre-authorisation §7.4.1 (migration `033`). TSA (RFC 3161/5035): `signing-certificate-v2` mandatory, body cap 64 KiB, correct `PKIStatus` separation. EST (RFC 7030): `serverkeygen` encrypts under client mTLS pubkey. SCEP (RFC 8894): renewal rejected on expired/not-yet-valid signer.
+- **6 ACME server bypasses closed** — account binding, order ownership, authz state machine, finalize URL, key change, deactivation. ACME proxy: SSRF via forged proxy IDs blocked; finalize ownership enforced.
+- **20+ resource APIs hardened** — whitelisted key params, validity capped at 3650 days, URL validation (CRL DP / AIA / OCSP / IDP), HSM key lock on bind, EC curve whitelist, CSR proof-of-possession (`is_signature_valid`). RBAC reserved-name check (`admin`/`operator`/`viewer`) + permission whitelist with wildcard. SSO OIDC: PKCE (S256) + nonce. HSM: provider secrets encrypted at rest, sign payload cap 1 MiB, runtime `pip install` opt-in (`UCM_ALLOW_RUNTIME_PIP=1`). Webhooks: secret encrypted at rest, event allowlist, ≤64 events. Discovery, audit, reports, SSH, trust store: input caps and validation throughout.
+- **Silent regression fixed** — CA / certificate import paths now encrypt private keys via `encrypt_private_key` instead of storing base64-plain.
+- **One schema migration** — `033_acme_authz_order_id_nullable.py` for ACME pre-authorisation flow. Drop-in replacement for v2.151. Suite: 1676 backend / 461 frontend. RC validated 6/6 on DEB+RPM+Docker × SQLite+PostgreSQL. See [Release Notes v2.152](Release-Notes-v2.152).
+
+### v2.144 ✨
 - **`utils/key_codec.py` — 26-site refactor.** New `load_pem_bytes(prv, *, context)` / `store_pem_bytes(pem)` consolidate the duplicated `base64.b64decode(decrypt_private_key(model.prv))` pattern. Errors now surface a caller-supplied context (`"CA 42"`, `"certificate 17"`) instead of an opaque `binascii.Error`. See [Developer Patterns](Developer-Patterns#keycodec--load_pem_bytes--store_pem_bytes).
 - **`commit_or_rollback()` fixes 10 bare commits in critical auth/mTLS/WebAuthn paths** that previously could leak partial transactions on `IntegrityError`. See [Developer Patterns](Developer-Patterns#dbtransaction--commit_or_rollback).
 - **`encrypt_text()` / `decrypt_text()` close the input-contract footgun that caused #105.** Text-oriented helpers (PEM, JSON blobs, plain strings) sharing the same wire format as `encrypt_string()` but with an unambiguous contract. 4 additional latent #105-class sites migrated.
@@ -479,8 +486,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.144 |
-| Previous Stable | 2.142 |
+| Latest Stable | 2.152 |
+| Previous Stable | 2.151 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -492,6 +499,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🎯 Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
+- **[v2.152 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.152)** - Security + RFC compliance hardening pass (OCSP/CRL/ACME/EST/SCEP/TSA), 6 ACME server bypasses closed, 20+ resource APIs hardened, import paths now encrypt at rest
 - **[v2.144 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.144)** - Backend hardening: `key_codec` 26-site refactor, `commit_or_rollback()` for auth/mTLS/WebAuthn, `encrypt_text`/`decrypt_text` helpers, `exc_info=True` across silent excepts, generic release tooling + PostgreSQL CI matrix
 - **[v2.143 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.143)** - PostgreSQL migration runner hotfix (#103, #104); ACME proxy account key encrypted at rest (#105); cross-target validation extended to PostgreSQL
 - **[v2.142 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.142)** - Major security hardening sweep (16 fixes) + large modular refactor; PKCS12 `include_chain` honoured; Dashboard chart fix
