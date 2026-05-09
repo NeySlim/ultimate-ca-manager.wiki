@@ -133,6 +133,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ### Core Features
 - [Certificate Authority Management](CA-Management)
+- [CA Offline Mode](CA-Offline-Mode)
 - [Certificate Operations](Certificate-Operations)
 - [Certificate Templates](Certificate-Templates)
 - [Certificate Toolbox](Certificate-Tools)

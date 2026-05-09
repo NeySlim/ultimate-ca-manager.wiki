@@ -212,7 +212,7 @@ A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's si
 ## 📊 CA Management Best Practices
 
 ### Root CA Security
-1. ✅ Store Root CA offline when possible
+1. ✅ Store Root CA offline when possible — see [CA Offline Mode](CA-Offline-Mode)
 2. ✅ Use maximum key size (RSA 4096 or ECDSA P-521)
 3. ✅ Long validity period (10-20 years)
 4. ✅ Only use for signing Intermediate CAs
