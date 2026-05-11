@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.152-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.155-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.152 Released!** Security and RFC-compliance hardening pass across all PKI protocols (OCSP, CRL, ACME, EST, SCEP, TSA) and resource APIs. 6 RFC-compliance fixes (RFC 6960, 5280, 8555/8737, 3161, 7030, 8894), 6 ACME server bypasses closed, 20+ resource APIs hardened with input whitelists, validity caps, and encrypted-at-rest secrets. Silent regression fixed: CA / certificate import paths now encrypt private keys. One new migration (`033`) for ACME pre-authorisation. Suite: 1676 backend / 461 frontend. RC validated 6/6 on DEB+RPM+Docker × SQLite+PostgreSQL. See [Release Notes v2.152](Release-Notes-v2.152) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.155 Released!** Auto-renewal UI, PostgreSQL migration recovery (closes [#115](https://github.com/NeySlim/ultimate-ca-manager/issues/115)), LAN-friendly rate limiting, and master-key backup safeguards. See [Release Notes v2.155](Release-Notes-v2.155) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 ---
 
