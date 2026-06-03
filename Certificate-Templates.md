@@ -70,6 +70,55 @@ Click **Import** to load templates from a JSON file.
 ### Delete Template
 Built-in templates cannot be deleted. Custom templates can be deleted if not in use.
 
+## Template Pinning (v2.159+)
+
+Pin templates to specific CAs for quick access during certificate issuance.
+
+### Why Pin Templates?
+
+- **Faster Workflows**: Pinned templates appear first in the dropdown
+- **Reduced Errors**: Limit visible templates to relevant ones for each CA
+- **Clear Separation**: Different template sets for dev/staging/prod CAs
+
+### How to Pin Templates
+
+1. Open the CA's floating detail window (click on a CA)
+2. Click **Manage Pins** in the action bar
+3. In the modal, select templates to pin
+4. Click **Save**
+
+### Using Pinned Templates
+
+When issuing a certificate from a CA with pinned templates:
+
+1. Go to **Certificates** > **Issue Certificate**
+2. Select the CA
+3. Pinned templates appear at the top with a 📌 icon
+4. Click **Show all templates** to see the full list
+5. Select your template and proceed as normal
+
+### Managing Pins
+
+- **Pin**: Select a template in the Manage Pins modal
+- **Unpin**: Deselect a pinned template in the modal
+- **View All**: Use the "Show all X templates" toggle in the dropdown
+
+### API Access
+
+```bash
+# Pin a template to a CA
+curl -X POST "https://ucm:8443/api/v2/cas/{ca_id}/templates/{template_id}/pin" \
+  -H "Authorization: Bearer $TOKEN"
+
+# Unpin a template from a CA
+curl -X DELETE "https://ucm:8443/api/v2/cas/{ca_id}/templates/{template_id}/pin" \
+  -H "Authorization: Bearer $TOKEN"
+
+# List pinned templates for a CA
+curl -X GET "https://ucm:8443/api/v2/cas/{ca_id}/templates" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
 ## API Access
 
 ```bash
