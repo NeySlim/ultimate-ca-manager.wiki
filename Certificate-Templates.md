@@ -93,7 +93,7 @@ When issuing a certificate from a CA with pinned templates:
 
 1. Go to **Certificates** > **Issue Certificate**
 2. Select the CA
-3. Pinned templates appear at the top with a 📌 icon
+3. Pinned templates appear at the top with a pushpin icon
 4. Click **Show all templates** to see the full list
 5. Select your template and proceed as normal
 

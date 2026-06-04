@@ -6,14 +6,14 @@
 
 UCM v2.159 introduces CA-Template Pinning, a new feature that allows administrators to pin specific templates to Certificate Authorities for quick access during certificate issuance. This release also includes important security updates and bug fixes.
 
-## ✨ New Features
+## New Features
 
 ### CA-Template Pinning (#118)
 
 Pin templates to specific CAs for streamlined certificate workflows:
 
 - **Quick Access**: Pinned templates appear at the top of the template dropdown when issuing certificates
-- **Visual Indicators**: Pinned templates display with a pushpin icon (📌)
+- **Visual Indicators**: Pinned templates display with a pushpin icon
 - **Flexible Management**: Pin/unpin templates directly from the CA floating window
 - **Show All Option**: Toggle to view all available templates when needed
 
@@ -35,14 +35,14 @@ New database table to store CA-template pinning relationships:
 - Supports both SQLite and PostgreSQL backends
 - Automatically applied during upgrade
 
-## 🐛 Bug Fixes
+## Bug Fixes
 
 - **FloatingDetailWindow Props**: Fixed `canWrite` and `canDelete` props not being passed to DetailContent, preventing action buttons from displaying
 - **Action Buttons Visibility**: Fixed issue where Export, Manage Pins, Take Offline, and Delete buttons were not visible in CA floating windows
-- **Icon Consistency**: Replaced emoji 📌 with PushPin icon from phosphor-icons for better theme compatibility
+- **Icon Consistency**: Replaced emoji with PushPin icon from phosphor-icons for better theme compatibility
 - **i18n Interpolation**: Fixed "Show all X templates" button to correctly display template count
 
-## 🔒 Security Updates
+## Security Updates
 
 ### Frontend Dependencies
 
@@ -55,7 +55,7 @@ Updated critical frontend dependencies to address security vulnerabilities:
 
 All vulnerabilities were automatically resolved using `npm audit fix`.
 
-## 🧪 Testing
+## Testing
 
 ### Cross-Distro Validation
 
@@ -76,7 +76,7 @@ Validated on 6 configurations (3 distros × 2 backends):
 - **Use Case Tests**: 11-12/12 passed (UC9 fails on empty databases as expected)
 - **Migration Tests**: All 37 migrations validated on both backends
 
-## 📦 Installation
+## Installation
 
 ### Debian/Ubuntu (DEB)
 
@@ -101,7 +101,7 @@ docker pull ghcr.io/neyslim/ultimate-ca-manager:2.159
 docker run -d -p 8443:8443 ghcr.io/neyslim/ultimate-ca-manager:2.159
 ```
 
-## 🔄 Upgrade Notes
+## Upgrade Notes
 
 ### From v2.158 or Earlier
 
@@ -116,7 +116,7 @@ docker run -d -p 8443:8443 ghcr.io/neyslim/ultimate-ca-manager:2.159
 - ✅ PostgreSQL: Fully supported
 - Migration tested on both backends
 
-## 📚 Documentation Updates
+## Documentation Updates
 
 - **Certificate Templates**: Added section on [Template Pinning](Certificate-Templates#template-pinning)
 - **API Documentation**: Updated with new pinning endpoints
@@ -128,7 +128,7 @@ Official Docker image available:
 - `ghcr.io/neyslim/ultimate-ca-manager:2.159`
 - Multi-architecture support (amd64, arm64)
 
-## 🔗 Links
+## Links
 
 - [GitHub Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.159)
 - [Full Changelog](https://github.com/NeySlim/ultimate-ca-manager/compare/v2.158...v2.159)
