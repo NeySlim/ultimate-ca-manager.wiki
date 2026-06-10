@@ -23,7 +23,8 @@ UCM also includes an integrated **ACME client** with support for any RFC 8555-co
 ### ✅ Complete ACME v2 Implementation
 - **Account Management** - Create, update, deactivate accounts
 - **Order Processing** - Handle certificate requests
-- **Challenge Validation** - HTTP-01 and DNS-01
+- **Challenge Validation** - HTTP-01, DNS-01 and TLS-ALPN-01
+- **IP Address Certificates** - IPv4/IPv6 identifiers per RFC 8738
 - **Certificate Issuance** - Automated signing and delivery
 - **Renewal Support** - Seamless certificate renewal
 - **Multi-CA Support** - Per-domain CA selection
@@ -92,6 +93,30 @@ HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `
 - Add a TXT record to DNS
 - Works with wildcard certificates
 - Supports multiple domains
+
+### 🔢 IP Address Certificates (RFC 8738)
+
+**RFC:** [RFC 8738](https://datatracker.ietf.org/doc/html/rfc8738)
+
+The local ACME server can issue certificates for **IPv4 and IPv6 addresses**, not just DNS names — useful for internal services, appliances, and hosts addressed directly by IP.
+
+Use the `ip` identifier type in the order:
+
+```json
+{
+  "identifiers": [
+    { "type": "ip", "value": "192.0.2.10" },
+    { "type": "ip", "value": "2001:db8::1" }
+  ]
+}
+```
+
+- **Challenges:** only **HTTP-01** and **TLS-ALPN-01** are offered for IP identifiers. **DNS-01 is forbidden** for IPs by RFC 8738.
+- **HTTP-01:** validation connects directly to the IP (IPv6 literals are bracketed, e.g. `http://[2001:db8::1]/...`).
+- **TLS-ALPN-01:** uses the reverse-DNS form of the IP (`in-addr.arpa` / `ip6.arpa`) as the SNI hostname (RFC 8738 §6).
+- **Issued certificate:** carries an `iPAddress` SubjectAltName entry for each validated IP.
+- **Mixed orders:** DNS names and IP addresses can be combined in a single order.
+- **Internal IPs:** RFC1918 and loopback addresses validate out of the box; cloud-metadata IPs remain blocked.
 
 ---
 
