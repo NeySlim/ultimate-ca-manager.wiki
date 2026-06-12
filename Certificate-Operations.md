@@ -106,6 +106,22 @@ Complete guide to certificate lifecycle management in UCM.
 
 ---
 
+## 🔎 Conformance Linting (v2.170+)
+
+The **Lint** action on a certificate's detail panel runs it through standards linters and shows structured findings. It is **informative only** — it never blocks issuance.
+
+**Profiles:**
+- **RFC 5280** — the IETF X.509 profile; always relevant, even for a private/internal PKI.
+- **CA/Browser Forum** — Baseline Requirements for public TLS server certificates. These rules target publicly-trusted certificates, so expect some non-applicable findings on an internal PKI (e.g. validity period, mandatory SAN/AIA/policy extensions).
+
+**Findings** are graded by severity: `fatal`, `error`, `warning`, `notice`, `info`. A clean certificate shows *No issues found*.
+
+**Engine:** linting is powered by [pkilint](https://github.com/digicert/pkilint) (a pure-Python linter) and, when its binary is present on the server, [zlint](https://github.com/zmap/zlint) as a second opinion. pkilint is an **optional** server dependency — when it is not installed, the feature degrades gracefully and reports the linter as unavailable.
+
+> Typical use: validate that a template produces conformant certificates, diagnose why a strict client rejects a certificate, or audit imported certificates.
+
+---
+
 ## 📤 Exporting Certificates
 
 ### Export Formats

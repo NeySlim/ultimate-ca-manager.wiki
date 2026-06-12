@@ -7,7 +7,7 @@
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.155 Released!** Auto-renewal UI, PostgreSQL migration recovery (closes [#115](https://github.com/NeySlim/ultimate-ca-manager/issues/115)), LAN-friendly rate limiting, and master-key backup safeguards. See [Release Notes v2.155](Release-Notes-v2.155) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.170 Released!** Certificate conformance linting (pkilint/zlint), ACME Renewal Information (ARI, RFC 9773), an opt-in Prometheus `/metrics` endpoint, per-webhook delivery history with retry, an admin scheduler view, and scheduled encrypted backups. See [Release Notes v2.170](Release-Notes-v2.170) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 ---
 
@@ -204,7 +204,15 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.152 (Latest) ✨
+### v2.170 (Latest) ✨
+- **Certificate conformance linting** — per-certificate **Lint** action with RFC 5280 and CA/Browser Forum profiles, powered by pkilint (+ zlint when present). Informative only. See [Certificate Operations](Certificate-Operations#-conformance-linting-v2170).
+- **ACME Renewal Information (ARI, RFC 9773)** — the local ACME server serves a `renewalInfo` resource so clients spread renewals and react immediately to revocation. See [ACME Support](ACME-Support#-renewal-information-ari-rfc-9773-v2170).
+- **Prometheus metrics** — opt-in, bearer-gated `/metrics` endpoint (certificates, CAs, scheduler, webhooks, ACME), configurable from Settings → General. See [Monitoring](Monitoring#prometheus-metrics-v2170).
+- **Webhook delivery history** — durable async delivery queue with exponential backoff and per-endpoint history + manual retry. See [Notifications](Notifications#delivery-retries-and-logs).
+- **Scheduler view & scheduled backups** — admin view of background tasks (Settings → System) and built-in encrypted scheduled backups with retention. See [Monitoring](Monitoring#background-task-scheduler-v2170) and [Backup & Restore](Backup-Restore#built-in-scheduled-backups-recommended-v2170).
+- **Fixes** — pagination on client-side list pages, split-view layout overflow / double scrollbars / CA columns wrap, and an intermittent lifecycle-event error when a webhook endpoint was configured. **Migration 041** (`webhook_deliveries`). RC validated 6/6 on DEB+RPM+Docker × SQLite+PostgreSQL. See [Release Notes v2.170](Release-Notes-v2.170).
+
+### v2.152 ✨
 - **6 RFC-compliance fixes** — OCSP (RFC 6960): mixed-format serial lookup, cache invalidation on revoke, correct `keyHash`, `nonce` bypasses cache, delegated responder must carry `id-pkix-ocsp-nocheck`. CRL/profile (RFC 5280): mixed-format serials, no truncation >159 bits, auto-regen on CDP fetch, 5 cert-profile fixes (SKI/AKI, BasicConstraints, EKU, KU bits, validity). ACME (RFC 8555/8737): EAB JWK thumbprint match, JWS algorithm allowlist, wildcard restricted to DNS-01, ALPN extension marked critical, case-insensitive domains, pre-authorisation §7.4.1 (migration `033`). TSA (RFC 3161/5035): `signing-certificate-v2` mandatory, body cap 64 KiB, correct `PKIStatus` separation. EST (RFC 7030): `serverkeygen` encrypts under client mTLS pubkey. SCEP (RFC 8894): renewal rejected on expired/not-yet-valid signer.
 - **6 ACME server bypasses closed** — account binding, order ownership, authz state machine, finalize URL, key change, deactivation. ACME proxy: SSRF via forged proxy IDs blocked; finalize ownership enforced.
 - **20+ resource APIs hardened** — whitelisted key params, validity capped at 3650 days, URL validation (CRL DP / AIA / OCSP / IDP), HSM key lock on bind, EC curve whitelist, CSR proof-of-possession (`is_signature_valid`). RBAC reserved-name check (`admin`/`operator`/`viewer`) + permission whitelist with wildcard. SSO OIDC: PKCE (S256) + nonce. HSM: provider secrets encrypted at rest, sign payload cap 1 MiB, runtime `pip install` opt-in (`UCM_ALLOW_RUNTIME_PIP=1`). Webhooks: secret encrypted at rest, event allowlist, ≤64 events. Discovery, audit, reports, SSH, trust store: input caps and validation throughout.

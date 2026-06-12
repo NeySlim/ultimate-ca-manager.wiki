@@ -116,10 +116,11 @@ With v2.142 the second resolution is checked again against the cloud-metadata bl
 
 ### Delivery, retries and logs
 
-- Webhooks are dispatched **asynchronously** — the UI action that triggered the event is not blocked
-- Each delivery attempt is recorded in the **Webhook delivery log** (Settings → Notifications → Webhooks → row → **History**)
-- Failed deliveries (HTTP non-2xx, connection error, timeout) are retried with exponential backoff (3 attempts by default)
-- After the final failure, the webhook stays enabled — only that single event is dropped
+- Webhooks are dispatched **asynchronously** from a **durable delivery queue** (since v2.170) — the UI action that triggered the event is not blocked, and queued deliveries survive a restart
+- Each delivery is recorded in the **Webhook delivery history** (Settings → Notifications → Webhooks → row → **History** ⏱). The modal shows the event, status (`pending` / `delivered` / `failed`), attempt count, last HTTP code and error, filterable by status
+- Failed deliveries (HTTP non-2xx, connection error, timeout) are retried automatically with exponential backoff (up to **5 attempts**)
+- Any delivery can be **re-queued manually** with the **Retry** button in the history modal
+- After the final failure, the webhook stays enabled — only that single event is marked `failed`
 
 ---
 

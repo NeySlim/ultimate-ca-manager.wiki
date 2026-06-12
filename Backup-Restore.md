@@ -121,6 +121,18 @@ docker start ucm
 
 ## Automated Backups
 
+### Built-in Scheduled Backups (recommended, v2.170+)
+
+UCM can run encrypted database backups on a schedule with no external tooling. Configure them in **Settings → Backup**:
+
+- **Frequency** — daily, weekly or monthly
+- **Retention** — keep the N most recent backups; older ones are pruned automatically
+- **Encryption** — backups are encrypted with the configured backup password
+
+The job runs from UCM's [background scheduler](Monitoring#background-task-scheduler-v2170) (visible under Settings → System → Scheduler, where you can also trigger it on demand). This is the preferred method — it honours the active database backend (SQLite file copy or `pg_dump` for PostgreSQL) and applies retention consistently.
+
+The cron/systemd recipes below remain available if you prefer to orchestrate backups externally.
+
 ### Systemd Timer (Linux)
 
 Create cron job or systemd timer:

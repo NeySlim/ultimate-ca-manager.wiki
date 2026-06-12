@@ -100,6 +100,50 @@ flask db current
 du -h /opt/ucm/data/ucm.db
 ```
 
+## Prometheus Metrics (v2.170+)
+
+UCM exposes an **opt-in**, bearer-gated `/metrics` endpoint in the Prometheus exposition format.
+
+**Enable it** in **Settings → General → Prometheus metrics**: click **Generate** to create a token, then **Enable**. The token is shown only once — copy it into your Prometheus scrape config. You can **Rotate** or **Disable** it at any time. While no token is configured the endpoint returns `404` (disabled).
+
+**Scrape** with the token as a bearer credential:
+```bash
+curl -H "Authorization: Bearer <token>" https://your-ucm-host/metrics
+```
+
+**Prometheus job:**
+```yaml
+scrape_configs:
+  - job_name: ucm
+    scheme: https
+    metrics_path: /metrics
+    authorization:
+      credentials: "<token>"
+    static_configs:
+      - targets: ["your-ucm-host:8443"]
+```
+
+**Exposed series** (selection):
+
+| Metric | Labels | Meaning |
+|--------|--------|---------|
+| `ucm_build_info` | `version` | Build/version info |
+| `ucm_certificates` | `status=valid\|revoked\|expired` | Certificate counts by status |
+| `ucm_certificates_expiring` | `days=30\|7` | Certificates expiring within N days |
+| `ucm_certificate_authorities` | `status=total\|offline\|expired` | CA counts |
+| `ucm_scheduler_task_runs_total` | `task` | Scheduler task run counter |
+| `ucm_scheduler_task_last_duration_milliseconds` | `task` | Last run duration |
+| `ucm_scheduler_task_failed` | `task` | Failed-run counter |
+| `ucm_webhook_deliveries` | `status` | Webhook delivery counts |
+| `ucm_acme_accounts` | — | ACME accounts |
+| `ucm_acme_orders` | `status` | ACME orders by status |
+
+> Returns `401` if the bearer token is missing or wrong, `404` if metrics are disabled, `200` with the exposition payload otherwise.
+
+## Background Task Scheduler (v2.170+)
+
+**Settings → System → Scheduler** lists UCM's background tasks with their **status**, **last run**, **last duration** and **failure count**, and lets an admin **Run now** on demand. Covered tasks include expiry checks, CRL refresh, webhook delivery, scheduled backups and certificate auto-renewal.
+
 ## ACME/SCEP Monitoring
 
 ### ACME Server Status

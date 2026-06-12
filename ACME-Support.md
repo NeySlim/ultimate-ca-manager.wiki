@@ -118,6 +118,21 @@ Use the `ip` identifier type in the order:
 - **Mixed orders:** DNS names and IP addresses can be combined in a single order.
 - **Internal IPs:** RFC1918 and loopback addresses validate out of the box; cloud-metadata IPs remain blocked.
 
+### 🔁 Renewal Information (ARI, RFC 9773, v2.170+)
+
+The local ACME server advertises a **`renewalInfo`** resource in its directory, letting clients learn the ideal moment to renew each certificate and spread renewals over time.
+
+- **Endpoint:** `GET /acme/renewalInfo/<certID>` — unauthenticated (no account or JWS required, per RFC 9773 §4.1). The `<certID>` is `base64url(AKI keyIdentifier) "." base64url(serialNumber)`.
+- **Response:** a `suggestedWindow` with `start`/`end` (RFC 3339), centered before expiry so a fleet of clients does not all renew at once. A `Retry-After` header advises the re-poll cadence.
+- **Revocation:** a revoked certificate returns a window in the **past**, so compliant clients renew immediately.
+- **Compatibility:** works with ARI-aware clients such as recent certbot and acme.sh.
+
+Example:
+```bash
+curl https://your-ucm-host/acme/renewalInfo/aI1bZdbpgDoULv12QIq4qbJvqX8.UuEIAekhfR8yAPYe8NwHyBqwLZY
+# {"suggestedWindow":{"start":"2027-05-05T15:05:40Z","end":"2027-05-20T05:29:40Z"}}
+```
+
 ---
 
 ## Architecture
