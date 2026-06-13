@@ -1,6 +1,6 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.155-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.170-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
@@ -53,6 +53,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **HTTP Protocol Server** - Dedicated HTTP server for CDP/OCSP/AIA on port 8080 (v2.80)
 - **Trust Store** - Manage trusted root CA certificates
 - **Approval Workflows** - Policy-based certificate issuance with approval enforcement (v2.77)
+- **Conformance Linting** - per-certificate checks against RFC 5280 and CA/Browser Forum Baseline Requirements via pkilint/zlint, informative-only (v2.170)
 
 ### 🔑 SSH Certificate Authority (v2.127)
 - **SSH CA Management** - Create and manage SSH Certificate Authorities (Ed25519, RSA, ECDSA)
@@ -82,10 +83,13 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Report Scheduler** - 6 report types with daily/weekly/monthly scheduling and email delivery
 - **On-Demand Reports** - Generate and download CSV/JSON reports for certificates, CAs, compliance, audit
 - **Stat Cards** - At-a-glance report overview with schedule status
+- **Prometheus Metrics** - opt-in, bearer-gated `/metrics` endpoint (certificates, CAs, scheduler, webhooks, ACME) (v2.170)
+- **Scheduler View** - admin view of background tasks with status and run-now (v2.170)
+- **Webhook Delivery History** - per-endpoint delivery log with retry and a durable async queue (v2.170)
 
 ### 📡 Industry Standard Protocols
 - **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
-- **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, auto-supersede on renewal (v2.92, v2.110)
+- **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, auto-supersede on renewal (v2.92, v2.110), Renewal Information (ARI, RFC 9773) (v2.170)
 - **EST Protocol** - RFC 7030 Enrollment over Secure Transport with full chain responses (v2.95)
 - **TSA** - RFC 3161 Time Stamp Authority for trusted timestamps (v2.109)
 - **Microsoft AD CS Integration** - CSR submission, status polling, Enroll on Behalf Of (v2.70, EOBO v2.93)
@@ -191,8 +195,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### Installation
 - **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.152`
 - **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.152`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.152/ucm_2.152_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.152/ucm-2.152-1.fc43.noarch.rpm`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm_2.170_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm-2.170-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`

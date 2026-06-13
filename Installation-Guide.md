@@ -29,7 +29,7 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 
 ```bash
 # Download v2.107
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.142/ucm_2.142_all.deb
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm_2.170_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
@@ -49,7 +49,7 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Download v2.107
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.142/ucm-2.142-1.fc43.noarch.rpm
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm-2.170-1.fc43.noarch.rpm
 
 # Install
 sudo dnf install ./ucm-2.142-1.fc43.noarch.rpm
