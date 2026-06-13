@@ -155,6 +155,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [Certificate Discovery](Certificate-Discovery)
 - [Reports & Analytics](Reports)
 - [Approval Workflows](Approval-Workflows)
+- [Key Recovery (Escrow)](Key-Recovery)
 - [SSH Certificate Authority](SSH-Certificate-Authority)
 - [HSM Support](HSM-Support)
 
