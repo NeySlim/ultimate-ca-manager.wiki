@@ -27,7 +27,14 @@ Built-in roles: **operator** gets `read`/`write`, **admin** gets everything (`*`
 
 ## Dual control
 
-Four-eyes approval is enabled by default. To allow an admin to self-approve (small / single-admin deployments), set the system config key `key_recovery_dual_control` to `false`. Leave it on for production.
+Four-eyes approval is enabled by default — the approver must differ from the requester. To allow an admin to self-approve (small / single-admin deployments), you can disable it. Leave it on for production.
+
+Since **v2.172** there are two ways to control it:
+
+- **Settings → Security → Key Recovery** — a *Dual control (four-eyes)* toggle (admin only). This is the normal way to manage it from the UI.
+- **`KEY_RECOVERY_DUAL_CONTROL` environment variable** — an operator escape hatch. When set, it **overrides** the stored setting: an explicit `false` / `0` / `no` disables dual control, anything else enables it. While the variable is set, the Settings toggle is shown **read-only** so it is clear the value comes from the environment.
+
+Resolution order: environment variable → Settings toggle → default (on).
 
 ## What can be recovered
 

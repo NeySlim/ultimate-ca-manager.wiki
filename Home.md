@@ -1,13 +1,15 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.170-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.172-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.170 Released!** Certificate conformance linting (pkilint/zlint), ACME Renewal Information (ARI, RFC 9773), an opt-in Prometheus `/metrics` endpoint, per-webhook delivery history with retry, an admin scheduler view, and scheduled encrypted backups. See [Release Notes v2.170](Release-Notes-v2.170) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.172 Released!** Admin-driven SSO account linking (link a local account to an SSO identity instead of failing on a shared email) and configurable key-recovery dual control (Settings toggle + `KEY_RECOVERY_DUAL_CONTROL` env override). See [Release Notes v2.172](Release-Notes-v2.172) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+>
+> Earlier: **v2.170** added certificate conformance linting (pkilint/zlint), ACME Renewal Information (ARI, RFC 9773), an opt-in Prometheus `/metrics` endpoint, per-webhook delivery history, an admin scheduler view, and scheduled encrypted backups — see [Release Notes v2.170](Release-Notes-v2.170).
 
 ---
 
@@ -195,10 +197,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.152`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.152`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm_2.170_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm-2.170-1.fc43.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.172`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.172`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.172/ucm_2.172_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.172/ucm-2.172-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -210,7 +212,12 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.170 (Latest) ✨
+### v2.172 (Latest) ✨
+- **SSO account linking** — when an SSO login's email already belongs to an account, UCM no longer errors or creates a duplicate; an admin links the local account to the SSO identity via **Users → Link to SSO** (the next SSO login adopts it, preserving role/certs/history). Accounts are never silently merged on email. See [SSO Authentication](SSO-Authentication#email-already-in-use--account-linking-since-v2172).
+- **Configurable key-recovery dual control** — a **Settings → Security** toggle, plus a `KEY_RECOVERY_DUAL_CONTROL` environment override (which makes the toggle read-only). See [Key Recovery](Key-Recovery#dual-control).
+- See [Release Notes v2.172](Release-Notes-v2.172).
+
+### v2.170 ✨
 - **Certificate conformance linting** — per-certificate **Lint** action with RFC 5280 and CA/Browser Forum profiles, powered by pkilint (+ zlint when present). Informative only. See [Certificate Operations](Certificate-Operations#-conformance-linting-v2170).
 - **ACME Renewal Information (ARI, RFC 9773)** — the local ACME server serves a `renewalInfo` resource so clients spread renewals and react immediately to revocation. See [ACME Support](ACME-Support#-renewal-information-ari-rfc-9773-v2170).
 - **Prometheus metrics** — opt-in, bearer-gated `/metrics` endpoint (certificates, CAs, scheduler, webhooks, ACME), configurable from Settings → General. See [Monitoring](Monitoring#prometheus-metrics-v2170).
