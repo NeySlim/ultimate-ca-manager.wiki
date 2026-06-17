@@ -31,19 +31,28 @@ On subsequent logins:
 
 ---
 
-## Email already in use — account linking (since v2.172)
+## Identity matching & shared emails (since v2.173)
 
-Each account has a unique email. If an SSO login resolves to an email that **already belongs to another account** (typically a local account created during initial setup), UCM does **not** auto-provision a duplicate and does **not** silently merge the two — silently merging on email is an account-takeover risk ("account pre-hijacking"). The login is refused with a clear message and the conflict is written to the audit log.
+SSO accounts are identified by the IdP's **stable, immutable identifier**, never by email or username:
 
-To resolve it, an administrator **deliberately links** the accounts:
+- **OIDC** → the `sub` claim
+- **SAML** → the persistent `NameID` (transient NameIDs are ignored)
+- **LDAP** → `entryUUID` / `objectGUID` (configurable per provider via *Stable ID attribute*; auto-detected, falling back to the DN)
 
-1. Go to **Users**, open the local account, and choose **Link to SSO** (also available from the row actions).
+This identifier is bound to the account on first login, so a user is recognised across **username and email changes** in the directory, and the email is never an authentication key (which removes the "account pre-hijacking" risk).
+
+**Shared emails are fine.** An SSO login whose email also belongs to a *local* account simply provisions a **separate SSO account** — no error, no duplicate-email failure. Email uniqueness is enforced only among **local** accounts.
+
+### Merging into an existing account (optional)
+
+If you'd rather have a single account for a person who already has a local account, an administrator can link them:
+
+1. **Users** → open the local account → **Link to SSO** (also in the row actions).
 2. Pick the SSO **provider**.
-3. Optionally set the **SSO username** — the username the identity provider sends. It defaults to the current username; change it if the SSO login differs (the account is renamed to match so subsequent SSO logins find it).
 
-After linking, the next matching SSO login **adopts** the existing account (role, mTLS certificates, group memberships and history are preserved) instead of creating a new one. **Unlink SSO** converts the account back to a local one; if it never had a password, a password change is forced before it can log in again.
+The local **username is kept** (linking never renames it). On the next matching SSO login the account is **adopted** by email, the stable identifier is bound, and role / mTLS certificates / group memberships / history are preserved. **Unlink SSO** converts it back to local (a password change is forced if it never had one).
 
-> Linking is an `write:users` (admin) action and is fully audited (`user_link_sso` / `user_unlink_sso`).
+> Linking is a `write:users` (admin) action and is fully audited (`user_link_sso` / `user_unlink_sso`).
 
 ---
 

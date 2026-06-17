@@ -1,13 +1,15 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.172-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.174-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.172 Released!** Admin-driven SSO account linking (link a local account to an SSO identity instead of failing on a shared email) and configurable key-recovery dual control (Settings toggle + `KEY_RECOVERY_DUAL_CONTROL` env override). See [Release Notes v2.172](Release-Notes-v2.172) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.174 Released!** Exactly-once webhook delivery — `certificate.expiring` and other events are no longer sent twice (atomic delivery claim + single-process scheduler), plus security dependency bumps (cryptography, ws). See [Release Notes v2.174](Release-Notes-v2.174) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+>
+> Recent: **v2.173** — SSO identity by stable IdP identifier (works across username/email changes; local + SSO accounts may share an email) and a paginated/searchable Backups page with always-on retention. See [Release Notes v2.173](Release-Notes-v2.173).
 >
 > Earlier: **v2.170** added certificate conformance linting (pkilint/zlint), ACME Renewal Information (ARI, RFC 9773), an opt-in Prometheus `/metrics` endpoint, per-webhook delivery history, an admin scheduler view, and scheduled encrypted backups — see [Release Notes v2.170](Release-Notes-v2.170).
 
@@ -197,10 +199,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.172`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.172`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.172/ucm_2.172_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.172/ucm-2.172-1.fc43.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.174`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.174`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.174/ucm_2.174_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.174/ucm-2.174-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -212,10 +214,17 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.172 (Latest) ✨
-- **SSO account linking** — when an SSO login's email already belongs to an account, UCM no longer errors or creates a duplicate; an admin links the local account to the SSO identity via **Users → Link to SSO** (the next SSO login adopts it, preserving role/certs/history). Accounts are never silently merged on email. See [SSO Authentication](SSO-Authentication#email-already-in-use--account-linking-since-v2172).
-- **Configurable key-recovery dual control** — a **Settings → Security** toggle, plus a `KEY_RECOVERY_DUAL_CONTROL` environment override (which makes the toggle read-only). See [Key Recovery](Key-Recovery#dual-control).
-- See [Release Notes v2.172](Release-Notes-v2.172).
+### v2.174 (Latest) ✨
+- **Exactly-once webhook delivery** — `certificate.expiring` and other events are no longer delivered twice. Deliveries are claimed atomically and the background scheduler runs in a single process. See [Notifications](Notifications) and [Release Notes v2.174](Release-Notes-v2.174).
+- **Security** — `cryptography` 48.0.1 (GHSA-537c-gmf6-5ccf) and `ws` 8.21.0 (CVE-2026-48779).
+
+### v2.173 ✨
+- **SSO identity by stable identifier** — accounts are matched on the IdP's immutable id (OIDC `sub` / SAML NameID / LDAP entryUUID·objectGUID), surviving username/email changes; a local and an SSO account may share an email; *Link to SSO* merges them without renaming. See [SSO Authentication](SSO-Authentication#identity-matching--shared-emails-since-v2173).
+- **Backups page** — paginated, searchable, sortable list with bulk delete, a disk-usage summary and a *Clean up now* action; retention is always visible and enforced daily. See [Backup & Restore](Backup-Restore).
+- See [Release Notes v2.173](Release-Notes-v2.173).
+
+### v2.172 ✨
+- **SSO account linking** (superseded by the v2.173 stable-identity model) and **configurable key-recovery dual control** — a **Settings → Security** toggle plus a `KEY_RECOVERY_DUAL_CONTROL` environment override. See [Key Recovery](Key-Recovery#dual-control) and [Release Notes v2.172](Release-Notes-v2.172).
 
 ### v2.170 ✨
 - **Certificate conformance linting** — per-certificate **Lint** action with RFC 5280 and CA/Browser Forum profiles, powered by pkilint (+ zlint when present). Informative only. See [Certificate Operations](Certificate-Operations#-conformance-linting-v2170).
