@@ -13,6 +13,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 >
 > Earlier: **v2.170** added certificate conformance linting (pkilint/zlint), ACME Renewal Information (ARI, RFC 9773), an opt-in Prometheus `/metrics` endpoint, per-webhook delivery history, an admin scheduler view, and scheduled encrypted backups — see [Release Notes v2.170](Release-Notes-v2.170).
 
+📋 See the [Roadmap](Roadmap) for planned and proposed features.
+
 ---
 
 ## 📸 Screenshots
