@@ -22,6 +22,12 @@ Troubleshooting guide to resolve common issues.
 
 ### Check Logs
 
+> **Tip (v2.179+):** You can skip the SSH step and download a ready-made
+> support bundle from **Settings → About → Diagnostic → Download**. The ZIP
+> contains `ucm.log`, `error.log`, `access.log`, the systemd journal (when
+> available) and a short system diagnostic, with sensitive tokens redacted.
+> Admin (`admin:system`) role required. See [Monitoring → Diagnostic Log Bundle](Monitoring#diagnostic-log-bundle-v2179).
+
 **Log location** (DEB/RPM installs):
 ```bash
 # Application log — CHECK THIS FIRST for Python tracebacks

@@ -86,6 +86,45 @@ tail -f /var/log/ucm/ucm.log
 - `ERROR`: Operation failures
 - `CRITICAL`: System failures
 
+### Diagnostic Log Bundle (v2.179+)
+
+Instead of gathering logs by hand over SSH, admins can download a ready-made
+support bundle from the UI: **Settings → About → Diagnostic → Download**.
+
+**Contents of the ZIP:**
+
+| File | Source | Cap |
+|------|--------|-----|
+| `ucm.log` | Main application log | last 2 MB |
+| `error.log` | Gunicorn / Python traceback log | last 2 MB |
+| `access.log` | HTTP access log (if present) | last 1 MB |
+| `journal.log` | `journalctl -u ucm` (last 2000 lines, systemd only) | best-effort |
+| `system.txt` | Version, DB backend, migration number, services status | — |
+
+**Sanitisation.** The bundle is meant to be shared with support or attached to
+a GitHub issue, so sensitive material is redacted before packaging:
+
+- `Authorization: Bearer ...` / bare `Bearer ...` tokens
+- `password=...`, `secret=...`, `pass=...`, `passwd=...` assignments
+- `token=...`, `api_key=...`, `access_token=...`, `refresh_token=...`
+- JWT-like strings (three base64 segments)
+- Whole PEM private-key blocks (`-----BEGIN ... PRIVATE KEY-----`)
+
+The bundle stays well under 5 MB. Each log file is truncated to its last bytes,
+so the most recent activity (where issues usually live) is always present.
+
+**Notes**
+- Only the `admin:system` role can download the bundle.
+- On Docker the container logs go to stdout/journald, not to `/var/log/ucm/*`
+  files, so the bundle contains only `system.txt`; use `docker logs` directly
+  for full container logs.
+- On systemd hosts without the `systemd-journal` group on the `ucm` user,
+  the journal is omitted (the file logs are still included).
+- Each download is recorded in the audit log as `log_bundle_downloaded`.
+
+**REST endpoint:** `GET /api/v2/system/logs/bundle` (requires `admin:system`,
+returns `application/zip`).
+
 ### Database Monitoring
 
 **Check Database Status:**

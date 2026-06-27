@@ -1,15 +1,15 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.174-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.179-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.174 Released!** Exactly-once webhook delivery — `certificate.expiring` and other events are no longer sent twice (atomic delivery claim + single-process scheduler), plus security dependency bumps (cryptography, ws). See [Release Notes v2.174](Release-Notes-v2.174) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.179 Released!** Dashboard scroll fix on narrow desktop viewports, certificate-lint toast cascade fix, and a downloadable diagnostic log bundle from Settings. See [Release Notes v2.179](Release-Notes-v2.179) and [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 >
-> Recent: **v2.173** — SSO identity by stable IdP identifier (works across username/email changes; local + SSO accounts may share an email) and a paginated/searchable Backups page with always-on retention. See [Release Notes v2.173](Release-Notes-v2.173).
+> Recent: **v2.174** — exactly-once webhook delivery (atomic delivery claim + single-process scheduler) and security dependency bumps (`cryptography` 48.0.1, `ws` 8.21.0). See [Release Notes v2.174](Release-Notes-v2.174).
 >
 > Earlier: **v2.170** added certificate conformance linting (pkilint/zlint), ACME Renewal Information (ARI, RFC 9773), an opt-in Prometheus `/metrics` endpoint, per-webhook delivery history, an admin scheduler view, and scheduled encrypted backups — see [Release Notes v2.170](Release-Notes-v2.170).
 
@@ -201,10 +201,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.174`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.174`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.174/ucm_2.174_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.174/ucm-2.174-1.fc43.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.179`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.179`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.179/ucm_2.179_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.179/ucm-2.179-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -216,7 +216,13 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.174 (Latest) ✨
+### v2.179 (Latest) ✨
+- **Dashboard scroll fix (#144)** — on narrow desktop viewports (where the sidebar pushes the grid below the large breakpoint) the lower dashboard widgets were clipped and unreachable; the grid now scrolls vertically when it overflows.
+- **Lint toast cascade fix (#145)** — a failed certificate lint no longer spawns an unbounded stack of error toasts; notification callbacks are now stable and concurrent lint calls are guarded.
+- **Diagnostic log bundle** — admin-only one-click download (Settings → About → Diagnostic) of `ucm.log` + `error.log` + `access.log` + systemd journal + a secret-free system diagnostic as a ZIP, with Bearer tokens, passwords, API tokens, JWTs and PEM private keys redacted. See [Monitoring → Diagnostic Log Bundle](Monitoring#diagnostic-log-bundle-v2179).
+- See [Release Notes v2.179](Release-Notes-v2.179).
+
+### v2.174 ✨
 - **Exactly-once webhook delivery** — `certificate.expiring` and other events are no longer delivered twice. Deliveries are claimed atomically and the background scheduler runs in a single process. See [Notifications](Notifications) and [Release Notes v2.174](Release-Notes-v2.174).
 - **Security** — `cryptography` 48.0.1 (GHSA-537c-gmf6-5ccf) and `ws` 8.21.0 (CVE-2026-48779).
 
