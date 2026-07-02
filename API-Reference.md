@@ -1449,6 +1449,79 @@ async function main() {
 main();
 ```
 
+### Ansible
+
+UCM does not ship an official Ansible collection, but the REST API is easy to
+call from a playbook with the built-in [`ansible.builtin.uri`](https://docs.ansible.com/ansible/latest/collections/ansible/builtin/uri_module.html)
+module and an API key (`Account → API Keys`, header `X-API-Key`).
+
+This pattern is all most teams need to deploy certificates from UCM to their
+targets — no extra collection or Galaxy dependency required.
+
+```yaml
+# vars.yml
+ucm_url: https://ca.example.com:8443
+ucm_api_key: ucm_ak_your_api_key_here   # write:certificates scope if you need the private key
+```
+
+```yaml
+# playbook.yml — fetch a certificate (with private key) and write it to disk
+- name: Deploy web server certificate from UCM
+  hosts: webservers
+  vars_files: [vars.yml]
+  tasks:
+    - name: Export certificate as PEM (cert + private key) via API
+      ansible.builtin.uri:
+        url: "{{ ucm_url }}/api/v2/certificates/42/export"
+        method: POST
+        headers:
+          X-API-Key: "{{ ucm_api_key }}"
+          Content-Type: application/json
+        body_format: json
+        body:
+          format: pem
+          include_key: true
+          include_chain: true
+        return_content: true
+        validate_certs: false   # set to true with a trusted CA in production
+      register: ucm_export
+      delegate_to: localhost
+
+    - name: Write bundle to target
+      ansible.builtin.copy:
+        dest: /etc/ssl/private/web.crt
+        content: "{{ ucm_export.content }}"
+        mode: "0600"
+```
+
+```yaml
+# Lookup a certificate by common name (returns the first match)
+- name: Find certificate ID by CN
+  ansible.builtin.uri:
+    url: "{{ ucm_url }}/api/v2/certificates?search=app.example.com&per_page=10"
+    method: GET
+    headers:
+      X-API-Key: "{{ ucm_api_key }}"
+    return_content: true
+    validate_certs: false
+  register: ucm_search
+  delegate_to: localhost
+
+- name: Show first matching cert ID
+  ansible.builtin.debug:
+    msg: "ID = {{ (ucm_search.json.data | first).id }}"
+```
+
+Notes:
+
+- **PKCS#12 export requires a password.** Always send it as a JSON body in a
+  `POST` request — never in the query string (the API rejects it for security,
+  see the API docs for endpoint `POST /certificates/<id>/export`).
+- **Private-key exports require the `write:certificates` permission** on the
+  API key's user. Cert/chain-only exports work with `read:certificates`.
+- Wrap the `uri` calls in a `delegate_to: localhost` block so the UCM host is
+  contacted from the controller, not from every managed node.
+
 ---
 
 ## 🔗 Resources
