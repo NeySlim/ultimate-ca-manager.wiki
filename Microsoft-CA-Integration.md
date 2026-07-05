@@ -73,26 +73,60 @@ Multiple MS CA connections can be configured simultaneously, each with different
 
 Most secure method. Does not require domain join.
 
-**Setup:**
-1. On the Windows CA, issue a client certificate for the UCM service account
-2. Export as PFX
+**Prerequisite — issue a client certificate to the UCM service account:**
+
+1. On the Windows CA, issue a client certificate for the UCM service account (Authentication Certificate template).
+2. Export as PFX.
 3. Convert to PEM:
    ```bash
    openssl pkcs12 -in client.pfx -out client-cert.pem -clcerts -nokeys
    openssl pkcs12 -in client.pfx -out client-key.pem -nocerts -nodes
    ```
-4. Paste the certificate and key PEM content into the connection form
+4. Paste the certificate and key PEM content into the UCM connection form.
+
+**IIS configuration (certsrv virtual directory):**
+
+In **IIS Manager** → **Default Web Site** → **certsrv** → **Authentication**:
+
+| Authentication type | Status |
+|---|---|
+| Anonymous Authentication | Disabled |
+| Basic Authentication | Disabled |
+| Windows Authentication | Disabled |
+| Client Certificate Mapping Authentication | **Enabled** |
+
+Then **certsrv** → **SSL Settings**: set **Client certificates** = **Require** (or **Accept**).
+
+> ⚠️ SChannel requires a **Trusted Issuers List** for client cert negotiation. Without it, the TLS handshake resets (`PR_CONNECT_RESET_ERROR` in Firefox). Add the root CA that issued `svc_ucm`'s client cert to the **Server Certificates → Trusted Root / Intermediate** store on the CA host, or set `SendTrustedIssuerList = 1` and bind a Trusted Issuer List.
+
+> 💡 If UCM returns **502**: UCM is configured for `basic` auth while IIS expects a client cert. Switch the UCM connection to **Authentication Method = certificate** and paste the PEMs, or use Basic auth mode (Ignore client certificates in IIS).
 
 ### Basic Authentication
 
-Username and password over HTTPS.
+Username and password over HTTPS. Recommended for initial setup.
 
-**Setup:**
-1. Enable Basic Authentication in IIS on the certsrv virtual directory
-2. Enter the domain username (e.g., `DOMAIN\username` or `user@domain.local`)
-3. Enter the password
+**IIS configuration (certsrv virtual directory):**
+
+On the Windows CA host, open **IIS Manager** → **Default Web Site** → **certsrv** → **Authentication** and set:
+
+| Authentication type | Status |
+|---|---|
+| Anonymous Authentication | **Disabled** |
+| Basic Authentication | **Enabled** |
+| Windows Authentication | Disabled |
+| Client Certificate Mapping Authentication | Disabled |
+
+Then **certsrv** → **SSL Settings**: set **Client certificates** = **Ignore** (not Accept / Require). Basic auth over HTTPS is sufficient; requesting a client cert here breaks non-certificate UCM auth.
+
+Grant the service account read access on the certsrv vdir (`svc_ucm` → Read).
+
+**In UCM:** create an AD CS connection with `Authentication Method = basic`, `username = DOMAIN\svc_ucm`, `password = <password>`, `Verify SSL` off unless you trust the CA's web server cert.
 
 > ⚠️ Basic auth sends credentials in base64 — always use HTTPS.
+
+> 💡 If UCM returns **401** while the browser works: Basic auth is not enabled in IIS on the certsrv vdir, or an url-authorization rule rejects the service account. Re-check the table above.
+
+> 💡 If UCM returns **502** (or the browser shows `PR_CONNECT_RESET_ERROR`): the certsrv vdir is set to **Accept** or **Require** client certificates while UCM is configured for basic auth. Set **Client certificates = Ignore**.
 
 ### Kerberos
 
