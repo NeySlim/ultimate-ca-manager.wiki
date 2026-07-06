@@ -317,13 +317,18 @@ Scan targets are validated against a comprehensive blocklist of dangerous IP ran
 
 ### HTTPS Configuration
 
-**TLS Settings (Production):**
-```python
-# Flask-Talisman security headers
-FORCE_HTTPS = True
-STRICT_TRANSPORT_SECURITY = True
-HSTS_MAX_AGE = 31536000  # 1 year
-HSTS_INCLUDE_SUBDOMAINS = True
+**HSTS (Strict-Transport-Security) — configurable since v2.183:**
+
+By default UCM sends `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every HTTPS response. Instances serving self-signed certificates during initial setup can opt out or tune the policy:
+
+- **Settings → Security**: enable/disable HSTS, toggle `includeSubDomains`, adjust `max-age`
+- **Environment overrides** (take precedence over the database; the UI toggle is then locked):
+
+```bash
+# /etc/ucm/ucm.env
+UCM_HSTS_ENABLED=0            # disable HSTS entirely
+UCM_HSTS_INCLUDE_SUBDOMAINS=0 # drop the includeSubDomains directive
+UCM_HSTS_MAX_AGE=86400        # shorten max-age (seconds)
 ```
 
 **Cipher Suites:**

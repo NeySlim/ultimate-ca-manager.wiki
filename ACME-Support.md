@@ -149,6 +149,22 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 | **DNS Providers** | Configure DNS providers (Cloudflare, Route53, DuckDNS, OVH, inwx, BookMyName) for DNS-01 challenges |
 | **Domains** | Map domains to DNS providers for automated validation |
 
+#### External CA Accounts (v2.181+)
+
+The client manages **multiple external CA accounts** (Let's Encrypt staging/production, Actalis, ZeroSSL, Google Trust Services, HARICA, custom directory URLs) with per-account EAB credentials, registration status and a default selection. Each certificate request picks its CA; the order is **pinned** to that account so renewals stay on the same authority even if the default changes later. Per-account timing (order poll timeout/interval, HTTP timeout, v2.182) accommodates slow authorities.
+
+#### Key Source (v2.184)
+
+Each request chooses where the private key comes from:
+
+- **Generate new key** *(default)* — a fresh key pair per order
+- **Reuse key on renewal** — the same private key across renewals (needed for DANE/TLSA and key pinning)
+- **Provide external CSR** — UCM submits your PEM CSR at finalize; the private key never enters UCM. CSR domains must exactly match the order identifiers
+
+#### Preflight dry-run (v2.184)
+
+**Run Preflight** validates a request against the Let's Encrypt **staging** directory without consuming production rate limits: domain syntax, contact email, account/EAB, CA connectivity, and (in Full mode) a staging order with a preview of the exact `_acme-challenge` TXT records, plus optional DNS propagation verification. Custom CAs have no staging endpoint, so preflight validates configuration and connectivity only.
+
 ### Local ACME (ACME Server)
 
 For running your **own ACME server** with internal CAs:
@@ -173,11 +189,10 @@ ACME Proxy lets internal clients request certificates from a **public CA** (Let'
 
 #### Configuration
 
-1. Navigate to **ACME** → **Settings**
-2. Enable **Proxy Mode**
-3. Enter the **Upstream ACME URL** (e.g., `https://acme-v02.api.letsencrypt.org/directory`)
-4. If the upstream CA requires EAB, enter the **Proxy EAB Key ID** and **HMAC Key**
-5. Click **Save**
+1. Navigate to **ACME** → **Let's Encrypt** tab → **ACME Proxy** section
+2. Enable the **ACME Proxy** toggle
+3. Select an **Upstream CA account** from External CA Accounts (since v2.185 the upstream — directory URL, credentials, EAB — lives on the CA account, not in separate proxy settings)
+4. Click **Test Connection**, then register the upstream account if needed (a contact email is recommended; registration also works without one where the CA allows it)
 
 #### Proxy Directory URL
 
@@ -186,6 +201,16 @@ Internal ACME clients should use the proxy directory endpoint:
 ```
 https://your-ucm-server:8443/acme/proxy/directory
 ```
+
+#### Per-CA proxy endpoints (v2.185)
+
+Each external CA account can expose its own dedicated proxy path. Enable **Expose via ACME proxy** on the CA account and set a unique slug:
+
+```
+https://your-ucm-server:8443/acme/proxy/<slug>/directory
+```
+
+For example `.../acme/proxy/letsencrypt-staging/directory` and `.../acme/proxy/zerossl/directory` can be served in parallel, each forwarding to its own upstream with its own credentials. The legacy `/acme/proxy/directory` endpoint keeps working and targets the account selected in the proxy settings. Reserved slugs (`directory`, `new-order`, `acct`, `challenge`, …) are rejected to avoid route collisions.
 
 #### Example: certbot via proxy
 

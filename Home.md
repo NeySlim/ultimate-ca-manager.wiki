@@ -216,7 +216,24 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.179 (Latest) ✨
+### v2.185 (Latest) ✨
+- **Multi-CA ACME proxy endpoints (#170)** — each external CA account can expose its own proxy path at `/acme/proxy/<slug>/directory` (Let's Encrypt staging, production, ZeroSSL, … in parallel), alongside the legacy default endpoint. See [ACME Support → Per-CA proxy endpoints](ACME-Support#per-ca-proxy-endpoints-v2185).
+- **Typed SAN validation on certificate issuance (#169)** — SAN entries are validated per type (DNS/IP/Email/URI/UPN) with cross-type hints; RSA 3072 and NIST P-384/P-521 join the Issue Certificate selector.
+- **DNS-01 propagation fixes (#171)** — multi-string TXT records (Quad9) are joined before matching, `dns_propagation_timeout=0` really skips the pre-check, and per-resolver diagnostics are clearly informational.
+
+### v2.184 ✨
+- **Configurable RFC 5280 CA profile (#160)** — Create CA exposes signature digest and Key Usage / EKU with Let's Encrypt-style defaults; intermediate `notAfter` is clamped to the parent CA expiry.
+- **ACME key source & staging preflight (#161, #162)** — reuse the same private key across renewals (DANE/TLSA), finalize with an external CSR (key never enters UCM), and dry-run requests against staging before touching production rate limits. See [ACME Support](ACME-Support#key-source-v2184).
+- **Security fixes (#163)** — API keys can no longer carry permissions their creator lacks; mTLS enrollment ignores client-cert headers from untrusted peers.
+
+### v2.183 ✨
+- **Configurable HSTS (#154)** — enable/disable, `includeSubDomains` and `max-age` from Settings → Security or `UCM_HSTS_*` env overrides. See [Security](Security).
+- **mTLS PKCS#12 export (#156)** and **SSH setup script hostname validation (#157)**.
+
+### v2.182 / v2.181 / v2.180 ✨
+- **Multi-CA ACME client (#147, #149, #150)** — manage several external ACME CA accounts (per-account EAB, default selection, per-CA timing), pick the CA per request, orders pinned to their CA so renewals stay on the same authority; custom directory + EAB honored for issuance; robust DNS-01 TXT verification via authoritative nameservers; auto-renewal expiry fix. See [ACME Support → External CA Accounts](ACME-Support#external-ca-accounts-v2181).
+
+### v2.179
 - **Dashboard scroll fix (#144)** — on narrow desktop viewports (where the sidebar pushes the grid below the large breakpoint) the lower dashboard widgets were clipped and unreachable; the grid now scrolls vertically when it overflows.
 - **Lint toast cascade fix (#145)** — a failed certificate lint no longer spawns an unbounded stack of error toasts; notification callbacks are now stable and concurrent lint calls are guarded.
 - **Diagnostic log bundle** — admin-only one-click download (Settings → About → Diagnostic) of `ucm.log` + `error.log` + `access.log` + systemd journal + a secret-free system diagnostic as a ZIP, with Bearer tokens, passwords, API tokens, JWTs and PEM private keys redacted. See [Monitoring → Diagnostic Log Bundle](Monitoring#diagnostic-log-bundle-v2179).
@@ -525,8 +542,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.152 |
-| Previous Stable | 2.151 |
+| Latest Stable | 2.185 |
+| Previous Stable | 2.184 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
