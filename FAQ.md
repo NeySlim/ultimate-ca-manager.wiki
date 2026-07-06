@@ -304,13 +304,48 @@ server {
 }
 ```
 
-**UCM configuration** (add the reverse proxy origin for CORS/WebSocket):
+**Apache example** (mod_proxy + mod_proxy_wstunnel for WebSocket):
+```apache
+# Required modules:
+#   a2enmod ssl proxy proxy_http proxy_wstunnel headers rewrite
+
+<VirtualHost *:443>
+    ServerName pki.example.com
+
+    SSLEngine on
+    SSLCertificateFile      /etc/ssl/certs/pki.example.com.crt
+    SSLCertificateKeyFile   /etc/ssl/private/pki.example.com.key
+
+    # UCM's backend serves HTTPS (self-signed by default)
+    SSLProxyEngine on
+    SSLProxyVerify none
+    SSLProxyCheckPeerName off
+
+    # Socket.IO WebSocket upgrade (must come before the catch-all)
+    RewriteEngine on
+    RewriteCond %{HTTP:Upgrade} =websocket [NC]
+    RewriteRule ^/socket.io/(.*) wss://localhost:8443/socket.io/$1 [P,L]
+
+    ProxyPreserveHost On
+    ProxyPass        /socket.io/ https://localhost:8443/socket.io/
+    ProxyPassReverse /socket.io/ https://localhost:8443/socket.io/
+    ProxyPass        /            https://localhost:8443/
+    ProxyPassReverse /            https://localhost:8443/
+
+    RequestHeader set X-Forwarded-Proto "https"
+    RequestHeader set X-Forwarded-Port "443"
+</VirtualHost>
+```
+
+**UCM configuration** (add the reverse proxy origin for CORS/WebSocket — same for nginx and Apache):
 ```bash
 # /etc/ucm/ucm.env (native) or .env (Docker)
 CORS_EXTRA_ORIGINS=https://pki.example.com
 ```
 
 > **⚠️ Important:** Without `CORS_EXTRA_ORIGINS`, WebSocket connections from the proxy domain will be rejected by CORS policy. The value must match exactly the origin users access (including protocol, no trailing slash).
+
+> 💡 If the proxy runs on a different host than UCM, also add its IP/CIDR to `UCM_TRUSTED_PROXIES` so client IPs are logged correctly (and required if you forward client certificates for mTLS — see [mTLS Authentication](MTLS-Authentication)).
 
 **Nginx Proxy Manager (NPM):**
 1. Enable **Websockets Support** in the proxy host settings

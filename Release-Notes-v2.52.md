@@ -1,7 +1,7 @@
 # Release Notes - v2.52
 
 **Release Date:** 2025-07-14  
-**Previous Version:** [v2.51](Release-Notes-v2.51)  
+**Previous Version:** v2.51  
 **Download:** [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.52)
 
 ---

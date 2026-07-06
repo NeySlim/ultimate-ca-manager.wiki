@@ -296,7 +296,7 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 - [Quick Start](Quick-Start) - First steps with UCM
 - [CA Management](CA-Management) - Create your first CA
 - [Configuration](Configuration) - Customize settings
-- [API Documentation](API-Documentation) - REST API reference
+- [API Reference](API-Reference) - REST API reference
 
 ---
 

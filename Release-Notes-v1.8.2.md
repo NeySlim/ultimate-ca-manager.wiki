@@ -202,7 +202,7 @@ sudo dpkg -i ucm_1.8.2_all.deb
 - **Docker Image:** ghcr.io/neyslim/ultimate-ca-manager:1.8.2
 - **Installation Guide:** [Installation-Guide](Installation-Guide)
 - **Quick Start:** [Quick-Start](Quick-Start)
-- **Previous Release:** [v1.8.3-beta](Release-Notes-v1.8.3-beta)
+- **Previous Release:** v1.8.3-beta
 
 ---
 
@@ -214,5 +214,5 @@ sudo dpkg -i ucm_1.8.2_all.deb
 
 ---
 
-**Previous:** [v1.8.3-beta](Release-Notes-v1.8.3-beta)  
+**Previous:** v1.8.3-beta  
 **Next:** v1.9.0 (TBD)

@@ -1,7 +1,5 @@
 # Certificate Export
 
-****Version:** 2.142
-
 ## Export Formats
 
 UCM supports multiple export formats via the unified ExportModal and API.
