@@ -179,6 +179,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [WebAuthn/FIDO2](WebAuthn-Support)
 - [Trust Store](Trust-Store)
 - [Troubleshooting](Troubleshooting)
+- [FAQ](FAQ)
 - [Security Best Practices](Security)
 
 ### Administration
