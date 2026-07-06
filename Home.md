@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.185-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.186-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.185 Released!** Multi-CA ACME proxy with per-account endpoints (`/acme/proxy/<slug>/directory`), typed SAN validation on certificate issuance, and DNS-01 propagation fixes. See [What's New](#-whats-new) below and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.186 Released!** ACME proxy works out of the box on fresh installs, the manual DNS-01 verify no longer blocks the request, and CA authorization polling is throttled to respect rate limits. See [What's New](#-whats-new) below and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -215,7 +215,12 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.185 (Latest) ✨
+### v2.186 (Latest) ✨
+- **ACME proxy fixed on fresh installs** — `/acme/proxy/directory` and `/new-nonce` no longer 500 before any external CA account exists (lazy upstream account resolution; key-bearing operations still surface the configuration error).
+- **Saner ACME timings** — the manual DNS-01 verify is capped at 30s (the background auto-poll keeps the full `dns_propagation_timeout`), and per-domain authorization polling is throttled to respect CA rate limits.
+- **Contact-less proxy registration** — upstream account registration works again without a public contact email (RFC 8555 makes `contact` optional); preflight cleanup and key-reuse renewal fallback fixes.
+
+### v2.185 ✨
 - **Multi-CA ACME proxy endpoints (#170)** — each external CA account can expose its own proxy path at `/acme/proxy/<slug>/directory` (Let's Encrypt staging, production, ZeroSSL, … in parallel), alongside the legacy default endpoint. See [ACME Support → Per-CA proxy endpoints](ACME-Support#per-ca-proxy-endpoints-v2185).
 - **Typed SAN validation on certificate issuance (#169)** — SAN entries are validated per type (DNS/IP/Email/URI/UPN) with cross-type hints; RSA 3072 and NIST P-384/P-521 join the Issue Certificate selector.
 - **DNS-01 propagation fixes (#171)** — multi-string TXT records (Quad9) are joined before matching, `dns_propagation_timeout=0` really skips the pre-check, and per-resolver diagnostics are clearly informational.
@@ -249,8 +254,8 @@ The full history back to v1.x lives in the [CHANGELOG](https://github.com/NeySli
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.185 |
-| Previous Stable | 2.184 |
+| Latest Stable | 2.186 |
+| Previous Stable | 2.185 |
 | Python | 3.10+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
