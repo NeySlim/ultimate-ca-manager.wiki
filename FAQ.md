@@ -337,7 +337,55 @@ server {
 </VirtualHost>
 ```
 
-**UCM configuration** (add the reverse proxy origin for CORS/WebSocket — same for nginx and Apache):
+**Traefik example** (file provider; WebSockets work out of the box):
+```yaml
+# dynamic configuration (e.g. /etc/traefik/dynamic/ucm.yml)
+http:
+  routers:
+    ucm:
+      rule: Host(`pki.example.com`)
+      entryPoints: [websecure]
+      tls: {}
+      service: ucm
+  services:
+    ucm:
+      loadBalancer:
+        # UCM's backend serves HTTPS (self-signed by default)
+        serversTransport: ucm-skipverify
+        servers:
+          - url: https://ucm-host:8443
+  serversTransports:
+    ucm-skipverify:
+      insecureSkipVerify: true
+```
+
+Docker labels equivalent (UCM container):
+```yaml
+labels:
+  - traefik.enable=true
+  - traefik.http.routers.ucm.rule=Host(`pki.example.com`)
+  - traefik.http.routers.ucm.entrypoints=websecure
+  - traefik.http.routers.ucm.tls=true
+  - traefik.http.services.ucm.loadbalancer.server.scheme=https
+  - traefik.http.services.ucm.loadbalancer.server.port=8443
+  - traefik.http.services.ucm.loadbalancer.serverstransport=ucm-skipverify@file
+```
+
+**Caddy example** (automatic HTTPS and WebSocket support):
+```caddy
+pki.example.com {
+    reverse_proxy https://localhost:8443 {
+        transport http {
+            # UCM's backend serves HTTPS (self-signed by default)
+            tls_insecure_skip_verify
+        }
+    }
+}
+```
+
+> 💡 Instead of skipping backend TLS verification (Traefik `insecureSkipVerify`, Caddy `tls_insecure_skip_verify`, Apache `SSLProxyVerify none`), you can install a UCM-issued certificate on the backend and trust its CA on the proxy.
+
+**UCM configuration** (add the reverse proxy origin for CORS/WebSocket — same for every proxy):
 ```bash
 # /etc/ucm/ucm.env (native) or .env (Docker)
 CORS_EXTRA_ORIGINS=https://pki.example.com
