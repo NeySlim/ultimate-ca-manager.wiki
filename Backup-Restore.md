@@ -61,6 +61,17 @@ docker run --rm \
 
 ## Restore
 
+> ⚠️ **Trust model — a backup is a root-level secret.** A restore *replaces*
+> the entire instance: users, roles, password hashes, CA and certificate
+> private keys, API keys, and stored SSO/SMTP secrets all come from the archive.
+> Anyone who chooses a backup's password can craft an archive that implants a
+> persistent admin account or a client certificate bound to `admin`. **Only
+> restore a backup you produced yourself**, kept somewhere only you control.
+> Treat backup files (and their passwords) with the same care as the CA private
+> keys they contain. UCM restricts restore to `admin:system`, encrypts backups
+> with AES-256-GCM and an Argon2id-derived key, and rejects tampered archives —
+> but no encryption protects you from restoring an archive an attacker authored.
+
 ### Via Web UI
 
 1. Go to **Settings → Backup**
