@@ -71,35 +71,66 @@ Multiple MS CA connections can be configured simultaneously, each with different
 
 ### Client Certificate (mTLS) — Recommended
 
-Most secure method. Does not require domain join.
+Most secure method. Does not require domain join. This procedure uses **Active Directory client certificate mapping**: IIS maps the client certificate to the AD account through the UPN in the certificate's Subject Alternative Name — no manual one-to-one mapping to maintain.
 
-**Prerequisite — issue a client certificate to the UCM service account:**
+**Step 1 — issue a client certificate to the UCM service account:**
 
-1. On the Windows CA, issue a client certificate for the UCM service account (Authentication Certificate template).
-2. Export as PFX.
-3. Convert to PEM:
-   ```bash
-   openssl pkcs12 -in client.pfx -out client-cert.pem -clcerts -nokeys
-   openssl pkcs12 -in client.pfx -out client-key.pem -nocerts -nodes
-   ```
-4. Paste the certificate and key PEM content into the UCM connection form.
+The certificate must be issued by your enterprise AD CS (so it chains to a CA present in the NTAuth store) and must carry the service account's UPN as a SAN. The stock **User** template does both automatically (subject is built from AD).
 
-**IIS configuration (certsrv virtual directory):**
+Either use the Certificates MMC as the service account, or submit a CSR through certsrv while authenticated as the service account:
 
-In **IIS Manager** → **Default Web Site** → **certsrv** → **Authentication**:
+```bash
+openssl req -new -newkey rsa:2048 -nodes -keyout client-key.pem \
+  -out client.csr -subj "/CN=svc_ucm"
+# Submit client.csr via https://ca.example.com/certsrv (template: User),
+# authenticated as svc_ucm — the issued cert gets svc_ucm's UPN as SAN.
+```
 
-| Authentication type | Status |
-|---|---|
-| Anonymous Authentication | Disabled |
-| Basic Authentication | Disabled |
-| Windows Authentication | Disabled |
-| Client Certificate Mapping Authentication | **Enabled** |
+If you enrolled via MMC instead, export as PFX and convert to PEM:
+```bash
+openssl pkcs12 -in client.pfx -out client-cert.pem -clcerts -nokeys
+openssl pkcs12 -in client.pfx -out client-key.pem -nocerts -nodes
+```
 
-Then **certsrv** → **SSL Settings**: set **Client certificates** = **Require** (or **Accept**).
+Paste the certificate and key PEM content into the UCM connection form.
 
-> ⚠️ SChannel requires a **Trusted Issuers List** for client cert negotiation. Without it, the TLS handshake resets (`PR_CONNECT_RESET_ERROR` in Firefox). Add the root CA that issued `svc_ucm`'s client cert to the **Server Certificates → Trusted Root / Intermediate** store on the CA host, or set `SendTrustedIssuerList = 1` and bind a Trusted Issuer List.
+**Step 2 — IIS configuration (on the CA host, elevated PowerShell):**
 
-> 💡 If UCM returns **502**: UCM is configured for `basic` auth while IIS expects a client cert. Switch the UCM connection to **Authentication Method = certificate** and paste the PEMs, or use Basic auth mode (Ignore client certificates in IIS).
+Enable **Active Directory Client Certificate Authentication** at the server level *and* on the certsrv vdir:
+
+```powershell
+Import-Module WebAdministration
+Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' `
+  -Filter 'system.webServer/security/authentication/clientCertificateMappingAuthentication' `
+  -Name enabled -Value True
+Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Location 'Default Web Site/certsrv' `
+  -Filter 'system.webServer/security/authentication/clientCertificateMappingAuthentication' `
+  -Name enabled -Value True
+```
+
+**Step 3 — enable the DS Mapper on the HTTPS binding.** This is the step most guides miss: without it, the client certificate is negotiated but never mapped to an AD account, and you get 401/403 even with a valid certificate. `netsh` cannot update a binding in place — delete and re-add it:
+
+```powershell
+# Read the current values first: netsh http show sslcert
+netsh http delete sslcert ipport=0.0.0.0:443
+netsh http add sslcert ipport=0.0.0.0:443 certhash=<thumbprint> `
+  appid='{4dc3e181-e14b-4a21-b022-59fc669b0914}' certstorename=MY dsmapperusage=enable
+iisreset
+```
+
+**Step 4 — SSL settings on certsrv:** set **Client certificates** = **Accept** or **Require**:
+
+```powershell
+Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Location 'Default Web Site/certsrv' `
+  -Filter 'system.webServer/security/access' -Name sslFlags -Value 'Ssl,SslNegotiateCert'
+# Use 'Ssl,SslNegotiateCert,SslRequireCert' to enforce mTLS only
+```
+
+With **Accept**, Basic/Windows authentication keeps working on the same vdir, so a basic-auth UCM connection and an mTLS one can coexist — convenient for migrating. With **Require**, requests without a client certificate get a clean HTTP 403 (surfaced as-is by UCM's Test Connection).
+
+> ⚠️ **`PR_CONNECT_RESET_ERROR` / connection reset during handshake**: this happens when client certificate negotiation is misconfigured at the SChannel level — typically the `SslNegotiateCert` flag missing while something else requests a cert, or a stale SSL binding. Re-check steps 3–4 (`netsh http show sslcert` should show *DS Mapper Usage: Enabled*). On current Windows Server, the trusted issuers list is not sent by default (`SendTrustedIssuerList = 0`) and that is fine — you normally do **not** need to configure one.
+
+> 💡 If UCM returns **502**: UCM is configured for `basic` auth while IIS **requires** a client cert, so the TLS handshake itself fails. Switch the UCM connection to **Authentication Method = certificate** and paste the PEMs, or set IIS Client certificates to Accept/Ignore.
 
 ### Basic Authentication
 
@@ -158,7 +189,7 @@ Uses the machine's Kerberos ticket for authentication.
 ### Via API
 
 ```bash
-curl -X POST https://ucm:8443/api/v2/msca/<msca_id>/sign/<csr_id> \
+curl -X POST https://ucm:8443/api/v2/microsoft-cas/<msca_id>/sign/<csr_id> \
   -H "Content-Type: application/json" \
   -d '{"template": "WebServer"}'
 ```
@@ -188,7 +219,7 @@ UCM sends ADCS request attributes with the CSR:
 ### Using EOBO via API
 
 ```bash
-curl -X POST https://ucm:8443/api/v2/msca/<msca_id>/sign/<csr_id> \
+curl -X POST https://ucm:8443/api/v2/microsoft-cas/<msca_id>/sign/<csr_id> \
   -H "Content-Type: application/json" \
   -d '{
     "template": "User",
@@ -231,7 +262,7 @@ When a template requires CA manager approval:
 ### API Status Check
 
 ```bash
-curl -X POST https://ucm:8443/api/v2/msca/<msca_id>/check-status/<request_id>
+curl https://ucm:8443/api/v2/microsoft-cas/<msca_id>/requests/<request_id>
 ```
 
 ---
@@ -240,16 +271,17 @@ curl -X POST https://ucm:8443/api/v2/msca/<msca_id>/check-status/<request_id>
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/v2/msca` | List all MS CA connections |
-| POST | `/api/v2/msca` | Create a new connection |
-| GET | `/api/v2/msca/<id>` | Get connection details |
-| PUT | `/api/v2/msca/<id>` | Update connection |
-| DELETE | `/api/v2/msca/<id>` | Delete connection |
-| POST | `/api/v2/msca/<id>/test` | Test connection |
-| GET | `/api/v2/msca/<id>/templates` | List available templates |
-| POST | `/api/v2/msca/<id>/sign/<csr_id>` | Sign a CSR |
-| POST | `/api/v2/msca/<id>/check-status/<req_id>` | Check pending request status |
-| GET | `/api/v2/msca/<id>/requests` | List all sign requests |
+| GET | `/api/v2/microsoft-cas` | List all MS CA connections |
+| POST | `/api/v2/microsoft-cas` | Create a new connection |
+| GET | `/api/v2/microsoft-cas/<id>` | Get connection details |
+| PUT | `/api/v2/microsoft-cas/<id>` | Update connection |
+| DELETE | `/api/v2/microsoft-cas/<id>` | Delete connection |
+| POST | `/api/v2/microsoft-cas/test` | Test a connection config (before saving) |
+| POST | `/api/v2/microsoft-cas/<id>/test` | Test a saved connection |
+| GET | `/api/v2/microsoft-cas/<id>/templates` | List available templates |
+| POST | `/api/v2/microsoft-cas/<id>/sign/<csr_id>` | Sign a CSR |
+| GET | `/api/v2/microsoft-cas/<id>/requests/<req_id>` | Check pending request status |
+| GET | `/api/v2/microsoft-cas/requests/pending` | List pending sign requests |
 
 ---
 
@@ -259,6 +291,8 @@ curl -X POST https://ucm:8443/api/v2/msca/<msca_id>/check-status/<request_id>
 |-------|----------|
 | **Connection test fails** | Verify hostname resolution, port 443 open, and certsrv accessible via browser |
 | **Authentication error** | Check credentials; for mTLS verify cert/key PEM format |
+| **401/403 with a valid client cert** | DS Mapper not enabled on the HTTPS binding (`netsh http show sslcert`) — see mTLS Step 3 |
+| **Connection reset / `PR_CONNECT_RESET_ERROR`** | Client cert negotiation misconfigured — re-check mTLS Steps 3–4, or set Client certificates = Ignore for basic auth |
 | **No templates found** | Ensure the service account has enrollment permissions on at least one template |
 | **"Access denied" on sign** | Check template security permissions for the UCM account |
 | **EOBO denied** | Verify enrollment agent certificate is valid and template allows EOBO |
