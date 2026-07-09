@@ -161,12 +161,66 @@ Grant the service account read access on the certsrv vdir (`svc_ucm` → Read).
 
 ### Kerberos
 
-Uses the machine's Kerberos ticket for authentication.
+Authenticates against certsrv with a Kerberos ticket (SPNEGO/Negotiate). No password is stored in UCM — credentials come from a **keytab** on the UCM host. Works without domain-joining the UCM server.
 
-**Requirements:**
-- UCM server must be domain-joined, or a keytab must be configured
-- `requests-kerberos` Python package must be installed
-- Not available in Docker deployments
+> Requires a UCM build newer than 2.188 (earlier builds fail with `No module named 'requests_ntlm'` in kerberos mode).
+
+**Requirements on the UCM host:**
+
+- Kerberos client libraries and a working realm configuration:
+  ```bash
+  apt install krb5-user          # Debian/Ubuntu
+  dnf install krb5-workstation   # RHEL/Fedora
+  ```
+  `/etc/krb5.conf`:
+  ```ini
+  [libdefaults]
+      default_realm = CORP.EXAMPLE.COM
+      dns_lookup_kdc = true
+      rdns = false
+
+  [realms]
+      CORP.EXAMPLE.COM = {
+          kdc = dc.corp.example.com
+      }
+
+  [domain_realm]
+      .corp.example.com = CORP.EXAMPLE.COM
+  ```
+- The `requests-kerberos` package in UCM's virtualenv:
+  ```bash
+  /opt/ucm/venv/bin/pip install requests-kerberos
+  ```
+- Time in sync with the DC (Kerberos tolerates ~5 min of skew).
+- Not available in Docker deployments.
+
+**Create the keytab for the service account:**
+
+```bash
+# Sanity check first: realm + credentials work
+kinit svc_ucm@CORP.EXAMPLE.COM
+
+# Get the account's key version number (on the DC):
+#   (Get-ADUser svc_ucm -Properties msDS-KeyVersionNumber).'msDS-KeyVersionNumber'
+
+ktutil
+ktutil:  addent -password -p svc_ucm@CORP.EXAMPLE.COM -k <kvno> -f
+ktutil:  wkt /etc/ucm/adcs.keytab
+ktutil:  q
+
+chown ucm:ucm /etc/ucm/adcs.keytab && chmod 600 /etc/ucm/adcs.keytab
+
+# Validate: this must succeed without a password prompt
+kinit -kt /etc/ucm/adcs.keytab svc_ucm@CORP.EXAMPLE.COM
+```
+
+> ⚠️ Use `-f` in `addent` so ktutil fetches the **salt** from the KDC. AD's salt is not always derivable from the principal name (e.g. it can reference the server's pre-promotion machine name); a keytab built without `-f` then fails with `Preauthentication failed`.
+
+**IIS configuration (certsrv virtual directory):** **Windows Authentication** = Enabled (the default), with the `Negotiate` provider listed. Client certificates = Ignore or Accept.
+
+**In UCM:** create an AD CS connection with `Authentication Method = kerberos`, `Kerberos Principal = svc_ucm@CORP.EXAMPLE.COM`, `Keytab Path = /etc/ucm/adcs.keytab`.
+
+> 💡 To debug ticket acquisition, run `KRB5_TRACE=/dev/stderr kinit -kt /etc/ucm/adcs.keytab svc_ucm@CORP.EXAMPLE.COM` on the UCM host — it shows the KDC contacted, the salt, and the enctypes negotiated.
 
 ---
 
@@ -297,7 +351,8 @@ curl https://ucm:8443/api/v2/microsoft-cas/<msca_id>/requests/<request_id>
 | **"Access denied" on sign** | Check template security permissions for the UCM account |
 | **EOBO denied** | Verify enrollment agent certificate is valid and template allows EOBO |
 | **Request stuck pending** | Approve/deny on the Windows CA console (`certsrv.msc`) |
-| **Kerberos fails** | Check keytab, domain join, and `requests-kerberos` package |
+| **Kerberos fails** | Validate the keytab with `kinit -kt` as the UCM service user; check `requests-kerberos` is installed, time is in sync, and the keytab was built with `ktutil addent -f` (KDC salt) |
+| **Kerberos: `No module named 'requests_ntlm'`** | Fixed in UCM builds newer than 2.188 — update UCM |
 | **SSL certificate error** | The CA's web server cert may not be trusted — check the "Verify SSL" option and provide a CA bundle if needed |
 
 > 💡 Enable debug logging in UCM Settings to see detailed certsrv communication logs.
