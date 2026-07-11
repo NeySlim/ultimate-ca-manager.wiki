@@ -12,7 +12,11 @@ UCM integrates with **Microsoft Active Directory Certificate Services (AD CS)** 
 - [Authentication Methods](#authentication-methods)
 - [Signing CSRs](#signing-csrs)
 - [Enroll on Behalf Of (EOBO)](#enroll-on-behalf-of-eobo)
-- [Pending Approvals](#pending-approvals)
+- [Certificate Lifecycle (Renew & Revoke)](#certificate-lifecycle-renew--revoke)
+- [WinRM Admin Channel](#winrm-admin-channel)
+- [CRL Revocation Sync](#crl-revocation-sync)
+- [CA Inventory Sync](#ca-inventory-sync)
+- [CA Control Panel (Pending Approvals & Health)](#ca-control-panel-pending-approvals--health)
 - [API Reference](#api-reference)
 - [Troubleshooting](#troubleshooting)
 
@@ -26,6 +30,15 @@ UCM connects to the Microsoft CA web enrollment service (certsrv) to:
 - **Track pending requests** for templates requiring manager approval
 - **Enroll on behalf of other users** using enrollment agent certificates (EOBO)
 - **Discover available templates** from the connected CA
+- **Renew and revoke** AD CS-issued certificates through the connector
+
+An optional **WinRM admin channel** extends this to full CA management — operations that AD CS Web Enrollment cannot perform on its own:
+
+- **Propagate revocation** to the Windows CA (and unrevoke a certificateHold)
+- **Publish the CRL** on demand
+- **Sync revocations** from the CA's CRL into UCM
+- **Import the CA inventory** (certificates issued outside UCM) with reconciliation
+- **Approve/deny pending requests** and view **CA health** from a control panel
 
 Multiple MS CA connections can be configured simultaneously, each with different authentication methods and default templates.
 
@@ -319,6 +332,107 @@ When a template requires CA manager approval:
 curl https://ucm:8443/api/v2/microsoft-cas/<msca_id>/requests/<request_id>
 ```
 
+> **Localized CAs:** UCM recognizes pending/denied responses on non-English AD CS servers (e.g. a French-language CA) from v2.192 on — earlier builds misreported a pending request as a failure.
+
+---
+
+## Certificate Lifecycle (Renew & Revoke)
+
+### Renew
+Renewing an AD CS-issued certificate does **not** re-sign it locally — the issuing key lives on the Windows CA. UCM resubmits the certificate's **original CSR** (same key, subject and SANs) to the connection and template that issued it, and updates the certificate in place. If the CA holds the renewal for manager approval, UCM tracks it as a pending request.
+
+### Revoke
+AD CS Web Enrollment has **no revocation endpoint**, so revocation behaviour depends on whether the WinRM admin channel is configured:
+
+| Admin channel | Revoke behaviour |
+|---------------|------------------|
+| Not configured | Marked revoked **in UCM only** — the Windows CA is not notified. Revoke it on the CA as well (`certutil -revoke <serial>`). |
+| Configured | UCM propagates the revocation to the CA (`certutil -revoke` + CRL publish). Lifting a certificateHold (unhold) propagates the unrevoke. |
+
+---
+
+## WinRM Admin Channel
+
+The admin channel runs management operations on the Windows CA via **PowerShell remoting + `certutil`**. It is **opt-in per connection** and disabled by default.
+
+### Requirements
+
+- **WinRM enabled** on the CA:
+  ```powershell
+  Enable-PSRemoting -Force
+  # HTTPS listener (recommended) on 5986:
+  New-Item WSMan:\localhost\Listener -Transport HTTPS -Address * -CertificateThumbprint <thumbprint>
+  ```
+- The optional **`pywinrm`** package installed in UCM: `pip install pywinrm` (plus `requests_ntlm` for NTLM). UCM degrades gracefully if it is absent.
+- A CA account with **"Issue and Manage Certificates"** rights (a least-privilege officer account — not a full CA admin).
+
+### Configuration
+
+1. Edit the connection → enable **WinRM admin channel**
+2. **Host** (defaults to the connection server), **port** (5986 HTTPS / 5985 HTTP)
+3. **Transport**: `kerberos` (recommended) or `ntlm`, over HTTP or HTTPS
+4. **Credentials**: leave empty to reuse the connection's own; set an override for a dedicated officer account
+5. **Test admin channel**
+
+### Credential reuse by enroll auth mode
+
+| Enroll auth mode | Reusable for WinRM? |
+|------------------|---------------------|
+| **Kerberos** (keytab) | ✅ same principal/keytab |
+| **Basic** (user/pass) | ✅ password → NTLM/Kerberos |
+| **Certificate (mTLS)** | ❌ no reusable credential — set a dedicated WinRM account |
+
+> **Recommended:** Kerberos + HTTPS. NTLM and HTTP work but are less secure; document which your environment allows.
+
+Management operations (revoke propagation, publish CRL, inventory, approve/deny) require the UCM **`admin:system`** permission.
+
+---
+
+## CRL Revocation Sync
+
+Enable **Sync revocations from the CA's CRL** on the connection so UCM periodically pulls the CA's CRL and marks certificates revoked on the CA as revoked in UCM.
+
+- **One-way** (CA → UCM). A certificate revoked locally in UCM is never un-revoked, and nothing is pushed to the CA.
+- **CRL source**: an explicit **CRL URL** on the connection, or auto-detected from the CRL Distribution Point of certificates that CA issued.
+- **Verified**: the CRL signature is checked against the CA certificate before any change is applied — a forged CRL cannot mass-revoke.
+- Runs **hourly** for opted-in connections, plus a **Sync CRL now** action. The revocation date and reason are taken from the CRL entry.
+
+This sync does **not** require the WinRM admin channel (it only reads the CRL over HTTP), but it pairs naturally with it.
+
+---
+
+## CA Inventory Sync
+
+Enable **Import certificates issued directly on the CA** to bring certificates issued outside UCM — native tools, autoenrollment, or before UCM was deployed — into UCM's store, so UCM tracks the whole lifecycle. Requires the WinRM admin channel.
+
+- Reads the CA database with `certutil -view`, imports certificates UCM doesn't already have (**deduplicated by serial**)
+- **Incremental** by request id (high-water mark), with a **full rescan** option
+- A **reconciliation** view lists certificates present on the CA but not in UCM, and UCM certificates for that connection absent from the CA
+- Runs every **6 hours** plus an **Import from CA now** action
+
+Inventory imports are deliberately **silent** (no per-certificate webhook/email) — a first full sync can import thousands of pre-existing certificates.
+
+---
+
+## CA Control Panel (Pending Approvals & Health)
+
+Opened from a connection with the admin channel enabled, the control panel manages requests awaiting CA manager approval and shows CA health.
+
+### Pending requests
+- **List** requests awaiting approval (disposition 9)
+- **Approve** → `certutil -resubmit <RequestId>`; the issued certificate is fetched and imported into UCM automatically
+- **Deny** → `certutil -deny <RequestId>`
+
+### CA health
+- **CA service** status (`certsvc`)
+- **CA certificate** expiry (days remaining)
+- **CRL** next-update time
+- **Pending** request count
+
+Health is assembled from locale-independent sources, so it works regardless of the CA's display language.
+
+Permissions: listing pending and health need **`read:certificates`**; approve/deny need **`admin:system`**.
+
 ---
 
 ## API Reference
@@ -336,6 +450,17 @@ curl https://ucm:8443/api/v2/microsoft-cas/<msca_id>/requests/<request_id>
 | POST | `/api/v2/microsoft-cas/<id>/sign/<csr_id>` | Sign a CSR |
 | GET | `/api/v2/microsoft-cas/<id>/requests/<req_id>` | Check pending request status |
 | GET | `/api/v2/microsoft-cas/requests/pending` | List pending sign requests |
+| POST | `/api/v2/microsoft-cas/<id>/sync-crl` | Sync revocations from the CA's CRL |
+| POST | `/api/v2/microsoft-cas/<id>/admin-channel/test` | Test the WinRM admin channel |
+| POST | `/api/v2/microsoft-cas/<id>/publish-crl` | Publish a fresh CRL on the CA (admin channel) |
+| POST | `/api/v2/microsoft-cas/<id>/inventory-sync` | Import certificates issued directly on the CA |
+| GET | `/api/v2/microsoft-cas/<id>/reconciliation` | Compare CA-issued certs with UCM's known set |
+| GET | `/api/v2/microsoft-cas/<id>/ca/health` | CA health snapshot (admin channel) |
+| GET | `/api/v2/microsoft-cas/<id>/ca/pending` | List requests awaiting CA manager approval |
+| POST | `/api/v2/microsoft-cas/<id>/ca/pending/<req_id>/approve` | Approve (resubmit) a pending request |
+| POST | `/api/v2/microsoft-cas/<id>/ca/pending/<req_id>/deny` | Deny a pending request |
+
+Revoking or renewing an AD CS-issued certificate uses the standard certificate endpoints (`POST /api/v2/certificates/<id>/revoke`, `/renew`), which route to the connector automatically for `source=msca` certificates.
 
 ---
 
@@ -350,9 +475,14 @@ curl https://ucm:8443/api/v2/microsoft-cas/<msca_id>/requests/<request_id>
 | **No templates found** | Ensure the service account has enrollment permissions on at least one template |
 | **"Access denied" on sign** | Check template security permissions for the UCM account |
 | **EOBO denied** | Verify enrollment agent certificate is valid and template allows EOBO |
-| **Request stuck pending** | Approve/deny on the Windows CA console (`certsrv.msc`) |
+| **Request stuck pending** | Approve/deny from UCM's **CA Control Panel** (admin channel), or on the Windows CA console (`certsrv.msc`) |
 | **Kerberos fails** | Validate the keytab with `kinit -kt` as the UCM service user; check `requests-kerberos` is installed, time is in sync, and the keytab was built with `ktutil addent -f` (KDC salt) |
 | **Kerberos: `No module named 'requests_ntlm'`** | Fixed in UCM builds newer than 2.188 — update UCM |
 | **SSL certificate error** | The CA's web server cert may not be trusted — check the "Verify SSL" option and provide a CA bundle if needed |
+| **Revocation not reflected on the CA** | Enable the **WinRM admin channel** — without it, revoking an AD CS certificate is local to UCM only |
+| **Admin channel test fails** | Verify WinRM is enabled on the CA (`Enable-PSRemoting`), the port/transport (5986 HTTPS / 5985 HTTP), that `pywinrm` is installed in UCM, and that the account can manage certificates |
+| **Approve issues nothing** | The CA re-pends resubmitted requests only if a policy forces it; ensure the template's approval requirement (not a global pend-all) is what's holding the request |
+| **Pending misreported on a non-English CA** | Fixed in v2.192 — UCM reads AD CS pending/denied pages by locale-independent markers |
+| **Inventory imports nothing** | Certificates may already be known (deduplicated by serial); use **full rescan**, or check the reconciliation view |
 
 > 💡 Enable debug logging in UCM Settings to see detailed certsrv communication logs.
