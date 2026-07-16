@@ -363,7 +363,7 @@ The admin channel runs management operations on the Windows CA via **PowerShell 
   # HTTPS listener (recommended) on 5986:
   New-Item WSMan:\localhost\Listener -Transport HTTPS -Address * -CertificateThumbprint <thumbprint>
   ```
-- The optional **`pywinrm`** package installed in UCM: `pip install pywinrm` (plus `requests_ntlm` for NTLM). UCM degrades gracefully if it is absent.
+- The **`pywinrm`** package (plus `requests_ntlm` for NTLM) — **bundled by default since v2.193** on Docker, DEB and RPM, no manual install needed. On v2.192 and earlier it is optional: `pip install pywinrm requests_ntlm` (UCM degrades gracefully if it is absent).
 - A CA account with **"Issue and Manage Certificates"** rights (a least-privilege officer account — not a full CA admin).
 
 ### Configuration
@@ -480,7 +480,7 @@ Revoking or renewing an AD CS-issued certificate uses the standard certificate e
 | **Kerberos: `No module named 'requests_ntlm'`** | Fixed in UCM builds newer than 2.188 — update UCM |
 | **SSL certificate error** | The CA's web server cert may not be trusted — check the "Verify SSL" option and provide a CA bundle if needed |
 | **Revocation not reflected on the CA** | Enable the **WinRM admin channel** — without it, revoking an AD CS certificate is local to UCM only |
-| **Admin channel test fails** | Verify WinRM is enabled on the CA (`Enable-PSRemoting`), the port/transport (5986 HTTPS / 5985 HTTP), that `pywinrm` is installed in UCM, and that the account can manage certificates |
+| **Admin channel test fails** | Verify WinRM is enabled on the CA (`Enable-PSRemoting`), the port/transport (5986 HTTPS / 5985 HTTP), that `pywinrm` is installed in UCM (bundled since v2.193), and that the account can manage certificates |
 | **Approve issues nothing** | The CA re-pends resubmitted requests only if a policy forces it; ensure the template's approval requirement (not a global pend-all) is what's holding the request |
 | **Pending misreported on a non-English CA** | Fixed in v2.192 — UCM reads AD CS pending/denied pages by locale-independent markers |
 | **Inventory imports nothing** | Certificates may already be known (deduplicated by serial); use **full rescan**, or check the reconciliation view |
