@@ -144,3 +144,10 @@ curl -X POST "https://ucm:8443/api/v2/templates" \
 ---
 
 [← Back to Home](Home) | [Certificate Operations →](Certificate-Operations)
+
+---
+
+## Notes (v2.195)
+
+- The template **digest** is now honored when issuing from the certificate menu (previously the signature was always SHA-256 regardless of the template).
+- The templates list shows a **live usage counter** computed from issued certificates, and each issued certificate keeps a link to the template used.

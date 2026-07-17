@@ -61,6 +61,9 @@ UCM supports the following CA operations:
 - **Local** (default) - Private key generated and stored encrypted in the UCM database
 - **HSM** - Private key generated and stored in an HSM provider (OpenBao/Vault, AWS CloudHSM, Azure Key Vault, GCP KMS, PKCS#11). See [HSM-backed CAs](#-hsm-backed-cas) below.
 
+#### Named protocol URLs (Advanced, since v2.195)
+- **Use CA name in protocol URLs** (opt-in) - the CA gets an immutable unique slug derived from its name, used instead of the random refid in CDP/AIA URL paths (`/cdp/my-issuing-ca.crl`). Easier to configure manually in relying products; both slug and refid forms always resolve. The slug cannot be changed after creation and reveals the CA name in URLs. API: `namedUrls: true` on `POST /api/v2/cas`.
+
 ### Step 3: Create CA
 
 1. Review all settings

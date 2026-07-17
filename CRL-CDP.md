@@ -1,6 +1,6 @@
 # CRL & CDP Distribution Guide
 
-****Version:** 2.142  
+****Version:** 2.195  
 **Status:** ✅ Production Ready
 
 Complete guide to Certificate Revocation Lists (CRL), Delta CRLs, Distribution Points (CDP), and the HTTP Protocol Server in UCM.
@@ -25,6 +25,10 @@ UCM implements RFC 5280-compliant CRLs with:
 - Next Update time
 - **Delta CRL Indicator** (RFC 5280 §5.2.4) — incremental CRL updates
 - **FreshestCRL** extension (RFC 5280 §5.2.6) — points base CRLs to delta CRL CDP
+- **AKI = signing CA SKI** (RFC 5280 §5.2.1, since v2.194) — CRLs identify the key that signed them, critical for intermediate CAs
+- **reasonCode hygiene** (§5.3.1, since v2.194) — `unspecified` omitted, `removeFromCRL` on delta CRLs only, optional `invalidityDate` (§5.3.2)
+- **IDP parity** (§5.2.4, since v2.194) — IssuingDistributionPoint omitted on both base and delta (unpartitioned CRLs)
+- **Configurable signature digest** (since v2.195) — SHA-256 (default), SHA-384 or SHA-512 per CA
 
 ---
 
@@ -142,6 +146,8 @@ http://your-server:8080/cdp/{ca_refid}.crl
 
 > **Why refid instead of numeric ID?** Using UUIDs (refid) prevents CA enumeration — sequential numeric IDs would allow an attacker to guess and probe for other CAs. Legacy numeric ID URLs (e.g., `/cdp/5.crl`) are still supported for backward compatibility.
 
+> **Named URLs (since v2.195, opt-in):** a CA created with *Use CA name in protocol URLs* (Create CA → Advanced) gets an immutable slug derived from its name, and CDP/AIA paths use it instead of the refid: `/cdp/my-issuing-ca.crl`. Much easier when CRL/OCSP paths are configured manually in relying products. Both slug and refid forms always resolve; the slug cannot be changed after creation and reveals the CA name in URLs.
+
 **Multiple URLs** (optional):
 ```
 http://primary-server:8080/cdp/{ca_refid}.crl
@@ -211,6 +217,36 @@ CRLs are **automatically generated** when:
 ```bash
 curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/generate \
   -H "Cookie: session=YOUR_SESSION_COOKIE"
+```
+
+---
+
+
+## 🗓️ CRL Schedule — validity vs publish cadence (since v2.195)
+
+The CRL **validity** (`nextUpdate` window) and the **publish cadence** are decoupled per CA. Publishing more often than the validity window gives relying parties a **grace period**: if one publication is missed, the previous CRL is still valid.
+
+Example: validity 2 days, publish every 24 hours → clients always hold a CRL with at least ~1 day of margin.
+
+### Configuration (CRL & OCSP page → CA detail → Full CRL Schedule)
+
+| Parameter | Range | Default | Description |
+|-----------|-------|---------|-------------|
+| Validity | 1–365 days | 7 days | `nextUpdate` window of generated CRLs |
+| Publish every | 1 h – validity | Auto (near expiry) | Scheduler republishes at this cadence; empty = legacy regenerate-near-expiry behaviour |
+| Signature digest | SHA-256/384/512 | SHA-256 | CRL signature algorithm |
+
+The publish interval must not exceed the validity (the API rejects it) — the margin *is* the grace period. When a cadence is configured, `next_publish` is exposed in CRL metadata and shown in the UI.
+
+### Via API
+```bash
+# Read current schedule
+GET /api/v2/crl/{ca_id}/config            # read:crl
+
+# Set validity 2 days, publish every 24h, sign with SHA-384
+curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/config \
+  -H "Content-Type: application/json" \
+  -d '{"validity_days": 2, "publish_interval_hours": 24, "digest": "sha384"}'
 ```
 
 ---
@@ -415,7 +451,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 ## 📊 Best Practices
 
 ### CRL Lifetime
-- **Next Update**: 7 days (UCM default)
+- **Next Update**: 7 days (UCM default, configurable per CA since v2.195)
 - **Rationale**: Balance between freshness and load
 - **Recommendation**: 
   - High-security: 24 hours
@@ -482,4 +518,4 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ---
 
-**Last Updated**: 2026-04-02
+**Last Updated**: 2026-07-18
