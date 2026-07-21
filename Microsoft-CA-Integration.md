@@ -365,6 +365,15 @@ The admin channel runs management operations on the Windows CA via **PowerShell 
   ```
 - The **`pywinrm`** package (plus `requests_ntlm` for NTLM) — **bundled by default since v2.193** on Docker, DEB and RPM, no manual install needed. On v2.192 and earlier it is optional: `pip install pywinrm requests_ntlm` (UCM degrades gracefully if it is absent).
 - A CA account with **"Issue and Manage Certificates"** rights (a least-privilege officer account — not a full CA admin).
+- **WinRM connect rights for that account.** By default only members of the local *Administrators* group may connect over WinRM. For a least-privilege officer account, grant remote access explicitly:
+  ```powershell
+  # 1. Allow the account to connect over WinRM
+  Add-LocalGroupMember -Group "Remote Management Users" -Member DOMAIN\svc-ucm-officer
+
+  # 2. Grant Read + Execute on the WinRM service endpoint (opens a permissions dialog)
+  winrm configSDDL default
+  ```
+  In the dialog opened by `winrm configSDDL default`, add the account (or the *Remote Management Users* group) with **Read** and **Execute** allowed. Without both steps, the admin-channel test fails with an *Access is denied* WinRM error even though the CA-side certificate rights are correct.
 
 ### Configuration
 
@@ -372,7 +381,7 @@ The admin channel runs management operations on the Windows CA via **PowerShell 
 2. **Host** (defaults to the connection server), **port** (5986 HTTPS / 5985 HTTP)
 3. **Transport**: `kerberos` (recommended) or `ntlm`, over HTTP or HTTPS
 4. **Credentials**: leave empty to reuse the connection's own; set an override for a dedicated officer account
-5. **Test admin channel**
+5. **Test admin channel** — the test uses the form's current values, so you can adjust settings and re-test without saving first
 
 ### Credential reuse by enroll auth mode
 
@@ -481,6 +490,7 @@ Revoking or renewing an AD CS-issued certificate uses the standard certificate e
 | **SSL certificate error** | The CA's web server cert may not be trusted — check the "Verify SSL" option and provide a CA bundle if needed |
 | **Revocation not reflected on the CA** | Enable the **WinRM admin channel** — without it, revoking an AD CS certificate is local to UCM only |
 | **Admin channel test fails** | Verify WinRM is enabled on the CA (`Enable-PSRemoting`), the port/transport (5986 HTTPS / 5985 HTTP), that `pywinrm` is installed in UCM (bundled since v2.193), and that the account can manage certificates |
+| **Admin channel: "Access is denied"** | The account lacks WinRM connect rights — add it to *Remote Management Users* and grant Read/Execute via `winrm configSDDL default` (see [Requirements](#requirements)) |
 | **Approve issues nothing** | The CA re-pends resubmitted requests only if a policy forces it; ensure the template's approval requirement (not a global pend-all) is what's holding the request |
 | **Pending misreported on a non-English CA** | Fixed in v2.192 — UCM reads AD CS pending/denied pages by locale-independent markers |
 | **Inventory imports nothing** | Certificates may already be known (deduplicated by serial); use **full rescan**, or check the reconciliation view |
