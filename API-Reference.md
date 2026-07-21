@@ -1510,13 +1510,36 @@ Revoked certificates appear in the CA's KRL — re-download it on servers that e
 | 429 | Too Many Requests | Rate limit exceeded |
 | 500 | Internal Server Error | Server error |
 
-**Error Format**:
+**Error Format** — errors are [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) problem details, served as `Content-Type: application/problem+json`:
+
 ```json
 {
-  "success": false,
-  "error": "Invalid key size for ECDSA"
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "Certificate not found",
+  "instance": "/api/v2/certificates/42",
+
+  "error": true,
+  "message": "Certificate not found",
+  "code": 404
 }
 ```
+
+| Member | Meaning |
+|--------|---------|
+| `type` | Problem type URI. `about:blank` means the status code carries the whole meaning (RFC 7807 §4.2) |
+| `title` | Short summary — the HTTP status phrase when `type` is `about:blank` |
+| `status` | HTTP status code |
+| `detail` | Human-readable explanation of *this* occurrence |
+| `instance` | Path of the request that failed |
+| `details` | Optional structured context (e.g. the offending field), when available |
+
+> **Compatibility:** the historical `error`, `message` and `code` keys are still sent alongside the RFC 7807 members, and `message` always carries the same text as `detail`. Existing integrations keep working unchanged; new clients should read `detail`/`status`.
+
+Authentication, permission and unrouted-path errors use this same shape.
+
+**Protocol endpoints are different.** ACME (`/acme/*`) and EST (`/.well-known/est/*`) return their own problem documents defined by their RFCs — ACME uses registered `urn:ietf:params:acme:error:*` type URNs and does not carry the UCM legacy keys.
 
 ---
 

@@ -81,7 +81,33 @@ Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeyg
 
 ## Endpoints
 
-All EST endpoints are served under `/.well-known/est/`:
+All EST endpoints are served under `/.well-known/est/`.
+
+### CA labels — serving several CAs
+
+Per RFC 7030 §3.2.2, every operation is **also** available under an arbitrary path label, which selects a specific CA:
+
+```
+/.well-known/est/<label>/cacerts
+/.well-known/est/<label>/simpleenroll
+/.well-known/est/<label>/simplereenroll
+/.well-known/est/<label>/csrattrs
+/.well-known/est/<label>/serverkeygen
+```
+
+Configure the mapping in **EST → Settings → CA labels**: each row is a label plus the CA it serves. Label names accept letters, digits, dot, dash and underscore (max 64 characters).
+
+```bash
+# Enroll against the CA published under the "branch-office" label
+curl -k --user est-user:est-password \
+  --data-binary @request.b64 \
+  -H "Content-Type: application/pkcs10" \
+  https://your-server:8443/.well-known/est/branch-office/simpleenroll
+```
+
+**Opt-in and closed by default.** Only CAs explicitly listed are reachable — the feature never exposes every CA in the system to enrollment. A label that is not configured returns **404** and *never* falls back to the default CA, so a client can never be enrolled by an authority it did not address. With no labels configured, only the unlabelled endpoints exist and behaviour is unchanged.
+
+The unlabelled paths keep serving the single CA chosen in **Issuing CA**.
 
 ### GET /.well-known/est/cacerts
 
@@ -367,7 +393,7 @@ EST operates exclusively over HTTPS. All communication is encrypted and authenti
 
 ## Standards Compliance
 
-- ✅ **RFC 7030** — Enrollment over Secure Transport
+- ✅ **RFC 7030** — Enrollment over Secure Transport (incl. §3.2.2 CA labels, §4.4 server-side key generation)
 - ✅ **RFC 5272** — CMC (Certificate Management over CMS)
 - ✅ **RFC 2986** — PKCS#10 (Certificate Request Syntax)
 

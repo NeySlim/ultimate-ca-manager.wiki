@@ -306,6 +306,47 @@ When enabled, UCM automatically revokes previous certificates with reason `super
 - **Revocation reason**: `superseded` (RFC 5280)
 - **Non-blocking**: Errors during supersede are logged as warnings and never fail the new certificate issuance
 
+### Certificate Profiles
+
+UCM implements the [ACME Profiles Extension](https://datatracker.ietf.org/doc/draft-ietf-acme-profiles/) (`draft-ietf-acme-profiles`, also deployed by Let's Encrypt). A **profile** is a named issuance policy: the server advertises the profiles it offers, and a client picks one when placing an order.
+
+**Configure** in **ACME → Local ACME → Certificate profiles**. Each profile has:
+
+| Field | Meaning |
+|-------|---------|
+| **Name** | The identifier a client sends in `profile` (letters, digits, dot, dash, underscore) |
+| **Description** | Human-readable text shown to clients in the directory |
+| **Validity (days)** | Lifetime of certificates issued under this profile (1–3650) |
+| **Digest** | Signature digest: `sha256`, `sha384` or `sha512` |
+
+**Opt-in.** With no profiles configured, the directory advertises none and issuance keeps its previous defaults (90 days, SHA-256) — existing clients are unaffected.
+
+Once configured, the directory advertises them:
+
+```json
+{
+  "meta": {
+    "profiles": {
+      "default": "90-day server certificate",
+      "shortlived": "7-day certificate"
+    }
+  }
+}
+```
+
+A client selects one in newOrder:
+
+```json
+{
+  "identifiers": [{"type": "dns", "value": "www.example.com"}],
+  "profile": "shortlived"
+}
+```
+
+The chosen profile is echoed on the order object and drives the issued certificate's validity and digest. Requesting a profile the server does not advertise is rejected with `urn:ietf:params:acme:error:invalidProfile`; omitting `profile` keeps the default behaviour.
+
+> **Note:** the extension is an IETF draft, not yet a published RFC. It is supported by Boulder/Pebble and by clients including Certbot, Lego, Caddy and acme.sh.
+
 ### ACME Directory URL
 
 ```
@@ -749,6 +790,8 @@ certbot certonly --server $ACME_DIR \
 - ✅ **RFC 7518** - JWA — ECDSA r‖s signature encoding (§3.4)
 - ✅ **RFC 7638** - JWK Thumbprint — RSA and EC key thumbprints
 - ✅ **RFC 8555 §7.3.4** - External Account Binding (EAB)
+- ✅ **RFC 9773** - Renewal Information (ARI)
+- 🚧 **draft-ietf-acme-profiles** - Certificate Profiles Extension (IETF draft)
 - ✅ **HTTP-01** - Web-based validation
 - ✅ **DNS-01** - DNS-based validation
 
