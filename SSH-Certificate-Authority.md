@@ -64,8 +64,11 @@ UCM provides a **curl-friendly setup script** for each SSH CA to automate client
 From the SSH CAs detail panel, copy the setup command:
 
 ```bash
-curl -sk https://your-ucm-server:8443/api/v2/ssh/cas/1/setup-script | sudo bash
+curl -sk -H "X-API-Key: ucm_ak_..." \
+  https://your-ucm-server:8443/api/v2/ssh/cas/1/setup-script | sudo bash
 ```
+
+The endpoint requires authentication (`read:ssh`) — use an API key as shown, or a session cookie.
 
 This script automatically:
 1. Downloads the CA public key to `/etc/ssh/`
@@ -126,41 +129,60 @@ The Dashboard includes an **SSH Certificates** widget showing:
 | GET | `/api/v2/ssh/cas` | List all SSH CAs |
 | POST | `/api/v2/ssh/cas` | Create SSH CA |
 | GET | `/api/v2/ssh/cas/:id` | Get SSH CA details |
+| PUT | `/api/v2/ssh/cas/:id` | Update SSH CA |
 | DELETE | `/api/v2/ssh/cas/:id` | Delete SSH CA |
-| POST | `/api/v2/ssh/cas/:id/sign` | Sign a certificate |
-| GET | `/api/v2/ssh/cas/:id/setup-script` | Get trust setup script |
 | POST | `/api/v2/ssh/cas/import` | Import existing SSH CA |
+| GET | `/api/v2/ssh/cas/:id/public-key` | Download CA public key (OpenSSH format) |
+| GET | `/api/v2/ssh/cas/:id/setup-script` | Get trust setup script |
+| GET | `/api/v2/ssh/cas/:id/krl` | Download the CA's Key Revocation List (KRL) |
 
 ### SSH Certificates
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/v2/ssh/certificates` | List SSH certificates |
+| POST | `/api/v2/ssh/certificates` | Sign a public key (issue a certificate) |
+| POST | `/api/v2/ssh/certificates/generate` | Generate a key pair AND issue a certificate |
 | GET | `/api/v2/ssh/certificates/:id` | Get certificate details |
+| GET | `/api/v2/ssh/certificates/:id/export` | Export certificate (OpenSSH format) |
+| POST | `/api/v2/ssh/certificates/:id/revoke` | Revoke certificate |
 | DELETE | `/api/v2/ssh/certificates/:id` | Delete certificate |
 | POST | `/api/v2/ssh/certificates/import` | Import SSH certificate |
+| POST | `/api/v2/ssh/certificates/verify` | Decode and verify a certificate |
+| GET | `/api/v2/ssh/stats` | SSH certificate statistics |
+
+Full request/response contracts with all fields: [API Reference — SSH Endpoints](API-Reference#ssh-endpoints).
 
 ### Example: Create CA and Sign Certificate
 
 ```bash
-# Create an SSH CA
+# Create an SSH host CA
 curl -sk -X POST https://ucm:8443/api/v2/ssh/cas \
-  -H "Cookie: session=..." \
+  -H "X-API-Key: ucm_ak_..." \
   -H "Content-Type: application/json" \
-  -d '{"name": "Production Host CA", "key_type": "ed25519"}'
+  -d '{"descr": "Production Host CA", "ca_type": "host", "key_type": "ed25519"}'
 
-# Sign a host certificate
-curl -sk -X POST https://ucm:8443/api/v2/ssh/cas/1/sign \
-  -H "Cookie: session=..." \
+# Sign a host certificate (validity in seconds — here 1 year)
+curl -sk -X POST https://ucm:8443/api/v2/ssh/certificates \
+  -H "X-API-Key: ucm_ak_..." \
   -H "Content-Type: application/json" \
   -d '{
-    "type": "host",
+    "ca_id": 1,
+    "cert_type": "host",
     "public_key": "ssh-ed25519 AAAA... server1",
     "principals": ["server1.example.com"],
-    "validity": "+520w",
+    "validity_seconds": 31536000,
     "key_id": "server1.example.com"
   }'
+# The signed certificate is in the "certificate" field of the response —
+# save it next to the host key as /etc/ssh/ssh_host_ed25519_key-cert.pub
 ```
+
+Notes:
+
+- `cert_type` must match the CA's `ca_type` (`user` or `host`).
+- `validity_seconds` is optional: defaults to the CA's default TTL (86400s if unset) and is capped by the CA's max TTL.
+- `principals` accepts a list or a comma-separated string; the CA's allowed-principals patterns are enforced server-side.
 
 ## Key Types Comparison
 

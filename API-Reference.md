@@ -16,8 +16,9 @@ Complete documentation for the Ultimate Certificate Manager REST API.
 8. [Discovery Endpoints](#discovery-endpoints)
 9. [Reports Endpoints](#reports-endpoints)
 10. [SCEP Endpoints](#scep-endpoints)
-11. [Error Codes](#error-codes)
-12. [Examples](#examples)
+11. [SSH Endpoints](#ssh-endpoints)
+12. [Error Codes](#error-codes)
+13. [Examples](#examples)
 
 ---
 
@@ -1306,6 +1307,194 @@ curl -sk -b cookies.txt \
 
 ---
 
+## 🔑 SSH Endpoints
+
+SSH CAs and certificates are managed separately from X.509. Permissions use the `ssh` resource (`read:ssh`, `write:ssh`, `delete:ssh`).
+
+### List SSH CAs
+
+**Endpoint**: `GET /api/v2/ssh/cas`
+
+**Permission**: `read:ssh`
+
+### Create SSH CA
+
+**Endpoint**: `POST /api/v2/ssh/cas`
+
+**Permission**: `write:ssh`
+
+**Request**:
+```json
+{
+  "descr": "Production Host CA",
+  "ca_type": "host",
+  "key_type": "ed25519",
+  "default_ttl": 31536000,
+  "max_ttl": 63072000,
+  "allowed_principals": ["*.example.com"],
+  "comment": "optional"
+}
+```
+
+`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. `default_ttl`/`max_ttl` are in seconds (`max_ttl: 0` = no cap). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time.
+
+### Get / Update / Delete SSH CA
+
+**Endpoints**: `GET | PUT | DELETE /api/v2/ssh/cas/{id}`
+
+**Permission**: `read:ssh` / `write:ssh` / `delete:ssh`
+
+### Import SSH CA
+
+**Endpoint**: `POST /api/v2/ssh/cas/import`
+
+**Permission**: `write:ssh`
+
+**Request**: `{"descr": "...", "ca_type": "user|host", "private_key": "<PEM or OpenSSH private key>"}`
+
+### Download CA Public Key
+
+**Endpoint**: `GET /api/v2/ssh/cas/{id}/public-key`
+
+**Permission**: `read:ssh`
+
+Returns the CA public key in OpenSSH format (plain text attachment) — the value for `TrustedUserCAKeys` (user CAs) or the `@cert-authority` line in `ssh_known_hosts` (host CAs).
+
+### Get Trust Setup Script
+
+**Endpoint**: `GET /api/v2/ssh/cas/{id}/setup-script`
+
+**Permission**: `read:ssh`
+
+**Query Parameters**: `?type=user|host` (defaults to the CA's type), `?hostname=...` (host scripts), `?platform=windows` for a PowerShell variant.
+
+Returns a ready-to-run shell script that installs the CA trust on a server:
+
+```bash
+curl -sk -H "X-API-Key: ucm_ak_..." \
+  "https://pki.example.com:8443/api/v2/ssh/cas/1/setup-script" | sudo bash
+```
+
+### Download KRL
+
+**Endpoint**: `GET /api/v2/ssh/cas/{id}/krl`
+
+**Permission**: `read:ssh`
+
+Returns the CA's Key Revocation List in OpenSSH KRL binary format, for `RevokedKeys` in `sshd_config`.
+
+### List SSH Certificates
+
+**Endpoint**: `GET /api/v2/ssh/certificates`
+
+**Permission**: `read:ssh`
+
+### Sign an SSH Certificate
+
+**Endpoint**: `POST /api/v2/ssh/certificates`
+
+**Permission**: `write:ssh`
+
+**Request**:
+```json
+{
+  "ca_id": 1,
+  "cert_type": "host",
+  "public_key": "ssh-ed25519 AAAA... server1",
+  "principals": ["server1.example.com"],
+  "validity_seconds": 31536000,
+  "key_id": "server1.example.com",
+  "extensions": ["permit-pty"],
+  "critical_options": {"source-address": "10.0.0.0/8"}
+}
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "id": 12,
+    "key_id": "server1.example.com",
+    "serial": 4,
+    "cert_type": "host",
+    "principals": ["server1.example.com"],
+    "valid_from": "2026-07-21T12:00:00",
+    "valid_to": "2027-07-21T12:00:00",
+    "certificate": "ssh-ed25519-cert-v01@openssh.com AAAA..."
+  },
+  "message": "SSH certificate issued successfully"
+}
+```
+
+Notes:
+
+- `cert_type` (`user` or `host`) must match the CA's type.
+- `principals` accepts a list or a comma-separated string; at least one is required. The CA's allowed-principals patterns are enforced.
+- `validity_seconds` is optional (60s to 10 years): defaults to the CA's default TTL (86400 if unset), capped by the CA's max TTL.
+- `key_id` is optional (defaults to `<principals>@<CA name>`). `extensions` (list or map) and `critical_options` (map) are optional; when omitted, the CA's default extensions apply.
+- Save the `certificate` field next to the key, e.g. `/etc/ssh/ssh_host_ed25519_key-cert.pub` plus a `HostCertificate` directive for hosts, or `~/.ssh/id_ed25519-cert.pub` for users.
+
+### Generate Key Pair + Certificate
+
+**Endpoint**: `POST /api/v2/ssh/certificates/generate`
+
+**Permission**: `write:ssh`
+
+Same body as **Sign** but without `public_key`, plus an optional `key_type` (`ed25519` default). The response additionally contains `private_key` — returned **once**, never stored.
+
+### Get SSH Certificate
+
+**Endpoint**: `GET /api/v2/ssh/certificates/{id}`
+
+**Permission**: `read:ssh`
+
+### Export SSH Certificate
+
+**Endpoint**: `GET /api/v2/ssh/certificates/{id}/export`
+
+**Permission**: `read:ssh`
+
+Returns the certificate in OpenSSH format (`certificate` field), ready to write to a `-cert.pub` file.
+
+### Revoke SSH Certificate
+
+**Endpoint**: `POST /api/v2/ssh/certificates/{id}/revoke`
+
+**Permission**: `write:ssh`
+
+Revoked certificates appear in the CA's KRL — re-download it on servers that enforce `RevokedKeys`.
+
+### Delete SSH Certificate
+
+**Endpoint**: `DELETE /api/v2/ssh/certificates/{id}`
+
+**Permission**: `delete:ssh`
+
+### Import SSH Certificate
+
+**Endpoint**: `POST /api/v2/ssh/certificates/import`
+
+**Permission**: `write:ssh`
+
+**Request**: `{"certificate": "ssh-ed25519-cert-v01@openssh.com AAAA...", "descr": "optional"}`
+
+### Verify / Decode SSH Certificate
+
+**Endpoint**: `POST /api/v2/ssh/certificates/verify`
+
+**Permission**: `read:ssh`
+
+**Request**: `{"certificate": "ssh-ed25519-cert-v01@openssh.com AAAA..."}` — returns the decoded fields (type, key id, principals, validity, signing CA match).
+
+### SSH Statistics
+
+**Endpoint**: `GET /api/v2/ssh/stats`
+
+**Permission**: `read:ssh`
+
+---
+
 ## ❌ Error Codes
 
 | Code | Message | Description |
@@ -1526,9 +1715,8 @@ Notes:
 
 ## 🔗 Resources
 
-- **OpenAPI Spec**: `/api/v2/openapi.json` (coming soon)
-- **Postman Collection**: Available in `/docs/postman/`
-- **Rate Limiting**: 100 req/min per IP
+- **OpenAPI Spec**: [`docs/openapi.yaml`](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/openapi.yaml) in the repository (partial coverage — this page is the reference)
+- **Rate Limiting**: standard tier 600 req/min per IP, auth endpoints 30 req/min; private/LAN addresses are exempt by default (all configurable via `RATE_LIMIT_*` environment variables)
 
 ---
 
