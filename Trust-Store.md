@@ -1,5 +1,4 @@
-# Trust Store (UCM v2.50)
-
+# Trust Store
 Manage trusted root and intermediate CA certificates.
 
 ## Overview
@@ -27,11 +26,6 @@ Navigate to **Trust Store** in the sidebar.
 2. Select PEM or DER file
 3. Click **Upload**
 
-### From URL
-1. Click **Import from URL**
-2. Enter URL to certificate
-3. Click **Fetch and Import**
-
 ## Trust Store Contents
 
 ### System Roots
@@ -58,9 +52,6 @@ Click any certificate to view:
 
 ## Managing Trust
 
-### Disable Trust
-Toggle the trust status to temporarily untrust a certificate without deleting it.
-
 ### Delete
 Remove a certificate from the trust store.
 
@@ -80,11 +71,11 @@ When UCM validates a certificate chain:
 
 ```bash
 # List trusted certificates
-curl -X GET "https://ucm:8443/api/v2/trust-store" \
+curl -X GET "https://ucm:8443/api/v2/truststore" \
   -H "Authorization: Bearer $TOKEN"
 
 # Add trusted certificate
-curl -X POST "https://ucm:8443/api/v2/trust-store" \
+curl -X POST "https://ucm:8443/api/v2/truststore" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -93,7 +84,7 @@ curl -X POST "https://ucm:8443/api/v2/trust-store" \
   }'
 
 # Delete trusted certificate
-curl -X DELETE "https://ucm:8443/api/v2/trust-store/{id}" \
+curl -X DELETE "https://ucm:8443/api/v2/truststore/{id}" \
   -H "Authorization: Bearer $TOKEN"
 ```
 

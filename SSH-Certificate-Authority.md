@@ -42,7 +42,7 @@ From the SSH CAs page, click **Sign Certificate** on any CA.
 | **Type** | Host |
 | **Public Key** | The server's SSH public key (`/etc/ssh/ssh_host_ed25519_key.pub`) |
 | **Principals** | Hostnames the certificate is valid for (e.g., `server1.example.com`) |
-| **Validity** | Duration (e.g., `+52w` for 1 year, `+520w` for 10 years) |
+| **Validity** | Preset lifetime: 1h, 8h, 24h, 7d, 30d, 90d, 365d, or a custom value |
 | **Key ID** | Identifier for audit logs (defaults to first principal) |
 
 ### User Certificates
@@ -52,7 +52,7 @@ From the SSH CAs page, click **Sign Certificate** on any CA.
 | **Type** | User |
 | **Public Key** | The user's SSH public key (`~/.ssh/id_ed25519.pub`) |
 | **Principals** | Usernames the certificate authorizes (e.g., `deploy`, `admin`) |
-| **Validity** | Duration (e.g., `+12h` for temporary access, `+52w` for long-term) |
+| **Validity** | Preset lifetime: 1h, 8h, 24h, 7d, 30d, 90d, 365d, or a custom value |
 | **Key ID** | Identifier for audit logs (e.g., `john.doe@company`) |
 
 ## Client Trust Setup
@@ -103,7 +103,7 @@ Click **Import Certificate** on the SSH Certificates page to import existing cer
 
 ## RBAC Permissions
 
-SSH operations are governed by 6 dedicated permissions:
+SSH operations are governed by 3 dedicated permissions:
 
 | Permission | Roles | Description |
 |-----------|-------|-------------|

@@ -1,13 +1,13 @@
 # Notifications — Email & Webhooks
 
-UCM can notify operators (and external systems) when meaningful events happen: a certificate is about to expire, a CA is revoked, an approval request is pending, a discovery scan finishes, etc.
+UCM can notify operators (and external systems) when meaningful events happen: a certificate is about to expire, a certificate is revoked, a CSR is submitted for approval, etc.
 
 Two delivery channels are supported:
 
 | Channel | Use case | Configured in |
 |---|---|---|
-| **Email (SMTP)** | Human notifications, expiry alerts, scheduled reports | Settings → Notifications → SMTP |
-| **Webhooks** | Machine notifications to Slack, Teams, Mattermost, Jenkins, n8n, Home Assistant, custom backends | Settings → Notifications → Webhooks |
+| **Email (SMTP)** | Human notifications, expiry alerts, scheduled reports | Settings → Email |
+| **Webhooks** | Machine notifications to Slack, Teams, Mattermost, Jenkins, n8n, Home Assistant, custom backends | Settings → Webhooks |
 
 Both channels coexist — you can route the same event to email *and* a webhook.
 
@@ -35,7 +35,7 @@ For Exchange Online tenants that disabled Basic Auth, configure OAuth2 instead:
 
 1. Register an Entra ID app with **SMTP.Send** API permission (delegated)
 2. Grant admin consent
-3. In UCM: Settings → Notifications → SMTP → choose **OAuth2 / Microsoft 365**
+3. In UCM: Settings → Email → choose **OAuth2 / Microsoft 365**
 4. Enter Tenant ID, Client ID, Client Secret, From address
 5. Click **Connect** to complete the OAuth flow
 
@@ -49,7 +49,7 @@ A webhook is just an HTTP POST to a URL you control. UCM sends a JSON payload de
 
 ### Adding a webhook
 
-Settings → Notifications → Webhooks → **Add Webhook**
+Settings → Webhooks → **Add Webhook**
 
 | Field | Notes |
 |---|---|
@@ -64,20 +64,22 @@ Settings → Notifications → Webhooks → **Add Webhook**
 
 | Event | Fired when |
 |---|---|
-| `certificate.issued` | A new cert is signed (UI, ACME, SCEP, EST, MS-CA) |
+| `certificate.issued` | A new cert is signed |
 | `certificate.revoked` | A cert is revoked (any reason) |
+| `certificate.renewed` | A cert is renewed |
 | `certificate.expiring` | An expiry-alert threshold is crossed |
-| `ca.created` / `ca.revoked` | CA lifecycle |
-| `approval.requested` | A policy requires approval |
-| `approval.approved` / `approval.denied` | Decision recorded |
-| `discovery.completed` | A scheduled discovery scan finishes |
-| `audit.security` | A security-relevant audit event (login failure burst, anomaly, etc.) |
+| `certificate.expired` | A cert has expired |
+| `certificate.imported` | A cert is imported |
+| `certificate.deleted` | A cert is deleted |
+| `ca.created` / `ca.updated` / `ca.deleted` | CA lifecycle |
+| `csr.submitted` / `csr.approved` / `csr.rejected` | CSR approval workflow |
+| `template.created` / `template.updated` | Template lifecycle |
+| `acme.preflight` | ACME client preflight check |
 
 ### Payload format
 
 ```json
 {
-  "id": "evt_abc123",
   "event": "certificate.expiring",
   "timestamp": "2025-04-24T15:30:00Z",
   "data": {
@@ -117,7 +119,7 @@ With v2.142 the second resolution is checked again against the cloud-metadata bl
 ### Delivery, retries and logs
 
 - Webhooks are dispatched **asynchronously** from a **durable delivery queue** (since v2.170) — the UI action that triggered the event is not blocked, and queued deliveries survive a restart
-- Each delivery is recorded in the **Webhook delivery history** (Settings → Notifications → Webhooks → row → **History** ⏱). The modal shows the event, status (`pending` / `delivered` / `failed`), attempt count, last HTTP code and error, filterable by status
+- Each delivery is recorded in the **Webhook delivery history** (Settings → Webhooks → row → **History** ⏱). The modal shows the event, status (`pending` / `delivered` / `failed`), attempt count, last HTTP code and error, filterable by status
 - Failed deliveries (HTTP non-2xx, connection error, timeout) are retried automatically with exponential backoff (up to **5 attempts**)
 - Any delivery can be **re-queued manually** with the **Retry** button in the history modal
 - After the final failure, the webhook stays enabled — only that single event is marked `failed`
@@ -128,16 +130,15 @@ With v2.142 the second resolution is checked again against the cloud-metadata bl
 
 Independent of the channels above, UCM has a dedicated **expiry alert** scheduler:
 
-Settings → Notifications → Expiry Alerts
+Settings → Email
 
 | Setting | Default |
 |---|---|
-| Thresholds (days) | 90, 60, 30, 14, 7, 1 |
-| Recipients (email) | Comma-separated list |
+| Thresholds (days) | 30, 14, 7, 1 |
+| Recipients (email) | Additional recipients besides certificate contacts |
 | Webhook event | `certificate.expiring` is emitted at every threshold crossing |
-| Daily digest | One summary email per day instead of one per cert |
 
-The scheduler runs every hour; only certificates whose state crossed a threshold since the previous run trigger a notification (no spam).
+The scheduled check runs **daily**; only certificates crossing a configured threshold trigger a notification (no spam).
 
 ---
 

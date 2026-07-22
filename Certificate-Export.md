@@ -49,8 +49,8 @@ curl -b "session=..." \
 curl -X POST \
   -b "session=..." \
   -H "Content-Type: application/json" \
-  -d '{"password": "your-password"}' \
-  https://ucm.example.com/api/v2/certificates/123/export/pkcs12
+  -d '{"format": "pkcs12", "password": "your-password"}' \
+  https://ucm.example.com/api/v2/certificates/123/export
 ```
 
 **JKS (Java KeyStore):**

@@ -1,6 +1,6 @@
 # User Settings
 
-**Version:** 2.142
+**Version:** 2.200
 
 ## My Account
 
@@ -16,7 +16,7 @@ Personal settings for current user.
 
 ### Change Password
 - Current password
-- New password (min 12 chars)
+- New password (min 8 chars by default, configurable)
 - Confirm new password
 
 ### 2FA / TOTP Setup

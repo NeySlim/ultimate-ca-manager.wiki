@@ -1,5 +1,4 @@
-# 🚀 Quick Start - UCM v2.107
-
+# 🚀 Quick Start
 Quick start guide to get operational in 10 minutes.
 
 ---
@@ -10,13 +9,14 @@ Quick start guide to get operational in 10 minutes.
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm_2.170_all.deb
+UCM_VERSION=2.200
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.142_all.deb
+sudo dpkg -i ucm_${UCM_VERSION}_all.deb
 
 # Check status
 sudo systemctl status ucm
@@ -28,10 +28,11 @@ sudo systemctl status ucm
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm-2.170-1.fc43.noarch.rpm
+UCM_VERSION=2.200
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.142-1.fc43.noarch.rpm
+sudo dnf install ./ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Check status
 sudo systemctl status ucm
@@ -45,8 +46,11 @@ sudo systemctl status ucm
 # Run UCM
 docker run -d --name ucm -p 8443:8443 -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
-  ghcr.io/neyslim/ultimate-ca-manager:2.107
+  -v ucm-config:/etc/ucm \
+  ghcr.io/neyslim/ultimate-ca-manager:2.200
 ```
+
+> ⚠️ Both volumes are required: `/etc/ucm` holds `master.key`, which encrypts every private key. Recreating the container without it makes all encrypted keys **unrecoverable**.
 
 **Access**: https://localhost:8443 or https://your-server-fqdn:8443
 
@@ -190,7 +194,7 @@ Now that your PKI is operational:
 1. **[Read User Manual](User-Manual)** - Complete documentation
 2. **[Configure CRL/OCSP](CRL-CDP)** - Certificate revocation
 3. **[Create users](User-Management)** - Delegate tasks
-4. **[Configure backups](System-Configuration#backup)** - Secure your data
+4. **[Configure backups](System-Config#backup)** - Secure your data
 5. **[Deploy to production](Installation-Guide#production-deployment)** - Best practices
 
 ---

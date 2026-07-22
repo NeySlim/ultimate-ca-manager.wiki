@@ -202,11 +202,11 @@ Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](
 | DELETE | `/api/v2/hsm/providers/{id}` | Delete provider |
 | POST | `/api/v2/hsm/providers/{id}/test` | Test connection |
 | POST | `/api/v2/hsm/providers/{id}/keys` | Generate a key |
-| POST | `/api/v2/hsm/install-dependencies` | Install missing PKCS#11 Python deps (opt-in, see below) |
+| POST | `/api/v2/hsm/dependencies/install` | Install missing PKCS#11 Python deps (opt-in, see below) |
 
 #### Runtime dependency installer (`UCM_ALLOW_RUNTIME_PIP`)
 
-Since **v2.142**, `POST /api/v2/hsm/install-dependencies` is **disabled by default** and returns:
+Since **v2.142**, `POST /api/v2/hsm/dependencies/install` is **disabled by default** and returns:
 
 ```http
 403 Forbidden
@@ -278,7 +278,7 @@ softhsm2-util --init-token --slot 0 --label "ucm-token" --pin 1234 --so-pin 5678
 
 ## Security Considerations
 
-- **PIN/secrets** are stored encrypted in the UCM database (AES-256-GCM)
+- **PIN/secrets** are stored encrypted in the UCM database (Fernet: AES-128-CBC + HMAC-SHA256)
 - **Private keys** never leave the HSM boundary
 - HSM operations are **audited** in UCM's audit log
 - Use **network HSMs** (not SoftHSM) for production deployments

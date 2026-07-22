@@ -1,6 +1,6 @@
 # OCSP Responder
 
-****Version:** 2.142  
+**Version:** 2.200  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 6960](https://datatracker.ietf.org/doc/html/rfc6960)
 
@@ -29,7 +29,7 @@ OCSP is a faster alternative to CRL:
 
 ### 🔐 Security
 - OCSP responses signed by CA
-- Optional nonce validation
+- Nonce echo (client-side replay detection)
 - SHA-256 signing (configurable)
 - **POST Content-Type validation** — `application/ocsp-request` required per RFC 6960 §4.2.2; invalid content types receive a `malformedRequest` response
 
@@ -74,8 +74,7 @@ See [CRL & CDP — HTTP Protocol Server](CRL-CDP#-http-protocol-server) for conf
    ```
 
 3. **Configure Options**
-   - **Response Validity**: 7 days (how long responses are cached)
-   - **Nonce Required**: Optional (replay protection)
+   - **Response Validity**: 24 hours by default, configurable via the SystemConfig key `ocsp_response_validity_hours` (capped at 168 hours)
    - **Signing Algorithm**: SHA256 (recommended)
 
 ### OCSP URL
@@ -231,11 +230,9 @@ Modern browsers automatically check OCSP if URL is in certificate.
 
 ### OCSP Statistics
 
-Dashboard shows:
-- Total OCSP requests (last 24h/7d/30d)
-- Response distribution (good/revoked/unknown)
-- Average response time
-- Error rate
+The `/api/v2/ocsp/stats` endpoint reports:
+- Total OCSP requests (`total_requests`)
+- Cache hits (`cache_hits`)
 
 ### Logs
 
@@ -258,14 +255,14 @@ Shows:
 ### Response Caching
 
 UCM caches OCSP responses:
-- **Duration**: Configurable (default 7 days)
+- **Duration**: Configurable via `ocsp_response_validity_hours` (default 24 hours, max 168 hours)
 - **Invalidation**: On certificate revocation or unhold
 - **Auto-Cleanup**: Expired responses are purged daily by the scheduler
 - **Benefits**: Faster responses, reduced load
 
 ### HSM Note
 
-OCSP response signing for CAs using an HSM provider is detected but not yet supported. For HSM-backed CAs, use CRL distribution instead of OCSP until HSM OCSP signing is implemented.
+OCSP response signing is fully supported for CAs backed by an HSM provider — responses are signed through the HSM, the private key never leaves the device.
 
 ### High Availability
 
@@ -349,12 +346,7 @@ Response status: malformedRequest
 
 ### Nonce Protection
 
-Enable nonces to prevent replay attacks:
-```
-☑ Require Nonce
-```
-
-Request includes random nonce, response echoes it back.
+If the client includes a nonce extension in its request, UCM echoes it back in the response, allowing the client to detect replayed responses. Nonces are never required — requests without a nonce are answered normally.
 
 ### Privacy
 

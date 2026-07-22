@@ -1,5 +1,4 @@
-# Installation Guide - UCM v2.142
-
+# Installation Guide
 Complete installation guide for Ultimate Certificate Manager on various platforms.
 
 ---
@@ -8,7 +7,7 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 
 ### Minimum Requirements
 - **OS**: Debian 11+, Ubuntu 20.04+, RHEL/Rocky/Alma 9+, Fedora 38+
-- **Python**: 3.10+ (3.13 compatible)
+- **Python**: 3.12+ (3.13 compatible)
 - **Node.js**: 18+ (build only)
 - **Platforms**: Linux (Debian/Ubuntu, RHEL/Fedora, Docker)
 - **RAM**: 1 GB minimum, 2 GB recommended
@@ -28,14 +27,15 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 ### Method 1: DEB Package (Debian/Ubuntu) ✅ Recommended
 
 ```bash
-# Download v2.107
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm_2.170_all.deb
+# Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
+UCM_VERSION=2.200
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
 sudo apt install -y python3-venv python3-pip
 
 # Install UCM
-sudo dpkg -i ucm_2.142_all.deb
+sudo dpkg -i ucm_${UCM_VERSION}_all.deb
 
 # Verify
 sudo systemctl status ucm
@@ -48,11 +48,12 @@ Access at: `https://YOUR_SERVER:8443`
 ### Method 2: RPM Package (RHEL/Rocky/Fedora) ✅ Tested
 
 ```bash
-# Download v2.107
-wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.170/ucm-2.170-1.fc43.noarch.rpm
+# Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
+UCM_VERSION=2.200
+wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
-sudo dnf install ./ucm-2.142-1.fc43.noarch.rpm
+sudo dnf install ./ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Verify
 sudo systemctl status ucm
@@ -66,10 +67,10 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:2.142
+docker pull neyslim/ultimate-ca-manager:2.200
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.142
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.200
 
 # Run
 docker run -d \
@@ -77,21 +78,25 @@ docker run -d \
   -p 8443:8443 \
   -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
-  neyslim/ultimate-ca-manager:2.107
+  -v ucm-config:/etc/ucm \
+  neyslim/ultimate-ca-manager:2.200
 ```
+
+> ⚠️ **The `/etc/ucm` volume is critical.** It holds `master.key` — the symmetric key that decrypts every private key stored in the database. If the container is recreated without this volume, `master.key` is destroyed and **all encrypted CA / certificate / ACME / SSH-CA private keys become unrecoverable**. Always mount both `/opt/ucm/data` and `/etc/ucm` to named volumes or host paths.
 
 **Docker Compose:**
 ```yaml
 version: '3.8'
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.107
+    image: neyslim/ultimate-ca-manager:2.200
     container_name: ucm
     ports:
       - "8443:8443"   # HTTPS (Web UI + API)
       - "8080:8080"   # HTTP (CDP/OCSP protocol endpoints)
     volumes:
       - ./data:/opt/ucm/data
+      - ./config:/etc/ucm   # holds master.key — required for key recovery
     environment:
       - UCM_FQDN=ucm.example.com
     restart: unless-stopped
@@ -111,33 +116,27 @@ After installation, login with:
 
 ## 🔒 Filesystem permissions (since v2.142)
 
-UCM enforces strict permissions on its **session directory** at boot. If the directory has any group or world bits set, the application **refuses to start** with:
+UCM enforces strict permissions on its **session directory** at boot. If the directory has any group or world bits set on a non-empty session store, the application **refuses to start** with an error like:
 
 ```
-RuntimeError: Refusing to boot: session dir <path> has perms 0o755, expected 0o700
+Session directory <path> has world/group-readable perms (755). Session files contain CSRF tokens; refusing to start.
 ```
 
-The default session directory is:
+The default session directory is `<DATA_DIR>/sessions/` — that is `/opt/ucm/data/sessions/` for DEB, RPM and Docker installs alike (inside the container for Docker).
 
-| Install method | Path |
-|----------------|------|
-| DEB / RPM (systemd) | `/var/lib/ucm/sessions/` |
-| Source / `/opt/ucm` | `/opt/ucm/data/sessions/` |
-| Docker | `/app/data/sessions/` (inside container) |
-
-The DEB / RPM post-install scripts and the Docker entrypoint already set `0o700` and the correct ownership. **Manual installs** (or after a `cp -r` migration that lost permissions) must run:
+The DEB / RPM post-install scripts and the Docker entrypoint already set `0700` and the correct ownership. **Manual installs** (or after a `cp -r` migration that lost permissions) must run:
 
 ```bash
-sudo chown -R ucm:ucm /var/lib/ucm/sessions
-sudo chmod 0700 /var/lib/ucm/sessions
+sudo chown -R ucm:ucm /opt/ucm/data/sessions
+sudo chmod 0700 /opt/ucm/data/sessions
 sudo systemctl restart ucm
 ```
 
-The same check is recommended for any directory holding TLS keys or HSM PINs (`/etc/ucm/`, `/var/lib/ucm/keys/`).
+The same care is recommended for any directory holding TLS keys or secrets (`/etc/ucm/`, `/opt/ucm/data/private/`).
 
 ---
 
-## 📁 File Locations (v2.107)
+## 📁 File Locations
 
 | Component | Path |
 |-----------|------|
@@ -148,7 +147,7 @@ The same check is recommended for any directory holding TLS keys or HSM PINs (`/
 | Database | `/opt/ucm/data/ucm.db` |
 | Config | `/etc/ucm/ucm.env` |
 | Logs | `/var/log/ucm/` |
-| Service | `/etc/systemd/system/ucm.service` |
+| Service | `/lib/systemd/system/ucm.service` |
 
 ---
 
@@ -185,10 +184,10 @@ Upgrades are **automatic**! The installer:
 
 ```bash
 # Debian/Ubuntu
-sudo dpkg -i ucm_2.142_all.deb
+sudo dpkg -i ucm_${UCM_VERSION}_all.deb
 
 # RHEL/Rocky/Fedora
-sudo dnf install ./ucm-2.142-1.fc43.noarch.rpm
+sudo dnf install ./ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 ```
 
 ### What Gets Migrated
@@ -300,5 +299,5 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 
 ---
 
-**Last Updated**: 2025-07-27  
-**Version**: 2.107
+**Last Updated**: 2026-07-22  
+**Version**: 2.200

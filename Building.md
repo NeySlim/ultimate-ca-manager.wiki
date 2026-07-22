@@ -1,6 +1,6 @@
 # Building from Source
 
-This guide covers building Ultimate Certificate Manager v2.50 from source code.
+This guide covers building Ultimate Certificate Manager v2.200 from source code.
 
 ## Prerequisites
 
@@ -47,7 +47,7 @@ sudo dnf install -y \
 ```
 
 **Python Version:**
-- Python 3.10+ required
+- Python 3.12+ required
 
 **Node.js (for frontend):**
 ```bash
@@ -63,7 +63,7 @@ sudo dnf install -y nodejs
 
 **Verify Installation:**
 ```bash
-python3 --version  # Should be 3.10+
+python3 --version  # Should be 3.12+
 pip3 --version
 node --version     # Should be 18+
 npm --version
@@ -76,11 +76,11 @@ git --version
 
 ```bash
 # Clone main branch
-git clone https://github.com/fabriziosalmi/ultimate-ca-manager.git
+git clone https://github.com/NeySlim/ultimate-ca-manager.git
 cd ultimate-ca-manager
 
 # Or clone specific version
-git clone --branch v2.50 https://github.com/fabriziosalmi/ultimate-ca-manager.git
+git clone --branch v2.200 https://github.com/NeySlim/ultimate-ca-manager.git
 cd ultimate-ca-manager
 ```
 
@@ -88,11 +88,11 @@ cd ultimate-ca-manager
 
 ```bash
 # Download release tarball
-wget https://github.com/fabriziosalmi/ultimate-ca-manager/archive/refs/tags/v2.50.tar.gz
+wget https://github.com/NeySlim/ultimate-ca-manager/archive/refs/tags/v2.200.tar.gz
 
 # Extract
-tar -xzf v2.50.tar.gz
-cd ultimate-ca-manager-2.50
+tar -xzf v2.200.tar.gz
+cd ultimate-ca-manager-2.200
 ```
 
 ## Build Process
@@ -116,7 +116,7 @@ venv\Scripts\activate  # Windows
 pip install --upgrade pip
 
 # Install requirements
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 
 # Verify installation
 pip list
@@ -146,14 +146,11 @@ mkdir -p /opt/ucm/data
 
 ### 5. Start UCM
 
-UCM uses Gunicorn as the application server:
+UCM uses Gunicorn as the application server, driven by the bundled `backend/gunicorn_config.py` (binds `0.0.0.0:8443`, single gevent WebSocket worker, TLS cert/key from `/opt/ucm/data/https_cert.pem` / `https_key.pem` or the `HTTPS_CERT_PATH` / `HTTPS_KEY_PATH` environment variables):
 
 ```bash
 cd backend
-gunicorn --bind 0.0.0.0:8443 \
-  --certfile /opt/ucm/ssl/server.crt \
-  --keyfile /opt/ucm/ssl/server.key \
-  "app:create_app()"
+gunicorn -c gunicorn_config.py wsgi:app
 ```
 
 ## Development Build
@@ -169,11 +166,7 @@ cd frontend && npm install && npm run build && cd ..
 
 # Run with Gunicorn (HTTPS on port 8443)
 cd backend
-gunicorn --bind 0.0.0.0:8443 \
-  --certfile /opt/ucm/ssl/server.crt \
-  --keyfile /opt/ucm/ssl/server.key \
-  --reload \
-  "app:create_app()"
+gunicorn -c gunicorn_config.py --reload wsgi:app
 ```
 
 **Access Application:**
@@ -189,7 +182,7 @@ https://localhost:8443
 cat > /etc/ucm/ucm.env << 'EOF'
 SECRET_KEY=dev-secret-key-change-in-production
 LOG_LEVEL=DEBUG
-UCM_HTTPS_PORT=8443
+HTTPS_PORT=8443
 EOF
 ```
 
@@ -211,7 +204,7 @@ gunicorn --version
 ```bash
 SECRET_KEY=your-secure-random-key
 LOG_LEVEL=INFO
-UCM_HTTPS_PORT=8443
+HTTPS_PORT=8443
 ```
 
 UCM uses session-based authentication (not JWT). Configuration is managed via `/etc/ucm/ucm.env`.
@@ -239,26 +232,20 @@ Description=Ultimate Certificate Manager
 After=network.target
 
 [Service]
-Type=notify
+Type=simple
 User=ucm
 Group=ucm
-WorkingDirectory=/opt/ucm
-Environment="PATH=/opt/ucm/venv/bin"
-ExecStart=/opt/ucm/venv/bin/gunicorn \
-    --workers 4 \
-    --bind 0.0.0.0:8443 \
-    --certfile /opt/ucm/instance/server.crt \
-    --keyfile /opt/ucm/instance/server.key \
-    --access-logfile /opt/ucm/logs/access.log \
-    --error-logfile /opt/ucm/logs/error.log \
-    --log-level info \
-    "app:create_app()"
+WorkingDirectory=/opt/ucm/backend
+EnvironmentFile=-/etc/ucm/ucm.env
+ExecStart=/opt/ucm/venv/bin/gunicorn -c gunicorn_config.py wsgi:app
 Restart=always
 RestartSec=10
 
 [Install]
 WantedBy=multi-user.target
 ```
+
+> **Note:** the worker count is fixed to `workers = 1` in `gunicorn_config.py` — a single gevent worker is required for WebSocket broadcast across browser tabs. Do not override it with `--workers`. Access/error logs go to `/var/log/ucm/` by default (configurable via `ACCESS_LOG` / `ERROR_LOG`).
 
 **Enable and Start:**
 ```bash
@@ -297,27 +284,27 @@ ls -l ../ucm_*.deb
 **Manual Build:**
 ```bash
 # Create package structure
-mkdir -p ucm_2.50/DEBIAN
-mkdir -p ucm_2.50/opt/ucm
-mkdir -p ucm_2.50/etc/systemd/system
+mkdir -p ucm_2.200/DEBIAN
+mkdir -p ucm_2.200/opt/ucm
+mkdir -p ucm_2.200/etc/systemd/system
 
 # Copy files
-cp -r * ucm_2.50/opt/ucm/
-cp packaging/debian/ucm.service ucm_2.50/etc/systemd/system/
+cp -r * ucm_2.200/opt/ucm/
+cp packaging/debian/ucm.service ucm_2.200/etc/systemd/system/
 
 # Create control file
-cat > ucm_2.50/DEBIAN/control << 'EOF'
+cat > ucm_2.200/DEBIAN/control << 'EOF'
 Package: ucm
-Version: 2.50
+Version: 2.200
 Architecture: all
 Maintainer: Your Name <you@example.com>
-Depends: python3 (>= 3.10), python3-pip, python3-venv
+Depends: python3 (>= 3.12), python3-pip, python3-venv
 Description: Ultimate Certificate Manager - Enterprise Certificate Authority
  Complete CA management solution with ACME, SCEP, WebAuthn, and more.
 EOF
 
 # Create postinst script
-cat > ucm_2.50/DEBIAN/postinst << 'EOF'
+cat > ucm_2.200/DEBIAN/postinst << 'EOF'
 #!/bin/bash
 set -e
 
@@ -329,7 +316,7 @@ cd /opt/ucm
 python3 -m venv venv
 source venv/bin/activate
 pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 
 # Set permissions
 chown -R ucm:ucm /opt/ucm
@@ -341,13 +328,13 @@ systemctl enable ucm
 echo "UCM installed. Run 'sudo systemctl start ucm' to start."
 EOF
 
-chmod 755 ucm_2.50/DEBIAN/postinst
+chmod 755 ucm_2.200/DEBIAN/postinst
 
 # Build package
-dpkg-deb --build ucm_2.50
+dpkg-deb --build ucm_2.200
 
 # Install
-sudo dpkg -i ucm_2.50.deb
+sudo dpkg -i ucm_2.200.deb
 ```
 
 ### RPM Package (Red Hat/Rocky/Alma)
@@ -363,7 +350,7 @@ sudo dnf install -y rpm-build rpmdevtools
 rpmdev-setuptree
 
 # Copy files
-cp ultimate-ca-manager-2.50.tar.gz ~/rpmbuild/SOURCES/
+cp ultimate-ca-manager-2.200.tar.gz ~/rpmbuild/SOURCES/
 cp packaging/rpm/ucm.spec ~/rpmbuild/SPECS/
 
 # Build
@@ -379,15 +366,15 @@ ls -l ~/rpmbuild/RPMS/noarch/ucm-*.rpm
 **Build Image:**
 ```bash
 # Build
-docker build -t ucm:2.50 .
+docker build -t ucm:2.200 .
 
 # Tag
-docker tag ucm:2.50 ghcr.io/fabriziosalmi/ucm:2.50
-docker tag ucm:2.50 ghcr.io/fabriziosalmi/ucm:latest
+docker tag ucm:2.200 ghcr.io/neyslim/ultimate-ca-manager:2.200
+docker tag ucm:2.200 ghcr.io/neyslim/ultimate-ca-manager:latest
 
 # Push (if authenticated)
-docker push ghcr.io/fabriziosalmi/ucm:2.50
-docker push ghcr.io/fabriziosalmi/ucm:latest
+docker push ghcr.io/neyslim/ultimate-ca-manager:2.200
+docker push ghcr.io/neyslim/ultimate-ca-manager:latest
 ```
 
 **Multi-arch Build:**
@@ -398,7 +385,7 @@ docker buildx create --use
 # Build for multiple architectures
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t ghcr.io/fabriziosalmi/ucm:2.50 \
+  -t ghcr.io/neyslim/ultimate-ca-manager:2.200 \
   --push .
 ```
 
@@ -422,8 +409,8 @@ pytest
 
 Pre-commit hooks automatically run before each commit:
 - **i18n sync** — validates all 9 locale files are in sync
-- **Frontend tests** — runs Vitest test suite (~450 tests)
-- **Backend tests** — runs pytest test suite (~1364 tests)
+- **Frontend tests** — runs Vitest test suite (~500 tests)
+- **Backend tests** — runs pytest test suite (~2800 tests)
 
 ### Verify Installation
 
@@ -441,11 +428,11 @@ curl -k https://localhost:8443/api/v2/version
 
 **Python Version Mismatch:**
 ```bash
-# Check Python version (3.10+ required)
+# Check Python version (3.12+ required)
 python3 --version
 
 # Use specific version
-python3.10 -m venv venv
+python3.12 -m venv venv
 ```
 
 **Missing Dependencies:**
@@ -485,7 +472,7 @@ find . -type f -name "*.pyc" -delete
 rm -rf .git tests/ docs/
 
 # Use --no-cache-dir for pip
-pip install --no-cache-dir -r requirements.txt
+pip install --no-cache-dir -r backend/requirements.txt
 ```
 
 ### Compile Python
@@ -520,7 +507,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v4
         with:
-          python-version: '3.10'
+          python-version: '3.12'
       
       - name: Setup Node.js
         uses: actions/setup-node@v3
@@ -530,7 +517,7 @@ jobs:
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r backend/requirements.txt
       
       - name: Install frontend dependencies
         run: cd frontend && npm install
@@ -553,7 +540,7 @@ jobs:
 
 ## See Also
 
-- [Configuration](Configuration.md) - Configuration options
-- [Architecture](Architecture.md) - System architecture
-- [Contributing](Contributing.md) - Development guidelines
-- [Docker Quick Start](../DOCKER_QUICKSTART.md) - Docker deployment
+- [Configuration](Configuration) - Configuration options
+- [Architecture](Architecture) - System architecture
+- [Contributing](Contributing) - Development guidelines
+- [Installation Guide](Installation-Guide) - Docker deployment

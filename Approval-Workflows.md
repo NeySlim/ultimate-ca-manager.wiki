@@ -55,11 +55,10 @@ Navigate to **Governance → Approvals** to view and manage pending requests.
 
 | State | Description |
 |-------|-------------|
-| **Pending** | Waiting for approver review |
-| **Approved** | Approved and executed |
-| **Denied** | Rejected by approver |
-| **Expired** | Not reviewed within the timeout period |
-| **Cancelled** | Withdrawn by the requester |
+| `pending` | Waiting for approver review |
+| `approved` | Approved and executed |
+| `rejected` | Rejected by approver |
+| `expired` | Not reviewed within the timeout period |
 
 ### Reviewing a Request
 
@@ -115,9 +114,9 @@ Approve a pending request.
 
 **Permission**: `write:approvals`
 
-### POST /api/v2/approvals/{id}/deny
+### POST /api/v2/approvals/{id}/reject
 
-Deny a pending request with a reason.
+Reject a pending request with a reason.
 
 **Permission**: `write:approvals`
 

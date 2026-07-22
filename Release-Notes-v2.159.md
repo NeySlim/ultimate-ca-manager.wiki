@@ -63,12 +63,12 @@ Validated on 6 configurations (3 distros × 2 backends):
 
 | Platform | Backend | Status |
 |----------|---------|--------|
-| Debian (pve:8445) | SQLite | ✅ All tests passed |
-| Debian (pve:8445) | PostgreSQL | ✅ All tests passed |
-| Fedora (fedor:8443) | SQLite | ✅ All tests passed |
-| Fedora (fedor:8443) | PostgreSQL | ✅ All tests passed |
-| Docker (pve:8444) | SQLite | ✅ All tests passed |
-| Docker (pve:8444) | PostgreSQL | ✅ All tests passed |
+| Debian (DEB package) | SQLite | ✅ All tests passed |
+| Debian (DEB package) | PostgreSQL | ✅ All tests passed |
+| Fedora (RPM package) | SQLite | ✅ All tests passed |
+| Fedora (RPM package) | PostgreSQL | ✅ All tests passed |
+| Docker image | SQLite | ✅ All tests passed |
+| Docker image | PostgreSQL | ✅ All tests passed |
 
 ### Test Coverage
 

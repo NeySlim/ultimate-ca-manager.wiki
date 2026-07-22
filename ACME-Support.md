@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-****Version:** 2.142  
+**Version:** 2.200  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -71,7 +71,7 @@ Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3
 - Backup/restore round-trips `acme_eab_credentials` alongside `acme_accounts`
 
 ### 🌐 Custom DNS Resolvers (DNS-01, v2.139+)
-Per-account override of system resolvers when validating `_acme-challenge` TXT records:
+Global override of system resolvers (SystemConfig key `acme.dns01_nameservers`, comma-separated) when validating `_acme-challenge` TXT records:
 - Useful for split-horizon DNS where the public view caches stale records
 - Useful when the authoritative server is internal and not reachable from public resolvers
 - Avoids public-resolver caching during fast automated renewals
@@ -239,9 +239,9 @@ certbot certonly \
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/api/v2/acme/client/proxy/register` | Register proxy account with upstream CA |
-| DELETE | `/api/v2/acme/client/proxy/unregister` | Unregister proxy account |
+| POST | `/api/v2/acme/client/proxy/unregister` | Unregister proxy account |
 | GET | `/acme/proxy/directory` | Proxy ACME directory |
-| POST | `/acme/proxy/new-nonce` | Get new nonce from upstream |
+| GET/HEAD | `/acme/proxy/new-nonce` | Get new nonce from upstream |
 | POST | `/acme/proxy/new-account` | Create account via proxy |
 | POST | `/acme/proxy/new-order` | Create order via proxy |
 
@@ -673,7 +673,7 @@ PATCH  /api/v2/acme/settings          # Update server settings
 GET    /api/v2/acme/client/settings   # Get client settings (key type, EAB, custom server, proxy)
 PATCH  /api/v2/acme/client/settings   # Update client settings
 POST   /api/v2/acme/client/proxy/register    # Register proxy account
-DELETE /api/v2/acme/client/proxy/unregister  # Unregister proxy account
+POST   /api/v2/acme/client/proxy/unregister  # Unregister proxy account
 ```
 
 **Client Settings Fields:**
@@ -685,7 +685,7 @@ DELETE /api/v2/acme/client/proxy/unregister  # Unregister proxy account
   "account_key_type": "ES256",
   "directory_url": "https://acme.zerossl.com/v2/DV90",
   "eab_kid": "key-id-from-ca",
-  "eab_hmac_key": "hmac-key-from-ca",
+  "eab_hmac_key_set": true,
   "renewal_enabled": true,
   "renewal_days": 30,
   "proxy_enabled": false
@@ -696,7 +696,8 @@ DELETE /api/v2/acme/client/proxy/unregister  # Unregister proxy account
 ```
 GET    /api/v2/acme/accounts          # List accounts
 GET    /api/v2/acme/accounts/:id      # Get account details
-DELETE /api/v2/acme/accounts/:id      # Deactivate account
+POST   /api/v2/acme/accounts/:id/deactivate  # Deactivate account
+DELETE /api/v2/acme/accounts/:id      # Delete account (removes its orders and authorizations)
 ```
 
 #### DNS Domains (Let's Encrypt)
@@ -728,11 +729,11 @@ DELETE /api/v2/acme/local-domains/:id # Delete local domain mapping
 
 #### DNS Providers
 ```
-GET    /api/v2/dns/providers          # List DNS providers
-POST   /api/v2/dns/providers          # Create DNS provider
-PUT    /api/v2/dns/providers/:id      # Update DNS provider
-DELETE /api/v2/dns/providers/:id      # Delete DNS provider
-GET    /api/v2/dns/providers/types    # List supported provider types
+GET    /api/v2/dns-providers          # List DNS providers
+POST   /api/v2/dns-providers          # Create DNS provider
+PATCH  /api/v2/dns-providers/:id      # Update DNS provider
+DELETE /api/v2/dns-providers/:id      # Delete DNS provider
+GET    /api/v2/dns-providers/types    # List supported provider types
 ```
 
 #### History

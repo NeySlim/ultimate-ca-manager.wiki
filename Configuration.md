@@ -1,6 +1,6 @@
 # Configuration
 
-****Version:** 2.142
+**Version:** 2.200
 
 Quick guide to UCM configuration options.
 
@@ -115,9 +115,10 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `UCM_BASE_PATH` | `/opt/ucm` | Base installation path |
-| `GUNICORN_WORKERS` | `2` | Number of Gunicorn worker processes |
 | `ACCESS_LOG` | `/var/log/ucm/access.log` | Access log file (stdout in Docker) |
 | `ERROR_LOG` | `/var/log/ucm/error.log` | Error log file (stdout in Docker) |
+
+> **Note:** the Gunicorn worker count is fixed at `1` in `gunicorn_config.py` — a single gevent worker is required for WebSocket broadcast. It is not configurable via environment variable.
 
 ---
 

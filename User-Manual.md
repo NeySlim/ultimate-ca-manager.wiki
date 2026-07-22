@@ -29,9 +29,9 @@ Complete guide for using Ultimate Certificate Manager.
 
 2. **Default credentials**
    - **Username**: `admin`
-   - **Password**: `admin`
+   - **Password**: `changeme123` (or the value of the `INITIAL_ADMIN_PASSWORD` environment variable)
    
-   ⚠️ **Important**: Change the password immediately after first login!
+   ⚠️ **Important**: UCM forces a password change at first login.
 
 3. **Accept self-signed certificate**
    - Your browser will display a warning
@@ -49,9 +49,7 @@ The UCM interface consists of:
 
 ### Themes
 
-UCM supports two themes:
-- **Light** - Default
-- **Dark** - In Settings → Profile → Theme
+UCM ships 3 color themes (Gray, Purple Night, Orange Sunset), each with a light and a dark variant — 6 combinations in total. Switch from the palette icon in the header or in Settings. See [Themes](Themes).
 
 ---
 
@@ -77,10 +75,8 @@ The dashboard displays an overview of your PKI.
    - Certificates expiring within 90 days
    - Expiration alerts
 
-4. **SCEP Activity**
-   - Active SCEP endpoints
-   - Recent enrollments
-   - Automatic renewals
+4. **Service Status**
+   - Health indicators for protocol services (including SCEP)
 
 ### Charts
 
@@ -184,22 +180,15 @@ The dashboard displays an overview of your PKI.
    Confirm Password: ********
    ```
 
-### Revoke a CA
+### Take a CA Offline or Delete It
 
-⚠️ **Warning**: Irreversible operation!
+CAs are not revoked in UCM — the available lifecycle operations are:
 
-1. **CA list → Select CA → Revoke**
+1. **Take Offline** - Protects the CA private key with a password (kept in UCM or exported to a file) and blocks all signing operations until restored. See [CA Offline Mode](CA-Offline-Mode).
 
-2. **Revocation reason**
-   - Key Compromise
-   - Superseded
-   - Cessation of Operation
-   - Unspecified
+2. **Restore** - Brings an offline CA back online with the offline password (and key file if it was exported).
 
-3. **Consequences**
-   - All certificates issued by this CA become invalid
-   - The CA appears in the CRL
-   - Non-reversible operation
+3. **Delete** - Permanently removes the CA and its private key.
 
 ---
 
@@ -304,16 +293,10 @@ The dashboard displays an overview of your PKI.
 
 1. **Certificate list → Select → Renew**
 
-2. **Renewal options**
-   - **Reuse same key** - Keeps existing key
-   - **Generate new key** - Recommended for security
+2. **Key handling**
+   - Renewal always generates a **new key pair** (same type and size as the original)
 
-3. **Adjust validity if needed**
-   ```
-   Validity: 395 days
-   ```
-
-4. **The new certificate**
+3. **The new certificate**
    - Keeps the same Subject DN
    - Keeps the same SANs
    - New serial number
@@ -323,17 +306,18 @@ The dashboard displays an overview of your PKI.
 
 1. **List → Select certificate → Revoke**
 
-2. **Revocation reason**
+2. **Revocation reason** (via the API `reason` field)
    ```
-   - Key Compromise ⚠️
-   - CA Compromise ⚠️⚠️
-   - Affiliation Changed
-   - Superseded
-   - Cessation of Operation
-   - Certificate Hold (temporary suspension)
-   - Remove from CRL
-   - Privilege Withdrawn
+   - unspecified (default)
+   - keyCompromise ⚠️
+   - CACompromise ⚠️⚠️
+   - affiliationChanged
+   - superseded
+   - cessationOfOperation
+   - certificateHold (temporary suspension, can be lifted with Unhold)
+   - privilegeWithdrawn
    ```
+   Note: `removeFromCRL` is an internal state set when a held certificate is un-held (delta CRL), not a reason you select.
 
 3. **Immediate effect**
    - Certificate added to CRL
@@ -424,118 +408,30 @@ UCM provides comprehensive reporting and analytics for your PKI infrastructure. 
 
 ## 🔄 SCEP Server
 
-SCEP (Simple Certificate Enrollment Protocol) enables automatic certificate enrollment.
+SCEP (Simple Certificate Enrollment Protocol, RFC 8894) enables automatic certificate enrollment for devices (MDM, network equipment, VPN clients).
 
-### Create a SCEP Endpoint
+### How SCEP Works in UCM
 
-1. **Menu → SCEP → New Endpoint**
+- **Global configuration** - SCEP is configured once, in the SCEP page (`/scep-config`). There is no notion of multiple named endpoints.
+- **Single protocol endpoint** - All clients enroll against:
+  ```
+  https://<server>:8443/scep/pkiclient.exe
+  ```
+- **Per-CA challenge password** - Each CA can have its own challenge, viewable and regenerable from the SCEP configuration page.
+- **Approval workflow** - Enrollment requests can be auto-approved or held for manual approval; pending requests are approved or rejected from the SCEP page.
 
-2. **Basic configuration**
-   ```
-   Endpoint Name: Mobile Devices SCEP
-   Description: SCEP for iOS/Android
-   Issuing CA: My Company Issuing CA 1
-   ```
+### API
 
-3. **SCEP settings**
-   ```
-   Challenge Password: ****************
-   Challenge Type: Dynamic (recommended)
-                  or Static
-   
-   Validity: 365 days
-   Auto-renewal: ✅ Enabled
-   Renewal Window: 30 days before expiration
-   ```
+```
+GET/PATCH /api/v2/scep/config                    # Global SCEP configuration
+GET       /api/v2/scep/requests                  # List enrollment requests
+POST      /api/v2/scep/<id>/approve              # Approve a pending request
+POST      /api/v2/scep/<id>/reject               # Reject a pending request
+GET       /api/v2/scep/challenge/<ca_id>         # Get CA challenge
+POST      /api/v2/scep/challenge/<ca_id>/regenerate
+```
 
-4. **Certificate template**
-   ```
-   Certificate Type: Client Certificate
-   Key Type: RSA 2048 or ECDSA P-256
-   Hash Algorithm: SHA-256
-   
-   Key Usage:
-   - ✅ Digital Signature
-   - ✅ Key Agreement
-   
-   Extended Key Usage:
-   - ✅ Client Authentication
-   - ✅ Email Protection (if needed)
-   ```
-
-5. **Generated SCEP URL**
-   ```
-   https://<server>:8443/scep/mobile-devices
-   ```
-
-### iOS Configuration
-
-1. **Create a configuration profile (.mobileconfig)**
-
-   UCM automatically generates the profile:
-   
-   ```
-   SCEP Menu → Endpoint → Generate iOS Profile
-   ```
-
-2. **Profile settings**
-   ```
-   Profile Name: Company PKI
-   Organization: My Company Inc.
-   Description: Enterprise Certificate Enrollment
-   ```
-
-3. **Distribute the profile**
-   - Email
-   - MDM (Mobile Device Management)
-   - Download URL
-   - AirDrop
-
-4. **Installation on iOS**
-   ```
-   Settings → Profile Downloaded → Install
-   Enter Challenge Password: ****
-   ```
-
-### Android Configuration
-
-1. **Download SCEP management app**
-   - Use a SCEP-compatible app
-   - Or MDM integration
-
-2. **Manual configuration**
-   ```
-   SCEP URL: https://<server>:8443/scep/mobile-devices
-   Challenge Password: ****
-   ```
-
-### Windows Configuration
-
-1. **Via GPO (Group Policy)**
-   ```
-   Computer Configuration
-   → Policies
-   → Windows Settings
-   → Security Settings
-   → Public Key Policies
-   → Certificate Services Client - Auto-Enrollment
-   ```
-
-2. **NDES-like configuration**
-   ```
-   SCEP URL: https://<server>:8443/scep/windows
-   Challenge: ****
-   ```
-
-### SCEP Monitoring
-
-**SCEP Menu → Endpoint → Activity**
-
-Displays:
-- Successful enrollments
-- Failures and reasons
-- Automatic renewals
-- Revocations
+For the full protocol details, client examples and security hardening notes, see **[SCEP Server](SCEP-Server)**.
 
 ---
 
@@ -635,7 +531,7 @@ Organization: Example Inc.
 
 ```
 CRL Update Interval: 24 hours
-CRL Distribution Point: http://pki.example.com:8080/crl/<ca-id>.crl
+CRL Distribution Point: https://pki.example.com:8443/cdp/<ca-refid>.crl
 Next CRL Update: 7 days
 ```
 
@@ -643,7 +539,7 @@ Next CRL Update: 7 days
 
 ```
 OCSP Responder: ✅ Enabled
-OCSP URL: http://ocsp.example.com:8080
+OCSP URL: http://pki.example.com:8080/ocsp
 OCSP Signing Certificate: Auto-generated
 Response Validity: 7 days
 ```
@@ -665,7 +561,7 @@ HSTS: ✅ Enabled
 Backup Interval: Daily
 Backup Time: 02:00 AM
 Retention: 7 days
-Backup Path: /opt/ucm/backups/
+Backup Path: /opt/ucm/data/backups
 ```
 
 **Maintenance**
@@ -755,20 +651,18 @@ Database optimization: Weekly
 7. Import into email client (Outlook, Thunderbird)
 ```
 
-### Use Case 5: iOS SCEP Enrollment
+### Use Case 5: SCEP Device Enrollment
 
-**Scenario**: Deploy certificates on 100 iPads
+**Scenario**: Deploy certificates on a device fleet via MDM
 
 ```
-1. SCEP → New Endpoint
-2. Name: iPad Fleet
-3. Type: Client Certificate
-4. Challenge: Dynamic
-5. Auto-renewal: ✅
-6. Generate iOS Profile
-7. Distribute via MDM
-8. iPads enroll automatically
-9. Auto-renewal 30 days before expiration
+1. Enable SCEP in the SCEP configuration page
+2. Select the issuing CA and get its challenge password
+3. Point your MDM's SCEP payload to:
+   https://<server>:8443/scep/pkiclient.exe
+4. Enter the challenge password in the MDM profile
+5. Devices enroll automatically
+6. Approve pending requests in UCM (if manual approval is enabled)
 ```
 
 ---

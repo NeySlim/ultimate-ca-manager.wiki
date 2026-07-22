@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.186-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.200-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.186 Released!** ACME proxy works out of the box on fresh installs, the manual DNS-01 verify no longer blocks the request, and CA authorization polling is throttled to respect rate limits. See [What's New](#-whats-new) below and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.200 Released!** A major protocol-conformance pass: ACME client/server coverage (ARI, TLS-ALPN-01, IP identifiers, full RFC 8555 state machine), SCEP/OCSP/EST/TSA/CT hardening per their RFCs, CAA `accounturi`/`validationmethods` enforcement, OIDC id_token verification, and name constraints enforced on every issuance path. See [What's New](#-whats-new) below and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -200,10 +200,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.179`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.179`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.179/ucm_2.179_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.179/ucm-2.179-1.fc43.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.200`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.200`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.200/ucm_2.200_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.200/ucm-2.200-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -215,7 +215,13 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.186 (Latest) ✨
+### v2.200 (Latest) ✨
+- **ACME client protocol coverage** — upstream revocation through the proxy, ARI consumption (RFC 9773), TLS-ALPN-01 challenges (RFC 8737) and IP identifiers (RFC 8738).
+- **ACME server conformance (RFC 8555)** — registered error types, full order/authorization state machine, subproblem documents, contact validation, EAB `protected.url` verification.
+- **Protocol hardening per RFC** — SCEP GetCert/GetCRL + signed GetNextCACert (RFC 8894), OCSP multi-certificate requests and cache invalidation on revocation (RFC 6960), EST strict content types (RFC 7030), TSA `reqPolicy` validation (RFC 3161), CT pre-certificate submission with embedded SCTs (RFC 6962), CAA `accounturi`/`validationmethods` enforcement (RFC 8657).
+- **Security** — OIDC id_token verification against provider JWKS (fail-closed; configure the issuer in Settings → SSO before upgrading OIDC providers), ACME POST-as-GET enforced, name constraints enforced on every issuance path, delegated-authority EKUs restricted for protocol enrollees.
+
+### v2.186 ✨
 - **ACME proxy fixed on fresh installs** — `/acme/proxy/directory` and `/new-nonce` no longer 500 before any external CA account exists (lazy upstream account resolution; key-bearing operations still surface the configuration error).
 - **Saner ACME timings** — the manual DNS-01 verify is capped at 30s (the background auto-poll keeps the full `dns_propagation_timeout`), and per-domain authorization polling is throttled to respect CA rate limits.
 - **Contact-less proxy registration** — upstream account registration works again without a public contact email (RFC 8555 makes `contact` optional); preflight cleanup and key-reuse renewal fallback fixes.
@@ -254,9 +260,9 @@ The full history back to v1.x lives in the [CHANGELOG](https://github.com/NeySli
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.186 |
-| Previous Stable | 2.185 |
-| Python | 3.10+ (3.13 compatible) |
+| Latest Stable | 2.200 |
+| Previous Stable | 2.199 |
+| Python | 3.12+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
 | Repository | [GitHub](https://github.com/NeySlim/ultimate-ca-manager) |
@@ -297,5 +303,5 @@ The full history back to v1.x lives in the [CHANGELOG](https://github.com/NeySli
 
 ---
 
-**Last Updated**: 2026-05-03  
+**Last Updated**: 2026-07-22  
 **Maintained By**: NeySlim

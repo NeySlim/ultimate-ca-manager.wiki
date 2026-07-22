@@ -1,4 +1,4 @@
-# ❓ FAQ - Frequently Asked Questions (UCM v2.50)
+# ❓ FAQ - Frequently Asked Questions
 
 ---
 
@@ -122,14 +122,15 @@
 
 2. **URL with IP instead of FQDN**
    ```
-   ❌ https://192.168.1.100:8443/scep/mobile
-   ✅ https://pki.example.com:8443/scep/mobile
+   ❌ https://192.168.1.100:8443/scep/pkiclient.exe
+   ✅ https://pki.example.com:8443/scep/pkiclient.exe
    ```
 
 3. **Incorrect challenge password**
    ```
-   Use "Generate enrollment URL" in UCM
-   QR Code recommended to avoid typos
+   The challenge is generated per CA in Settings → SCEP.
+   Copy it from there — it is not free-text, and it is
+   regenerated (invalidating the previous one) on demand.
    ```
 
 4. **HTTPS port not accessible**
@@ -143,11 +144,11 @@
 ### SCEP automatic renewal doesn't work
 
 **Checklist**:
-- [ ] Auto-renewal enabled in SCEP endpoint
-- [ ] Renewal window configured (e.g., 30 days)
+- [ ] SCEP is enabled and a CA is selected (Settings → SCEP)
+- [ ] The challenge password on the device is still valid (it expires)
 - [ ] Device has network access to UCM
 - [ ] UCM HTTPS certificate still valid
-- [ ] SCEP logs: `/opt/ucm/logs/scep.log`
+- [ ] SCEP logs: `/var/log/ucm/ucm.log` (SCEP handlers log the rejection reason there)
 
 **Manual test**:
 ```bash
@@ -187,24 +188,20 @@ DATABASE_URL=postgresql://user:pass@localhost:5432/ucm
 
 **Recommendation**:
 - Dev/Test: SQLite
-- Production <2000 certs: SQLite OK
-- Production >2000 certs: PostgreSQL
-- Enterprise: PostgreSQL
+- Single-node install, moderate volume: SQLite is fine (the default)
+- High write concurrency, or you already run PostgreSQL: use PostgreSQL
+- Note: UCM enforces no certificate-count limit on either backend
 
 ---
 
 ### How to migrate from SQLite to PostgreSQL?
 
-See: [PostgreSQL Migration Guide](Migration-Guide#sqlite-to-postgresql)
+From the UI: **Settings → Database Backend**. Enter your PostgreSQL URL, use
+**Test Connection**, then run the migration — UCM copies the data across and
+switches the active backend. Full procedure in [Database Backend](Database-Backend).
 
-**Summary**:
-```bash
-# Use docker-compose.postgres.yml
-docker-compose -f docker-compose.postgres.yml up -d
-
-# UCM automatically detects PostgreSQL
-# Automatic data migration
-```
+There is no automatic detection: the backend is whichever `DATABASE_URL` is
+configured, and the data migration is an explicit action you trigger.
 
 ---
 
@@ -224,11 +221,15 @@ docker-compose -f docker-compose.postgres.yml up -d
 
 **Automatic with UCM**:
 ```bash
-# UCM automatic daily backup
-/opt/ucm/backups/ucm-backup-YYYY-MM-DD.db
+# Scheduled backups are written to:
+/opt/ucm/data/backups/ucm_backup_YYYYMMDD_HHMMSS.ucmbkp
 
-# Configurable in Settings → System → Backup
+# Configure the schedule and retention in Settings → Backup & Restore
 ```
+
+Backups are **encrypted archives**, not plain database copies — the password you
+set is required to restore them, so store it somewhere you will still have if the
+server is gone. See [Backup & Restore](Backup-Restore).
 
 ---
 
@@ -585,16 +586,34 @@ openssl crl -in crl.der -inform DER -text -noout
 
 ## 🆘 Support
 
+### How do I export the logs?
+
+Use **Settings → About → Diagnostic → Download** (requires the `admin:system` permission). You get a ZIP with the application log, the Gunicorn log, the access log, the systemd journal and a short system summary — already truncated to a size you can attach to an issue.
+
+Credentials are redacted automatically (authorization headers, tokens, passwords, private keys). Identifiers are **not**: the bundle still contains your hostname, internal IPs and certificate names, so give it a look before posting it publicly.
+
+Headless host? Same thing over the API:
+
+```bash
+curl -k -H "X-API-Key: ucm_ak_..." \
+  -o ucm-diagnostic.zip \
+  https://your-ucm-server:8443/api/v2/system/logs/bundle
+```
+
+Prefer reading them directly? `/var/log/ucm/ucm.log` holds application errors and Python tracebacks; `/var/log/ucm/error.log` is the Gunicorn process log (use it when the service won't start). Full detail in [Troubleshooting → Exporting logs](Troubleshooting#exporting-logs-support-bundle).
+
+---
+
 ### I found a bug, where to report it?
 
 **GitHub Issues**: https://github.com/NeySlim/ultimate-ca-manager/issues
 
 **Include**:
-- UCM version (`ucm --version` or About page)
-- OS and version
+- The **diagnostic bundle** — *Settings → About → Diagnostic → Download*. It already contains the version, deployment type, logs and system state, so it replaces most of the list below.
 - Steps to reproduce
-- Error logs
 - Screenshots if relevant
+
+If you cannot use the bundle, state the UCM version (About page), the OS and deployment type (DEB / RPM / Docker), and attach the relevant part of `/var/log/ucm/ucm.log`.
 
 ---
 

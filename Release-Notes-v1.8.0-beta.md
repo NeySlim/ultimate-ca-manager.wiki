@@ -186,7 +186,7 @@ da1dfbf - fix: simplify and globalize export functions
 
 ### Native Installation (/opt/ucm)
 ```bash
-# Already deployed and tested on netsuit:8443
+# After installing the package
 systemctl restart ucm
 ```
 

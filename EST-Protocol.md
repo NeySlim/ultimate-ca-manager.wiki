@@ -1,6 +1,6 @@
 # EST Protocol
 
-****Version:** 2.142  
+**Version:** 2.200  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
 
@@ -37,7 +37,7 @@
 - **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
 - **HTTP Basic Auth** — Username/password fallback over HTTPS
 
-> **Since v2.142 — proxy-injected mTLS is gated.** EST mTLS client certificates passed via `X-SSL-Client-*` (or equivalent) headers are only honoured when the request originates from a CIDR listed in `security.trusted_proxies`. Direct hits without TLS termination by UCM no longer accept proxy-injected client cert headers. Direct deployments (UCM terminates TLS itself) are unaffected.
+> **Since v2.142 — proxy-injected mTLS is gated.** EST mTLS client certificates passed via `X-SSL-Client-*` (or equivalent) headers are only honoured when the request originates from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated exact IP addresses — CIDR ranges are not supported; defaults to loopback). Direct hits without TLS termination by UCM no longer accept proxy-injected client cert headers. Direct deployments (UCM terminates TLS itself) are unaffected.
 
 ### 🛡️ Per-request enable check (since v2.142)
 
@@ -272,11 +272,12 @@ The Dashboard System Status widget shows:
 
 ### Audit Logs
 
-All EST operations are logged:
-- `est.enroll` — Certificate enrollment
-- `est.reenroll` — Certificate re-enrollment
-- `est.cacerts` — CA certificate retrieval
-- `est.serverkeygen` — Server key generation
+EST operations are logged with these audit actions:
+- `certificate.issued` — Certificate enrollment (`/simpleenroll`)
+- `certificate.renewed` — Certificate re-enrollment (`/simplereenroll`)
+- `est_serverkeygen_request` / `est_serverkeygen_denied` — Server key generation
+
+`/cacerts` retrieval is not audited (public, read-only).
 
 ### Logs
 
@@ -376,7 +377,7 @@ EST operates exclusively over HTTPS. All communication is encrypted and authenti
 
 ### Credential Storage
 - Basic Auth credentials are stored in UCM's system configuration
-- Passwords are encrypted at rest in the database
+- Passwords are stored as salted hashes (never in plaintext or reversible form)
 
 ---
 

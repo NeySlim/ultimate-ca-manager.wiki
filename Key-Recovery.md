@@ -1,6 +1,6 @@
 # Key Recovery (Escrow)
 
-UCM stores server-generated private keys **encrypted at rest** (the database is encrypted with `master.key`). Key recovery lets an authorised operator retrieve an archived private key — for example when an employee leaves and their encrypted data must be recovered — through a **dual-control, fully-audited workflow**. Recovering a private key is the most sensitive operation in UCM, so it never happens with a single click.
+UCM stores server-generated private keys **encrypted at rest** (each private key is encrypted with the `master.key`, when private key encryption is enabled). Key recovery lets an authorised operator retrieve an archived private key — for example when an employee leaves and their encrypted data must be recovered — through a **dual-control, fully-audited workflow**. Recovering a private key is the most sensitive operation in UCM, so it never happens with a single click.
 
 ## Workflow
 

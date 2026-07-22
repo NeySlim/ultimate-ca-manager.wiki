@@ -1,5 +1,4 @@
-# Import & Export (UCM v2.50)
-
+# Import & Export
 Comprehensive certificate and data import/export capabilities.
 
 ## Smart Import
@@ -8,7 +7,7 @@ UCM's intelligent import system automatically detects and processes various cert
 
 ### Accessing Import
 
-Navigate to **Import/Export** > **Import** tab.
+Navigate to **Operations** > **Import** tab.
 
 ### Supported Formats
 
@@ -48,40 +47,16 @@ Export multiple certificates at once.
 
 ### Accessing Export
 
-Navigate to **Import/Export** > **Export** tab.
-
-### Export Options
-
-#### Select Certificates
-1. Check certificates to export
-2. Choose export format
-3. Click **Export**
-
-#### Export All from CA
-1. Select CA from dropdown
-2. Click **Export All**
-
-#### Export by Filter
-1. Set filters (status, expiry, etc.)
-2. Click **Export Filtered**
+Navigate to **Operations** > **Export** tab.
 
 ### Export Formats
 
 | Format | Contents | Use Case |
 |--------|----------|----------|
 | PEM Bundle | All certs in one file | General purpose |
-| ZIP | Individual PEM files | Distribution |
-| PKCS#7 | Chain bundle | Chain validation |
-| PKCS#12 | Cert + key (if available) | Server deployment |
-| CSV | Metadata only | Inventory/reporting |
-| JSON | Full data | API/automation |
+| PKCS#7 (P7B) | Certificate bundle | Chain validation |
 
-### Include Options
-
-- ☐ Include private keys (password required)
-- ☐ Include CA chain
-- ☐ Include revoked certificates
-- ☐ Include expired certificates
+Bulk export never includes private keys. For DER, PKCS#12, or JKS (with private key), export certificates individually — see [Certificate Export](Certificate-Export).
 
 ---
 
@@ -104,16 +79,17 @@ See: [Backup & Restore](Backup-Restore)
 ## API Access
 
 ```bash
-# Import certificate
-curl -X POST "https://ucm:8443/api/v2/import" \
+# Step 1: Analyze content (nothing is imported yet)
+curl -X POST "https://ucm:8443/api/v2/import/analyze" \
   -H "Authorization: Bearer $TOKEN" \
-  -F "file=@certificate.pem"
+  -H "Content-Type: application/json" \
+  -d '{"content": "-----BEGIN CERTIFICATE-----\n...", "password": "optional"}'
 
-# Import with private key
-curl -X POST "https://ucm:8443/api/v2/import" \
+# Step 2: Execute the import
+curl -X POST "https://ucm:8443/api/v2/import/execute" \
   -H "Authorization: Bearer $TOKEN" \
-  -F "file=@certificate.pfx" \
-  -F "password=secretpass"
+  -H "Content-Type: application/json" \
+  -d '{"content": "-----BEGIN CERTIFICATE-----\n...", "options": {"skip_duplicates": true}}'
 
 # Export certificate
 curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem" \
@@ -123,11 +99,9 @@ curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem" \
 curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem&chain=true" \
   -H "Authorization: Bearer $TOKEN"
 
-# Bulk export
-curl -X POST "https://ucm:8443/api/v2/export/bulk" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"certificate_ids": [1, 2, 3], "format": "zip"}'
+# Bulk export (all certificates, PEM or P7B)
+curl -X GET "https://ucm:8443/api/v2/certificates/export?format=pem" \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ---

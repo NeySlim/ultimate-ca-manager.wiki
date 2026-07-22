@@ -39,7 +39,7 @@ The private key is encrypted with your password, returned as a downloadable PKCS
 
 The offline password must satisfy the UCM password policy:
 
-- Minimum **12 characters**
+- Minimum **8 characters** by default (configurable)
 - At least one uppercase, one lowercase, one digit, one symbol
 - No 4+ character sequential or repeated runs (e.g. `aaaa`, `1234`, `abcd`)
 

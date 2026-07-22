@@ -1,4 +1,4 @@
-# 🔧 Troubleshooting - UCM v2.50
+# 🔧 Troubleshooting
 
 Troubleshooting guide to resolve common issues.
 
@@ -20,27 +20,73 @@ Troubleshooting guide to resolve common issues.
 
 ## 🔍 Quick Diagnostics
 
-### Check Logs
+### Exporting logs (support bundle)
 
-> **Tip (v2.179+):** You can skip the SSH step and download a ready-made
-> support bundle from **Settings → About → Diagnostic → Download**. The ZIP
-> contains `ucm.log`, `error.log`, `access.log`, the systemd journal (when
-> available) and a short system diagnostic, with sensitive tokens redacted.
-> Admin (`admin:system`) role required. See [Monitoring → Diagnostic Log Bundle](Monitoring#diagnostic-log-bundle-v2179).
+The fastest way to collect everything needed for a bug report — no SSH required.
 
-**Log location** (DEB/RPM installs):
+**Settings → About → Diagnostic → Download** produces a ZIP containing:
+
+| File | Contents |
+|------|----------|
+| `ucm.log` | Application log — **Python tracebacks land here** (last ~2 MB) |
+| `error.log` | Gunicorn process log — startup failures, worker crashes (last ~2 MB) |
+| `access.log` | HTTP access log, when present (last ~1 MB) |
+| `journal.log` | Last 2000 lines of `journalctl -u ucm` (systemd installs only) |
+| `system.txt` | Version, deployment type, DB backend, migration version, service status |
+
+Requires the **`admin:system`** permission. Each file is truncated to its most recent portion, so the archive stays small enough to attach to an issue.
+
+**Secrets are redacted** before the archive is written: `Authorization` headers and bearer tokens, `password=` / `secret=` / `token=` / `api_key=` assignments, JWT-like strings, and whole PEM private-key blocks.
+
+> ⚠️ **Review before posting publicly.** Redaction covers credentials, not identifiers: the bundle still contains your **hostname**, internal IP addresses, certificate subjects and domain names. That is exactly what makes it useful for diagnosis — but check it before attaching to a public GitHub issue, or send it privately instead.
+
+**From the API** (headless hosts, automation):
+
 ```bash
-# Application log — CHECK THIS FIRST for Python tracebacks
+curl -k -H "X-API-Key: ucm_ak_..." \
+  -o ucm-diagnostic.zip \
+  https://your-ucm-server:8443/api/v2/system/logs/bundle
+```
+
+### Reading the logs directly
+
+**DEB / RPM (systemd):**
+```bash
+# Application log — start here for Python tracebacks and request errors
 tail -50 /var/log/ucm/ucm.log
 
-# Systemd journal
+# Gunicorn — boot failures, worker crashes, "service won't start"
+tail -50 /var/log/ucm/error.log
+
+# Systemd journal (unit-level: start/stop, dependency failures)
 journalctl -u ucm --no-pager -n 50
 ```
 
 **Docker:**
 ```bash
-docker logs <container_id> --tail 50
+docker logs <container_id> --tail 50        # both streams
+docker exec <container_id> tail -50 /var/log/ucm/ucm.log
 ```
+
+**Which file for which symptom:**
+
+| Symptom | Look at |
+|---------|---------|
+| HTTP 500 on a page or API call | `ucm.log` |
+| Service won't start / restarts in a loop | `error.log`, then `journalctl -u ucm` |
+| Boot stops on a migration | `ucm.log` (migration lines are logged at startup) |
+| Slow responses, timeouts | `access.log` (durations) + `ucm.log` |
+| Protocol client failing (ACME/EST/SCEP) | `ucm.log` — protocol handlers log the rejection reason |
+
+**More detail** — raise the log level temporarily:
+
+```bash
+# /etc/ucm/ucm.env
+LOG_LEVEL=debug
+sudo systemctl restart ucm
+```
+
+Revert to `info` afterwards: debug logging is verbose and rotates your history away faster. Log files rotate by size (10 MB, 5 generations kept as `ucm.log.1` … `ucm.log.5`), so verbose logging shortens how far back you can look.
 
 ### Common 500 Errors
 
@@ -88,11 +134,11 @@ cat /etc/os-release
 # - Arch Linux
 ```
 
-### Issue: Python 3.10+ not available
+### Issue: Python 3.12+ not available
 
 **Symptoms**:
 ```
-ERROR: Python 3.10 or higher is required
+ERROR: Python 3.12 or higher is required
 ```
 
 **Ubuntu/Debian solution**:
@@ -100,13 +146,12 @@ ERROR: Python 3.10 or higher is required
 # Add deadsnakes PPA
 sudo add-apt-repository ppa:deadsnakes/ppa
 sudo apt update
-sudo apt install python3.11 python3.11-venv python3.11-dev
+sudo apt install python3.12 python3.12-venv python3.12-dev
 ```
 
-**RHEL/Rocky 8 solution**:
+**RHEL/Rocky/Fedora solution**:
 ```bash
-# Enable Python 3.11
-sudo dnf install python3.11 python3.11-devel
+sudo dnf install python3.12 python3.12-devel
 ```
 
 ### Issue: Port 8443 already in use
@@ -122,9 +167,11 @@ ERROR: Address already in use: 0.0.0.0:8443
 sudo lsof -i :8443
 sudo netstat -tlnp | grep 8443
 
-# Stop the process or change UCM port
-# Edit /opt/ucm/.env:
-UCM_HTTPS_PORT=9443
+# Stop the process, or change UCM's port:
+# Edit /etc/ucm/ucm.env
+HTTPS_PORT=9443
+
+sudo systemctl restart ucm
 ```
 
 ---
@@ -149,7 +196,8 @@ UCM_HTTPS_PORT=9443
    OR
    
 3. Generate a certificate with your own CA
-4. Replace /opt/ucm/ssl/server.crt and server.key
+4. Replace /opt/ucm/data/https_cert.pem and https_key.pem
+   (or point HTTPS_CERT_PATH / HTTPS_KEY_PATH in /etc/ucm/ucm.env elsewhere)
 5. Restart UCM
 ```
 
@@ -157,22 +205,22 @@ UCM_HTTPS_PORT=9443
 
 **Solution for admin**:
 ```bash
-# Use UCM CLI to reset password
-cd /opt/ucm
-source venv/bin/activate
-python3 -c "
-from backend.app import create_app
-from backend.db import get_db
-from werkzeug.security import generate_password_hash
+cd /opt/ucm/backend
+sudo -u ucm /opt/ucm/venv/bin/python3 -c "
+from app import create_app
+from models import db, User
 app = create_app()
 with app.app_context():
-    db = get_db()
-    db.execute('UPDATE users SET password_hash=? WHERE username=?',
-               (generate_password_hash('newpassword'), 'admin'))
-    db.commit()
-    print('Password reset to: newpassword')
+    user = User.query.filter_by(username='admin').first()
+    user.set_password('newpassword')
+    db.session.commit()
+    print('Password reset for', user.username)
 "
 ```
+
+> Use `set_password()` rather than writing `password_hash` directly — it applies
+> the hashing scheme the application expects (scrypt). A hash produced any other
+> way will not authenticate.
 
 ### Issue: "Account locked"
 
@@ -373,9 +421,9 @@ OR manually:
 1. SCEP Endpoint → Auto-renewal: ✅ Enabled?
 2. Renewal window: 30 days (default)
 3. Device must have network access to UCM
-4. Logs: /opt/ucm/logs/scep.log
+4. Logs: /var/log/ucm/ucm.log
 
-tail -f /opt/ucm/logs/scep.log
+tail -f /var/log/ucm/ucm.log
 ```
 
 ---
@@ -390,24 +438,24 @@ tail -f /opt/ucm/logs/scep.log
 htop
 top
 
-# Check Gunicorn workers
+# Check the Gunicorn process
 ps aux | grep gunicorn
-
-# Recommended workers:
-# (2 × CPU cores) + 1
-# Example: 8 cores = 17 workers
 ```
 
-**Solution**:
+> ⚠️ **Do not add worker processes.** UCM runs a **single** Gunicorn worker on a
+> gevent worker class, and that is deliberate: WebSocket broadcast between
+> browser tabs relies on all connections living in one process. Raising the
+> worker count breaks real-time updates. Concurrency is handled by greenlets
+> (1000+ simultaneous connections in that single worker), so a busy instance
+> does not need more processes.
+
+**Where to look instead**:
 ```bash
-# Adjust workers in /opt/ucm/gunicorn.conf.py
-workers = 17  # Increase if CPU available
+# Slow requests show their duration in the access log
+tail -f /var/log/ucm/access.log
 
-# Or via environment variable
-echo "UCM_WORKERS=17" >> /opt/ucm/.env
-
-# Restart
-sudo systemctl restart ucm
+# Database contention (SQLite) — consider the PostgreSQL backend
+grep -i "database is locked" /var/log/ucm/ucm.log
 ```
 
 ### Issue: Database slow
@@ -420,19 +468,13 @@ Timeout when listing certificates
 
 **SQLite solution** (default):
 ```bash
-# SQLite limited to ~2000 certificates
-# Migration to PostgreSQL recommended
-
-# Optimize temporarily:
-cd /opt/ucm
-sqlite3 instance/ucm.db "VACUUM; REINDEX;"
+# Reclaim space and rebuild indexes
+sudo -u ucm sqlite3 /opt/ucm/data/ucm.db "VACUUM; REINDEX;"
 ```
 
-**Migration to PostgreSQL**:
-```bash
-# See: docs/MIGRATION_EXAMPLE.md
-docker-compose -f docker-compose.postgres.yml up -d
-```
+**Migration to PostgreSQL**: UCM migrates the data for you from
+**Settings → Database Backend** — point it at your PostgreSQL URL and run the
+migration from the UI. See [Database Backend](Database-Backend).
 
 ---
 
@@ -448,11 +490,8 @@ docker-compose -f docker-compose.postgres.yml up -d
 sudo systemctl restart ucm
 ```
 
-**Permanent solution**:
-```bash
-# Migrate to PostgreSQL
-# See docker-compose.postgres.yml
-```
+**Permanent solution**: switch to the PostgreSQL backend from
+**Settings → Database Backend** (see [Database Backend](Database-Backend)).
 
 ### Issue: Corrupted database
 
@@ -464,7 +503,7 @@ sqlite3.DatabaseError: database disk image is malformed
 **Recovery**:
 ```bash
 # Backup first!
-cp /opt/ucm/instance/ucm.db /tmp/ucm.db.backup
+cp /opt/ucm/data/ucm.db /tmp/ucm.db.backup
 
 # Attempt repair
 cd /opt/ucm/instance
@@ -482,11 +521,12 @@ sudo systemctl restart ucm
 **If recovery fails**:
 ```bash
 # Restore from backup
-# Automatic backups in: /opt/ucm/backups/
-ls -lh /opt/ucm/backups/
+# Scheduled backups live in:
+ls -lh /opt/ucm/data/backups/
 
 # Restore most recent
-cp /opt/ucm/backups/ucm-backup-2026-01-04.db /opt/ucm/instance/ucm.db
+# Backups are encrypted archives (.ucmbkp) — restore them from
+# Settings → Backup & Restore (upload + password), not by copying a file.
 sudo systemctl restart ucm
 ```
 
@@ -588,18 +628,15 @@ LOG_LEVEL=DEBUG
 sudo systemctl restart ucm
 ```
 
-### Check logs
+### Follow logs live
 
 ```bash
-# Application logs (DEB/RPM) — CHECK THIS FIRST
-tail -f /var/log/ucm/ucm.log
-
-# System logs
-sudo journalctl -u ucm -f
-
-# Docker
-docker logs <container_id> -f
+tail -f /var/log/ucm/ucm.log        # application
+sudo journalctl -u ucm -f           # systemd unit
+docker logs <container_id> -f       # Docker
 ```
+
+To export logs for a bug report, see [Exporting logs (support bundle)](#exporting-logs-support-bundle) above.
 
 ### Verify configuration
 
@@ -618,14 +655,12 @@ systemctl cat ucm
 
 If the problem persists:
 
-1. **Check complete logs**
-2. **Consult the [FAQ](FAQ)**
-3. **Search in [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)**
-4. **Create a new issue** with:
-   - UCM version
-   - OS and version
-   - Complete error logs
+1. **Consult the [FAQ](FAQ)**
+2. **Search in [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)**
+3. **Create a new issue** with:
+   - UCM version and deployment type (DEB / RPM / Docker)
    - Steps to reproduce
+   - The **diagnostic bundle** (Settings → About → Diagnostic → Download) — it already carries the version, logs and system state, so there is nothing else to gather by hand. Review it first (see the warning in [Exporting logs](#exporting-logs-support-bundle)), or send it privately if you prefer.
 
 ---
 

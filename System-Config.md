@@ -1,6 +1,6 @@
 # System Configuration
 
-**Version:** 2.142
+**Version:** 2.200
 
 ## Overview
 
@@ -39,9 +39,11 @@ System-wide configuration via Web UI (System Settings).
 - Maintenance operations (vacuum, integrity check)
 
 ### Backup
-- Backup schedule
-- Retention period
-- Storage location
-- ☑ Include private keys (encrypted)
+- ☑ Automatic backups (daily / weekly / monthly)
+- Backup password (encrypts scheduled backups)
+- Retention period (days)
+- Backup list (download / delete) and restore upload
+
+See [Backup & Restore](Backup-Restore) for the backup format and API.
 
 See [Configuration](Configuration) for environment variables.

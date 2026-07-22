@@ -1,6 +1,6 @@
 # Audit Logs
 
-**Version:** 2.142
+**Version:** 2.200
 
 UCM provides comprehensive audit logging with tamper-proof integrity verification.
 
@@ -12,7 +12,7 @@ All significant actions in UCM are logged with:
 - **Action Type** - What was done (create, update, delete, login, etc.)
 - **Resource** - What was affected
 - **Details** - Additional context
-- **IP Address** - Source of the request (since v2.142, resolved via `client_ip()` — honours `X-Forwarded-For` **only** when the request comes from a CIDR listed in `security.trusted_proxies`, otherwise falls back to the direct `remote_addr`. Spoofed `X-Forwarded-For` headers from untrusted networks are ignored.)
+- **IP Address** - Source of the request (since v2.142, resolved via `client_ip()` — honours `X-Forwarded-For` **only** when the request comes from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (exact IP match, no CIDR; default: loopback only), otherwise falls back to the direct `remote_addr`. Spoofed `X-Forwarded-For` headers from untrusted networks are ignored.)
 - **Hash Chain** - Integrity verification
 
 ## Accessing Audit Logs
@@ -52,22 +52,33 @@ Configure retention in **Settings > System**:
 
 ## Action Types
 
+Common action types (non-exhaustive):
+
 | Type | Description |
 |------|-------------|
-| `auth.login` | User login |
-| `auth.logout` | User logout |
-| `auth.failed` | Failed login attempt |
-| `ca.create` | CA created |
-| `ca.update` | CA modified |
-| `ca.delete` | CA deleted |
-| `cert.issue` | Certificate issued |
-| `cert.revoke` | Certificate revoked |
-| `cert.renew` | Certificate renewed |
-| `user.create` | User created |
-| `user.update` | User modified |
-| `settings.update` | Settings changed |
-| `backup.create` | Backup created |
-| `backup.restore` | Backup restored |
+| `login_success` | Successful login |
+| `login_failure` | Failed login attempt |
+| `logout` | User logout |
+| `password_change` | Password changed |
+| `mfa_enable` / `mfa_disable` | TOTP 2FA enabled/disabled |
+| `webauthn_register` / `webauthn_delete` | WebAuthn credential added/removed |
+| `apikey_create` / `apikey_delete` | API key created/deleted |
+| `ca_created` | CA created |
+| `ca_updated` | CA modified |
+| `ca_deleted` | CA deleted |
+| `certificate_created` | Certificate issued |
+| `cert_revoked` | Certificate revoked |
+| `certificate_renewed` | Certificate renewed |
+| `certificate_deleted` | Certificate deleted |
+| `user_create` | User created |
+| `user_update` | User modified |
+| `user_delete` | User deleted |
+| `role_change` | User role changed |
+| `settings_update` | Settings changed |
+| `system_backup` | Backup created |
+| `system_restore` | Backup restored |
+
+Bulk operations use dedicated actions (e.g. `certificates_bulk_revoked`, `certificates_bulk_deleted`, `users_bulk_deleted`). When building SIEM filters, verify action names against your instance's exported logs.
 
 ## Remote Syslog Forwarding
 
@@ -91,7 +102,7 @@ Navigate to **Settings → Audit → Remote Syslog**.
 Messages follow RFC 5424 with structured data:
 
 ```
-<PRI>1 2025-01-15T10:30:00Z ucm-hostname UCM - - [ucm@0 action="cert.issue" user="admin" ip="10.0.0.1"] Certificate issued: myserver.example.com
+<PRI>1 2025-01-15T10:30:00Z ucm-hostname UCM - - [ucm@0 action="certificate_created" user="admin" ip="10.0.0.1"] Certificate issued: myserver.example.com
 ```
 
 ### Test Connection

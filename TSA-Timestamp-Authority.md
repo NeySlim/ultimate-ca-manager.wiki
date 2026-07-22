@@ -85,7 +85,7 @@ curl -s -H "Content-Type: application/timestamp-query" \
 
 The TSA endpoint accepts an ASN.1 DER-encoded `TimeStampReq` (RFC 3161 §2.4.1) and returns a `TimeStampResp`:
 
-- **Supported hash algorithms**: SHA-256, SHA-384, SHA-512, SHA-1 (legacy)
+- **Supported hash algorithms**: SHA-256, SHA-384, SHA-512 (SHA-1 requests are rejected)
 - **Nonce**: Optional — included in response if present in request
 - **Certificate inclusion**: Signing certificate is included in the response when `certReq` is set
 - **Serial numbers**: Monotonically increasing per-response
@@ -147,7 +147,7 @@ Returns timestamp request statistics.
 - Timestamp responses are **signed** by the CA key — clients verify the signature
 - The TSA only receives a **hash** — it never sees the original document
 - Consider rate limiting if exposed to the internet
-- Use SHA-256 or stronger; SHA-1 is supported for legacy compatibility
+- Use SHA-256 or stronger; SHA-1 requests are rejected
 
 ## See Also
 

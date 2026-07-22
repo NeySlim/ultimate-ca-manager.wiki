@@ -1,6 +1,6 @@
 # SSO Authentication
 
-**Version:** 2.133
+**Version:** 2.200
 
 UCM supports three Single Sign-On protocols, all configured from **Settings → SSO**:
 
@@ -124,6 +124,15 @@ OAuth2 and SAML require a browser flow.
 - **Scopes**: typically `openid email profile groups`
 - **Group claim**: configurable (default `groups`)
 - **PKCE**: enabled by default
+- **ID token verification**: enabled by default (`id_token_verify`)
+
+### ID token verification (enabled by default)
+
+UCM validates the `id_token` returned by the provider: signature (via the issuer's JWKS), issuer, audience (client ID), expiry, and nonce binding to the login session. Verification is **fail-closed** — the login is **rejected** if the `id_token` or session nonce is missing, or if any check fails.
+
+**Prerequisite:** the provider's **issuer** must be configured, otherwise OIDC logins fail with `OIDC issuer is not configured`. Using the discovery URL fills it automatically; check it when configuring endpoints manually.
+
+Verification can be disabled per provider (compatibility setting) — the nonce is still checked, but the token contents are then not cryptographically verified. Leave it enabled.
 
 Common providers:
 
@@ -141,7 +150,7 @@ Common providers:
 - **Metadata**: paste IdP metadata URL or upload XML
 - **NameID format**: typically `emailAddress` or `persistent`
 - **Attribute mapping**: configurable claims for username / email / groups
-- **Signing**: SP-side signing certificate auto-generated; expose via `/api/v2/sso/saml/{id}/metadata`
+- **Signing**: SP-side signing certificate auto-generated; SP metadata exposed via `/api/v2/sso/saml/metadata`
 
 ---
 
@@ -149,17 +158,16 @@ Common providers:
 
 All SSO events are logged to the audit log:
 
-- `sso_login_success` — user logged in (records provider + resolved role)
-- `sso_login_denied` — login refused (no role mapped, account disabled, etc.)
-- `sso_role_assigned` — role set on first login
-- `sso_role_synced` — role updated by **Sync role on every login**
-- `sso_role_preserved` *(since v2.133)* — role kept (sync disabled, manual override in UCM)
+- `login_success` — user logged in (details record the SSO provider)
+- `login_failure` — login refused (bad credentials, no role mapped, account disabled, verification failure, etc.)
+- `role_change` — role updated (e.g. by **Sync role on every login**)
+- `sso_provider_created` / `sso_provider_updated` / `sso_provider_deleted` — provider configuration changes
 
 ---
 
 ## See Also
 
 - [User-Management](User-Management) — local users, roles, properties, Source column
-- [User-Groups](User-Groups) — group-based role inheritance
+- [User-Groups](User-Groups) — organizing users into groups
 - [WebAuthn-Support](WebAuthn-Support) — passkeys / security keys
 - [MTLS-Authentication](MTLS-Authentication) — client certificate auth

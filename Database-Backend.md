@@ -1,6 +1,6 @@
 # Database Backend
 
-**Version:** 2.142+
+**Version:** 2.200
 
 UCM supports two database backends:
 
@@ -9,14 +9,14 @@ UCM supports two database backends:
 | SQLite      | ✅ yes  | Single-node, simple, zero-config         |
 | PostgreSQL  | opt-in  | HA, multi-instance, larger PKIs, backups |
 
-The backend is selected at runtime via the `DATABASE_URL` environment variable. When unset, UCM uses the bundled SQLite database at `${UCM_DATA_DIR}/ucm.db`.
+The backend is selected at runtime via the `DATABASE_URL` environment variable. When unset, UCM uses the bundled SQLite database at `${DATA_DIR}/ucm.db`.
 
 ## Quick Reference
 
 | `DATABASE_URL`                                              | Backend     |
 |-------------------------------------------------------------|-------------|
 | *(unset)*                                                   | SQLite (default) |
-| `sqlite:///opt/ucm/data/ucm.db`                             | SQLite (explicit) |
+| `sqlite:////opt/ucm/data/ucm.db`                            | SQLite (explicit) |
 | `postgresql+psycopg2://user:pass@host:5432/ucm`             | PostgreSQL  |
 | `postgresql://user:pass@host:5432/ucm`                      | PostgreSQL (driver auto) |
 
@@ -78,7 +78,7 @@ Copies all data from the **current** backend to a **target** `DATABASE_URL`. The
 ## Production patterns
 
 ### Single-node, default
-Leave `DATABASE_URL` unset. UCM uses `${UCM_DATA_DIR}/ucm.db`. Use the standard backup tooling.
+Leave `DATABASE_URL` unset. UCM uses `${DATA_DIR}/ucm.db`. Use the standard backup tooling.
 
 ### HA / shared backend (PostgreSQL)
 1. Provision an empty PG database (`CREATE DATABASE ucm OWNER ucm;`).
@@ -91,7 +91,7 @@ Same workflow in the other direction — set `DATABASE_URL` to the SQLite URL, r
 
 ## Backup considerations
 
-The standard **Settings → Backup** workflow operates on the **active backend** — backups taken while running on PostgreSQL contain PG data, restore must be performed against a compatible PG schema. Use platform-native tools (`pg_dump` / `pg_restore`) if you want a portable snapshot independent of UCM.
+The standard **Settings → Backup** workflow reads from the **active backend** and produces an encrypted, backend-independent export (see [Backup-Restore](Backup-Restore)) — it works the same whether UCM runs on SQLite or PostgreSQL. Use platform-native tools (`pg_dump` / `pg_restore`) if you additionally want a raw database snapshot independent of UCM.
 
 ## Troubleshooting
 

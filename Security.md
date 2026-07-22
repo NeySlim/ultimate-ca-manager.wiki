@@ -10,7 +10,7 @@ UCM supports **8 authentication methods**: Password, mTLS auto-login, WebAuthn/F
 
 **Requirements:**
 - Minimum 8 characters
-- All passwords hashed with **bcrypt**
+- All passwords hashed with **scrypt**
 - Session management with secure cookies
 
 **Best Practices:**
@@ -56,8 +56,8 @@ mTLS auto-login happens at the TLS handshake level — no passwords transmitted.
 
 **Setup (Native):**
 ```bash
-# Generate client certificate
-ucm-cli create-cert --type client --cn "admin@example.com"
+# Generate a client certificate from the UI (Account → Security → mTLS Certificates)
+# or via the API: POST /api/v2/mtls/certificates
 
 # Configure Gunicorn
 GUNICORN_CERTFILE=/path/to/server.crt
@@ -145,9 +145,9 @@ UCM uses a permission-based RBAC model. Permissions follow the format **`action:
 
 **System Roles (built-in):**
 - **Admin**: Full system access (`['*']` — all permissions)
-- **Operator**: Certificate management (PKI read + write, 23 permissions)
+- **Operator**: Certificate management (PKI read + write, 34 permissions)
 - **Auditor**: Read access plus audit log viewing
-- **Viewer**: Read-only access (13 permissions)
+- **Viewer**: Read-only access (7 permissions)
 
 **Custom Roles:**
 Administrators can create custom roles with any combination of permissions from Settings → Users & Roles.
@@ -159,7 +159,7 @@ Administrators can create custom roles with any combination of permissions from 
 | Create certificates | ✅ | ✅ | ❌ | ❌ |
 | Revoke certificates | ✅ | ✅ | ❌ | ❌ |
 | View certificates | ✅ | ✅ | ✅ | ✅ |
-| View audit logs | ✅ | ❌ | ✅ | ❌ |
+| View audit logs | ✅ | ✅ | ✅ | ❌ |
 | Manage users | ✅ | ❌ | ❌ | ❌ |
 | System config | ✅ | ❌ | ❌ | ❌ |
 | Export CA keys | ✅ | ❌ | ❌ | ❌ |
@@ -202,8 +202,8 @@ curl -b cookies.txt \
 - Automatic session invalidation on logout
 
 **Brute-Force Protection:**
-- Configurable failed-attempt threshold with account lockout
-- Rate limiting with configurable limits per endpoint
+- Configurable failed-attempt threshold with account lockout (applies to all clients regardless of source IP)
+- Rate limiting with configurable limits per endpoint. **Important:** by default (`RATE_LIMIT_TRUST_LAN=1`, since v2.155), requests from private (RFC1918), loopback, and link-local addresses **bypass rate limiting entirely**. On a LAN-only deployment, rate limiting therefore does not protect against local brute-force attempts — set `RATE_LIMIT_TRUST_LAN=0` to enforce limits for LAN clients. Account lockout remains active in all cases.
 - Generic error messages to prevent username enumeration
 - All login attempts (success/failure) recorded in audit log
 - **TOTP 2FA brute-force protection**: Maximum 5 verification attempts, then 15-minute lockout
@@ -215,7 +215,7 @@ curl -b cookies.txt \
 ### Private Key Protection
 
 **Storage Security:**
-- AES-256 encryption at rest (Fernet)
+- Encryption at rest using Fernet (AES-128-CBC + HMAC-SHA256)
 - Managed from Settings → Security in the web UI
 - Master key stored at `/etc/ucm/master.key`
 - Restricted file permissions (600, owned by ucm user)
@@ -282,8 +282,8 @@ openssl ecparam -name secp384r1 -genkey -out ca.key
 All SSO authentication methods (LDAP, OAuth2/OIDC, SAML) share common security hardening:
 
 - **Comprehensive audit logging**: Every authentication attempt (success and failure) across all SSO providers is recorded in the audit log with provider type, username, and IP address
-- **LDAP password encryption at rest**: LDAP bind credentials are encrypted using the AES-256 master key — never stored as plaintext in the database
-- **Rate limiting on SSO endpoints**: Callback and login endpoints for OAuth2 and SAML are rate-limited to prevent abuse and denial-of-service attacks
+- **LDAP password encryption at rest**: LDAP bind credentials are encrypted with the master key (Fernet: AES-128-CBC + HMAC-SHA256) — never stored as plaintext in the database
+- **Rate limiting on SSO endpoints**: Callback and login endpoints for OAuth2 and SAML are rate-limited to prevent abuse and denial-of-service attacks (note: private/loopback/link-local source IPs bypass rate limiting by default — see Brute-Force Protection above)
 - **Generic error messages**: All SSO authentication failures return identical generic messages to prevent information leakage about provider configuration
 
 ## Network Security
@@ -346,8 +346,8 @@ ssl_prefer_server_ciphers on;
 # Web interface
 ufw allow 443/tcp
 
-# OCSP responder (if enabled)
-ufw allow 2560/tcp
+# HTTP protocol endpoints (OCSP/CRL/ACME HTTP listener, if enabled — default port 8080)
+ufw allow 8080/tcp
 
 # ACME/SCEP (via HTTPS)
 # No additional ports needed
@@ -369,7 +369,7 @@ ufw allow from 192.168.0.0/16 to any port 443 proto tcp
 SESSION_COOKIE_SECURE = True      # HTTPS only
 SESSION_COOKIE_HTTPONLY = True    # No JavaScript access
 SESSION_COOKIE_SAMESITE = 'Lax'   # CSRF protection
-PERMANENT_SESSION_LIFETIME = 3600  # 1 hour
+PERMANENT_SESSION_LIFETIME = timedelta(hours=24)  # 24 hours
 ```
 
 **Session Features:**
@@ -390,8 +390,8 @@ PERMANENT_SESSION_LIFETIME = 3600  # 1 hour
 ### Database Encryption
 
 **Sensitive Data:**
-- Private keys: AES-256 encrypted (Fernet)
-- Passwords: **bcrypt** hashed
+- Private keys: encrypted with Fernet (AES-128-CBC + HMAC-SHA256)
+- Passwords: **scrypt** hashed
 - API keys: Secure random generation with `ucm_ak_` prefix, hashed for storage
 
 **Encryption at Rest:**
@@ -405,14 +405,8 @@ mkfs.ext4 /dev/mapper/ucm-data
 ### Backup Security
 
 **Backup Encryption:**
-```bash
-# Encrypted backup
-cd /opt/ucm
-./backup.sh --encrypt --password "strong-password"
 
-# Restore encrypted backup
-./restore.sh --decrypt ucm-backup-*.tar.gz.enc
-```
+Backups are created and restored from the web UI (Settings → Backup) or via the API. See [Backup & Restore](Backup-Restore.md) for the full procedure and encryption options.
 
 **Backup Storage:**
 - Store offsite in secure location
@@ -499,16 +493,16 @@ A consolidated audit pass landed in v2.142. All changes are operator-transparent
 
 | Area | Change | Action required |
 |------|--------|-----------------|
-| **HSM runtime installer** | `POST /api/v2/hsm/install-dependencies` is opt-in (`UCM_ALLOW_RUNTIME_PIP=1`), returns `403` by default | Set env var **or** install `python3-pkcs11` / `PyKCS11` via OS package manager |
+| **HSM runtime installer** | `POST /api/v2/hsm/dependencies/install` is opt-in (`UCM_ALLOW_RUNTIME_PIP=1`), returns `403` by default | Set env var **or** install `python3-pkcs11` / `PyKCS11` via OS package manager |
 | **Session directory** | Boot refuses to start if perms are not `0o700` | DEB/RPM/Docker handle this; manual installs must `chmod 0700 <session-dir>` |
-| **Reverse-proxy mTLS** (mTLS / EST / SCEP) | Proxy-injected `X-SSL-Client-*` headers only honoured from CIDRs in `security.trusted_proxies` | Set `security.trusted_proxies` if you terminate TLS on a reverse proxy |
+| **Reverse-proxy mTLS** (mTLS / EST / SCEP) | Proxy-injected `X-SSL-Client-*` headers only honoured from IPs listed in the `UCM_TRUSTED_PROXIES` environment variable (exact IP match, no CIDR; default: loopback only) | Set `UCM_TRUSTED_PROXIES` if you terminate TLS on a reverse proxy |
 | **CSV bulk import** (`/api/v2/users/import`) | Capped at 5 MB / 10 000 rows, returns `413` on overflow | Split larger imports |
 | **CRL on-demand** (`/cdp/<ca>.crl`) | Per-CA serialisation lock, returns `503` + `Retry-After: 5` under contention | None — clients honour `Retry-After` |
 | **Webhooks** | DNS revalidated at delivery time (closes DNS-rebinding window) | None |
-| **2FA backup codes** | Hashed at rest (Argon2id), atomic single-use consumption | None — re-generate codes if you want fresh ones |
+| **2FA backup codes** | Hashed at rest (scrypt), atomic single-use consumption | None — re-generate codes if you want fresh ones |
 | **Approval quorum** | Per-request DB lock, recount-in-transaction, idempotent re-submit | None |
 | **ACME account keys** | Encrypted at rest with master key | None — migrated transparently |
-| **Audit IP** | `client_ip()` honours `X-Forwarded-For` only behind trusted proxy | None — same as mTLS row |
+| **Audit IP** | `client_ip()` honours `X-Forwarded-For` only behind a trusted proxy (`UCM_TRUSTED_PROXIES`) | None — same as mTLS row |
 | **SCEP CSR copy** | KU/EKU stripped to whitelist (`digitalSignature`, `keyEncipherment`, `serverAuth`, `clientAuth`) | Use templates/policies for non-default usages |
 | **EST endpoints** | Per-request `est_enabled` check returns `503` instead of HTML when disabled | None |
 | **Database commits** | All `api/v2/*` go through `safe_commit()` (rollback + log on failure) | None |
@@ -549,7 +543,12 @@ LOCKOUT_DURATION = 900          # 15 minutes (configurable)
 # API rate limiting (configurable in Settings → Security)
 RATELIMIT_ENABLED = True
 RATELIMIT_DEFAULT = "100/hour"  # configurable per endpoint
+
+# LAN bypass (default): private/loopback/link-local IPs are NOT rate-limited
+RATE_LIMIT_TRUST_LAN = 1        # set to 0 to enforce limits for LAN clients
 ```
+
+> ⚠️ **Rate limiting is bypassed by default for all private (RFC1918), loopback, and link-local source addresses** (`RATE_LIMIT_TRUST_LAN`, since v2.155). On LAN-only deployments it does not slow down local brute-force attempts unless you set `RATE_LIMIT_TRUST_LAN=0`. Account lockout (`MAX_LOGIN_ATTEMPTS` / `LOCKOUT_DURATION`) is independent of the source IP and remains active.
 
 **Input Validation:**
 - All user input sanitized
@@ -564,12 +563,16 @@ RATELIMIT_DEFAULT = "100/hour"  # configurable per endpoint
 - Error responses follow a consistent format via centralized `error_response()` helper
 
 **Security Headers:**
-```python
-# Flask-Talisman (enabled by default)
-Content-Security-Policy
-X-Frame-Options: SAMEORIGIN
+
+Set on every response by an application-level `after_request` hook (no external dependency):
+```
+Content-Security-Policy (default-src 'self', frame-ancestors 'none', ...)
+X-Frame-Options: DENY
 X-Content-Type-Options: nosniff
 X-XSS-Protection: 1; mode=block
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Strict-Transport-Security (configurable — see HSTS above)
 ```
 
 ### Reverse Proxy Trust
@@ -605,7 +608,7 @@ location /login {
 }
 
 # Additional headers
-add_header X-Frame-Options "SAMEORIGIN" always;
+add_header X-Frame-Options "DENY" always;
 add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 ```

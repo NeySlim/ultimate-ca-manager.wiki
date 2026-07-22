@@ -1,5 +1,4 @@
-# CA Management Guide (UCM v2.50)
-
+# CA Management Guide
 Complete guide to managing Certificate Authorities in UCM.
 
 ---
@@ -68,7 +67,7 @@ UCM supports the following CA operations:
 
 1. Review all settings
 2. Click **"Create CA"**
-3. CA is generated and stored securely in `/opt/ucm/data/ca/` (or in the HSM if HSM storage was selected)
+3. CA is generated — the private key is stored encrypted in the UCM database (or in the HSM if HSM storage was selected)
 
 ---
 
@@ -117,7 +116,7 @@ A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's si
 ### Information Available
 - **Basic Information**:
   - Common Name, Organization, Country, etc.
-  - Status (Active/Revoked)
+  - Status (Active/Expired/Offline)
   - Validity dates (Not Before / Not After)
   
 - **Technical Specifications**:
@@ -148,7 +147,7 @@ A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's si
 3. Toggle **"Enable CDP"** to ON
 4. Configure **CDP URL Template**:
    ```
-   https://your-server:8443/cdp/{ca_refid}/crl.pem
+   https://your-server:8443/cdp/{ca_refid}.crl
    ```
    - `{ca_refid}` is automatically replaced with CA's reference ID
    
@@ -156,11 +155,9 @@ A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's si
 
 ### CDP Features
 - **Public Access** - CRL accessible without authentication
-- **Multiple Formats**:
-  - `/cdp/{ca_refid}/crl.pem` - PEM format (text)
-  - `/cdp/{ca_refid}/crl.der` - DER format (binary)
-  - `/cdp/{ca_refid}/crl.crl` - Generic CRL extension
-  - `/cdp/{ca_refid}/info` - JSON metadata
+- **Available URLs**:
+  - `/cdp/{ca_refid}.crl` - Full CRL (DER)
+  - `/cdp/{ca_refid}-delta.crl` - Delta CRL (DER)
   
 - **Auto-Generation** - CRL regenerates automatically when certificates are revoked
 - **RFC 5280 Compliant** - Standard-compliant CRL format
@@ -194,21 +191,22 @@ A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's si
 
 ---
 
-## 🗑️ Revoking a CA
+## 🗑️ Retiring a CA
 
-### When to Revoke
-- CA private key compromised
-- CA no longer needed
-- Organizational change
-- Security incident
+CAs are not revoked in UCM. To retire a CA you can:
 
-### How to Revoke
+### Take it Offline
 1. Go to CA Details page
-2. Click **"Revoke CA"** button
-3. Confirm revocation
-4. **Effect**: CA status changes to "Revoked", can no longer issue certificates
+2. Click **"Take Offline"**
+3. The private key is password-protected (kept in UCM or exported to a file) and all signing operations are blocked until restored
 
-⚠️ **Warning**: Revocation is irreversible! All certificates issued by this CA should be considered untrusted.
+See [CA Offline Mode](CA-Offline-Mode) for details.
+
+### Delete it
+1. Go to CA Details page
+2. Click **"Delete"** and confirm
+
+⚠️ **Warning**: Deletion permanently removes the CA and its private key. Certificates issued by a deleted CA can no longer be revoked or have CRLs refreshed.
 
 ---
 
@@ -244,7 +242,7 @@ A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's si
 ## 🔍 Troubleshooting
 
 ### CA Creation Fails
-- Check disk space in `/opt/ucm/data/ca/`
+- Check disk space in `/opt/ucm/data/`
 - Verify all required DN fields (CN is mandatory)
 - Check logs: `journalctl -u ucm -n 100`
 
@@ -252,7 +250,7 @@ A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's si
 - Verify CDP is enabled for the CA
 - Check URL template includes `{ca_refid}`
 - Ensure firewall allows port 8443
-- Test public endpoint: `curl -k https://your-server:8443/cdp/{ca_refid}/crl.pem`
+- Test public endpoint: `curl -k https://your-server:8443/cdp/{ca_refid}.crl`
 
 ### CRL Status Shows "Stale"
 - Click **"Generate CRL"** to force regeneration

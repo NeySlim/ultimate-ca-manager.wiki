@@ -1,6 +1,6 @@
 # Theme Customization Guide
 
-**Version:** 2.142
+**Version:** 2.200
 
 UCM features 3 color schemes with light and dark mode support (6 variants total).
 
@@ -165,7 +165,7 @@ All UI components respect theme colors:
 
 Themes are implemented via CSS variables in the React frontend. Each theme defines variables for colors, backgrounds, borders, and shadows. The theme engine uses `color-mix()` for opacity-aware theme colors.
 
-Theme CSS is in `frontend/src/styles/themes/` with variables scoped to `[data-theme]` selectors.
+Theme definitions live in the frontend's `ThemeContext` (`frontend/src/contexts/ThemeContext.jsx`), which sets the CSS variables for each theme/mode combination.
 
 ---
 
@@ -198,10 +198,8 @@ Theme CSS is in `frontend/src/styles/themes/` with variables scoped to `[data-th
 3. ✅ Clear cache and reload
 
 ### Custom Theme Not Showing
-1. ✅ Verify CSS file syntax: `W3C CSS Validator`
-2. ✅ Check file path in `theme-switcher.js`
-3. ✅ Reload theme selector dropdown
-4. ✅ Check browser console for errors
+1. ✅ Reload theme selector dropdown
+2. ✅ Check browser console for errors
 
 ### Colors Look Wrong
 1. ✅ Verify correct theme file loaded (Inspect → Sources)
@@ -252,7 +250,7 @@ https://webaim.org/resources/contrastchecker/
 ### High Contrast Mode
 
 For users with visual impairments:
-1. Use **Sentinel Dark** for maximum contrast
+1. Use the **Gray** theme in dark mode for maximum contrast
 2. Enable OS high contrast mode (Windows/macOS)
 3. Browser zoom: `Ctrl + +` to increase text size
 

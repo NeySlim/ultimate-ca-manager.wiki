@@ -45,7 +45,7 @@ Both OCSP and CA Issuers are part of the same AIA extension (OID 1.3.6.1.5.5.7.1
 curl -s https://your-server:8443/api/v2/cas/{ca_id} | jq '.data.aia_ca_issuers_enabled'
 
 # Enable
-curl -X PUT https://your-server:8443/api/v2/cas/{ca_id} \
+curl -X PATCH https://your-server:8443/api/v2/cas/{ca_id} \
   -H 'Content-Type: application/json' \
   -d '{"aia_ca_issuers_enabled": true}'
 ```

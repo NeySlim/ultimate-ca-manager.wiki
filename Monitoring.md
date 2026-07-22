@@ -192,9 +192,9 @@ Monitor certificate issuance:
 # Check ACME logs
 grep "ACME" /var/log/ucm/ucm.log
 
-# Recent ACME orders
+# ACME statistics
 curl -H "Authorization: Bearer $TOKEN" \
-  https://ca.example.com/api/acme/stats
+  https://ca.example.com/api/v2/acme/stats
 ```
 
 ### SCEP Server Status
@@ -204,9 +204,9 @@ Track device enrollments:
 # SCEP operations
 grep "SCEP" /var/log/ucm/ucm.log
 
-# Active SCEP profiles
+# SCEP statistics
 curl -H "Authorization: Bearer $TOKEN" \
-  https://ca.example.com/api/scep/profiles
+  https://ca.example.com/api/v2/scep/stats
 ```
 
 ## Performance Monitoring
@@ -224,10 +224,7 @@ ps aux | grep gunicorn
 
 **Disk Usage:**
 ```bash
-# Certificate storage
-du -sh /opt/ucm/data/certs/
-
-# Database and backups
+# Database and backups (certificates are stored in the database)
 du -sh /opt/ucm/data/
 ```
 
@@ -246,9 +243,9 @@ time curl -X POST https://ca.example.com/api/certificates \
 ### OCSP Health Check
 
 ```bash
-# Check OCSP responder
+# Check OCSP responder (served at /ocsp on the main HTTPS port)
 openssl ocsp -issuer ca.crt -cert test.crt \
-  -url http://ocsp.example.com:2560 \
+  -url https://ca.example.com:8443/ocsp \
   -resp_text
 ```
 
@@ -271,7 +268,7 @@ grep "OCSP" /var/log/ucm/ucm.log | tail -20
 
 ```bash
 # Send test notification
-curl -X POST https://ca.example.com/api/test-email \
+curl -X POST https://ca.example.com/api/v2/settings/email/test \
   -H "Authorization: Bearer $TOKEN" \
   -d '{"email":"admin@example.com"}'
 ```
@@ -345,16 +342,16 @@ fi
 
 Services to monitor:
 - Web interface (HTTPS)
-- ACME server (port 443/tcp)
-- SCEP server (port 443/tcp)
-- OCSP responder (port 2560/tcp)
+- ACME server (same HTTPS port)
+- SCEP server (same HTTPS port)
+- OCSP responder (`/ocsp` on the HTTPS port, also served on the plain-HTTP protocol port, default 8080, together with `/cdp/`)
 
 ## Automated Alerts
 
 ### Email Alerts
 
 Configure in System Config:
-- Certificate expiration warnings (30, 14, 7 days)
+- Certificate expiration warnings (30, 14, 7, 1 days by default)
 - CA certificate expiration
 - System errors
 - Failed authentication attempts
@@ -365,7 +362,7 @@ Send alerts to external systems:
 ```python
 # Example webhook config
 WEBHOOK_URL = "https://hooks.slack.com/services/YOUR/WEBHOOK"
-WEBHOOK_EVENTS = ["cert_expiring", "cert_revoked", "error"]
+WEBHOOK_EVENTS = ["certificate.expiring", "certificate.revoked"]
 ```
 
 ## Backup Monitoring
@@ -374,17 +371,17 @@ WEBHOOK_EVENTS = ["cert_expiring", "cert_revoked", "error"]
 
 ```bash
 # List backups
-ls -lh /opt/ucm/backups/
+ls -lh /opt/ucm/data/backups/
 
 # Check latest backup
-ls -lt /opt/ucm/backups/ | head -2
+ls -lt /opt/ucm/data/backups/ | head -2
 ```
 
 ### Test Backup Integrity
 
 ```bash
 # Extract and verify
-tar -tzf /opt/ucm/backups/ucm-backup-*.tar.gz
+tar -tzf /opt/ucm/data/backups/ucm-backup-*.tar.gz
 ```
 
 ## Troubleshooting Common Issues
@@ -412,11 +409,11 @@ sudo systemctl restart ucm
 ### Certificate Issuance Failures
 
 ```bash
-# Check CA availability
-openssl x509 -in /opt/ucm/data/certs/ca.crt -noout -text
+# Check application logs for signing errors
+grep -i "sign\|issue" /var/log/ucm/error.log | tail -20
 
-# Verify permissions
-ls -l /opt/ucm/data/certs/
+# Check CA status (Active / Offline / Expired) in the UI or via API
+curl -H "Authorization: Bearer $TOKEN" https://ca.example.com/api/v2/cas
 ```
 
 ## Best Practices

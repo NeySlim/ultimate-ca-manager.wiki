@@ -1,4 +1,4 @@
-# Certificate Toolbox
+# Certificate Tools
 
 A comprehensive suite of tools for working with certificates and keys.
 
@@ -7,7 +7,7 @@ A comprehensive suite of tools for working with certificates and keys.
 Analyze certificates from any remote server.
 
 ### Usage
-1. Navigate to **Toolbox** > **SSL Checker**
+1. Navigate to **Certificate Tools** > **SSL Checker**
 2. Enter hostname (e.g., `example.com`)
 3. Enter port (default: 443)
 4. Click **Check**
@@ -24,7 +24,7 @@ Analyze certificates from any remote server.
 
 ### API
 ```bash
-curl -X POST "https://ucm:8443/api/v2/tools/ssl-check" \
+curl -X POST "https://ucm:8443/api/v2/tools/check-ssl" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"host": "example.com", "port": 443}'
@@ -37,7 +37,7 @@ curl -X POST "https://ucm:8443/api/v2/tools/ssl-check" \
 Parse and display CSR (Certificate Signing Request) contents.
 
 ### Usage
-1. Navigate to **Toolbox** > **CSR Decoder**
+1. Navigate to **Certificate Tools** > **CSR Decoder**
 2. Paste CSR in PEM format
 3. Click **Decode**
 
@@ -63,7 +63,7 @@ curl -X POST "https://ucm:8443/api/v2/tools/decode-csr" \
 Parse and display certificate contents. Supports PEM, DER, PKCS7 (.p7b/.p7c), and passwordless PKCS12 (.p12/.pfx) files. *(v2.111: added PKCS7/PKCS12 support)*
 
 ### Usage
-1. Navigate to **Toolbox** > **Cert Decoder**
+1. Navigate to **Certificate Tools** > **Cert Decoder**
 2. Paste certificate PEM or upload a file (PEM, DER, P7B, P12)
 3. Click **Decode**
 
@@ -101,7 +101,7 @@ curl -X POST "https://ucm:8443/api/v2/tools/decode-cert" \
 Verify that a certificate matches its private key.
 
 ### Usage
-1. Navigate to **Toolbox** > **Key Matcher**
+1. Navigate to **Certificate Tools** > **Key Matcher**
 2. Paste certificate in PEM format
 3. Paste private key in PEM format
 4. Click **Verify**
@@ -115,7 +115,7 @@ Compares the public key embedded in the certificate with the public key derived 
 
 ### API
 ```bash
-curl -X POST "https://ucm:8443/api/v2/tools/verify-key-pair" \
+curl -X POST "https://ucm:8443/api/v2/tools/match-keys" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -146,7 +146,7 @@ Convert certificates and keys between formats.
 | JKS | PKCS#12 |
 
 ### Usage
-1. Navigate to **Toolbox** > **SSL Converter**
+1. Navigate to **Certificate Tools** > **SSL Converter**
 2. Select source format
 3. Upload or paste input
 4. Select target format
@@ -175,7 +175,7 @@ curl -X POST "https://ucm:8443/api/v2/tools/convert" \
 Generate new CSRs for external CA signing.
 
 ### Usage
-1. Navigate to **Toolbox** > **CSR Generator**
+1. Navigate to **Certificate Tools** > **CSR Generator**
 2. Fill subject fields (CN, O, OU, etc.)
 3. Add SANs if needed
 4. Select key type and size

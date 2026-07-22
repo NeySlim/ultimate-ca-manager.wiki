@@ -1,6 +1,6 @@
 # User Management
 
-**Version:** 2.133
+**Version:** 2.200
 
 ## Overview
 
@@ -99,9 +99,9 @@ Generate API keys:
 3. Set expiration (90 days recommended)
 4. Copy key (shown once!)
 
-Use with API:
+Use with API — API keys are sent via the `X-API-Key` header (not `Authorization: Bearer`):
 ```bash
-curl -H "Authorization: Bearer $TOKEN" \
+curl -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com/api/v2/cas
 ```
 

@@ -1,5 +1,4 @@
-# First Steps - UCM v2.50
-
+# First Steps
 Getting started with Ultimate Certificate Manager after installation.
 
 ---
@@ -202,5 +201,5 @@ sudo journalctl -u ucm -n 50
 
 **Need Help?** Check [Troubleshooting](Troubleshooting) or [FAQ](FAQ)
 
-**Last Updated**: 2026-02-18  
-**Version**: 2.50
+**Last Updated**: 2026-07-22  
+**Version**: 2.200

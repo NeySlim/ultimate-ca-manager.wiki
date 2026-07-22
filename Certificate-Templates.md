@@ -1,5 +1,4 @@
-# Certificate Templates (UCM v2.50)
-
+# Certificate Templates
 Templates provide predefined configurations for common certificate types.
 
 ## Overview
@@ -13,11 +12,12 @@ Instead of manually configuring each certificate, use templates for:
 
 | Template | Purpose | Key Usage | EKU |
 |----------|---------|-----------|-----|
-| **Server TLS** | Web servers, APIs | Digital Signature, Key Encipherment | Server Auth |
-| **Client Auth** | User/device authentication | Digital Signature | Client Auth |
+| **Web Server (TLS/SSL)** | Web servers, APIs | Digital Signature, Key Encipherment | Server Auth |
+| **Email Certificate (S/MIME)** | Email encryption/signing | Digital Signature, Key Encipherment, Data Encipherment | Email Protection |
+| **VPN Server** | OpenVPN, IPsec, WireGuard servers | Digital Signature, Key Encipherment | Server Auth, IPsec End System |
+| **VPN Client** | VPN user authentication | Digital Signature, Key Encipherment | Client Auth, IPsec User |
 | **Code Signing** | Software signing | Digital Signature | Code Signing |
-| **Email (S/MIME)** | Email encryption | Digital Signature, Key Encipherment | Email Protection |
-| **OCSP Signing** | OCSP responders | Digital Signature | OCSP Signing |
+| **Client Authentication** | User/device authentication (802.1X, mTLS) | Digital Signature, Key Encipherment | Client Auth |
 
 ## Using Templates
 
@@ -46,10 +46,10 @@ Instead of manually configuring each certificate, use templates for:
 3. Configure:
    - **Name** - Template identifier
    - **Description** - Purpose description
+   - **Type** - Template type (`web_server`, `email`, `vpn_server`, `vpn_client`, `code_signing`, `client_auth`, `piv`, `custom`)
    - **Validity Days** - Default lifetime
-   - **Key Type** - RSA or ECDSA
-   - **Key Size** - 2048, 3072, 4096 (RSA) or P-256, P-384 (ECDSA)
-   - **Digest** - Hash algorithm
+   - **Key Type** - Combined type and size: `RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`, `EC-P521`, `ED25519`
+   - **Digest** - Hash algorithm (sha256, sha384, sha512)
    - **Key Usage** - Select applicable usages
    - **Extended Key Usage** - Select purposes
    - **SAN Types** - Allowed SAN types (DNS, IP, Email, URI)
@@ -132,12 +132,14 @@ curl -X POST "https://ucm:8443/api/v2/templates" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "My Template",
+    "template_type": "web_server",
     "validity_days": 365,
-    "key_type": "RSA",
-    "key_size": 2048,
+    "key_type": "RSA-2048",
     "digest": "sha256",
-    "key_usage": ["digitalSignature", "keyEncipherment"],
-    "extended_key_usage": ["serverAuth"]
+    "extensions_template": {
+      "key_usage": ["digitalSignature", "keyEncipherment"],
+      "extended_key_usage": ["serverAuth"]
+    }
   }'
 ```
 

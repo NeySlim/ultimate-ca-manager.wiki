@@ -1,6 +1,6 @@
 # WebAuthn / FIDO2 Support
 
-**Version:** 2.142  
+**Version:** 2.200  
 **Status:** ✅ Production Ready  
 **Standard:** [W3C WebAuthn](https://www.w3.org/TR/webauthn/)
 
@@ -30,7 +30,7 @@ UCM supports **passwordless authentication** using WebAuthn/FIDO2 security keys 
 - Use as primary authentication
 - Or combine with password (2FA)
 - Multiple credentials per user
-- **Backup codes are hashed at rest** (Argon2id, since v2.142) — only the plaintext set returned at generation time is usable. Stolen DB snapshots cannot replay 2FA codes. Code consumption is atomic (`UPDATE ... WHERE hash = ? AND used_at IS NULL`) so concurrent uses of the same code cannot both succeed.
+- **Backup codes are hashed at rest** (scrypt, since v2.142) — only the plaintext set returned at generation time is usable. Stolen DB snapshots cannot replay 2FA codes. Code consumption is atomic (`UPDATE ... WHERE hash = ? AND used_at IS NULL`) so concurrent uses of the same code cannot both succeed.
 
 ### 🔑 Supported Authenticators
 - **USB Security Keys**: YubiKey, Titan, SoloKey
@@ -297,31 +297,13 @@ macOS/iOS biometric:
 
 ## Advanced Configuration
 
-### Require WebAuthn
+### Enforce Two-Factor Authentication
 
-Force all users to use security keys:
-
-System Settings → Authentication:
-```
-☑ Require WebAuthn for all users
-☐ Allow password fallback
-```
-
-### Attestation
-
-Verify key authenticity:
-```
-☑ Require attestation
-☐ Allow self-attestation
-☑ Verify against FIDO MDS
-```
+Administrators can require a second factor for all users via the `enforce_2fa` setting (Settings → General). Users without a configured second factor are prompted to enroll one at login.
 
 ### User Verification
 
-Require PIN/biometric:
-```
-User Verification: required | preferred | discouraged
-```
+User verification (PIN/biometric) is requested as `preferred`: authenticators that support it will use it, but it is not strictly required. This behavior is fixed and not configurable.
 
 ---
 
@@ -349,7 +331,7 @@ POST   /api/v2/webauthn/credentials/<credential_id>/toggle  # Enable/disable cre
 ### Implementation Details
 
 - Backend: `webauthn_service.py` with FIDO2 server-side verification
-- Passkey support: `residentKey: 'required'` (discoverable credentials)
+- Passkey support: `residentKey: 'preferred'` (discoverable credentials when the authenticator supports them; non-discoverable credentials also accepted)
 - Credentials stored in `webauthn_credentials` table
 - See [API Reference](API-Reference) for full request/response details
 

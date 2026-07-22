@@ -1,6 +1,6 @@
 # mTLS Authentication
 
-**Version:** 2.142  
+**Version:** 2.200  
 **Status:** ✅ Production Ready
 
 ---
@@ -163,14 +163,16 @@ The login page also calls `GET /api/v2/auth/methods` to detect certificate prese
 
 ### Behind a reverse proxy (since v2.142)
 
-If you terminate TLS on a reverse proxy (Nginx, Traefik, HAProxy, NPM) and forward the client certificate to UCM through `X-SSL-Client-*` (or equivalent) headers, you **must** declare the proxy CIDR(s) in System Config:
+If you terminate TLS on a reverse proxy (Nginx, Traefik, HAProxy, NPM) and forward the client certificate to UCM through `X-SSL-Client-*` (or equivalent) headers, you **must** declare the proxy IP(s) via the `UCM_TRUSTED_PROXIES` environment variable:
 
-```
-Settings → Security → Trusted proxies
-security.trusted_proxies = 10.0.0.5/32, 192.168.10.0/24
+```bash
+# Comma-separated list of proxy IPs — exact IP match, CIDR ranges are NOT supported
+UCM_TRUSTED_PROXIES=10.0.0.5,192.168.10.7
+
+# Default (unset): loopback only (127.0.0.1, ::1)
 ```
 
-Any mTLS login request that arrives **without** matching one of those CIDRs has its proxy-injected client cert headers **stripped** and is rejected. This prevents an attacker on the LAN from forging an mTLS identity by setting the `X-SSL-Client-*` headers themselves.
+Any mTLS login request whose immediate peer IP is **not** in that list has its proxy-injected client cert headers **ignored** and is rejected. This prevents an attacker on the LAN from forging an mTLS identity by setting the `X-SSL-Client-*` headers themselves.
 
 Direct deployments (UCM terminates TLS itself with `cert_reqs=OPTIONAL` or `REQUIRED`) need no change — the certificate comes from the TLS handshake, not from headers.
 
