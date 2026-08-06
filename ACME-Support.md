@@ -23,7 +23,7 @@ UCM also includes an integrated **ACME client** with support for any RFC 8555-co
 ### ✅ Complete ACME v2 Implementation
 - **Account Management** - Create, update, deactivate accounts
 - **Order Processing** - Handle certificate requests
-- **Challenge Validation** - HTTP-01, DNS-01 and TLS-ALPN-01
+- **Challenge Validation** - HTTP-01, DNS-01, TLS-ALPN-01 and DNS-PERSIST-01
 - **IP Address Certificates** - IPv4/IPv6 identifiers per RFC 8738
 - **Certificate Issuance** - Automated signing and delivery
 - **Renewal Support** - Seamless certificate renewal
@@ -93,6 +93,17 @@ HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `
 - Add a TXT record to DNS
 - Works with wildcard certificates
 - Supports multiple domains
+
+#### DNS-PERSIST-01 Challenge (draft-ietf-acme-dns-persist)
+- Validation via a **persistent** TXT record bound to the ACME account — clients renew without writing DNS records
+- Create `_validation-persist.<domain>` with RFC 8659 issue-value syntax:
+  ```
+  _validation-persist.app.example.com. IN TXT "ca.example.com; accounturi=https://ca.example.com/acme/acct/<id>"
+  ```
+- The challenge object advertises the expected `accounturi` and `issuer-domain-names` (derived from the configured CAA identifiers, or the ACME public hostname)
+- Append `policy=wildcard` to also authorize **wildcard certificates** and **subdomains** of the validated name (a record on a parent domain then covers its children)
+- Optional `persistUntil=<unix-timestamp>` stops new validation attempts after that time
+- **Opt-in, off by default** (ACME → Configuration): the record grants issuance capability to the ACME account key for as long as it exists — delete the TXT record to revoke it
 
 ### 🔢 IP Address Certificates (RFC 8738)
 
