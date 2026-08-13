@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.200-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.208-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.200 Released!** A major protocol-conformance pass: ACME client/server coverage (ARI, TLS-ALPN-01, IP identifiers, full RFC 8555 state machine), SCEP/OCSP/EST/TSA/CT hardening per their RFCs, CAA `accounturi`/`validationmethods` enforcement, OIDC id_token verification, and name constraints enforced on every issuance path. See [What's New](#-whats-new) below and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.208 Released!** Headlined by **native Windows autoenrollment** (MS-XCEP + MS-WSTEP: GPO machine/user autoenrollment against UCM, no AD CS required — see [Windows Autoenrollment](Windows-Autoenrollment)), plus a major community security-audit pass (admin-only private-key export scope, ACME finalize identity validation, key-strength floor everywhere, WebSocket security overhaul), SCEP profiles, EAB domain restrictions, a Custom Command DNS provider and dns-persist-01 support. See [What's New](#-whats-new) below and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -95,6 +95,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **EST Protocol** - RFC 7030 Enrollment over Secure Transport with full chain responses (v2.95)
 - **TSA** - RFC 3161 Time Stamp Authority for trusted timestamps (v2.109)
 - **Microsoft AD CS Integration** - CSR submission, status polling, Enroll on Behalf Of (v2.70, EOBO v2.93)
+- **Windows Autoenrollment** - Native MS-XCEP/MS-WSTEP server: GPO machine & user autoenrollment, MMC/certreq enrollment against UCM without AD CS (v2.207)
 - **OCSP** - Online Certificate Status Protocol responder
 - **CRL/CDP** - Certificate Revocation List distribution points
 
@@ -112,7 +113,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ### 👥 User & Group Management
 - **RBAC** - 4 system roles (Admin, Operator, Auditor, Viewer) plus custom roles with granular permissions
-- **User Groups** - Organize users with role-based access
+- **User Groups** - Groups grant additional permissions on top of a user's role (effective permissions = role ∪ groups)
 - **API Keys** - Generate keys for automation and integrations
 - **Session History** - Track all login sessions
 
@@ -155,6 +156,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [TSA — Timestamp Authority](TSA-Timestamp-Authority)
 - [Certificate Transparency](Certificate-Transparency)
 - [Microsoft CA Integration](Microsoft-CA-Integration)
+- [Windows Autoenrollment](Windows-Autoenrollment)
 - [Kubernetes & cert-manager Integration](Kubernetes-cert-manager)
 - [Certificate Discovery](Certificate-Discovery)
 - [Reports & Analytics](Reports)
@@ -200,10 +202,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.200`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.200`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.200/ucm_2.200_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.200/ucm-2.200-1.fc43.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.208`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.208`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.208/ucm_2.208_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.208/ucm-2.208-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -215,7 +217,16 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.200 (Latest) ✨
+### v2.208 (Latest) ✨
+Cumulative highlights of the 2.204 → 2.208 releases:
+- **Native Windows autoenrollment (MS-XCEP + MS-WSTEP, v2.207)** — UCM serves the AD CS enrollment protocols: XCEP policy discovery and WSTEP issuance/renewal with three authentication bindings (WS-Security UsernameToken, client-certificate renewal, Kerberos/SPNEGO), an AD Connector to derive subjects for GPO's empty CSRs, and per-template autoenrollment flags (`autoenroll_enabled`, AD-derived subjects, AD-group Enroll ACL). v2.208 adds per-template pinned subject fields (C/ST/L/O/OU) and the KB5014754 SID security extension for strong certificate mapping. See [Windows Autoenrollment](Windows-Autoenrollment).
+- **Community security audit (v2.204)** — direct private-key export moved behind the admin-only `read:private_keys` scope; ACME finalize validates every SAN **and** the CSR subject against the order (no smuggled emails/UPNs/extra CNs); the RSA ≥ 2048 / P-256+ key floor and EKU capping enforced on every issuance path; sub-CA creation gated on `write:cas` with pathLen clamping; opt-in `UCM_REQUIRE_DB_ENCRYPTION_KEY` / `UCM_REQUIRE_KEY_ENCRYPTION`; API keys capped to their owner's current permissions.
+- **SCEP profiles (v2.204)** — multiple named enrollment endpoints (`/scep/<profile>/pkiclient.exe`), each bound to its own CA, template, encrypted challenge and approval policy.
+- **ACME improvements** — per-EAB domain restrictions (v2.204), Custom Command DNS provider for DNS-01 (v2.205), **dns-persist-01** persistent DNS validation (v2.205), proxy resource-ownership enforcement (v2.205), optional pruning of replaced proxy certificates (v2.206).
+- **Ops & PKI** — delegated OCSP responder certificates renew automatically (v2.204), CRL validity up to 5 years for offline CAs (v2.206), certificates record how they diverged from their template with a Template filter (v2.205), reverse-proxy trust decisions keyed on the real TCP peer (v2.205).
+- **WebSocket security overhaul (v2.207)** — authenticated handshakes (fail-closed), server-managed permission-scoped rooms, periodic re-authentication, rate-limited subscriptions.
+
+### v2.200 ✨
 - **ACME client protocol coverage** — upstream revocation through the proxy, ARI consumption (RFC 9773), TLS-ALPN-01 challenges (RFC 8737) and IP identifiers (RFC 8738).
 - **ACME server conformance (RFC 8555)** — registered error types, full order/authorization state machine, subproblem documents, contact validation, EAB `protected.url` verification.
 - **Protocol hardening per RFC** — SCEP GetCert/GetCRL + signed GetNextCACert (RFC 8894), OCSP multi-certificate requests and cache invalidation on revocation (RFC 6960), EST strict content types (RFC 7030), TSA `reqPolicy` validation (RFC 3161), CT pre-certificate submission with embedded SCTs (RFC 6962), CAA `accounturi`/`validationmethods` enforcement (RFC 8657).
@@ -260,8 +271,8 @@ The full history back to v1.x lives in the [CHANGELOG](https://github.com/NeySli
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.200 |
-| Previous Stable | 2.199 |
+| Latest Stable | 2.208 |
+| Previous Stable | 2.207 |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | BSD-3-Clause |
@@ -303,5 +314,5 @@ The full history back to v1.x lives in the [CHANGELOG](https://github.com/NeySli
 
 ---
 
-**Last Updated**: 2026-07-22  
+**Last Updated**: 2026-08-13  
 **Maintained By**: NeySlim

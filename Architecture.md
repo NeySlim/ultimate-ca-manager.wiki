@@ -122,7 +122,7 @@ Request processing order:
               → Route Handler
 ```
 
-### API Routes — 35 Blueprints
+### API Routes — Blueprints
 
 All API routes are under `/api/v2`. Authentication via `@require_auth(['action:resource'])`.
 
@@ -140,6 +140,10 @@ All API routes are under `/api/v2`. Authentication via `@require_auth(['action:r
 | `acme_domains_bp` | `/acme-domains/` | ACME domain configuration |
 | `acme_local_domains_bp` | `/acme-local-domains/` | Local ACME domain management |
 | `scep_bp` | `/scep/` | SCEP profile settings |
+| `xcep_bp` | `/xcep/` | MS-XCEP (Windows enrollment policy) settings |
+| `wstep_bp` | `/wstep/` | MS-WSTEP (Windows enrollment) settings |
+| `kerberos_bp` | `/kerberos/` | Kerberos/SPNEGO config & keytab upload |
+| `ad_connector_bp` | `/ad-connector/` | Active Directory Connector settings |
 | `templates_bp` | `/templates/` | Certificate templates |
 | `truststore_bp` | `/truststore/` | Trusted CA store |
 | `users_bp` | `/users/` | User management |
@@ -453,6 +457,8 @@ All protocol endpoints are **public** (no session auth) — they implement their
 | **ACME** | RFC 8555 | `/acme/*` | `api/acme/acme_api.py` |
 | **SCEP** | RFC 8894 | `/scep/pkiclient.exe` | `api/scep_protocol.py` |
 | **EST** | RFC 7030 | `/.well-known/est/*` | `api/est_protocol.py` |
+| **XCEP** | MS-XCEP | `/ADPolicyProvider_CEP_*/service.svc` | `api/xcep_protocol.py` |
+| **WSTEP** | MS-WSTEP | `/ADCertificateService_CES_*/service.svc` | `api/wstep_protocol.py` |
 | **OCSP** | RFC 6960 | `/ocsp` | `api/ocsp_routes.py` |
 | **CRL / CDP** | RFC 5280 | `/cdp/<ca_id>.crl` | `api/cdp_routes.py` |
 
@@ -489,6 +495,18 @@ GET  /.well-known/est/cacerts          → CA certificates
 POST /.well-known/est/simpleenroll     → Enrollment
 POST /.well-known/est/simplereenroll   → Re-enrollment
 GET  /.well-known/est/csrattrs         → CSR attributes
+```
+
+### Windows Autoenrollment (MS-XCEP / MS-WSTEP)
+
+SOAP endpoints mirroring real AD CS CEP/CES naming, one per authentication binding — see [Windows Autoenrollment](Windows-Autoenrollment):
+
+```
+POST /ADPolicyProvider_CEP_UsernamePassword/service.svc    → GetPolicies (WS-Security UsernameToken)
+POST /ADPolicyProvider_CEP_Kerberos/service.svc            → GetPolicies (HTTP Negotiate)
+POST /ADCertificateService_CES_UsernamePassword/service.svc → Enrollment (WS-Security UsernameToken)
+POST /ADCertificateService_CES_Certificate/service.svc      → Renewal (XML-DSig-signed RST)
+POST /ADCertificateService_CES_Kerberos/service.svc         → Enrollment/renewal (HTTP Negotiate)
 ```
 
 ---
@@ -562,11 +580,13 @@ Replace SQLite with PostgreSQL and filesystem sessions with Redis for multi-inst
 │   ├── auth/
 │   │   ├── unified.py         # AuthManager (API key + session)
 │   │   └── permissions.py     # Permission logic
-│   ├── routes/                # 35 API blueprint files
+│   ├── routes/                # API blueprint files
 │   ├── api/                   # Protocol handlers
 │   │   ├── acme/acme_api.py
 │   │   ├── scep_protocol.py
 │   │   ├── est_protocol.py
+│   │   ├── xcep_protocol.py
+│   │   ├── wstep_protocol.py
 │   │   ├── ocsp_routes.py
 │   │   └── cdp_routes.py
 │   ├── services/              # 30+ business logic modules

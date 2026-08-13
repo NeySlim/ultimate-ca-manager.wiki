@@ -12,6 +12,16 @@ requests. Shipped features move to the [Release Notes](Home#-whats-new).
   so UCM can act as the SCEP CA for Intune-managed device certificate deployment.
   Requires the Intune SCEP challenge‑validation callback and the device CSR
   validation contract on top of the existing SCEP server. (from #130)
+  *Prerequisite shipped in v2.204: SCEP profiles — multiple named enrollment
+  endpoints with per-profile encrypted challenges, the groundwork for Intune
+  dynamic challenge validation.*
+
+## Recently shipped
+
+- **Native Windows autoenrollment (MS-XCEP + MS-WSTEP)** — shipped in
+  **v2.207** (completed in v2.208 with pinned subject fields and KB5014754
+  strong certificate mapping). See [Windows Autoenrollment](Windows-Autoenrollment)
+  and [What's New](Home#-whats-new).
 
 ---
 
