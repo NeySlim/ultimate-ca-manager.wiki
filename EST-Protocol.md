@@ -1,6 +1,6 @@
 # EST Protocol
 
-**Version:** 2.200  
+**Version:** 2.204  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
 
@@ -293,7 +293,7 @@ tail -f /var/log/ucm/ucm.log | grep est
 
 ### Reverse Proxy (Nginx)
 
-For mTLS to work, the reverse proxy must forward client certificates:
+For mTLS to work, the reverse proxy must forward **both** the client certificate **and the verification result**:
 
 ```nginx
 server {
@@ -308,10 +308,18 @@ server {
     
     location /.well-known/est/ {
         proxy_pass http://127.0.0.1:5000;
-        proxy_set_header SSL_CLIENT_CERT $ssl_client_s_dn;
+        # The full client certificate (PEM), not just the subject DN
+        proxy_set_header X-SSL-Client-Cert   $ssl_client_escaped_cert;
+        # REQUIRED since v2.204: explicit verification result — without
+        # "SUCCESS" here, the forwarded certificate is ignored (fail-closed)
+        proxy_set_header X-SSL-Client-Verify $ssl_client_verify;
     }
 }
 ```
+
+> ⚠️ **Fail-closed verification (since v2.204).** When EST runs behind a TLS-terminating reverse proxy, UCM requires an **explicit verification-success header**: the forwarded client certificate is only honoured when `X-SSL-Client-Verify` (or the `SSL_CLIENT_VERIFY` WSGI variable) is `SUCCESS`. A missing or non-`SUCCESS` value is **not** treated as verified — the certificate is refused and the client falls back to HTTP Basic authentication. Proxies that forward the certificate but not the verify result therefore stop authenticating clients via mTLS after upgrading to v2.204: add the `X-SSL-Client-Verify` header shown above.
+>
+> The proxy's IP must also be listed in `UCM_TRUSTED_PROXIES` (see the gate above) — client-cert headers from any other peer are ignored and logged as a spoof attempt.
 
 ### Gunicorn (Direct)
 
@@ -338,11 +346,15 @@ UCM's built-in Gunicorn server handles TLS directly:
 - Invalid username/password for Basic Auth
 - Client certificate not trusted (mTLS)
 - Missing `SSL_CLIENT_CERT` environment variable
+- Behind a reverse proxy: missing or non-`SUCCESS` `X-SSL-Client-Verify` header (fail-closed since v2.204)
+- Behind a reverse proxy: proxy IP not listed in `UCM_TRUSTED_PROXIES`
 
 **Fix:**
 - Verify credentials in EST Settings
 - Check that client cert is issued by a trusted CA
-- Verify reverse proxy forwards client certificates
+- Verify the reverse proxy forwards **both** the client certificate and `X-SSL-Client-Verify: $ssl_client_verify` (see [Reverse Proxy (Nginx)](#reverse-proxy-nginx))
+- Add the proxy IP to `UCM_TRUSTED_PROXIES`
+- Check the logs: `EST: SSL_CLIENT_VERIFY=... — refusing client cert` means the certificate arrived without a verification-success result; `EST: ignoring SSL_CLIENT_CERT from untrusted peer` means the peer is not a trusted proxy
 
 ### simplereenroll Fails
 
@@ -374,6 +386,9 @@ EST operates exclusively over HTTPS. All communication is encrypted and authenti
 - Use mTLS authentication whenever possible
 - Basic Auth should only be used as a fallback
 - Re-enrollment always requires mTLS (by design)
+
+### CSR-Supplied Extensions Are Capped (since v2.204)
+Extended Key Usages carried in an enrollment CSR are **capped to the profile of the resolved certificate type** — an EST enrollee can request fewer EKUs than the profile allows, but never additional ones (e.g. no code-signing EKU through an EST device enrollment). `anyExtendedKeyUsage` and Smartcard Logon are never honoured from a CSR, and a CSR whose EKUs are all disallowed still receives the profile's EKU extension rather than a certificate with no EKU restriction at all. The RSA ≥ 2048 / NIST P-256+ key-strength floor applies to every EST enrollment as well.
 
 ### Credential Storage
 - Basic Auth credentials are stored in UCM's system configuration

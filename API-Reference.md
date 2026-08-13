@@ -17,8 +17,10 @@ Complete documentation for the Ultimate Certificate Manager REST API.
 9. [Reports Endpoints](#reports-endpoints)
 10. [SCEP Endpoints](#scep-endpoints)
 11. [SSH Endpoints](#ssh-endpoints)
-12. [Error Codes](#error-codes)
-13. [Examples](#examples)
+12. [Group Endpoints](#group-endpoints)
+13. [AD Connector Endpoints](#ad-connector-endpoints)
+14. [Error Codes](#error-codes)
+15. [Examples](#examples)
 
 ---
 
@@ -406,6 +408,7 @@ Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM con
 ?status=valid              # valid, revoked, expired, expiring
 ?ca_id=1                   # Filter by CA ID
 &search=example.com        # CN, serial, subject, description
+&template_modified=true    # Only certificates diverging from their template (since v2.205)
 &page=1
 &per_page=20               # default: 20, max: 100
 &sort_by=subject           # subject, issuer, valid_to, valid_from, created_at, serial_number, key_algo, status
@@ -485,6 +488,9 @@ Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM con
       "key_usage": ["digitalSignature", "keyEncipherment"],
       "extended_key_usage": ["serverAuth"]
     },
+    "template_id": 3,
+    "template_name": "Web Server (TLS/SSL)",
+    "template_overrides": ["validity_days"],
     "pem": "-----BEGIN CERTIFICATE-----\n...",
     "revoked_at": null,
     "revoke_reason": null,
@@ -492,6 +498,8 @@ Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM con
   }
 }
 ```
+
+> `template_overrides` (since v2.205) lists the template default fields (`key_type`, `validity_days`, `digest`) the issuance request explicitly overrode — frozen at issuance and kept on at-par renewal. Filter diverged certificates with `?template_modified=true` on the list endpoint.
 
 ### Issue a Certificate
 
@@ -536,6 +544,8 @@ Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM con
 
 **Endpoint**: `POST /api/v2/csrs/{id}/sign`
 
+**Permission**: `write:csrs` + `write:certificates` — signing as `intermediate_ca` additionally requires `write:cas` (since v2.204)
+
 **Request**:
 ```json
 {
@@ -558,11 +568,13 @@ Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM con
 }
 ```
 
+> **Sub-CA constraints (since v2.204):** when `cert_type` is `intermediate_ca`, the resulting sub-CA's `pathLenConstraint` is clamped below the parent CA's, per RFC 5280 §4.2.1.9 — a parent with `pathLen` 0 refuses to issue a sub-CA outright. The same clamp applies to sub-CAs created via `POST /api/v2/cas`.
+
 ### Export a Certificate
 
 **Endpoint**: `GET /api/v2/certificates/{id}/export`
 
-**Permission**: `read:certificates`
+**Permission**: `read:certificates` — exporting the **private key** (`include_key=true`, or a `pkcs12`/`pfx`/`key`/`jks` format) additionally requires the admin-only `read:private_keys` scope (since v2.204); roles without it must use the approval-gated [Key Recovery](Key-Recovery) flow
 
 **Query Parameters**:
 ```
@@ -1297,13 +1309,51 @@ curl -sk -b cookies.txt \
 
 **Endpoint**: `GET /api/v2/scep/challenge/{ca_id}`
 
-**Permission**: `read:scep`
+**Permission**: `write:scep` — possessing the challenge password grants the ability to enroll certificates, which is operationally equivalent to write access
 
 ### Regenerate SCEP Challenge
 
 **Endpoint**: `POST /api/v2/scep/challenge/{ca_id}/regenerate`
 
 **Permission**: `write:scep`
+
+### List / Create SCEP Profiles
+
+**Endpoints**: `GET | POST /api/v2/scep/profiles`
+
+**Permission**: `read:scep` / `write:scep`
+
+SCEP profiles (since v2.204) are named enrollment endpoints served at `/scep/<url_slug>/pkiclient.exe`, each bound to its own CA, optional certificate template, challenge password and approval policy — see [SCEP Server](SCEP-Server#scep-profiles-multiple-endpoints). Challenge secrets are stored encrypted and **never returned** by read endpoints.
+
+**Create request**:
+```json
+{
+  "name": "Devices",
+  "url_slug": "devices",
+  "description": "MDM device enrollment",
+  "ca_id": 1,
+  "template_id": 3,
+  "challenge_password": "secret",
+  "auto_approve": true,
+  "enabled": true
+}
+```
+
+### Update / Delete SCEP Profile
+
+**Endpoints**: `PUT | PATCH /api/v2/scep/profiles/{id}` and `DELETE /api/v2/scep/profiles/{id}`
+
+**Permission**: `write:scep`
+
+Sending an empty `challenge_password` clears the profile's challenge.
+
+### Regenerate Profile Challenge
+
+**Endpoint**: `POST /api/v2/scep/profiles/{id}/challenge/regenerate`
+
+**Permission**: `write:scep`
+
+Generates a fresh challenge and returns it **once** in the response (`data.challenge`); it is never returned again by any read endpoint.
 
 ---
 
@@ -1336,7 +1386,7 @@ SSH CAs and certificates are managed separately from X.509. Permissions use the 
 }
 ```
 
-`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. `default_ttl`/`max_ttl` are in seconds (`max_ttl: 0` = no cap). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time.
+`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. `default_ttl`/`max_ttl` accept plain numbers (seconds) or, since v2.205, duration strings with `s`/`m`/`h`/`d`/`w`/`y` suffixes (`"24h"`, `"7d"`, `"365d"`); the same formats apply on update and import (`max_ttl: 0` = no cap). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time.
 
 ### Get / Update / Delete SSH CA
 
@@ -1492,6 +1542,63 @@ Revoked certificates appear in the CA's KRL — re-download it on servers that e
 **Endpoint**: `GET /api/v2/ssh/stats`
 
 **Permission**: `read:ssh`
+
+---
+
+## 👥 Group Endpoints
+
+User groups can carry **permissions**: a member's effective permissions are their role's unioned with those of their groups (enforced since v2.201; UI permission picker since v2.204).
+
+### List / Create Groups
+
+**Endpoints**: `GET | POST /api/v2/groups`
+
+**Permission**: `read:groups` / `write:groups`
+
+**Create request**:
+```json
+{
+  "name": "Cert Operators",
+  "description": "Certificate management team",
+  "permissions": ["read:certificates", "write:certificates"]
+}
+```
+
+### Update / Delete Group
+
+**Endpoints**: `PUT /api/v2/groups/{id}` and `DELETE /api/v2/groups/{id}`
+
+**Permission**: `write:groups` / `delete:groups`
+
+The `permissions` field is validated against the grantable set on create and update.
+
+### Available Group Permissions
+
+**Endpoint**: `GET /api/v2/groups/available-permissions`
+
+**Permission**: `read:groups`
+
+Returns the sorted list of permissions a group may grant (since v2.204) — derived from the scopes the API actually enforces, minus `admin:*` / `*`: group membership is never a path to administrator.
+
+---
+
+## 🪟 AD Connector Endpoints
+
+The AD Connector (since v2.207) stores the single LDAP(S) connection UCM uses to query Active Directory for Windows autoenrollment — subject derivation for empty CSRs and per-template AD group ACLs. It is deliberately separate from SSO's own LDAP providers. See [Windows Autoenrollment](Windows-Autoenrollment).
+
+### Get / Update Configuration
+
+**Endpoints**: `GET | PUT /api/v2/ad-connector`
+
+**Permission**: `read:ad_connector` / `write:ad_connector`
+
+The bind password is stored encrypted and is write-only: reads return `"***"` when one is set, never the value.
+
+### Test Connection
+
+**Endpoints**: `POST /api/v2/ad-connector/test` (with request-supplied settings) and `POST /api/v2/ad-connector/test-saved` (with the stored configuration)
+
+**Permission**: `write:ad_connector`
 
 ---
 
@@ -1673,7 +1780,7 @@ targets — no extra collection or Galaxy dependency required.
 ```yaml
 # vars.yml
 ucm_url: https://ca.example.com:8443
-ucm_api_key: ucm_ak_your_api_key_here   # write:certificates scope if you need the private key
+ucm_api_key: ucm_ak_your_api_key_here   # read:private_keys scope (admin-only) if you need the private key
 ```
 
 ```yaml
@@ -1729,8 +1836,10 @@ Notes:
 - **PKCS#12 export requires a password.** Always send it as a JSON body in a
   `POST` request — never in the query string (the API rejects it for security,
   see the API docs for endpoint `POST /certificates/<id>/export`).
-- **Private-key exports require the `write:certificates` permission** on the
-  API key's user. Cert/chain-only exports work with `read:certificates`.
+- **Private-key exports require the admin-only `read:private_keys` permission**
+  on the API key's user (since v2.204 — `write:certificates` is no longer
+  sufficient; roles without it must use the approval-gated Key Recovery flow).
+  Cert/chain-only exports work with `read:certificates`.
 - Wrap the `uri` calls in a `delegate_to: localhost` block so the UCM host is
   contacted from the controller, not from every managed node.
 

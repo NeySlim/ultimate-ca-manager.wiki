@@ -1,17 +1,18 @@
 # User Groups
 
-**Version:** 2.200
+**Version:** 2.204
 
-Organize users into groups for easier management and access control.
+Organize users into groups and grant permissions at the group level.
 
 ## Overview
 
 Groups allow you to:
 - Organize users by team or department
+- Grant a set of permissions to every member at once
 - Track membership from a single place
 - Simplify user management
 
-> **Note:** Groups are an organizational feature. They do **not** grant roles or RBAC permissions — authorization is determined solely by each user's individual role. See [User-Management](User-Management).
+> **Note:** A member's **effective permissions are the union of their role's permissions and the permissions of every group they belong to**. Group permissions have been enforced since v2.201; since v2.204 they can also be managed from the UI (the group form previously only exposed name and description). See [User-Management](User-Management) for roles.
 
 ## Accessing Groups
 
@@ -23,6 +24,7 @@ Navigate to **Users** > **Groups** tab.
 2. Enter:
    - **Name** - Unique group name
    - **Description** - Purpose of the group
+   - **Permissions** - Optional set of permissions the group grants (see below)
 3. Click **Create**
 
 ## Managing Members
@@ -44,6 +46,7 @@ Navigate to **Users** > **Groups** tab.
 |-------|-------------|
 | Name | Unique identifier |
 | Description | Purpose/notes |
+| Permissions | Permissions granted to every member (since v2.204 in the UI) |
 | Members | List of users |
 | Created | Creation timestamp |
 | Updated | Last modification |
@@ -52,7 +55,12 @@ No groups are created by default — create the groups that match your organizat
 
 ## Groups and Permissions
 
-Group membership does **not** change what a user is allowed to do. UCM authorization is evaluated exclusively from the user's own role (admin / operator / auditor / viewer / custom) — see [User-Management](User-Management). Use groups to document team structure and to review accounts together, not to assign access.
+Since v2.201, group membership **adds permissions on top of the user's role**: when a request is authorized, UCM evaluates the union of the role's permissions and the permissions of all groups the user is a member of. The login response reports the same effective set, so the UI gates on exactly what the API enforces.
+
+- **Permission picker (since v2.204)** — the group create/edit form includes a permission picker. It is limited to the *grantable* set: only `action:resource` scopes that some built-in role actually holds, and **never** `admin:*` scopes or the `*` wildcard — group membership can never be a path to administrator.
+- **Group detail panel** — clicking a group shows its members and the list of permissions it grants.
+- For an administrator (`*`), groups add nothing — they already have every permission.
+- Permissions that reach the database by another route (e.g. a restored backup) are filtered against the grantable set at evaluation time as well, so a group can never confer more than it is allowed to.
 
 ## API Access
 
@@ -61,11 +69,21 @@ Group membership does **not** change what a user is allowed to do. UCM authoriza
 curl -X GET "https://ucm:8443/api/v2/groups" \
   -H "X-API-Key: $UCM_API_KEY"
 
-# Create group
+# List the permissions a group may grant (since v2.204)
+curl -X GET "https://ucm:8443/api/v2/groups/available-permissions" \
+  -H "X-API-Key: $UCM_API_KEY"
+
+# Create group with permissions (the "permissions" array is optional)
 curl -X POST "https://ucm:8443/api/v2/groups" \
   -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"name": "DevOps", "description": "DevOps team"}'
+  -d '{"name": "DevOps", "description": "DevOps team", "permissions": ["read:certificates", "write:certificates"]}'
+
+# Update a group (name, description and/or permissions)
+curl -X PUT "https://ucm:8443/api/v2/groups/{id}" \
+  -H "X-API-Key: $UCM_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"permissions": ["read:certificates"]}'
 
 # Get group members
 curl -X GET "https://ucm:8443/api/v2/groups/{id}/members" \
@@ -86,12 +104,16 @@ curl -X DELETE "https://ucm:8443/api/v2/groups/{id}" \
   -H "X-API-Key: $UCM_API_KEY"
 ```
 
+Notes:
+- `permissions` is accepted on both `POST /api/v2/groups` and `PUT /api/v2/groups/{id}` (max 50 entries). Values outside the grantable set are rejected with `400` — use `GET /api/v2/groups/available-permissions` to discover the valid values.
+- Creating, updating or deleting groups and managing members requires the admin role.
+
 ## Best Practices
 
 1. **Use descriptive names** - Make group purpose clear
 2. **Document membership criteria** - Who should be in each group
-3. **Regular audits** - Review group memberships periodically
-4. **Principle of least privilege** - Assign each user the minimal role needed (roles are per-user, not per-group)
+3. **Regular audits** - Review group memberships **and the permissions each group grants** periodically
+4. **Principle of least privilege** - Keep each user's role minimal and grant task-specific extras through narrowly-scoped groups; remember that effective permissions are role ∪ groups
 
 ---
 

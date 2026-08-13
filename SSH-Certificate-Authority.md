@@ -20,8 +20,14 @@ Navigate to **SSH → Certificate Authorities** and click **Create SSH CA**.
 | **Name** | Descriptive name (e.g., "Production Host CA") |
 | **Description** | Optional notes |
 | **Key Type** | `ed25519` (recommended), `rsa` (2048/4096), or `ecdsa` (256/384/521) |
+| **Default TTL** | Default certificate lifetime — accepts seconds or duration suffixes, e.g. `24h`, `7d`, `365d` (see below) |
+| **Max TTL** | Upper bound on any certificate lifetime signed by this CA |
 
-The CA generates a key pair automatically. The public key is available for download and distribution.
+The CA generates a key pair automatically. The public key is available for download and distribution (the detail panel's download and copy buttons were repaired in v2.207).
+
+### TTL format (since v2.205)
+
+`default_ttl` and `max_ttl` accept **duration suffixes** on create, update and import: `s` (seconds), `m` (minutes), `h` (hours), `d` (days), `w` (weeks), `y` (years) — e.g. `24h`, `7d`, `365d`. Bare numbers are still treated as **seconds** (API compatibility). A malformed value fails with an explicit `400` naming the accepted formats. Before v2.205 the fields only accepted bare integers, despite the UI placeholders advertising the suffixed format.
 
 ### Importing an Existing SSH CA
 
@@ -33,7 +39,7 @@ Click **Import SSH CA** to import an existing CA:
 
 ## Signing SSH Certificates
 
-From the SSH CAs page, click **Sign Certificate** on any CA.
+From the SSH CAs page, click **Sign Certificate** on any CA. Since v2.207, the certificate type selector auto-syncs to the selected SSH CA (`user` CA → user certificate, `host` CA → host certificate).
 
 ### Host Certificates
 
@@ -181,7 +187,7 @@ curl -sk -X POST https://ucm:8443/api/v2/ssh/certificates \
 Notes:
 
 - `cert_type` must match the CA's `ca_type` (`user` or `host`).
-- `validity_seconds` is optional: defaults to the CA's default TTL (86400s if unset) and is capped by the CA's max TTL.
+- `validity_seconds` is optional: defaults to the CA's default TTL (86400s if unset) and is capped by the CA's max TTL. This field is an **integer number of seconds** — the duration suffixes (`24h`, `7d`, …) apply to the CA-level `default_ttl`/`max_ttl` fields (since v2.205), not to `validity_seconds`.
 - `principals` accepts a list or a comma-separated string; the CA's allowed-principals patterns are enforced server-side.
 
 ## Key Types Comparison

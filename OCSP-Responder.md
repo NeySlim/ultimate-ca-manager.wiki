@@ -1,6 +1,6 @@
 # OCSP Responder
 
-**Version:** 2.200  
+**Version:** 2.204  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 6960](https://datatracker.ietf.org/doc/html/rfc6960)
 
@@ -38,6 +38,9 @@ OCSP is a faster alternative to CRL:
 - Delegated responder must have the `id-kp-OCSPSigning` Extended Key Usage (EKU)
 - API to list eligible certificates with OCSPSigning EKU
 - Configure via CRL/OCSP page in the Delegated Responder section
+- **Automatic renewal (since v2.204)** — a daily task re-issues delegated responder certificates before they expire (same key pair and extensions, renewed at par) and rebinds the CA's responder configuration to the new certificate, so a short-lived OCSP signing certificate (e.g. the 90-day system template) rotates without manual action:
+  - **Enabled by default**; disable via the SystemConfig key `ocsp_responder_auto_renew` (`false`)
+  - Renewal window: SystemConfig key `ocsp_responder_renew_days` (default 30 days before expiry, bounded so a certificate never renews with more than a third of its lifetime remaining)
 
 ---
 

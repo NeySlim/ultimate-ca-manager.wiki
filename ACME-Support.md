@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.200  
+**Version:** 2.206  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -70,11 +70,24 @@ Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3
 - Brings UCM in line with public ACME CAs (Let's Encrypt EAB, ZeroSSL, Google Trust Services)
 - Backup/restore round-trips `acme_eab_credentials` alongside `acme_accounts`
 
+**Per-credential domain restrictions (since v2.204)** — each EAB credential can be limited to the domains it may request certificates for:
+
+| Pattern | Meaning |
+|---------|---------|
+| `*` | Any domain (the default — existing credentials stay unrestricted after upgrade, new ones default to unrestricted) |
+| `*.example.com` | All sub-domains of `example.com` |
+| Explicit list | Only the listed names |
+| Empty list | Blocks issuance entirely |
+
+- Enforced on **new-order and new-authz**, on both the built-in ACME server and the ACME proxy — non-matching identifiers are refused with `rejectedIdentifier`
+- Restrictions are only meaningful when EAB is **required** (`acme_eab_required`) — otherwise clients can simply register without a credential
+
 ### 🌐 Custom DNS Resolvers (DNS-01, v2.139+)
 Global override of system resolvers (SystemConfig key `acme.dns01_nameservers`, comma-separated) when validating `_acme-challenge` TXT records:
 - Useful for split-horizon DNS where the public view caches stale records
 - Useful when the authoritative server is internal and not reachable from public resolvers
 - Avoids public-resolver caching during fast automated renewals
+- Entries accept `host:port` (since v2.205) for resolvers not listening on port 53 — e.g. a loopback-only BIND or a dnsmasq instance on an alternate port; plain IPs still work
 
 ### 🏠 ACME on Internal / Private IPs (v2.139+)
 HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `.lan` / `.local` / `.corp` targets — UCM's primary deployment model:
@@ -157,7 +170,7 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 | Tab | Description |
 |-----|-------------|
 | **Settings** | Client configuration: environment, key type, account algorithm, custom server URL, EAB credentials |
-| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, DuckDNS, OVH, inwx, BookMyName) for DNS-01 challenges |
+| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, DuckDNS, OVH, inwx, BookMyName, and more — plus a Custom Command escape hatch since v2.205) for DNS-01 challenges |
 | **Domains** | Map domains to DNS providers for automated validation |
 
 #### External CA Accounts (v2.181+)
@@ -175,6 +188,26 @@ Each request chooses where the private key comes from:
 #### Preflight dry-run (v2.184)
 
 **Run Preflight** validates a request against the Let's Encrypt **staging** directory without consuming production rate limits: domain syntax, contact email, account/EAB, CA connectivity, and (in Full mode) a staging order with a preview of the exact `_acme-challenge` TXT records, plus optional DNS propagation verification. Custom CAs have no staging endpoint, so preflight validates configuration and connectivity only.
+
+#### Custom Command DNS provider (v2.205)
+
+For DNS providers UCM ships no native driver for, the `custom_command` provider type runs **admin-configured local commands** to create and delete the DNS-01 TXT record — the escape hatch for any provider reachable from a script (e.g. a small wrapper around one of lego's drivers; lego itself exposes no record-level CLI, so a wrapper is required).
+
+- Record details are passed through **environment variables**: `DOMAIN`, `RECORD_NAME`, `RECORD_VALUE`, `TTL`, and `ACTION` (`create` or `delete`)
+- Commands run **without a shell** (argv split — no pipes, no expansion) and the binary must be an **absolute path** to an existing executable
+- Hard timeout, 5–300 s (default 60), configurable per provider; command output is truncated in error reports
+- Credentials: `create_command` (required), `delete_command`, `timeout_seconds`, `working_directory` (optional)
+- The provider **Test** verifies the configured binaries exist and are executable
+
+Example wrapper (`/usr/local/bin/ucm-dns-hook.sh`):
+
+```sh
+#!/bin/sh
+# Called with ACTION=create|delete; record in $RECORD_NAME / $RECORD_VALUE
+your-dns-cli txt "$ACTION" "$RECORD_NAME" "$RECORD_VALUE" --ttl "$TTL"
+```
+
+> **Security note:** a command provider executes local code as the UCM service account — configuring one requires the `write:acme` permission, and only absolute paths to existing executables are accepted.
 
 ### Local ACME (ACME Server)
 
@@ -244,6 +277,16 @@ certbot certonly \
 > **Note:** Proxy EAB credentials are separate from client EAB — they authenticate UCM with the upstream CA, not your clients with UCM.
 
 > **Important:** Proxy mode requires at least one DNS provider configured in UCM for challenge resolution.
+
+#### Pruning replaced certificates (v2.206)
+
+Renewals through the proxy import a new certificate on every cycle, so the inventory accumulates superseded copies. The opt-in setting `acme.proxy.prune_replaced_certificates` (UI toggle in the ACME Proxy section) changes that: when a proxy order finalizes, certificates previously imported by proxy orders for the **exact same set of domains** are deleted.
+
+- **Revoked** certificates are always kept
+- Certificates **not issued through the proxy** are never touched
+- **Off by default**
+
+(The proxy never stores the client's private key in the first place — keys stay client-side by design of ACME CSRs.)
 
 #### Proxy API Endpoints
 
@@ -644,6 +687,14 @@ sudo update-ca-certificates
 - DNS-01: Validates domain ownership via DNS
 - Both prevent unauthorized certificate issuance
 
+### CSR Validation at Finalize (since v2.204)
+
+The CSR submitted at finalize is checked against the identifiers the order actually validated — every SAN entry **and** the CSR subject:
+
+- Each SAN `dNSName` / `iPAddress` must be a validated order identifier; any other general-name type (`rfc822Name`, `otherName`/UPN, URI, …) is refused outright — no ACME challenge can prove control of those identities
+- Every subject `commonName` (not just the first) must be a validated order identifier, and any `emailAddress` attribute in the subject is refused
+- Violations fail the order with a `badCSR` error
+
 ---
 
 ## API Endpoints
@@ -746,6 +797,8 @@ PATCH  /api/v2/dns-providers/:id      # Update DNS provider
 DELETE /api/v2/dns-providers/:id      # Delete DNS provider
 GET    /api/v2/dns-providers/types    # List supported provider types
 ```
+
+Since v2.205 the provider types include `custom_command` (see [Custom Command DNS provider](#custom-command-dns-provider-v2205)); its credential fields are `create_command` (required), `delete_command`, `timeout_seconds` and `working_directory`.
 
 #### History
 ```

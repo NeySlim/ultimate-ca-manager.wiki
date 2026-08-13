@@ -145,7 +145,7 @@ UCM uses a permission-based RBAC model. Permissions follow the format **`action:
 
 **System Roles (built-in):**
 - **Admin**: Full system access (`['*']` — all permissions)
-- **Operator**: Certificate management (PKI read + write, 34 permissions)
+- **Operator**: Certificate management (PKI read + write, 38 permissions)
 - **Auditor**: Read access plus audit log viewing
 - **Viewer**: Read-only access (7 permissions)
 
@@ -159,9 +159,11 @@ Administrators can create custom roles with any combination of permissions from 
 | Create certificates | ✅ | ✅ | ❌ | ❌ |
 | Revoke certificates | ✅ | ✅ | ❌ | ❌ |
 | View certificates | ✅ | ✅ | ✅ | ✅ |
+| Export certificate private keys (`read:private_keys`, since v2.204) | ✅ | ❌ (use [Key Recovery](Key-Recovery)) | ❌ | ❌ |
 | View audit logs | ✅ | ✅ | ✅ | ❌ |
 | Manage users | ✅ | ❌ | ❌ | ❌ |
 | System config | ✅ | ❌ | ❌ | ❌ |
+| Security-sensitive settings (`admin:settings`, since v2.207) | ✅ | ❌ | ❌ | ❌ |
 | Export CA keys | ✅ | ❌ | ❌ | ❌ |
 
 **Permission Examples:**
@@ -169,8 +171,14 @@ Administrators can create custom roles with any combination of permissions from 
 read:certificates    — view certificates, CAs, CRLs
 write:certificates   — create/edit certificates
 delete:certificates  — delete/revoke certificates
+read:private_keys    — export certificate private keys directly (admin-only, since v2.204)
 admin:settings       — modify system configuration
 ```
+
+**Notes:**
+- **Direct private-key export is admin-only (since v2.204).** Exporting a certificate's private key (`include_key`, or the `pkcs12`/`pfx`/`key`/`jks` formats) requires the `read:private_keys` scope, which only the admin wildcard — or an explicitly admin-scoped API key — carries. Roles without it (including the built-in operator) must go through the approval-gated [Key Recovery](Key-Recovery) flow; that is what makes the four-eyes separation effective.
+- **Security-sensitive settings require `admin:settings` (since v2.207).** Session timeout/lifetime, login-attempt lockout, HSTS, public/base-URL, password-policy and related keys can no longer be changed with `write:settings` alone. The Settings UI locks those fields for operators instead of failing the whole card save.
+- Since v2.201, [user groups](User-Groups) can also grant permissions: a user's effective permissions are their role's unioned with those of their groups (never `admin:*` or `*` — groups cannot grant administrator).
 
 ### API Authentication
 
@@ -244,6 +252,28 @@ If encrypted keys are found but the master key file is missing, UCM enters safe 
 - A full-screen overlay explains the situation
 - Restore the key file and restart UCM to recover
 
+**Requiring Encryption at Boot (since v2.204):**
+
+By default UCM stays permissive for backward compatibility: without a configured database encryption key, integration secrets are protected only by a key derived from the machine id (world-readable, routinely captured in backups and VM images), and without private-key encryption enabled, CA and certificate keys are stored unencrypted. Both conditions are logged loudly at startup, and two **opt-in** environment variables turn them into hard failures:
+
+```bash
+# Refuse to start unless UCM_DB_ENCRYPTION_KEY is set
+# (protects integration secrets: DNS/LDAP/SMTP/SSO credentials, webhook secrets, EAB keys…)
+UCM_REQUIRE_DB_ENCRYPTION_KEY=1
+
+# Refuse to start unless private-key encryption is configured
+# (master.key file or KEY_ENCRYPTION_KEY — protects CA and certificate private keys)
+UCM_REQUIRE_KEY_ENCRYPTION=1
+```
+
+Behaviour when a require flag is set:
+- UCM **refuses at startup** (not on first secret use) when the corresponding key is missing
+- An **invalid key is fatal** — it never falls back silently to plaintext storage
+- The Settings "disable encryption" path is refused up front while `UCM_REQUIRE_KEY_ENCRYPTION` is set
+- Both flags accept the usual truthy spellings: `1`, `true`, `yes`, `on`
+
+Startup behaviour is unchanged for deployments that do not set the flags, and existing data stays readable. Enable private-key encryption under **Settings → Security**, then set the flags to lock the posture in.
+
 ### Key Generation
 
 **RSA Keys:**
@@ -264,6 +294,16 @@ openssl genrsa -out ca.key 4096
 # ECDSA key (faster, smaller)
 openssl ecparam -name secp384r1 -genkey -out ca.key
 ```
+
+### Key Strength Floor (since v2.204)
+
+A minimum key strength of **RSA ≥ 2048 bits / NIST P-256, P-384 or P-521 for EC** (Ed25519/Ed448 accepted) is enforced on **every issuance path** — UI/API issuance, the admin Sign-CSR endpoint, ACME finalize, EST, SCEP, WSTEP and renewals. The check lives in the signing service itself, so no path can bypass it. Before v2.204 only SCEP and EST applied the floor; a weak CSR (e.g. RSA-1024) could still be signed through Sign-CSR or ACME.
+
+There is **no opt-out**: a weak-key CSR fails with an explicit error on every path — re-key the requesting system. Legacy and exotic curves are refused as well, since a key the CA cannot assess should never receive a signature.
+
+### CSR-Supplied EKUs Are Capped (since v2.204)
+
+Extended Key Usages carried in an enrollment CSR are honoured only up to the resolved certificate type's profile — a protocol enrollee can no longer mint itself e.g. a code-signing certificate through ACME. `anyExtendedKeyUsage` and Microsoft Smartcard Logon are **never** honoured from a CSR. A CSR whose EKUs are all disallowed still gets the profile's EKU extension (never a certificate with the EKU extension omitted, which would be unrestricted), and renewals preserve the certificate's existing EKUs at par. Operators keep full control through the explicit extra-EKUs option when signing.
 
 ### Certificate Validation
 
@@ -577,21 +617,34 @@ Strict-Transport-Security (configurable — see HSTS above)
 
 ### Reverse Proxy Trust
 
-When UCM runs behind a reverse proxy that handles mTLS, the proxy forwards client certificate data via headers. UCM must verify that these headers come from a trusted proxy, not from an attacker injecting forged certificate headers.
+When UCM runs behind a reverse proxy, two concerns must be configured separately: honouring `X-Forwarded-*` headers (client IP, protocol), and trusting proxy-injected client-certificate headers (mTLS/EST). UCM must verify that such headers come from a trusted proxy, not from an attacker injecting forged headers.
 
 **Configuration:**
 ```bash
-# Environment variable — comma-separated list of trusted proxy IPs
+# Opt in to X-Forwarded-* handling (Werkzeug ProxyFix) — OFF by default,
+# because a spoofable X-Forwarded-For would let any client rotate its
+# apparent IP (rate-limiter bypass, polluted audit logs)
+UCM_BEHIND_PROXY=1
+
+# Equivalent, for chains of several trusted proxies:
+# number of trusted X-Forwarded-* hops (UCM_BEHIND_PROXY=1 ≡ 1 hop)
+UCM_TRUSTED_PROXY_HOPS=1
+
+# Comma-separated list of trusted proxy IPs (exact match, no CIDR) —
+# only these peers may inject SSL_CLIENT_* / X-SSL-Client-* headers
 UCM_TRUSTED_PROXIES=127.0.0.1,::1
 
 # Default: 127.0.0.1,::1 (localhost only)
-# Only these IPs are allowed to set X-Client-Cert headers
 ```
 
 **Behavior:**
-- Requests from untrusted IPs with `X-Client-Cert` or `X-SSL-Client-*` headers are rejected
+- **The trust decision keys on the real TCP peer (since v2.205)** — the address that actually opened the connection, preserved even after ProxyFix rewrites `REMOTE_ADDR` from `X-Forwarded-For`. Before v2.205, a direct attacker could pass the gate by sending `X-Forwarded-For: 127.0.0.1`, while legitimate proxied requests were rejected.
+- Requests from untrusted peers carrying `X-SSL-Client-*` (or equivalent) headers have those headers ignored, and the spoof attempt is logged with the real peer address
+- Audit logging (`client_ip()`) honours the forwarded client IP only when ProxyFix actually applied a trusted hop
 - If no trusted proxies are configured, only localhost is trusted by default
-- Add your reverse proxy's IP to `UCM_TRUSTED_PROXIES` when running nginx/Apache on a separate host
+- Add your reverse proxy's IP to `UCM_TRUSTED_PROXIES` when running nginx/Apache on a separate host, and set `UCM_BEHIND_PROXY=1` so UCM resolves the real client IP
+
+See [mTLS Authentication — Behind a reverse proxy](MTLS-Authentication) for the full proxy-header setup.
 
 ### Reverse Proxy Hardening
 
@@ -618,6 +671,18 @@ add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 UCM uses WebSocket for real-time notifications. Ensure your reverse proxy forwards the `/socket.io/` path with proper upgrade headers (see [FAQ — Reverse Proxy](FAQ#ucm-behind-a-reverse-proxy)).
 
 The proxy origin must be added to `CORS_EXTRA_ORIGINS` in UCM configuration, otherwise WebSocket handshake will be rejected by CORS policy.
+
+### WebSocket Security (since v2.207)
+
+Real-time (Socket.IO) connections are fully authenticated and permission-scoped:
+
+- **Authenticated handshake** — connections authenticate through the Flask session, or through an API key passed in the Socket.IO `auth` payload; unauthenticated or failed handshakes are refused (fail closed)
+- **API keys in the URL query string are deliberately unsupported** — they would end up in proxy and access logs
+- **Server-managed, permission-scoped rooms** — events are emitted only to rooms derived from the client's effective permissions; clients cannot join privileged rooms without the underlying permission, nor leave mandatory rooms
+- **Periodic re-validation** — sessions are re-checked against the auth manager, and API-key connections must re-authenticate periodically or are disconnected
+- **Rate-limited subscriptions** — room-subscription requests are bounded per connection
+
+Before v2.207, socket handshakes skipped authentication entirely (any connection received every certificate/CA broadcast) and authenticated clients could subscribe to arbitrary rooms.
 
 ## Vulnerability Management
 

@@ -1,6 +1,6 @@
 # CRL & CDP Distribution Guide
 
-**Version:** 2.200  
+**Version:** 2.206  
 **Status:** ✅ Production Ready
 
 Complete guide to Certificate Revocation Lists (CRL), Delta CRLs, Distribution Points (CDP), and the HTTP Protocol Server in UCM.
@@ -232,11 +232,13 @@ Example: validity 2 days, publish every 24 hours → clients always hold a CRL w
 
 | Parameter | Range | Default | Description |
 |-----------|-------|---------|-------------|
-| Validity | 1–365 days | 7 days | `nextUpdate` window of generated CRLs |
+| Validity | 1–1825 days (since v2.206; was 1–365) | 7 days | `nextUpdate` window of generated CRLs |
 | Publish every | 1 h – validity | Auto (near expiry) | Scheduler republishes at this cadence; empty = legacy regenerate-near-expiry behaviour |
 | Signature digest | SHA-256/384/512 | SHA-256 | CRL signature algorithm |
 
 The publish interval must not exceed the validity (the API rejects it) — the margin *is* the grace period. When a cadence is configured, `next_publish` is exposed in CRL metadata and shown in the UI.
+
+**Extended validity for offline CAs (since v2.206):** the validity selector offers 1d/2d/3d/7d/14d/30d/**90d/180d/1y/3y/5y**, and the API accepts `validity_days` up to **1825** (5 years). This is intended for **offline root CAs** that cannot re-sign CRLs on schedule — sign a long-lived CRL before taking the root offline (see [CA Offline Mode](CA-Offline-Mode)). The UI shows a **warning for any validity beyond one year**: relying parties may keep stale revocation data for the full window, so a certificate revoked mid-window can still be accepted until the CRL expires. Online CAs should stay at short validity.
 
 ### Via API
 ```bash
@@ -247,7 +249,14 @@ GET /api/v2/crl/{ca_id}/config            # read:crl
 curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/config \
   -H "Content-Type: application/json" \
   -d '{"validity_days": 2, "publish_interval_hours": 24, "digest": "sha384"}'
+
+# Offline root CA: sign a 5-year CRL before taking the CA offline (since v2.206)
+curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/config \
+  -H "Content-Type: application/json" \
+  -d '{"validity_days": 1825}'
 ```
+
+`validity_days` outside 1–1825 is rejected with `400`.
 
 ---
 
@@ -457,6 +466,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
   - High-security: 24 hours
   - Standard: 7 days
   - Low-risk: 30 days
+  - Offline root CA: up to 5 years (since v2.206) — accept that revocations published mid-window may not reach relying parties until the CRL expires
 
 ### CDP URL Configuration
 1. ✅ Use the HTTP protocol server (port 8080) for CDP URLs to avoid TLS verification loops
@@ -518,4 +528,4 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ---
 
-**Last Updated**: 2026-07-18
+**Last Updated**: 2026-08-13

@@ -488,7 +488,7 @@ curl -X POST -b "session=..." \
 
 **Options**:
 
-1. **Delta CRL** (not yet implemented in UCM)
+1. **Delta CRL** — enable it per CA on the CRL/OCSP page (CDP must be enabled first); clients with a recent base CRL then only download the small delta from `/cdp/{ca_refid}-delta.crl`. See [CRL & CDP — Delta CRL Support](CRL-CDP#-delta-crl-support-rfc-5280-524)
 
 2. **Purge old revocations**
    ```

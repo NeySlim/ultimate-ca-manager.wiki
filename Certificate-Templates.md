@@ -143,6 +143,32 @@ curl -X POST "https://ucm:8443/api/v2/templates" \
   }'
 ```
 
+## Template Inheritance via the API (since v2.204)
+
+An issuance request that carries a `template_id` but no `key_type` / `validity_days` inherits them from the template — the UI already prefilled them, and the API now behaves the same. Explicit request values still win.
+
+## Divergence Tracking (since v2.205)
+
+Key type, validity and digest are template *defaults* that a request may legitimately override. Certificates issued from a template keep their template link and record **which of those fields were explicitly overridden**:
+
+- The certificate detail shows the template name with a **"modified from template"** indicator listing the divergent fields
+- The certificate list has a **Template filter** to find diverged certificates (API: `?template_modified=true` on `GET /api/v2/certificates`)
+- The record is exposed as `template_overrides` (a list of field names) in the certificate API responses
+- It is written at issuance and **frozen** — editing the template later does not rewrite history, and renewals at par keep it
+
+## Active Directory Autoenrollment Flags (since v2.207)
+
+Templates carry opt-in flags used by Windows autoenrollment (XCEP/WSTEP):
+
+| Flag | Effect |
+|------|--------|
+| `autoenroll_enabled` | Advertise the template with `autoEnroll=true` in XCEP policy — the Enroll/Autoenroll split real AD CS enforces |
+| `ad_derived_subject` | Derive the subject of deliberately-empty autoenrollment CSRs from Active Directory via the AD Connector |
+| `allowed_ad_group` | Restrict enrollment to members of an AD group (nested groups included) |
+| `pinned_subject_fields` (v2.208) | Pin C/ST/L/O/OU subject values — CSR/AD-supplied values are overridden, while CN and SANs stay dynamic |
+
+See [Windows Autoenrollment](Windows-Autoenrollment) for the full setup.
+
 ---
 
 [← Back to Home](Home) | [Certificate Operations →](Certificate-Operations)

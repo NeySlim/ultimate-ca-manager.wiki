@@ -17,7 +17,9 @@ UCM supports multiple export formats via the unified ExportModal and API.
    - **JKS** — Password-protected Java KeyStore with certificate + key
 4. Click **Download** to save the file
 
-**RBAC**: Private key access requires `write:certificates` permission. Users without this permission will see the key toggle disabled.
+**RBAC**: Since v2.204, exporting a certificate's **private key** (the `include_key` option, or any key-carrying format: `pkcs12`/`pfx`/`key`/`jks`) requires the **admin-only `read:private_keys` scope**. `write:certificates` alone — which the built-in operator role holds — no longer grants direct key export. Roles without `read:private_keys` must go through the approval-gated [Key Recovery](Key-Recovery) flow instead; certificate-only exports (PEM, DER, PKCS#7, chain) are unaffected.
+
+> **Upgrade note (v2.204):** operators can no longer export certificate private keys directly. Where direct export is required, grant `read:private_keys` to a custom role or use an admin account / admin-scoped API key — otherwise route the request through Key Recovery. This closes the bypass that made the four-eyes Key Recovery approval pointless. CA private-key export was already restricted (`write:cas`) and is unchanged.
 
 ### API Export
 
@@ -55,21 +57,29 @@ curl -X POST \
 
 **JKS (Java KeyStore):**
 ```bash
-# Certificate + key (password required)
-curl -b "session=..." \
-  "https://ucm.example.com/api/v2/certificates/123/export?format=jks&password=your-password"
+# Certificate + key (password required — must be sent via POST body, never the query string)
+curl -X POST \
+  -b "session=..." \
+  -H "Content-Type: application/json" \
+  -d '{"format": "jks", "password": "your-password"}' \
+  https://ucm.example.com/api/v2/certificates/123/export
 
 # With full CA chain
-curl -b "session=..." \
-  "https://ucm.example.com/api/v2/certificates/123/export?format=jks&password=your-password&include_chain=true"
+curl -X POST \
+  -b "session=..." \
+  -H "Content-Type: application/json" \
+  -d '{"format": "jks", "password": "your-password", "include_chain": true}' \
+  https://ucm.example.com/api/v2/certificates/123/export
 ```
+
+> Key-carrying formats (`pkcs12`/`pfx`/`key`/`jks`) and passwords are rejected on GET requests (`400`) — always POST with a JSON body so the password never appears in URLs or access logs. All of these formats also require the `read:private_keys` scope (v2.204).
 
 ## Exportable Resources
 
 | Resource | Formats | Notes |
 |----------|---------|-------|
-| Certificates | PEM, DER, PKCS#12, PKCS#7, Chain PEM, JKS | Private key requires write permission |
-| CAs | PEM, DER, Chain PEM, JKS | CA certificates and chains |
+| Certificates | PEM, DER, PKCS#12, PKCS#7, Chain PEM, JKS | Private key requires `read:private_keys` (admin-only, since v2.204) |
+| CAs | PEM, DER, Chain PEM, JKS | CA certificates and chains (key export requires `write:cas`) |
 | Trust Store | PEM, Bundle PEM | Trusted root certificates |
 
 ## JKS (Java KeyStore)
@@ -117,6 +127,6 @@ JKS is a password-protected Java keystore format used by Java/Tomcat/Spring appl
 
 ### RBAC
 
-JKS export always includes the private key and requires `write:certificates` permission.
+JKS export always includes the private key and therefore requires the admin-only `read:private_keys` permission (since v2.204). Roles without it must use the [Key Recovery](Key-Recovery) approval flow.
 
 See [Certificate-Operations](Certificate-Operations) for more.

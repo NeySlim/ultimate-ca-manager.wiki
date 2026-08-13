@@ -66,6 +66,8 @@ Complete guide to certificate lifecycle management in UCM.
    - Click **"Sign CSR"**
    - Download signed certificate
 
+> 💡 **Empty-subject CSRs**: when a CSR carries no subject (common with ACME-style clients), UCM populates the certificate's CN from the CSR's first SAN entry — a DNS name, or, since v2.207, an IP address (`certbot`-style CSRs whose only SAN is an IP previously produced certificates with a genuinely empty subject, which some clients such as Safari on iOS reject).
+
 ---
 
 ## 📋 Viewing Certificate Details
@@ -276,6 +278,8 @@ If a certificate was revoked with the **Certificate Hold** reason, it can be res
 - **RSA 2048**: Standard, widely compatible Recommended
 - **RSA 4096**: Higher security, slightly larger
 - **ECDSA P-256**: Modern, efficient, smaller certificates
+
+> ⚠️ **Enforced minimum (since v2.204)**: RSA < 2048 bits, EC curves other than NIST P-256/P-384/P-521, and key types UCM cannot assess are **refused with an explicit error on every issuance path** — UI/API, Sign-CSR, ACME, EST, SCEP and renewals. This is a hard floor with no opt-out (not a recommendation): a weak-key CSR must be re-keyed on the requesting system. Ed25519/Ed448 are accepted.
 
 ### Subject Alternative Names (SANs)
 Always include SANs for:

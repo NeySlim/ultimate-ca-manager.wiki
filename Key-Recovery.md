@@ -25,6 +25,8 @@ Every step (`requested`, `approved`, `rejected`, `recovered`, and denied attempt
 
 Built-in roles: **operator** gets `read`/`write`, **admin** gets everything (`*`). So an operator can request and collect, while an admin must approve — separation of duty by role.
 
+> **Since v2.204, this flow is the only path for an operator.** Direct private-key export from the certificate export endpoint is gated behind the admin-only `read:private_keys` scope — before v2.204 it only required `write:certificates`, which operators hold, so an operator could simply export a key directly and skip the approval entirely. Closing that bypass is what makes the four-eyes separation effective: roles without `read:private_keys` must go through Key Recovery. See [Certificate Export](Certificate-Export).
+
 ## Dual control
 
 Four-eyes approval is enabled by default — the approver must differ from the requester. To allow an admin to self-approve (small / single-admin deployments), you can disable it. Leave it on for production.

@@ -80,6 +80,16 @@ Concurrent approvals on the same request are serialised with a per-request DB lo
 
 Re-submitting an approval from the **same user** is **idempotent** — it is not double-counted and does not return `409`. The UI's "Approve" button is therefore safe to click twice.
 
+### Template-faithful issuance (since v2.205)
+
+When a deferred certificate request is finally issued after approval, the issuance honors the certificate template exactly like direct issuance:
+
+- Key Usage / Extended Key Usage come from the template's extensions, and signing uses the **template digest**
+- The template's key type and validity are the defaults when the request did not specify them
+- The issued private key is stored **encrypted**
+- The `template_id` link and the `template_overrides` divergence record are preserved (see [Certificate Templates](Certificate-Templates))
+- Validity extending beyond the CA's own expiration is refused
+
 ## RBAC Integration
 
 Approval workflows integrate with UCM's Role-Based Access Control:

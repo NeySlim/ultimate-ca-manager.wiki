@@ -20,12 +20,14 @@ Navigate to **Protocols → TSA** in the UCM web interface.
 | **Enable TSA** | Toggle the TSA endpoint on/off |
 | **Signing CA** | The CA whose private key signs timestamp tokens |
 | **Policy OID** | Object Identifier included in every timestamp response (e.g., `1.2.3.4.1`) |
+| **Require dedicated timestamping certificate** | Opt-in (since v2.204, off by default): refuse to sign timestamps with a CA certificate — a dedicated end-entity signer with a critical, exclusive `timeStamping` EKU (RFC 3161 §2.3) is then mandatory |
 
 ### Signing CA Recommendations
 
 - Use a **dedicated sub-CA** for timestamping rather than your root CA
 - The CA certificate should include the **id-kp-timeStamping** Extended Key Usage (OID `1.3.6.1.5.5.7.3.8`)
 - Ensure the CA has **long validity** — timestamps must remain verifiable for years or decades
+- **Enable "require dedicated timestamping certificate"** where possible: `/tsa` is a public endpoint (as RFC 3161 requires), so signing responses with a CA certificate turns the CA private key into an anonymous signing oracle over caller-supplied content. Signing with a CA certificate remains the default for compatibility with pre-2.200 deployments (with a startup warning); the opt-in makes it a hard refusal
 
 ## Endpoint
 
@@ -106,7 +108,8 @@ Returns the current TSA configuration.
     "ca_refid": "tsa-ca",
     "ca_id": 5,
     "ca_name": "TSA Signing CA",
-    "policy_oid": "1.2.3.4.1"
+    "policy_oid": "1.2.3.4.1",
+    "require_dedicated_cert": false
   }
 }
 ```
@@ -121,9 +124,12 @@ Update TSA configuration.
 {
   "enabled": true,
   "ca_refid": "tsa-ca",
-  "policy_oid": "1.2.3.4.1"
+  "policy_oid": "1.2.3.4.1",
+  "require_dedicated_cert": true
 }
 ```
+
+`require_dedicated_cert` (boolean, since v2.204, default `false`): when `true`, timestamp signing is refused unless the configured signer is a dedicated end-entity certificate with the `timeStamping` EKU. The `/tsa` endpoint itself remains public in all cases, as RFC 3161 requires.
 
 ### GET /api/v2/tsa/stats
 
@@ -143,8 +149,9 @@ Returns timestamp request statistics.
 
 ## Security Considerations
 
-- The `/tsa` endpoint is **public** — no authentication required (like CRL/OCSP)
-- Timestamp responses are **signed** by the CA key — clients verify the signature
+- The `/tsa` endpoint is **public** — no authentication required (like CRL/OCSP), as RFC 3161 requires
+- Timestamp responses are **signed** — clients verify the signature
+- Prefer a **dedicated timestamping certificate** over signing with the CA certificate itself, and enforce it with the `require_dedicated_cert` setting (since v2.204): a public endpoint signing arbitrary caller-supplied hashes with a CA private key is an anonymous signing oracle
 - The TSA only receives a **hash** — it never sees the original document
 - Consider rate limiting if exposed to the internet
 - Use SHA-256 or stronger; SHA-1 requests are rejected

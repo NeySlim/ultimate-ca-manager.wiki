@@ -1,6 +1,6 @@
 # mTLS Authentication
 
-**Version:** 2.200  
+**Version:** 2.205  
 **Status:** ✅ Production Ready
 
 ---
@@ -122,7 +122,7 @@ At Gunicorn startup (before workers fork), `_load_mtls_config()` reads the datab
    - mTLS is disabled globally
 2. **Extract certificate** via `_extract_certificate()`:
    - Tries `environ['peercert']` (native Gunicorn) first
-   - Falls back to `X-SSL-Client-Verify` (Nginx) or `X-SSL-Client-S-DN` (Apache) headers
+   - Falls back to `X-SSL-Client-Verify` (Nginx) or `X-SSL-Client-S-DN` (Apache) headers — **works since v2.205 only**: earlier releases matched these header names case-sensitively against the title-cased names WSGI reconstructs, so proxy-header authentication silently never fired
 3. **Parse** with `CertificateParser` → serial, fingerprint, subject, expiry
 4. **Authenticate** via `MTLSAuthService.authenticate_certificate(cert_info)`
 5. **If matched:** Create session (`user_id`, `username`, `role`, `auth_method='certificate'`, `cert_serial`) and set `g.user`, `g.auth_cert`, `g.auth_method`
@@ -161,9 +161,11 @@ The login page also calls `GET /api/v2/auth/methods` to detect certificate prese
 
 ## Configuration
 
-### Behind a reverse proxy (since v2.142)
+### Behind a reverse proxy (since v2.142; reliable since v2.205)
 
-If you terminate TLS on a reverse proxy (Nginx, Traefik, HAProxy, NPM) and forward the client certificate to UCM through `X-SSL-Client-*` (or equivalent) headers, you **must** declare the proxy IP(s) via the `UCM_TRUSTED_PROXIES` environment variable:
+If you terminate TLS on a reverse proxy (Nginx, Traefik, HAProxy, NPM) and forward the client certificate to UCM through `X-SSL-Client-*` (or equivalent) headers, two environment settings work together:
+
+**1. Declare the proxy IP(s)** via `UCM_TRUSTED_PROXIES`:
 
 ```bash
 # Comma-separated list of proxy IPs — exact IP match, CIDR ranges are NOT supported
@@ -172,9 +174,23 @@ UCM_TRUSTED_PROXIES=10.0.0.5,192.168.10.7
 # Default (unset): loopback only (127.0.0.1, ::1)
 ```
 
-Any mTLS login request whose immediate peer IP is **not** in that list has its proxy-injected client cert headers **ignored** and is rejected. This prevents an attacker on the LAN from forging an mTLS identity by setting the `X-SSL-Client-*` headers themselves.
+**2. Enable `X-Forwarded-*` handling** so UCM sees the original client IP/protocol behind the proxy:
 
-Direct deployments (UCM terminates TLS itself with `cert_reqs=OPTIONAL` or `REQUIRED`) need no change — the certificate comes from the TLS handshake, not from headers.
+```bash
+# Opt in to Werkzeug ProxyFix (off by default — a spoofable X-Forwarded-For
+# would otherwise let any client rotate its apparent IP)
+UCM_BEHIND_PROXY=1
+
+# Equivalent, for chains of more than one trusted proxy:
+# number of trusted X-Forwarded-* hops (UCM_BEHIND_PROXY=1 ≡ 1 hop)
+UCM_TRUSTED_PROXY_HOPS=1
+```
+
+Any mTLS login request whose **real TCP peer** is not in the `UCM_TRUSTED_PROXIES` list has its proxy-injected client cert headers **ignored** and is rejected. This prevents an attacker on the LAN from forging an mTLS identity by setting the `X-SSL-Client-*` headers themselves.
+
+> **Since v2.205, the trust decision is made on the real TCP peer** — the address that actually opened the connection, preserved even after ProxyFix rewrites `REMOTE_ADDR` from `X-Forwarded-For`. Before v2.205, combining `UCM_BEHIND_PROXY=1` with the trusted-proxy gate was broken in both directions: legitimate proxied requests were 403'd, and a direct attacker could pass the gate by sending `X-Forwarded-For: 127.0.0.1`. v2.205 also fixed a header-name case bug that made `X-SSL-Client-*` authentication silently inoperative — **proxy-forwarded client-certificate headers only work from v2.205 onwards**.
+
+Direct deployments (UCM terminates TLS itself with `cert_reqs=OPTIONAL` or `REQUIRED`) need no change — the certificate comes from the TLS handshake, not from headers, and both variables can stay unset.
 
 The same gate applies to EST (`/.well-known/est/*`) and SCEP (`/scep/*`) when used with mTLS.
 
@@ -420,6 +436,8 @@ curl -sk --cert client.pem --key client.key \
 ## Reverse Proxy Configuration
 
 UCM auto-detects the certificate source. When behind a reverse proxy, the proxy must forward certificate details via headers.
+
+> **Requires v2.205+.** Earlier releases never honoured the `X-SSL-Client-*` headers (case-sensitivity bug — see [Behind a reverse proxy](#behind-a-reverse-proxy-since-v2142-reliable-since-v2205)). Also set `UCM_TRUSTED_PROXIES` to the proxy IP and `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS`) as described in that section.
 
 ### Nginx
 

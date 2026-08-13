@@ -1,6 +1,6 @@
 # Configuration
 
-**Version:** 2.200
+**Version:** 2.207
 
 Quick guide to UCM configuration options.
 
@@ -50,6 +50,10 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `RATE_LIMIT_ENABLED` | `true` | Enable rate limiting |
 | `RATE_LIMIT_PER_MINUTE` | `60` | Max requests per minute |
 | `RATE_LIMIT_PER_HOUR` | `1000` | Max requests per hour |
+| `UCM_REQUIRE_DB_ENCRYPTION_KEY` | *(not set)* | Opt-in (since v2.204) — refuse to start unless `UCM_DB_ENCRYPTION_KEY` holds a valid explicit key (otherwise integration secrets fall back to a key derived from the machine id); an invalid key is fatal. Accepts `1`, `true`, `yes`, `on` |
+| `UCM_REQUIRE_KEY_ENCRYPTION` | *(not set)* | Opt-in (since v2.204) — refuse to start unless private-key encryption is configured (`master.key` file or `KEY_ENCRYPTION_KEY`), so CA/certificate keys are never stored unencrypted; an invalid key is fatal. Same accepted values |
+| `UCM_BEHIND_PROXY` | *(not set)* | Set to `1` when UCM runs behind a trusted reverse proxy — enables `X-Forwarded-*` handling (one trusted hop) |
+| `UCM_TRUSTED_PROXY_HOPS` | `0` | Number of trusted reverse-proxy hops to honor (takes precedence over `UCM_BEHIND_PROXY`; `0` disables) |
 
 > **Note:** `JWT_SECRET_KEY` is no longer used. UCM uses session-based authentication with optional API keys.
 
@@ -100,8 +104,12 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `CORS_EXTRA_ORIGINS` | *(none)* | Comma-separated list of allowed origins |
+| `UCM_BEHIND_PROXY` | *(not set)* | Set to `1` behind a trusted reverse proxy (see Security table above) |
+| `UCM_TRUSTED_PROXY_HOPS` | `0` | Number of trusted proxy hops (see Security table above) |
 
 > If users access UCM via a reverse proxy URL (e.g., `https://pki.example.com`), that origin **must** be listed in `CORS_EXTRA_ORIGINS`. Otherwise, WebSocket connections will be blocked by CORS. See [FAQ — UCM behind a reverse proxy](FAQ#ucm-behind-a-reverse-proxy) for full nginx configuration.
+
+> Without `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS` > 0), `X-Forwarded-*` headers are deliberately ignored — otherwise any direct client could spoof its apparent IP in audit logs and bypass rate limiting. Set one of them whenever UCM sits behind nginx, Traefik, or a Kubernetes ingress.
 
 ### Docker-Specific
 
@@ -109,6 +117,10 @@ INITIAL_ADMIN_PASSWORD=changeme123
 |----------|---------|-------------|
 | `UCM_DOCKER` | *(not set)* | Set to `1` to indicate Docker environment |
 | `UCM_FQDN` | *(required in Docker)* | FQDN for Docker deployment |
+
+### Optional Dependencies — Kerberos (Windows Autoenrollment)
+
+The Kerberos/SPNEGO binding of the Windows autoenrollment endpoints (XCEP/WSTEP) requires optional dependencies that are not installed by default: `pip install pyspnego[kerberos]` (which pulls the `gssapi` backend and needs the system Kerberos development libraries at build time), plus a service **keytab**. Without them UCM simply does not advertise the Kerberos binding — the username/password and certificate-renewal bindings work with no extra dependency. See [Windows Autoenrollment](Windows-Autoenrollment) for setup details.
 
 ### Gunicorn (Advanced)
 

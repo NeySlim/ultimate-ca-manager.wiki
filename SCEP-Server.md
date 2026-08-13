@@ -1,6 +1,6 @@
 # SCEP Server
 
-**Version:** 2.200  
+**Version:** 2.204  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8894](https://datatracker.ietf.org/doc/html/rfc8894)
 
@@ -42,6 +42,7 @@ SCEP automates certificate distribution to devices that can't use interactive en
   - **EKU**: `serverAuth`, `clientAuth`
   
   Arbitrary KU/EKU bits supplied by the client (`codeSigning`, `OCSPSigning`, raw OIDs, etc.) are stripped. Templates and policies remain the only path to grant non-default usages.
+- **EKU capping with a safe fallback (since v2.204)** — CSR-supplied Extended Key Usages are capped to the profile of the resolved certificate type. If **every** EKU the CSR requested is refused, the certificate is issued with `serverAuth` + `clientAuth` instead: the EKU extension is **never omitted**, since an absent EKU extension would make the certificate unrestricted for every purpose (RFC 5280 §4.2.1.12). Renewals preserve the certificate's existing EKUs at par, so e.g. a delegated OCSP responder certificate renewing over SCEP keeps working.
 - **Proxy headers gated.** Client-identifying headers such as `X-Forwarded-For` are only honoured when the request comes from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated exact IPs, loopback by default; CIDR ranges are not supported). Direct deployments (UCM terminates TLS itself) are unaffected.
 
 ---

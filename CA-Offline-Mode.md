@@ -88,6 +88,18 @@ The password is **never stored**. If you lose it:
 
 CRL signing requires the CA private key, so plan your CRL refresh window before going offline. Existing CRLs continue to be served until they expire.
 
+### Extended CRL validity for offline CAs (since v2.206)
+
+The CRL validity window accepts up to **1825 days (5 years)** — the CRL/OCSP page offers 90d/180d/1y/3y/5y options. The intended workflow for an offline root:
+
+1. Before taking the CA offline, set a long CRL validity on **CRL/OCSP → CA detail → Full CRL Schedule** (e.g. 3y or 5y)
+2. Generate the CRL
+3. Take the CA offline — the pre-signed CRL keeps being served for its whole window
+
+The UI warns for any validity beyond one year: relying parties may keep stale revocation data for the full window. If you must revoke a certificate while the root is offline, restore the CA, revoke, re-sign the CRL, and take it offline again. See [CRL & CDP](CRL-CDP) for details.
+
+Since v2.204, the **CRL scheduler skips offline CAs** entirely (base and delta CRLs) instead of failing on every cycle — a CA offlined in password-protected mode still holds its (passphrase-encrypted) key, which previously made the scheduler select it and error out.
+
 ---
 
 ## Sub-CAs and Hierarchy
