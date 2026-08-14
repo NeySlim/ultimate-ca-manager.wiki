@@ -170,12 +170,14 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 | Tab | Description |
 |-----|-------------|
 | **Settings** | Client configuration: environment, key type, account algorithm, custom server URL, EAB credentials |
-| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, DuckDNS, OVH, inwx, BookMyName, and more — plus a Custom Command escape hatch since v2.205) for DNS-01 challenges |
+| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, Azure, GCP, Tencent Cloud DNSPod, OVH, inwx, BookMyName, and more — plus a Custom Command escape hatch since v2.205) for DNS-01 challenges |
 | **Domains** | Map domains to DNS providers for automated validation |
 
 #### External CA Accounts (v2.181+)
 
 The client manages **multiple external CA accounts** (Let's Encrypt staging/production, Actalis, ZeroSSL, Google Trust Services, HARICA, custom directory URLs) with per-account EAB credentials, registration status and a default selection. Each certificate request picks its CA; the order is **pinned** to that account so renewals stay on the same authority even if the default changes later. Per-account timing (order poll timeout/interval, HTTP timeout, v2.182) accommodates slow authorities.
+
+Since v2.210, **several accounts may share the same CA directory URL** (#276) — e.g. two Let's Encrypt production accounts with distinct contact emails for administrative separation (useful alongside dns-persist-01, where the `_validation-persist` TXT record binds a domain to one account URI). The account row — not the URL — is the identity, and URL-based lookups resolve to the default account. An **empty Directory URL** field creates a Let's Encrypt Production account.
 
 #### Key Source (v2.184)
 
