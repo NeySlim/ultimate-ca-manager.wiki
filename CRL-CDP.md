@@ -298,6 +298,20 @@ Access: **Sidebar → CRL Management**
 
 ---
 
+## 🗄️ Persistent revocation records (since v2.214)
+
+Revocations are stored independently of the certificate records (`revoked_serials` table):
+
+- **Revocations survive deletion** — a revoked certificate that is later deleted keeps appearing on the CRL and answering `revoked` over OCSP until its original `notAfter` passes
+- **Renewals publish the superseded serial** — an [in-place renewal](Certificate-Operations#-renewing-certificates) records the previous serial with reason `superseded`, so relying parties that cached the old certificate see it invalidated
+- Records expire naturally: once the original certificate's validity window has passed, the serial no longer needs a CRL entry
+
+Two admin-only housekeeping toggles (Settings → Security, both **off by default** so records are kept as historical/renewal-chain data):
+- **Auto-delete expired revoked certificates** — purge revoked *certificate records* (expired ones only) during CRL generation
+- **Auto-purge stale revoked serials** — delete *revoked-serial records* (expired ones only) during CRL generation
+
+---
+
 ## 📜 CRL Contents
 
 ### What's in a CRL?

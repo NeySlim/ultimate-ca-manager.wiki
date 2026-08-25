@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.208-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.214-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.208 Released!** Headlined by **native Windows autoenrollment** (MS-XCEP + MS-WSTEP: GPO machine/user autoenrollment against UCM, no AD CS required — see [Windows Autoenrollment](Windows-Autoenrollment)), plus a major community security-audit pass (admin-only private-key export scope, ACME finalize identity validation, key-strength floor everywhere, WebSocket security overhaul), SCEP profiles, EAB domain restrictions, a Custom Command DNS provider and dns-persist-01 support. See [What's New](#-whats-new) below and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> **v2.214 Released!** Headlined by **externally-signed CAs** (generate the key pair and a CA-type CSR in UCM, have an offline/external root sign it — the private key never leaves UCM; see [CA Management](CA-Management#-externally-signed-cas-csr-mode)) and a **PKI-correctness overhaul of the certificate lifecycle**: in-place renewal (stable IDs, superseded serials stay on CRL/OCSP), revocations that survive deletion, and a deletion guard for valid certificates. Recent releases also brought an ACME-proxy security hardening pass, http-01 redirect support and mutable certificate display names. See [What's New](#-whats-new) below and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -217,7 +217,16 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.208 (Latest) ✨
+### v2.214 (Latest) ✨
+Cumulative highlights of the 2.209 → 2.214 releases:
+- **Externally-signed CAs (v2.214)** — a new CA creation mode for the offline-root / online-issuing-CA pattern: UCM generates the key pair (local or HSM) and a CA-type CSR, the external root signs it, and uploading the certificate activates the CA after strict checks (public key must match the stored private key, CA constraints enforced, automatic chain linking). Renewal re-issues a CSR from the same key. See [CA Management](CA-Management#-externally-signed-cas-csr-mode).
+- **Certificate lifecycle correctness (v2.214)** — renewal is now **in-place** (`id`/`refid`/`created_at` stable, `renewed_at`/`renewed_times` history, superseded serials published on CRL/OCSP until their original expiry); revocations are persisted independently of certificate records and **survive deletion**; a **valid, non-revoked certificate can no longer be deleted** — revoke first (409 otherwise). Contributed by @gb-123-git & PMGA Tech LLP.
+- **ACME proxy hardening (v2.213)** — `new-order` requires a kid (RFC 8555 §6.2) with orders bound to RFC 7638 thumbprints, positive owner matching on every proxied resource, exact upstream authorization matching, fail-closed challenge resolution, and upstream directory/nonce caching. ⚠️ Pending pre-2.213 jwk-signed proxy orders must be re-created (see the upgrade note in the CHANGELOG).
+- **Operations** — discovery scans are bounded and restart-safe (v2.213); certificate/CSR bulk-action lists paginate, search and filter server-side (v2.213); API keys gained a proper revoke/delete lifecycle with "Last used" (v2.212); certificates have a mutable **display name** independent from the CN (v2.211).
+- **ACME** — http-01 validation follows redirects (RFC 8555 §8.3, v2.212); bare private TLDs (`local`, `internal`) can be registered as local domains (v2.212); multiple ACME accounts per upstream directory URL and a Tencent DNSPod DNS provider (v2.210).
+- **Fixes** — SSH certificates got the same deletion guard (v2.213); Azure Key Vault HSM key generation works again (v2.213); DEB/RPM upgrades keep manually installed Kerberos extras (v2.211); deleting certificates/CAs removes their on-disk files (v2.212).
+
+### v2.208 ✨
 Cumulative highlights of the 2.204 → 2.208 releases:
 - **Native Windows autoenrollment (MS-XCEP + MS-WSTEP, v2.207)** — UCM serves the AD CS enrollment protocols: XCEP policy discovery and WSTEP issuance/renewal with three authentication bindings (WS-Security UsernameToken, client-certificate renewal, Kerberos/SPNEGO), an AD Connector to derive subjects for GPO's empty CSRs, and per-template autoenrollment flags (`autoenroll_enabled`, AD-derived subjects, AD-group Enroll ACL). v2.208 adds per-template pinned subject fields (C/ST/L/O/OU) and the KB5014754 SID security extension for strong certificate mapping. See [Windows Autoenrollment](Windows-Autoenrollment).
 - **Community security audit (v2.204)** — direct private-key export moved behind the admin-only `read:private_keys` scope; ACME finalize validates every SAN **and** the CSR subject against the order (no smuggled emails/UPNs/extra CNs); the RSA ≥ 2048 / P-256+ key floor and EKU capping enforced on every issuance path; sub-CA creation gated on `write:cas` with pathLen clamping; opt-in `UCM_REQUIRE_DB_ENCRYPTION_KEY` / `UCM_REQUIRE_KEY_ENCRYPTION`; API keys capped to their owner's current permissions.

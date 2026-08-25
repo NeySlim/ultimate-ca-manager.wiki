@@ -101,6 +101,7 @@ HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `
 - Place a file at `http://domain/.well-known/acme-challenge/`
 - Best for public-facing web servers
 - Automatic validation
+- **Redirects are followed** (RFC 8555 §8.3, since v2.212): a site-wide http→https 301 on the challenge path no longer fails validation. Up to 5 hops, http/https on default ports only, TLS not verified on https hops, every hop re-vetted by the SSRF policy
 
 #### DNS-01 Challenge  
 - Add a TXT record to DNS
@@ -258,6 +259,12 @@ https://your-ucm-server:8443/acme/proxy/<slug>/directory
 
 For example `.../acme/proxy/letsencrypt-staging/directory` and `.../acme/proxy/zerossl/directory` can be served in parallel, each forwarding to its own upstream with its own credentials. The legacy `/acme/proxy/directory` endpoint keeps working and targets the account selected in the proxy settings. Reserved slugs (`directory`, `new-order`, `acct`, `challenge`, …) are rejected to avoid route collisions.
 
+#### Proxy hardening (v2.213)
+
+- **`new-order` requires a kid** (RFC 8555 §6.2): jwk-signed new-orders are refused, every order is bound to its account's RFC 7638 thumbprint, and deactivated **and revoked** accounts are refused. ⚠️ **Upgrade note**: a *pending* proxy order created before v2.213 through a jwk-signed new-order becomes inaccessible and must be re-created — ACME automation self-heals on its next run; already-issued certificates are unaffected
+- Resource access (authz, challenge, order, certificate) requires a **positive owner match**; challenge-to-order resolution has no approximate fallback and fails closed when the identifier cannot be determined
+- Proxied calls **cache the upstream directory, finalize URLs, challenge mappings and pool `Replay-Nonce` values** — fewer upstream round-trips per request; all caches are advisory (a miss falls back to the upstream)
+
 #### Example: certbot via proxy
 
 ```bash
@@ -335,6 +342,9 @@ When a certificate is requested, UCM determines which CA signs it:
 | `internal.corp.com` | Corp Root CA | Internal services |
 | `dev.corp.com` | Dev Intermediate CA | Development environment |
 | `iot.corp.com` | IoT Root CA | IoT devices |
+| `local` | Lab Root CA | Bare private TLD (since v2.212) — covers all `*.local` subdomains |
+
+> Bare private TLDs (e.g. `local`, `internal`, `lan`) can be registered directly (since v2.212); they cover all their subdomains through the existing parent matching.
 
 ---
 

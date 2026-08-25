@@ -347,6 +347,16 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM content.
 
+### External-CSR CAs (since v2.214)
+
+CAs created with `"type": "external"` on `POST /api/v2/cas` hold their key pair in UCM but are signed by an external CA. See [CA Management](CA-Management#-externally-signed-cas-csr-mode).
+
+**Download the CSR**: `GET /api/v2/cas/{id}/csr` — permission `read:cas`, returns the PEM CSR (404 when no CSR is outstanding).
+
+**Install the signed certificate**: `POST /api/v2/cas/{id}/certificate` — permission `write:cas`. Multipart `file` (PEM or DER) or JSON `{"pem_content": "..."}`. Activates a pending CA, or installs a renewal on an active one; the certificate's public key must match the CA's stored private key (400 otherwise). Response includes a `warnings` array (unknown issuer, subject rewritten by the signer, …).
+
+**Re-issue a CSR from the same key**: `POST /api/v2/cas/{id}/renew-csr` — permission `write:cas`, optional body `{"digest": "sha256|sha384|sha512"}`. 409 when the CA is offline.
+
 ### Export All CAs
 
 **Endpoint**: `GET /api/v2/cas/export`
@@ -592,19 +602,15 @@ Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM con
 
 **Response**: `204 No Content`
 
+> Since v2.214, a **valid, non-revoked** certificate returns `409 Conflict` — revoke it first so the revocation reaches CRL/OCSP. Expired or revoked certificates, and CSR-only records, delete normally.
+
 ### Renew a Certificate
 
 **Endpoint**: `POST /api/v2/certificates/{id}/renew`
 
 **Permission**: `write:certificates`
 
-**Request**:
-```json
-{
-  "validity_days": 365,
-  "reuse_key": false
-}
-```
+Since v2.214 renewal is **in-place**: the response carries the **same `id` and `refid`**, `created_at` is preserved, `renewed_at`/`renewed_times` track the history, and the superseded serial stays on the CRL (reason `superseded`) until the old expiry. UCM-held keys are re-keyed; protocol-enrolled certificates (SCEP/EST/ACME) are re-signed with their existing public key. A revoked certificate returns `409 Conflict`.
 
 ### Revoke a Certificate
 

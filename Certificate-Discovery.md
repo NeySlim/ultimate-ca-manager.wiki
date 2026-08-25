@@ -307,6 +307,8 @@ UCM uses an intelligent SNI strategy:
 3. **SAN re-probing** — After the initial scan, UCM examines discovered SAN DNS names and re-probes the same IP using those hostnames as SNI. This discovers additional certificates behind the same endpoint (limited to the first **20 SANs** per target, skipping wildcards)
 4. **DNS rebinding protection** — PTR hostnames are forward-resolved to verify they point back to the original IP before being used as SNI
 
+> **Scan bounds (since v2.213)**: a scan is capped at **65,536 host×port probes** (rejected with a clear error beyond), probes run through a bounded window so large scheduled scans cannot exhaust memory, reverse-DNS lookups are lazy, a profile's next-run timestamp advances when a scan *starts*, and scans orphaned by a service restart are marked failed at startup.
+
 ---
 
 ## Bulk Operations

@@ -203,18 +203,20 @@ ca /path/to/ca.crt
 
 ## 🔄 Renewing Certificates
 
-### Before Expiration
-1. Go to **Certificates** page
-2. Find certificate nearing expiration
-3. Note the DN and settings
-4. Create new certificate with same DN
-5. Update server/application configuration
-6. Revoke old certificate (optional)
+### In-place renewal (since v2.214)
+
+Renewing a certificate (the **Renew** button, `POST /api/v2/certificates/<id>/renew`, bulk renew, or the auto-renewal scheduler) updates the **existing certificate record in place**:
+
+- the certificate's `id` and `refid` **never change** — API consumers and integrations keep their stored references across renewals
+- `created_at` keeps the original issuance date; `renewed_at` and `renewed_times` track the renewal history
+- a new serial number and validity window are issued; the **superseded serial stays published on the CRL** (reason `superseded`) and answers `revoked` over OCSP until the old certificate's original expiry, so relying parties that cached the old certificate see it invalidated
+- certificates whose private key UCM holds are **re-keyed** on renewal; protocol-enrolled certificates (SCEP / EST / ACME) are **re-signed with their existing public key**, since the private key lives on the client
+- a **revoked** certificate cannot be renewed (HTTP 409) — issue a new certificate instead
 
 ### Auto-Renewal
 - SCEP clients can auto-renew via SCEP protocol
 - EST clients can auto-renew via `/simplereenroll` (requires mTLS)
-- UCM includes a built-in auto-renewal scheduler that checks every 12 hours for certificates nearing expiration
+- UCM includes a built-in auto-renewal scheduler that checks every 12 hours for certificates nearing expiration — it uses the same in-place renewal routine as manual and bulk renewal
 - See [SCEP Server Guide](SCEP-Server), [EST Protocol](EST-Protocol)
 
 ---
@@ -262,6 +264,14 @@ If a certificate was revoked with the **Certificate Hold** reason, it can be res
 - ✅ Audit log entry created (`certificate.unheld`)
 
 > 💡 **Certificate Hold** is useful for temporary suspensions — lost device, pending investigation, or administrative review. Unlike other revocation reasons, holds are reversible.
+
+### Deleting Certificates (since v2.214)
+
+A **valid, non-revoked** certificate can no longer be deleted — deletion used to remove the record while the certificate stayed trusted until expiry, with no CRL/OCSP trace. **Revoke it first** so relying parties see the change; a delete attempt on a valid certificate returns HTTP 409 (bulk delete reports the item as failed). Expired or revoked certificates, and CSR-only records, delete normally. Revocations are persisted independently of the certificate record (`revoked_serials`), so a revoked-then-deleted serial keeps appearing on the CRL and answering `revoked` over OCSP until its original expiry. The same guard applies to SSH certificates (since v2.213).
+
+### Display name (since v2.211)
+
+Certificates have a mutable **display name** independent from the CN — rename from the certificates list. It defaults to the CN, or to the first SAN DNS name for CN-less certificates (CA/B Forum profiles, Let's Encrypt `tlsserver`/`shortlived`), and is shown in lists and selectors together with the key type.
 
 ---
 

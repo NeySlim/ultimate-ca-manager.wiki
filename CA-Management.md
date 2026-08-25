@@ -55,6 +55,7 @@ UCM supports the following CA operations:
 #### CA Type
 - **Root CA** - Self-signed, top of the trust chain
 - **Intermediate CA** - Signed by another CA (select parent CA)
+- **Signed by external CA (CSR)** (since v2.214) - UCM generates the key pair and a CA-type CSR; an external CA (typically an offline root) signs it. See [Externally-signed CAs](#-externally-signed-cas-csr-mode) below.
 
 #### Key Storage
 - **Local** (default) - Private key generated and stored encrypted in the UCM database
@@ -104,6 +105,45 @@ A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's si
 - **No in-place migration.** Existing local CAs cannot currently be moved to an HSM (the key would have to be re-imported, which defeats the isolation guarantee). Create a new HSM-backed CA and rotate downstream certs to it.
 - **Provider must stay reachable.** Issuance, CRL generation and OCSP responses fail if the HSM is unreachable. Plan HA / failover at the HSM level.
 - **AWS / Azure / GCP** providers use the same code path as OpenBao but only OpenBao is exercised by UCM's automated tests. Validate end-to-end before going to production.
+
+---
+
+## 📝 Externally-signed CAs (CSR mode)
+
+Since v2.214, UCM supports the canonical **offline-root / online-issuing-CA** pattern: the issuing CA's key pair lives in UCM (local or HSM), but its certificate is signed by an external CA — typically an offline root kept off the network. The private key never leaves UCM.
+
+### Create the pending CA
+1. Open **CAs → Create CA** and select the type **Signed by external CA (CSR)**
+2. Fill in the DN, key algorithm/size (or HSM storage) and optionally a path length constraint — validity is decided by the external signer, so there is no validity field
+3. Submit. UCM generates the key pair and a CA-type CSR (`basicConstraints CA:TRUE` and `keyCertSign`/`cRLSign`, both critical) and downloads the CSR automatically
+
+The CA appears with an **Awaiting certificate** badge. Until its certificate is installed it is excluded from every signing, CRL, OCSP and protocol path, cannot be selected as a parent CA, cannot be exported and cannot be taken offline. The CSR remains downloadable from the CA's detail view.
+
+### Install the signed certificate
+1. Take the CSR to your external CA and sign it there (e.g. with the offline root's own tooling)
+2. Optionally import the external root into UCM first (**certificate only**, no key) so the chain resolves
+3. In the CA's detail view, click **Upload certificate** and paste or upload the signed certificate (PEM or DER)
+
+UCM validates before activating:
+- the certificate's **public key must match the stored private key** (works for HSM-backed keys too)
+- CA constraints are enforced: `basicConstraints CA:TRUE` required, a KeyUsage without `keyCertSign` is rejected
+- an expired certificate is refused; the effective path length is taken from the signed certificate
+- the chain is linked automatically when the issuer is known to UCM (AKI→SKI match with issuer-DN fallback, signature verified); an unknown issuer is a warning, not an error — import the root later and run **Chain Repair**
+
+The subject of the signed certificate is authoritative: if the external CA rewrote the DN, UCM adopts it (with a warning).
+
+### Renewal (same key)
+Use **Renew via CSR** on the active CA: UCM re-issues a CSR **from the same key** (the SKI stays stable, so issued certificates keep chaining correctly), you have it signed externally again, then upload the new certificate through the same **Upload certificate** action. Validity extends in place.
+
+> Revocation of the CA's previous certificate is the external root's responsibility — the superseded serial belongs on the *parent's* CRL, not UCM's.
+
+### API
+```
+POST /api/v2/cas                      { "type": "external", ... }   # create pending CA
+GET  /api/v2/cas/<id>/csr                                           # download the CSR (PEM)
+POST /api/v2/cas/<id>/certificate     file= | pem_content=          # install the signed certificate
+POST /api/v2/cas/<id>/renew-csr       { "digest": "sha256"? }       # re-issue a CSR from the same key
+```
 
 ---
 

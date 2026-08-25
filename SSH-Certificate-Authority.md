@@ -152,7 +152,7 @@ The Dashboard includes an **SSH Certificates** widget showing:
 | GET | `/api/v2/ssh/certificates/:id` | Get certificate details |
 | GET | `/api/v2/ssh/certificates/:id/export` | Export certificate (OpenSSH format) |
 | POST | `/api/v2/ssh/certificates/:id/revoke` | Revoke certificate |
-| DELETE | `/api/v2/ssh/certificates/:id` | Delete certificate |
+| DELETE | `/api/v2/ssh/certificates/:id` | Delete certificate — since v2.213 a valid, non-revoked certificate returns 409: revoke it first so servers checking the KRL see the change |
 | POST | `/api/v2/ssh/certificates/import` | Import SSH certificate |
 | POST | `/api/v2/ssh/certificates/verify` | Decode and verify a certificate |
 | GET | `/api/v2/ssh/stats` | SSH certificate statistics |
