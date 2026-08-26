@@ -80,13 +80,14 @@ The password is **never stored**. If you lose it:
 | Issue end-entity certificate | ✅ | ❌ |
 | Issue intermediate CA | ✅ | ❌ |
 | Generate new CRL | ✅ | ❌ |
+| Upload an externally-generated CRL (since v2.215) | ❌ | ✅ |
 | Serve existing CRL via CDP | ✅ | ✅ |
 | OCSP responses (signed by issuer/responder) | ✅ | ✅ if responder cert is online |
 | Export CA certificate (public) | ✅ | ✅ |
 | View / list / search | ✅ | ✅ |
 | Delete | ⚠️ | ⚠️ |
 
-CRL signing requires the CA private key, so plan your CRL refresh window before going offline. Existing CRLs continue to be served until they expire.
+CRL signing requires the CA private key, so plan your CRL refresh window before going offline. Existing CRLs continue to be served until they expire — and since v2.215 a CRL generated next to the offline key can be uploaded to keep the CDP fresh (see below).
 
 ### Extended CRL validity for offline CAs (since v2.206)
 
@@ -96,9 +97,19 @@ The CRL validity window accepts up to **1825 days (5 years)** — the CRL/OCSP p
 2. Generate the CRL
 3. Take the CA offline — the pre-signed CRL keeps being served for its whole window
 
-The UI warns for any validity beyond one year: relying parties may keep stale revocation data for the full window. If you must revoke a certificate while the root is offline, restore the CA, revoke, re-sign the CRL, and take it offline again. See [CRL & CDP](CRL-CDP) for details.
+The UI warns for any validity beyond one year: relying parties may keep stale revocation data for the full window. If you must revoke a certificate while the root is offline, either upload an externally-generated CRL (since v2.215, see below) or — for a password-protected CA — restore it, revoke, re-sign the CRL, and take it offline again. See [CRL & CDP](CRL-CDP) for details.
 
 Since v2.204, the **CRL scheduler skips offline CAs** entirely (base and delta CRLs) instead of failing on every cycle — a CA offlined in password-protected mode still holds its (passphrase-encrypted) key, which previously made the scheduler select it and error out.
+
+### Uploading an externally-signed CRL (since v2.215)
+
+For a file-exported offline CA the key lives outside UCM — revocations are decided next to that key, and the resulting CRL can be uploaded back so UCM keeps serving fresh revocation data:
+
+1. Revoke the certificate at the offline CA (its own tooling, e.g. `openssl ca -revoke`)
+2. Generate the CRL in the air-gapped environment (`openssl ca -gencrl`)
+3. Upload it from the **CA detail view → Revocation list (CRL)** (PEM or DER) — the key never goes online
+
+UCM validates the upload before serving it (signature against the CA certificate, issuer match, CRL-number/thisUpdate monotonicity) and serves it at the CA's existing CDP URL; OCSP answers `revoked` for the serials it lists. See [CRL & CDP](CRL-CDP#-externally-signed-crls-for-offline--key-less-cas-since-v2215) for details. The same mechanism covers certificate-only CA imports (an external root whose key UCM never had).
 
 ---
 

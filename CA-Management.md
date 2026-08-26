@@ -135,7 +135,7 @@ The subject of the signed certificate is authoritative: if the external CA rewro
 ### Renewal (same key)
 Use **Renew via CSR** on the active CA: UCM re-issues a CSR **from the same key** (the SKI stays stable, so issued certificates keep chaining correctly), you have it signed externally again, then upload the new certificate through the same **Upload certificate** action. Validity extends in place.
 
-> Revocation of the CA's previous certificate is the external root's responsibility — the superseded serial belongs on the *parent's* CRL, not UCM's. To help with that, UCM shows the superseded certificate's serial and expiry right after the renewal upload (and records it in the audit log): revoke that serial at the external root if the old certificate should no longer be trusted.
+> Revocation of the CA's previous certificate is the external root's responsibility — the superseded serial belongs on the *parent's* CRL, not UCM's. To help with that, UCM shows the superseded certificate's serial and expiry right after the renewal upload (and records it in the audit log): revoke that serial at the external root if the old certificate should no longer be trusted. Since v2.215, if the external root is imported into UCM (certificate only), the root CRL generated next to the offline key can be [uploaded and served from UCM's CDP](CRL-CDP#-externally-signed-crls-for-offline--key-less-cas-since-v2215) — relying parties get that revocation without the root key ever going online.
 
 ### API
 ```
@@ -143,6 +143,7 @@ POST /api/v2/cas                      { "type": "external", ... }   # create pen
 GET  /api/v2/cas/<id>/csr                                           # download the CSR (PEM)
 POST /api/v2/cas/<id>/certificate     file= | pem_content=          # install the signed certificate
 POST /api/v2/cas/<id>/renew-csr       { "digest": "sha256"? }       # re-issue a CSR from the same key
+POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an externally-signed CRL (key-less/offline CAs, v2.215)
 ```
 
 ---

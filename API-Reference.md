@@ -357,6 +357,12 @@ CAs created with `"type": "external"` on `POST /api/v2/cas` hold their key pair 
 
 **Re-issue a CSR from the same key**: `POST /api/v2/cas/{id}/renew-csr` — permission `write:cas`, optional body `{"digest": "sha256|sha384|sha512"}`. 409 when the CA is offline.
 
+### Externally-signed CRL upload (since v2.215)
+
+**Endpoint**: `POST /api/v2/cas/{id}/crl` — permission `write:crl`. Multipart `file` (PEM or DER) or JSON `{"pem_content": "..."}`.
+
+Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or offline CA); CAs UCM holds a usable key for keep generating their own CRLs (409). The CRL must be a complete (non-delta) CRL whose signature verifies against the CA certificate and whose issuer matches the CA subject (400 otherwise), and it must be newer than the currently served one — CRL number and `thisUpdate` must not regress (409). The accepted CRL is served at the CA's existing CDP path and consulted by OCSP for that issuer. See [CRL & CDP](CRL-CDP#-externally-signed-crls-for-offline--key-less-cas-since-v2215).
+
 ### Export All CAs
 
 **Endpoint**: `GET /api/v2/cas/export`

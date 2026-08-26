@@ -312,6 +312,57 @@ Two admin-only housekeeping toggles (Settings → Security, both **off by defaul
 
 ---
 
+## 📥 Externally-signed CRLs for offline / key-less CAs (since v2.215)
+
+UCM can hold a CA it cannot sign for:
+
+- an **offline CA** whose key was file-exported and wiped (or is password-protected)
+- a **certificate-only import** — an external root imported without its key
+- the **parent of an externally-signed CA** ([CSR mode](CA-Management#-externally-signed-cas-csr-mode)), kept off the network
+
+Such a CA cannot publish its own CRL — but a CRL generated **next to the offline key** can be uploaded and served in its place.
+
+### Workflow
+
+The typical case: a subordinate CA certificate is superseded or compromised, and its revocation belongs on the *root's* CRL.
+
+1. Revoke the certificate at the offline root (its own tooling, e.g. `openssl ca -revoke sub-ca.pem`)
+2. Generate the root CRL in the air-gapped environment (`openssl ca -gencrl -out root.crl`)
+3. Upload it to UCM — the root key never goes online:
+
+```bash
+# Multipart file (PEM or DER)
+curl -X POST https://your-server:8443/api/v2/cas/{ca_id}/crl \
+  -H "X-CSRF-Token: ..." \
+  -F "file=@root.crl"
+
+# Or from the UI: CA detail view → Revocation list (CRL) → Upload CRL
+```
+
+Relying parties get the revocation from UCM's existing CDP endpoint (`/cdp/{ca_refid}.crl` — same URL as self-generated CRLs), and OCSP answers `revoked` for the serials the uploaded CRL lists.
+
+### Validation before acceptance
+
+An upload is refused unless all of these hold:
+
+| Check | Failure |
+|---|---|
+| CA is key-less or offline (UCM cannot sign for it) | `409` — CAs UCM signs for keep generating their own CRLs |
+| Signature verifies against the CA certificate | `400` |
+| CRL issuer DN matches the CA subject | `400` |
+| Complete (non-delta) CRL with a `nextUpdate` | `400` |
+| Newer than the currently served CRL — CRL number and `thisUpdate` must not regress | `409` |
+
+A CRL without the CRLNumber extension (e.g. plain `openssl ca -gencrl` without `crlnumber` configured) is accepted; UCM keeps its internal numbering monotonic. When the extension is present, its number must be at least the currently served one — if the CA generated CRLs in UCM before going offline, continue from that number.
+
+### UI
+
+The **CA detail view** shows a **Revocation list (CRL)** section for eligible CAs: served CRL number, entry count, `thisUpdate` / `nextUpdate`, an **External CRL** badge, and a visible warning once `nextUpdate` has passed (stale CRL — upload a fresh one). Uploading requires the `write:crl` permission.
+
+A stale CRL keeps being served rather than dropped (better stale than nothing, RFC 5280 §6.3.3) — the warning is your cue to generate and upload a fresh one.
+
+---
+
 ## 📜 CRL Contents
 
 ### What's in a CRL?
