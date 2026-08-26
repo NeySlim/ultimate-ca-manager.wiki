@@ -135,7 +135,7 @@ The subject of the signed certificate is authoritative: if the external CA rewro
 ### Renewal (same key)
 Use **Renew via CSR** on the active CA: UCM re-issues a CSR **from the same key** (the SKI stays stable, so issued certificates keep chaining correctly), you have it signed externally again, then upload the new certificate through the same **Upload certificate** action. Validity extends in place.
 
-> Revocation of the CA's previous certificate is the external root's responsibility — the superseded serial belongs on the *parent's* CRL, not UCM's.
+> Revocation of the CA's previous certificate is the external root's responsibility — the superseded serial belongs on the *parent's* CRL, not UCM's. To help with that, UCM shows the superseded certificate's serial and expiry right after the renewal upload (and records it in the audit log): revoke that serial at the external root if the old certificate should no longer be trusted.
 
 ### API
 ```

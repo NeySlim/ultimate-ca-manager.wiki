@@ -75,6 +75,8 @@ Settings → Webhooks → **Add Webhook**
 | `csr.submitted` / `csr.approved` / `csr.rejected` | CSR approval workflow |
 | `template.created` / `template.updated` | Template lifecycle |
 | `acme.preflight` | ACME client preflight check |
+| `system.update_available` | A new UCM version is available on the configured channel (once per version) |
+| `system.update_installed` | An unattended update was verified and its install triggered |
 
 ### Payload format
 
