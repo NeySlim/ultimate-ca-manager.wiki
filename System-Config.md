@@ -49,6 +49,7 @@ System-wide configuration via Web UI (System Settings).
 - **Automatic updates** (since v2.215):
   - a daily background check on the chosen channel — **Stable** (final releases only) or **Release candidates** (final releases plus rcN prereleases only; alpha/beta/dev tags never qualify) — fires the `system.update_available` webhook/email event once per new version
   - **unattended install**, off by default: when enabled, UCM downloads the package, verifies it against the release's published SHA256 checksum, installs it at the configured hour and restarts, with a full audit trail. A release without a usable checksum is refused (logged and audited), not installed unverified
+  - the install outcome is truthful: `system.update_initiated` fires when the install trigger is written, and `system.update_installed` / `system.update_failed` only after the restart, from the update watcher's durable result — success requires the installed package version to match the target
   - manual installs also verify the SHA256 whenever the release publishes one
   - Docker deployments cannot self-update: the check and notification still work, update by pulling the new image (`docker compose pull` or a tool like Watchtower)
 

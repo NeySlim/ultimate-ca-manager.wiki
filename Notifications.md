@@ -76,7 +76,9 @@ Settings → Webhooks → **Add Webhook**
 | `template.created` / `template.updated` | Template lifecycle |
 | `acme.preflight` | ACME client preflight check |
 | `system.update_available` | A new UCM version is available on the configured channel (once per version) |
-| `system.update_installed` | An unattended update was verified and its install triggered |
+| `system.update_initiated` | An update was checksum-verified and its install trigger written — the privileged watcher performs the actual install on restart |
+| `system.update_installed` | The watcher installed the update and the installed package version was verified against the target — emitted after the post-install restart |
+| `system.update_failed` | The watcher could not complete the install (package manager error, version mismatch, …) — carries the failing step and a bounded error message |
 
 ### Payload format
 
