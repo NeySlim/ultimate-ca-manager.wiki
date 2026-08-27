@@ -211,6 +211,7 @@ Renewing a certificate (the **Renew** button, `POST /api/v2/certificates/<id>/re
 - `created_at` keeps the original issuance date; `renewed_at` and `renewed_times` track the renewal history
 - a new serial number and validity window are issued; the **superseded serial stays published on the CRL** (reason `superseded`) and answers `revoked` over OCSP until the old certificate's original expiry, so relying parties that cached the old certificate see it invalidated
 - certificates whose private key UCM holds are **re-keyed** on renewal; protocol-enrolled certificates (SCEP / EST / ACME) are **re-signed with their existing public key**, since the private key lives on the client
+- certificates bound to [deploy targets](Deploy-Hooks) are **automatically redeployed** after the renewal (files pushed again, reload command run)
 - a **revoked** certificate cannot be renewed (HTTP 409) — issue a new certificate instead
 
 ### Auto-Renewal

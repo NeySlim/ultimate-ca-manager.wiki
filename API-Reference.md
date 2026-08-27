@@ -12,15 +12,16 @@ Complete documentation for the Ultimate Certificate Manager REST API.
 4. [Certificate Endpoints](#certificate-endpoints)
 5. [Dashboard & Stats Endpoints](#dashboard--stats-endpoints)
 6. [CRL & OCSP Endpoints](#crl--ocsp-endpoints)
-7. [AIA CA Issuers Endpoints](#aia-ca-issuers-endpoints)
-8. [Discovery Endpoints](#discovery-endpoints)
-9. [Reports Endpoints](#reports-endpoints)
-10. [SCEP Endpoints](#scep-endpoints)
-11. [SSH Endpoints](#ssh-endpoints)
-12. [Group Endpoints](#group-endpoints)
-13. [AD Connector Endpoints](#ad-connector-endpoints)
-14. [Error Codes](#error-codes)
-15. [Examples](#examples)
+7. [Deploy Hooks Endpoints](#deploy-hooks-endpoints-since-v2215)
+8. [AIA CA Issuers Endpoints](#aia-ca-issuers-endpoints)
+9. [Discovery Endpoints](#discovery-endpoints)
+10. [Reports Endpoints](#reports-endpoints)
+11. [SCEP Endpoints](#scep-endpoints)
+12. [SSH Endpoints](#ssh-endpoints)
+13. [Group Endpoints](#group-endpoints)
+14. [AD Connector Endpoints](#ad-connector-endpoints)
+15. [Error Codes](#error-codes)
+16. [Examples](#examples)
 
 ---
 
@@ -914,6 +915,38 @@ Returns the latest base CRL per CA with delta CRL info.
 **Endpoint**: `GET /api/v2/ocsp/stats`
 
 **Permission**: `read:certificates`
+
+---
+
+## 🚀 Deploy Hooks Endpoints (since v2.215)
+
+Push certificates to remote hosts over SSH/SFTP with a fixed reload command — see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource (`read:deploy` / `write:deploy`); API keys can be scoped to it.
+
+### Targets
+
+**List / create**: `GET | POST /api/v2/deploy/targets`
+
+Create body: `{"name", "host", "port"?, "username", "reload_command"?, "private_key"?}` — without `private_key`, UCM generates an ed25519 keypair and returns the `public_key` to install on the target. The private key is stored encrypted and never returned.
+
+**Get / update / delete**: `GET | PATCH | DELETE /api/v2/deploy/targets/{id}` — PATCH accepts the same fields plus `enabled` and `reset_host_key: true` (changing `host`/`port` also resets the pinned host key). DELETE removes the target's bindings and delivery history.
+
+**Test connection**: `POST /api/v2/deploy/targets/{id}/test` — SSH + SFTP handshake without writing anything; pins the host key on a first successful connect and returns its SHA256 fingerprint. `409` on a host-key mismatch, `502` on connection/auth failure.
+
+### Bindings
+
+**List / create**: `GET | POST /api/v2/deploy/bindings` — list filters: `?certificate_id=` or `?target_id=` (each row includes the latest delivery). Create body: `{"target_id", "certificate_id", "cert_path"?, "key_path"?, "fullchain_path"?}` — absolute file paths on the target, at least one required; `key_path` is refused when UCM does not hold the certificate's private key. One binding per (target, certificate) pair (`409` on duplicate).
+
+**Update / delete**: `PATCH | DELETE /api/v2/deploy/bindings/{id}`
+
+**Deploy now**: `POST /api/v2/deploy/bindings/{id}/deploy` — synchronous manual push; returns the delivery record (`502` with the error when the push fails; manual runs don't background-retry).
+
+### Deliveries
+
+**List**: `GET /api/v2/deploy/deliveries` — filters `?binding_id=` or `?certificate_id=`, `?limit=` (max 200). Each delivery carries `status` (`pending`/`delivered`/`failed`), `attempts`, `last_error` and a `detail` object (pushed paths, reload exit code/stderr).
+
+**Retry**: `POST /api/v2/deploy/deliveries/{id}/retry` — requeues a `failed` delivery.
+
+Automatic deliveries are queued on `certificate.issued` / `certificate.renewed` and drained by a scheduler task every 30 s with exponential backoff (5 attempts).
 
 ---
 

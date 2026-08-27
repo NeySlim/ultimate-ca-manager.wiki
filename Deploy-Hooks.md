@@ -1,0 +1,120 @@
+# Deploy Hooks
+
+Push issued and renewed certificates to remote hosts over SSH, then reload the consuming service — for systems that cannot enroll on their own (IoT devices, appliances, firewalls) or when one certificate (e.g. a wildcard) fans out to several frontends. Available since v2.215, admin-only.
+
+---
+
+## Overview
+
+A **deploy target** is a remote host UCM can reach over SSH. Certificates are **bound** to targets with fixed destination paths; on every issuance and renewal (and on demand), UCM:
+
+1. Pushes the chosen files over **SFTP** — certificate, private key and/or full chain, each to its configured absolute path
+2. Runs the target's fixed **reload command** over SSH (e.g. `systemctl reload nginx`)
+
+Pushes go through a **durable delivery queue** (same model as webhooks): the issuing operation is never blocked, deliveries survive restarts, retry with exponential backoff (5 attempts), and leave a per-delivery history plus a full audit trail.
+
+> **Security posture**: deploy targets make UCM hold credentials that can execute a command on your fleet, on top of the CA keys it already protects. The feature is admin-only, every push and failure is audited, and each target should use a **dedicated low-privilege SSH account** — write access to the certificate paths and permission to reload the service, nothing more.
+
+---
+
+## Creating a deploy target
+
+**Settings → Deployment → Add target** (admin only):
+
+| Field | Notes |
+|---|---|
+| Name | Unique label |
+| Host / Port | Hostname or IP, SSH port (default 22) |
+| SSH user | The dedicated account on the target |
+| Reload command | Optional. One fixed command, run after a successful push; exit 0 = success. No templating, no uploaded scripts |
+| SSH private key | Optional — leave empty and UCM generates an **ed25519** keypair |
+
+- The private key is stored **encrypted at rest** like every other secret in UCM and is never returned by the API.
+- After creation, UCM shows the **public key**: append it to the SSH account's `authorized_keys` on the target.
+- **Test connection** verifies SSH + SFTP without writing anything.
+
+### Host key pinning (trust-on-first-use)
+
+The target's host key is recorded on the **first successful connection** and required to match on every later one — a changed host key **fails closed** (no push, no command). If the host was legitimately reinstalled, edit the target and reset the pinned host key (changing the host or port also re-pins automatically). The pinned key's SHA256 fingerprint is shown on the target so you can compare it with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the host.
+
+---
+
+## Binding certificates
+
+From the **certificate detail view → Deployment → Attach target**: pick a target and set the destination paths —
+
+| File | Content | Mode |
+|---|---|---|
+| Certificate path | Leaf certificate (PEM) | 0644 |
+| Private key path | Private key (PEM) — only for certificates whose key UCM holds | 0600 |
+| Full chain path | Leaf + issuing CA chain (PEM) | 0644 |
+
+- Paths are **absolute file paths on the target**, per binding — the same certificate can land in different locations on different hosts. At least one path is required.
+- Files are written **atomically** (temp file + rename), so a reader never sees a half-written certificate.
+- The **parent directory must already exist** and be writable by the SSH account — UCM does not create directories.
+- **Deploy now** pushes immediately and reports the result inline; automatic pushes are queued on `certificate.issued` / `certificate.renewed` and drained by the scheduler (~30 s) with retry/backoff. Failed deliveries can be retried from the API.
+
+Protocol-enrolled certificates (SCEP/EST/ACME proxy) whose private key lives on the client can still be deployed — bind the certificate and/or full chain paths and leave the key path empty.
+
+---
+
+## Setting up the target host
+
+```bash
+# 1. Dedicated low-privilege account
+useradd --system --create-home ucm-deploy
+
+# 2. Install UCM's public key (shown on the deploy target)
+install -d -m 700 ~ucm-deploy/.ssh
+echo 'ssh-ed25519 AAAA... ucm-deploy' >> ~ucm-deploy/.ssh/authorized_keys
+
+# 3. Let it write the certificate paths
+install -d -o ucm-deploy /etc/ssl/app
+
+# 4. Allow exactly the reload it needs (sudoers drop-in)
+echo 'ucm-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx' \
+  > /etc/sudoers.d/ucm-deploy
+```
+
+Reload command on the target: `sudo systemctl reload nginx`.
+
+---
+
+## API
+
+All endpoints require the admin-only `deploy` scope (`read:deploy` / `write:deploy`). See [API Reference](API-Reference#deploy-hooks-since-v2215) for details.
+
+```
+GET/POST            /api/v2/deploy/targets
+GET/PATCH/DELETE    /api/v2/deploy/targets/<id>
+POST                /api/v2/deploy/targets/<id>/test
+GET/POST            /api/v2/deploy/bindings          ?certificate_id= | ?target_id=
+PATCH/DELETE        /api/v2/deploy/bindings/<id>
+POST                /api/v2/deploy/bindings/<id>/deploy
+GET                 /api/v2/deploy/deliveries        ?binding_id= | ?certificate_id=
+POST                /api/v2/deploy/deliveries/<id>/retry
+```
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| `SSH authentication failed` | Public key not in the account's `authorized_keys`, wrong user, or `authorized_keys`/`.ssh` permissions too open on the target |
+| `Host key verification failed` | The target presents a different host key than the pinned one — verify the host, then reset the pin on the target if the change is legitimate |
+| `SFTP write to ... failed` | Parent directory missing or not writable by the SSH account |
+| `Reload command exited N` | The command failed on the target — stderr is captured in the delivery detail; test it manually as the deploy user |
+| Delivery stuck `pending` | Retried with backoff (up to 1 h between attempts, 5 attempts) — check the last error on the delivery, fix the cause, or use retry after it fails |
+| Binding refuses a key path | UCM does not hold this certificate's private key (protocol-enrolled) — deploy certificate/full chain only |
+
+Deliveries and their errors are visible on the certificate's Deployment section and via `GET /api/v2/deploy/deliveries`; every push, failure and configuration change is in the audit log.
+
+---
+
+## 📚 Related Pages
+
+- [Certificate Operations](Certificate-Operations)
+- [System Configuration](System-Config)
+- [Notifications & Webhooks](Notifications)
+- [API Reference](API-Reference)
