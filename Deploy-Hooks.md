@@ -49,10 +49,10 @@ From the **certificate detail view → Deployment → Attach target**: pick a ta
 | Private key path | Private key (PEM) — only for certificates whose key UCM holds | 0600 |
 | Full chain path | Leaf + issuing CA chain (PEM) | 0644 |
 
-- Paths are **absolute file paths on the target**, per binding — the same certificate can land in different locations on different hosts. At least one path is required.
+- Paths are **absolute file paths on the target**, per binding — the same certificate can land in different locations on different hosts. At least one path is required, and the three paths must be distinct files.
 - Files are written **atomically** (temp file + rename), so a reader never sees a half-written certificate.
 - The **parent directory must already exist** and be writable by the SSH account — UCM does not create directories.
-- **Deploy now** pushes immediately and reports the result inline; automatic pushes are queued on `certificate.issued` / `certificate.renewed` and drained by the scheduler (~30 s) with retry/backoff. Failed deliveries can be retried from the API.
+- **Attaching a target queues the first deployment immediately** (drained by the scheduler within ~30 s, with retries); later renewals redeploy automatically (`certificate.renewed`). **Deploy now** pushes on the spot and reports the result inline. Failed deliveries can be retried from the API.
 
 Protocol-enrolled certificates (SCEP/EST/ACME proxy) whose private key lives on the client can still be deployed — bind the certificate and/or full chain paths and leave the key path empty.
 
@@ -82,7 +82,7 @@ Reload command on the target: `sudo systemctl reload nginx`.
 
 ## API
 
-All endpoints require the admin-only `deploy` scope (`read:deploy` / `write:deploy`). See [API Reference](API-Reference#deploy-hooks-since-v2215) for details.
+All endpoints require the admin-only `deploy` resource — `read:deploy` for reads, `write:deploy` for create/update/test/deploy/retry, `delete:deploy` for deletions. See [API Reference](API-Reference#deploy-hooks-endpoints-since-v2215) for details.
 
 ```
 GET/POST            /api/v2/deploy/targets

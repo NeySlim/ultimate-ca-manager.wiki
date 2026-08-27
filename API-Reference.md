@@ -920,7 +920,7 @@ Returns the latest base CRL per CA with delta CRL info.
 
 ## 🚀 Deploy Hooks Endpoints (since v2.215)
 
-Push certificates to remote hosts over SSH/SFTP with a fixed reload command — see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource (`read:deploy` / `write:deploy`); API keys can be scoped to it.
+Push certificates to remote hosts over SSH/SFTP with a fixed reload command — see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource — `read:deploy` for reads, `write:deploy` for create/update/test/deploy/retry, `delete:deploy` for the DELETE routes; API keys can be scoped to them.
 
 ### Targets
 
@@ -934,7 +934,7 @@ Create body: `{"name", "host", "port"?, "username", "reload_command"?, "private_
 
 ### Bindings
 
-**List / create**: `GET | POST /api/v2/deploy/bindings` — list filters: `?certificate_id=` or `?target_id=` (each row includes the latest delivery). Create body: `{"target_id", "certificate_id", "cert_path"?, "key_path"?, "fullchain_path"?}` — absolute file paths on the target, at least one required; `key_path` is refused when UCM does not hold the certificate's private key. One binding per (target, certificate) pair (`409` on duplicate).
+**List / create**: `GET | POST /api/v2/deploy/bindings` — list filters: `?certificate_id=` or `?target_id=` (each row includes the latest delivery). Create body: `{"target_id", "certificate_id", "cert_path"?, "key_path"?, "fullchain_path"?}` — absolute, mutually distinct file paths on the target, at least one required; `key_path` is refused when UCM does not hold the certificate's private key. One binding per (target, certificate) pair (`409` on duplicate). Creating a binding **queues the initial deployment** right away.
 
 **Update / delete**: `PATCH | DELETE /api/v2/deploy/bindings/{id}`
 
