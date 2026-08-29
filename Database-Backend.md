@@ -1,6 +1,6 @@
 # Database Backend
 
-**Version:** 2.215
+**Version:** 2.216
 
 UCM supports two database backends:
 
@@ -68,7 +68,7 @@ Copies all data from the **current** backend to a **target** `DATABASE_URL`. The
 
 - Schema is created on the target via SQLAlchemy `create_all()` (no manual SQL).
 - Foreign key checks are temporarily disabled during bulk load:
-  - PostgreSQL: `SET session_replication_role = 'replica'`
+  - PostgreSQL: `SET session_replication_role = 'replica'`. This needs a superuser role (or, on PostgreSQL 15+, `GRANT SET ON PARAMETER session_replication_role TO <role>`). When the role cannot set it, the copy falls back to a topological insert order (parents before children) and completes anyway (fixed in v2.216: earlier versions failed with "Can't operate on closed transaction inside context manager" and copied nothing).
   - SQLite: `PRAGMA foreign_keys = OFF`
 - Source/target columns are intersected to handle legacy schema drift.
 - `memoryview` and JSON values are normalized across drivers.

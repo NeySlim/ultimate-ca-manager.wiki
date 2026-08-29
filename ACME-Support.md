@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.215  
+**Version:** 2.216  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -274,6 +274,32 @@ certbot certonly \
   --preferred-challenges dns \
   -d example.com
 ```
+
+#### Client configuration notes
+
+Through the proxy, a client only has to fetch the authorization, answer the dns-01 challenge, poll and finalize: UCM publishes the TXT record with its DNS provider as soon as the authorization is fetched, waits for propagation and triggers the upstream validation itself. Two consequences for the client side:
+
+- **Disable the client's own propagation check.** The TXT value a client computes derives from *its* account key, while the record UCM publishes derives from UCM's upstream account key (the one the public CA validates), so a client-side check can never see the value it expects. Shorten nothing, disable it.
+- **Use a DNS provider that does nothing.** Interactive providers that wait for a keypress (lego's `manual`, used by Traefik) fail immediately without a terminal.
+
+Traefik example (`exec` provider with a script that just exits 0, `EXEC_PATH=/bin/true` when it exists in the image):
+
+```yaml
+certificatesResolvers:
+  ucm-proxy:
+    acme:
+      email: admin@example.com
+      storage: /data/ucm-proxy-acme.json
+      caServer: "https://your-ucm-server:8443/acme/proxy/directory"
+      dnsChallenge:
+        provider: exec
+        propagation:
+          disableChecks: true
+```
+
+certbot works with `--manual` (press Enter when prompted, the record is already there) or non-interactively with `--manual --manual-auth-hook /bin/true`. acme.sh works as is.
+
+Orders placed through the proxy appear in the Let's Encrypt view for tracking only: the client answers the challenges, finalizes with its own key and downloads the certificate, so Verify / Finalize / Renew are not offered for them (v2.216). Re-run the client if an order was left pending.
 
 #### How It Works
 
