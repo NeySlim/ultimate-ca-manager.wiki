@@ -30,7 +30,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 |----------|---------|-------------|
 | `DATA_DIR` | `/opt/ucm/data` | Data storage directory |
 | `APP_NAME` | `Ultimate Certificate Manager` | Application display name |
-| `HOST` | `0.0.0.0` | Server bind address |
+| `HOST` | `0.0.0.0` | Listen address for the HTTPS server and the HTTP protocol port. `::` listens on IPv6 and IPv4 at once (dual-stack); honored by the packaged service since v2.217 (earlier versions only used it for the development server) |
 | `HTTPS_PORT` | `8443` | HTTPS port |
 | `HTTP_PROTOCOL_PORT` | `8080` | HTTP port for CDP/OCSP protocol endpoints (0 = disabled) |
 | `HTTP_PORT` | `80` | HTTP port (for redirect) |
