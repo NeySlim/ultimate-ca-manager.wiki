@@ -1,6 +1,6 @@
 # Configuration
 
-**Version:** 2.216
+**Version:** 2.217
 
 Quick guide to UCM configuration options.
 
@@ -35,6 +35,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `HTTP_PROTOCOL_PORT` | `8080` | HTTP port for CDP/OCSP protocol endpoints (0 = disabled) |
 | `HTTP_PORT` | `80` | HTTP port (for redirect) |
 | `HTTP_REDIRECT` | `true` | Redirect HTTP → HTTPS |
+| `UCM_DISABLE_CANONICAL_REDIRECT` | unset | Since v2.217: set to `1` to disable the canonical admin-URL redirect entirely; the recovery switch when a wrong Base URL locked the UI out. Saving an unreachable Base URL is also refused unless forced |
 | `LOG_LEVEL` | `INFO` | Logging level (DEBUG, INFO, WARNING, ERROR) |
 | `DEBUG` | `false` | Enable debug mode |
 | `FLASK_ENV` | `production` | Flask environment |

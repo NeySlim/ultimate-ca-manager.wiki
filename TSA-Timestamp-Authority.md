@@ -19,8 +19,20 @@ Navigate to **Protocols → TSA** in the UCM web interface.
 |---------|-------------|
 | **Enable TSA** | Toggle the TSA endpoint on/off |
 | **Signing CA** | The CA whose private key signs timestamp tokens |
+| **Signing certificate** (since v2.217) | What signs the tokens: the CA certificate (historical default) or a **dedicated end-entity certificate** picked from issued certificates. Only certificates whose private key UCM holds and that carry the `timeStamping` EKU are offered |
 | **Policy OID** | Object Identifier included in every timestamp response (e.g., `1.2.3.4.1`) |
 | **Require dedicated timestamping certificate** | Opt-in (since v2.204, off by default): refuse to sign timestamps with a CA certificate — a dedicated end-entity signer with a critical, exclusive `timeStamping` EKU (RFC 3161 §2.3) is then mandatory |
+
+### Dedicated signing certificate (since v2.217)
+
+Pointing the signer at a dedicated end-entity certificate is the RFC 3161 §2.3 recommendation and keeps the CA private key out of the public `/tsa` endpoint entirely:
+
+- the signer is resolved by refid at signing time, so an in-place renewal is followed automatically;
+- an expired, revoked or undecryptable signer fails requests with 503 and an explicit log line, and never falls back to the CA certificate: the signer is an ordinary UCM certificate covered by the standard expiry alerts and auto-renewal;
+- when the client asks for certificates (`certReq`), the token embeds the signer's issuer chain so strict verifiers can build a path;
+- the **Require dedicated timestamping certificate** toggle is only operable once a usable dedicated signer is saved.
+
+Note: for a *strict* verifier (`openssl ts -verify`) the signer must carry a **critical, exclusive** `timeStamping` EKU and a key usage limited to digitalSignature. Certificates issued through the regular UCM form do not set the EKU critical; a one-click TSA signer issuance is planned. The candidates picker reports whether a certificate meets the strict shape.
 
 ### Signing CA Recommendations
 

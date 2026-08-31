@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.216  
+**Version:** 2.217  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -275,11 +275,15 @@ certbot certonly \
   -d example.com
 ```
 
+#### Local server order management (v2.217)
+
+The built-in ACME server's orders now have their own view (**ACME → Local orders**): status filter, per-order delete, and a purge action. A scheduled task also purges expired non-issued orders (with their authorizations and challenges) every 6 hours; orders that reached `valid` are kept as history. Retrying clients get their still-pending order back on the proxy instead of opening a new upstream order each time, and once an authorization is validated the unused sibling challenges are deprovisioned (RFC 8555 §7.1.6), so clients like Caddy only see the validated challenge.
+
 #### Client configuration notes
 
 Through the proxy, a client only has to fetch the authorization, answer the dns-01 challenge, poll and finalize: UCM publishes the TXT record with its DNS provider as soon as the authorization is fetched, waits for propagation and triggers the upstream validation itself. Two consequences for the client side:
 
-- **Disable the client's own propagation check.** The TXT value a client computes derives from *its* account key, while the record UCM publishes derives from UCM's upstream account key (the one the public CA validates), so a client-side check can never see the value it expects. Shorten nothing, disable it.
+- **Client propagation pre-checks pass as-is since v2.217**: the proxy also publishes the TXT values computed with each client's account key, so lego/Traefik/Caddy find the value they expect. On earlier versions (or with very slow DNS TTLs) disable the client-side check: the value it computes derives from *its* account key, while the upstream CA validates the one derived from UCM's upstream account.
 - **Use a DNS provider that does nothing.** Interactive providers that wait for a keypress (lego's `manual`, used by Traefik) fail immediately without a terminal.
 
 Traefik example (`exec` provider with a script that just exits 0, `EXEC_PATH=/bin/true` when it exists in the image):
@@ -410,6 +414,8 @@ UCM implements the [ACME Profiles Extension](https://datatracker.ietf.org/doc/dr
 | **Description** | Human-readable text shown to clients in the directory |
 | **Validity (days)** | Lifetime of certificates issued under this profile (1–3650) |
 | **Digest** | Signature digest: `sha256`, `sha384` or `sha512` |
+
+Since v2.217 a **default signing digest** (same section) applies to orders that select no profile, and to profiles that omit their own digest; the default stays `sha256`.
 
 **Opt-in.** With no profiles configured, the directory advertises none and issuance keeps its previous defaults (90 days, SHA-256) — existing clients are unaffected.
 

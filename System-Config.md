@@ -1,6 +1,6 @@
 # System Configuration
 
-**Version:** 2.216
+**Version:** 2.217
 
 ## Overview
 
@@ -51,6 +51,7 @@ System-wide configuration via Web UI (System Settings).
   - **unattended install**, off by default: when enabled, UCM downloads the package, verifies it against the release's published SHA256 checksum, installs it at the configured hour and restarts, with a full audit trail. A release without a usable checksum is refused (logged and audited), not installed unverified
   - the install outcome is truthful: `system.update_initiated` fires when the install trigger is written, and `system.update_installed` / `system.update_failed` only after the restart, from the update watcher's durable result — success requires the installed package version to match the target
   - manual installs also verify the SHA256 whenever the release publishes one
+  - **post-update release notes** (since v2.217, off by default): each user gets a one-time window with the installed version, install date and release notes the next time a new version is running; dismissal follows the account across browsers
   - Docker deployments cannot self-update: the check and notification still work, update by pulling the new image (`docker compose pull` or a tool like Watchtower)
 
 ### Deployment (since v2.215)
