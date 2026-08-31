@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.217  
+**Version:** 2.218  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -278,6 +278,12 @@ certbot certonly \
 #### Local server order management (v2.217)
 
 The built-in ACME server's orders now have their own view (**ACME → Local orders**): status filter, per-order delete, and a purge action. A scheduled task also purges expired non-issued orders (with their authorizations and challenges) every 6 hours; orders that reached `valid` are kept as history. Retrying clients get their still-pending order back on the proxy instead of opening a new upstream order each time, and once an authorization is validated the unused sibling challenges are deprovisioned (RFC 8555 §7.1.6), so clients like Caddy only see the validated challenge.
+
+Since v2.218 the purge (scheduled and button) also removes leftover pending sibling challenges of authorizations that were validated before 2.217, cleaning up pre-existing data. The Let's Encrypt tab's client orders list gains the same presentation as Local orders: a visible/total count and a status filter.
+
+#### Local account e-mail (v2.218)
+
+The contact e-mail of a local ACME account can be edited from its detail panel (**ACME → Accounts**). Per RFC 8555 the `contact` field belongs to the ACME client, so the client's next account update may overwrite a server-side edit; the form spells that caveat out. The value is not validated on input ("tag only" contacts are fine): invalid addresses are simply skipped at e-mail send time.
 
 #### Client configuration notes
 

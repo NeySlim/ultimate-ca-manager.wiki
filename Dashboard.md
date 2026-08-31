@@ -1,6 +1,6 @@
 # Dashboard
 
-**Version:** 2.217
+**Version:** 2.218
 
 ## Overview
 
@@ -30,10 +30,13 @@ The Dashboard provides at-a-glance statistics, charts, and quick access to commo
 
 ### Expiring Certificates
 - List of certificates expiring within 30 days
+- The configured dedicated TSA signer is tagged with a "TSA signer" chip (since v2.218), so its expiry reads as an infrastructure event
 - Click to open floating detail window
 
 ### System Status
-- Service health for 8 components: Database, ACME, SCEP, EST, OCSP, CRL/CDP, Auto-Renewal, Core
+- Service health badges: Database, ACME, SCEP, EST, OCSP, CRL/CDP, TSA (since v2.218), Auto-Renewal, SMTP, Webhooks, Core
+- Badges have a distinct amber **warning** state (since v2.218): near-expiry TSA signer, SMTP configured but disabled, webhook endpoints all inactive; hover a badge to see its status message
+- TSA shows disabled, signing with the CA certificate, or dedicated signer health; a grey badge means `/tsa` is returning 503
 - EST status shows enabled/disabled and assigned CA
 - CRL/CDP shows count of CAs with CDP enabled
 - Auto-renewal shows enabled/disabled status

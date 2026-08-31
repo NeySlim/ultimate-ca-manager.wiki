@@ -32,7 +32,20 @@ Pointing the signer at a dedicated end-entity certificate is the RFC 3161 §2.3 
 - when the client asks for certificates (`certReq`), the token embeds the signer's issuer chain so strict verifiers can build a path;
 - the **Require dedicated timestamping certificate** toggle is only operable once a usable dedicated signer is saved.
 
-Note: for a *strict* verifier (`openssl ts -verify`) the signer must carry a **critical, exclusive** `timeStamping` EKU and a key usage limited to digitalSignature. Certificates issued through the regular UCM form do not set the EKU critical; a one-click TSA signer issuance is planned. The candidates picker reports whether a certificate meets the strict shape.
+Note: for a *strict* verifier (`openssl ts -verify`) the signer must carry a **critical, exclusive** `timeStamping` EKU and a key usage limited to digitalSignature. Certificates issued through the regular UCM form do not set the EKU critical; use the one-click issuance below for the strict shape. The candidates picker reports whether a certificate meets it.
+
+### One-click signer issuance (since v2.218)
+
+Settings > TSA > Signing certificate has a **Generate a signing certificate** action that issues an end-entity certificate purpose-built for RFC 3161 timestamping: `BasicConstraints` CA:FALSE, `KeyUsage` digitalSignature only (critical), and a **critical, exclusive** `timeStamping` EKU. This is the shape strict verifiers require and the one the regular issue form cannot produce.
+
+- Issued from the configured TSA CA by default (RSA 3072, 397 days, clamped to the CA's own expiry); common name, validity and key type are configurable in the dialog.
+- The private key is stored encrypted in UCM.
+- When no usable dedicated signer is configured yet, the new certificate is selected automatically; an already-healthy signer is never swapped without an explicit request.
+- The certificate is an ordinary UCM certificate with source `manual`: in-place renewal keeps the critical exclusive EKU and expiry alerts apply, but the auto-renewal scheduler only covers it if `manual` is added to the renewal sources (Settings > Automatic Renewal). The dialog says so.
+
+### Dashboard visibility (since v2.218)
+
+The System Health widget has a **TSA** badge (disabled, signing with the CA certificate, or dedicated signer; amber within 30 days of the signer's expiry, grey when the signer is unusable and `/tsa` returns 503), and the Next Expirations widget tags the configured dedicated signer with a "TSA signer" chip.
 
 ### Signing CA Recommendations
 

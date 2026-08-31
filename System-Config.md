@@ -1,6 +1,6 @@
 # System Configuration
 
-**Version:** 2.217
+**Version:** 2.218
 
 ## Overview
 
@@ -30,6 +30,8 @@ System-wide configuration via Web UI (System Settings).
 
 ### HTTPS
 - TLS certificate and key management
+- Certificate auto-follow (since v2.217): the certificate applied to the web UI is remembered, and when it is renewed (auto-renewal included) the HTTPS files are re-materialized and the service restarts by itself. Regenerating a self-signed certificate clears the binding; on Docker a log line asks for a container restart instead
+- Bound certificate indicator (since v2.218): the HTTPS section shows which certificate is currently bound, with an unbind button to stop following renewals
 - Redirect HTTP → HTTPS
 - HSTS settings
 
