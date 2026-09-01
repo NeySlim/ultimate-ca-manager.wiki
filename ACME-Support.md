@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.218  
+**Version:** 2.219  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -279,7 +279,7 @@ certbot certonly \
 
 The built-in ACME server's orders now have their own view (**ACME → Local orders**): status filter, per-order delete, and a purge action. A scheduled task also purges expired non-issued orders (with their authorizations and challenges) every 6 hours; orders that reached `valid` are kept as history. Retrying clients get their still-pending order back on the proxy instead of opening a new upstream order each time, and once an authorization is validated the unused sibling challenges are deprovisioned (RFC 8555 §7.1.6), so clients like Caddy only see the validated challenge.
 
-Since v2.218 the purge (scheduled and button) also removes leftover pending sibling challenges of authorizations that were validated before 2.217, cleaning up pre-existing data. The Let's Encrypt tab's client orders list gains the same presentation as Local orders: a visible/total count and a status filter.
+Since v2.218 the purge (scheduled and button) also removes leftover pending sibling challenges of authorizations that were validated before 2.217, cleaning up pre-existing data. Since v2.219 the client orders live in their own sidebar tab, **Let's Encrypt orders**, with a visible/total count, a status filter and the same presentation as Local orders.
 
 #### Local account e-mail (v2.218)
 
