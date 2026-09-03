@@ -601,7 +601,7 @@ Replace SQLite with PostgreSQL and filesystem sessions with Redis for multi-inst
 ├── data/                      # Persistent data
 │   ├── ucm.db                # SQLite database
 │   ├── certs/                # CA & certificate PEM files
-│   ├── private/              # Encrypted private keys
+│   ├── private/              # Private key files (only while key encryption is disabled)
 │   ├── crl/                  # Published CRLs
 │   ├── scep/                 # SCEP challenge data
 │   ├── backups/              # Backup archives

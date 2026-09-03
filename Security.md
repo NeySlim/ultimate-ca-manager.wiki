@@ -246,6 +246,12 @@ chown ucm:ucm /etc/ucm/master.key
 3. Back up `/etc/ucm/master.key` immediately
 4. If the key file is lost, UCM enters safe mode until it is restored
 
+**Key files on disk:**
+
+When private-key encryption is disabled, UCM mirrors managed private keys as plaintext files under `data/private/` for backward compatibility. Enabling encryption removes those mirrors immediately, and every startup with encryption enabled purges any that reappear. Public certificate files under `data/certs/` are not affected. Disabling encryption recreates the plaintext mirrors.
+
+Consumers must not read `data/private/` when encryption is enabled. Use [Deploy Hooks](Deploy-Hooks) to place certificate and key files at their consumer paths; a service on the UCM host can use the same-host SFTP target at `127.0.0.1`. Private-key export through the API remains permission-gated by `read:private_keys`.
+
 **Safe Mode:**
 If encrypted keys are found but the master key file is missing, UCM enters safe mode:
 - All API routes return 503 (except health and auth)
