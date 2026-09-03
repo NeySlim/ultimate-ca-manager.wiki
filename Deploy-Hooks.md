@@ -78,6 +78,19 @@ echo 'ucm-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx' \
 
 Reload command on the target: `sudo systemctl reload nginx`.
 
+## Deploying on the UCM host itself
+
+The UCM service is sandboxed with `ProtectSystem=strict`, `NoNewPrivileges=true`, and write access limited to its own data and configuration directories. It therefore cannot write directly to locations such as `/etc/nginx`, change file ownership, or run a privileged reload. Use the existing SFTP transport through the host's SSH server instead:
+
+1. Create the dedicated `ucm-deploy` account shown above on the UCM host.
+2. Install the deploy target's public key in that account's `authorized_keys`.
+3. Create the destination directory with `ucm-deploy` as owner and add the narrowly scoped sudoers reload rule.
+4. In **Settings → Deployment**, add a target with **Host** `127.0.0.1`, **SSH user** `ucm-deploy`, and **Reload command** `sudo systemctl reload nginx`. The **This host** preset fills these values.
+
+Bind the certificate and key to their consumer paths as usual. SFTP keeps the writes atomic, the SSH account supplies the file owner, and the reload runs outside the UCM service sandbox.
+
+For Docker deployments, point the target at the host or at the consuming container if it runs an SSH server. A container cannot reload a service on its host directly.
+
 ---
 
 ## API
