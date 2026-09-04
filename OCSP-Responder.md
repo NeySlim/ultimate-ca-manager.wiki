@@ -1,6 +1,6 @@
 # OCSP Responder
 
-**Version:** 2.217  
+**Version:** 2.220  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 6960](https://datatracker.ietf.org/doc/html/rfc6960)
 
