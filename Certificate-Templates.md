@@ -19,6 +19,8 @@ Instead of manually configuring each certificate, use templates for:
 | **Code Signing** | Software signing | Digital Signature | Code Signing |
 | **Client Authentication** | User/device authentication (802.1X, mTLS) | Digital Signature, Key Encipherment | Client Auth |
 
+Key usage is adjusted to the key algorithm at issuance. `keyEncipherment` and `dataEncipherment` describe RSA key transport, so a certificate issued for a non-RSA key (EC, Ed25519) never carries them whatever the template lists (RFC 5480 §3): a TLS template yields `digitalSignature` only, and an S/MIME template yields `keyAgreement` in their place. RSA keys get the bits exactly as listed.
+
 ## Using Templates
 
 ### When Issuing Certificates
