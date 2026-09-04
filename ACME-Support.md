@@ -420,6 +420,7 @@ UCM implements the [ACME Profiles Extension](https://datatracker.ietf.org/doc/dr
 | **Description** | Human-readable text shown to clients in the directory |
 | **Validity (days)** | Lifetime of certificates issued under this profile (1–3650) |
 | **Digest** | Signature digest: `sha256`, `sha384` or `sha512` |
+| **Template** | Optional certificate template whose key usage and extended key usage govern certificates issued under the profile (since v2.221) |
 
 Since v2.217 a **default signing digest** (same section) applies to orders that select no profile, and to profiles that omit their own digest; the default stays `sha256`.
 
@@ -447,7 +448,9 @@ A client selects one in newOrder:
 }
 ```
 
-The chosen profile is echoed on the order object and drives the issued certificate's validity and digest. Requesting a profile the server does not advertise is rejected with `urn:ietf:params:acme:error:invalidProfile`; omitting `profile` keeps the default behaviour.
+The chosen profile is echoed on the order object and drives the issued certificate's validity, digest and, when a template is bound, key usage and extended key usage. Requesting a profile the server does not advertise is rejected with `urn:ietf:params:acme:error:invalidProfile`; omitting `profile` keeps the default behaviour.
+
+**Binding a template.** An ACME order carries no template of its own, so without a binding an ACME client always gets the server certificate defaults (`digitalSignature` plus `keyEncipherment` on RSA keys, `serverAuth`). Binding a template to a profile, as a SCEP profile does, makes the template's key usage and extended key usage govern every certificate issued under that profile: a client-authentication template yields `clientAuth` only, a stricter TLS template can drop `keyEncipherment` even for RSA keys. Validity and digest stay those of the profile, the client still generates its own key, and the issued certificate records the template link and its divergences from the template defaults. CA templates and templates carrying OCSP signing, timestamping, any-purpose or smartcard logon EKUs cannot be bound. Since v2.221, `keyEncipherment` is in any case never asserted on an EC key, template or not.
 
 > **Note:** the extension is an IETF draft, not yet a published RFC. It is supported by Boulder/Pebble and by clients including Certbot, Lego, Caddy and acme.sh.
 
