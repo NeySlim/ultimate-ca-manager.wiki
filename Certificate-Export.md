@@ -55,6 +55,16 @@ curl -X POST \
   https://ucm.example.com/api/v2/certificates/123/export
 ```
 
+**PKCS#12 compatibility mode (since v2.222).** UCM's PKCS#12 archives use the OpenSSL 3 profile: PBES2 with AES-256-CBC and PBKDF2-SHA256, HMAC-SHA256 integrity check. Some importers cannot read it and report a wrong password instead: Android 15 and earlier, macOS 14 and earlier (iOS 17 and earlier), Windows Server 2016 and earlier, Java before 8u301 / 11.0.1. Tick **Compatibility mode (3DES/SHA-1)** in the export dialog, or send `"legacy": true` with the password, to get the 3DES/SHA-1 profile these importers accept (the LegacyDES profile of go-pkcs12 and cert-manager). It protects the archive less well than AES-256, so it is a per-export choice, never a stored default. The option exists on every PKCS#12 producer: certificate and CA export, the user portal, mTLS downloads and key recovery.
+
+```bash
+curl -X POST \
+  -b "session=..." \
+  -H "Content-Type: application/json" \
+  -d '{"format": "pkcs12", "password": "your-password", "legacy": true}' \
+  https://ucm.example.com/api/v2/certificates/123/export
+```
+
 **JKS (Java KeyStore):**
 ```bash
 # Certificate + key (password required — must be sent via POST body, never the query string)
