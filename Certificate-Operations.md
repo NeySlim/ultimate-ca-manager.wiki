@@ -234,15 +234,19 @@ Renewing a certificate (the **Renew** button, `POST /api/v2/certificates/<id>/re
 ### How to Revoke
 1. Go to Certificate Details page
 2. Click **"Revoke Certificate"** button
-3. Select **Revocation Reason**:
-   - `Unspecified`
-   - `Key Compromise` ⚠️ Most serious
+3. Select **Revocation Reason** (RFC 5280 reason code, recorded on the certificate and published on the CRL; the dialog explains the selected code):
+   - `Unspecified` (default)
+   - `Key Compromise` ⚠️ Most serious: relying parties should distrust every signature made with the key
    - `CA Compromise`
    - `Affiliation Changed`
    - `Superseded` - Certificate replaced
    - `Cessation of Operation`
-   - `Certificate Hold` - Temporary
+   - `Certificate Hold` - Temporary, can be lifted with Remove Hold
+   - `Privilege Withdrawn`
+   - `AA Compromise`
 4. Confirm revocation
+
+The same reason selector appears in the row action of the Certificates page, in detail windows, in the user portal and in bulk revocation (Operations, one reason for the whole selection). Over the API, send `reason` with the revoke request; an unknown value is rejected with `400` (since v2.223).
 
 ### After Revocation
 - ✅ Certificate status → "Revoked"
