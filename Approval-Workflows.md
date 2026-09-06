@@ -29,6 +29,19 @@ Navigate to **Governance → Policies** to manage approval policies.
 | **Templates** | Optionally restrict to specific certificate templates |
 | **Enabled** | Toggle the policy on/off without deleting it |
 
+### Rules (enforced since v2.223)
+
+A policy's **Rules** bind every request in the policy's scope, whether or not it requires approval, and for every role (administrators bypass the approval workflow only):
+
+| Rule | Effect |
+|------|--------|
+| **Max Validity (days)** | The requested validity is capped to this value |
+| **Allowed Key Types** | A request whose key type (RSA-2048, EC-P256, ...) is not in the list is refused |
+| **Max SANs** | A request carrying more DNS names than this (CN included when it is added as a SAN) is refused |
+| **DNS Pattern** | Scoping only: the policy applies to requests whose CN or DNS SANs match the pattern |
+
+The rules apply on the issue form and again when an approved request is issued; a refused request names the policy and the rule. Certificates obtained over ACME, SCEP, EST or WSTEP are not covered by policies.
+
 ### Creating a Policy
 
 1. Go to **Governance → Policies**
