@@ -394,7 +394,7 @@ CORS_EXTRA_ORIGINS=https://pki.example.com
 
 > **⚠️ Important:** Without `CORS_EXTRA_ORIGINS`, WebSocket connections from the proxy domain will be rejected by CORS policy. The value must match exactly the origin users access (including protocol, no trailing slash).
 
-> 💡 If the proxy runs on a different host than UCM, also add its IP/CIDR to `UCM_TRUSTED_PROXIES` so client IPs are logged correctly (and required if you forward client certificates for mTLS — see [mTLS Authentication](MTLS-Authentication)).
+> 💡 If the proxy runs on a different host than UCM, add its IP or CIDR network to `UCM_TRUSTED_PROXIES`. Since v2.224 `X-Forwarded-*` headers from a peer outside that list are dropped, so without it client IPs are logged as the proxy's address and rate limits apply to the proxy; it was already required to forward client certificates for mTLS (see [mTLS Authentication](MTLS-Authentication)).
 
 **Nginx Proxy Manager (NPM):**
 1. Enable **Websockets Support** in the proxy host settings

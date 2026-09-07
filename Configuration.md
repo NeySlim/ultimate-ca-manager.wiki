@@ -53,8 +53,9 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `RATE_LIMIT_PER_HOUR` | `1000` | Max requests per hour |
 | `UCM_REQUIRE_DB_ENCRYPTION_KEY` | *(not set)* | Opt-in (since v2.204) — refuse to start unless `UCM_DB_ENCRYPTION_KEY` holds a valid explicit key (otherwise integration secrets fall back to a key derived from the machine id); an invalid key is fatal. Accepts `1`, `true`, `yes`, `on` |
 | `UCM_REQUIRE_KEY_ENCRYPTION` | *(not set)* | Opt-in (since v2.204) — refuse to start unless private-key encryption is configured (`master.key` file or `KEY_ENCRYPTION_KEY`), so CA/certificate keys are never stored unencrypted; an invalid key is fatal. Same accepted values |
-| `UCM_BEHIND_PROXY` | *(not set)* | Set to `1` when UCM runs behind a trusted reverse proxy — enables `X-Forwarded-*` handling (one trusted hop) |
+| `UCM_BEHIND_PROXY` | *(not set)* | Set to `1` when UCM runs behind a trusted reverse proxy — enables `X-Forwarded-*` handling (one trusted hop). Since v2.224 the headers are honoured only from a peer listed in `UCM_TRUSTED_PROXIES` and dropped from any other peer |
 | `UCM_TRUSTED_PROXY_HOPS` | `0` | Number of trusted reverse-proxy hops to honor (takes precedence over `UCM_BEHIND_PROXY`; `0` disables) |
+| `UCM_TRUSTED_PROXIES` | loopback | Comma-separated proxy IP addresses or CIDR networks (CIDR since v2.224) whose `X-Forwarded-*` and client-certificate headers are honoured. Unset: `127.0.0.1` and `::1` only. A proxy on another host must be listed here |
 
 > **Note:** `JWT_SECRET_KEY` is no longer used. UCM uses session-based authentication with optional API keys.
 
@@ -110,7 +111,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 
 > If users access UCM via a reverse proxy URL (e.g., `https://pki.example.com`), that origin **must** be listed in `CORS_EXTRA_ORIGINS`. Otherwise, WebSocket connections will be blocked by CORS. See [FAQ — UCM behind a reverse proxy](FAQ#ucm-behind-a-reverse-proxy) for full nginx configuration.
 
-> Without `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS` > 0), `X-Forwarded-*` headers are deliberately ignored — otherwise any direct client could spoof its apparent IP in audit logs and bypass rate limiting. Set one of them whenever UCM sits behind nginx, Traefik, or a Kubernetes ingress.
+> Without `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS` > 0), `X-Forwarded-*` headers are deliberately ignored — otherwise any direct client could spoof its apparent IP in audit logs and bypass rate limiting. Set one of them whenever UCM sits behind nginx, Traefik, or a Kubernetes ingress, and list the proxy in `UCM_TRUSTED_PROXIES` when it does not run on the same host: since v2.224 forwarded headers from a peer outside that list are dropped, so an unlisted proxy sees its own address in the audit log and rate limits.
 
 ### Docker-Specific
 
