@@ -64,6 +64,8 @@ The protocol base URL determines how CDP and OCSP URLs are embedded in issued ce
 
 Example: If the protocol base URL is `http://pki.example.com:8080`, CDP URLs will be `http://pki.example.com:8080/cdp/{refid}.crl`.
 
+**Public port behind a reverse proxy.** A Protocol Base URL without a port takes the HTTP protocol port (the listen port, 8080 by default). When a reverse proxy publishes the CDP/OCSP/AIA endpoints on another port, type that port explicitly, `:80` included: `http://pki.example.com:80` advertises `http://pki.example.com/cdp/{refid}.crl` while UCM keeps listening on 8080. The same rule applies to the admin Base URL (`https://admin.example.com:443` with UCM listening on 8443). Since v2.224.
+
 ### Endpoints Served
 
 The HTTP protocol server only responds to:

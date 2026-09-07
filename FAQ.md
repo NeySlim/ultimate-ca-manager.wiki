@@ -421,6 +421,8 @@ map $http_upgrade $connection_upgrade {
 }
 ```
 
+**Public ports behind the proxy.** The URLs UCM advertises (admin canonical URL, CDP/OCSP/AIA in issued certificates) take the listen ports (8443 and 8080) unless the Base URL and Protocol Base URL in **Settings → General** carry an explicit port. When the proxy publishes UCM on 443 and the protocol endpoints on 80, type the port: `https://pki.example.com:443` and `http://pki.example.com:80`. Since v2.224; earlier versions dropped a default port and applied the listen port again. See [CRL & CDP](CRL-CDP#protocol-base-url).
+
 ---
 
 ### Can UCM be deployed in high availability (HA)?
