@@ -319,7 +319,7 @@ server {
 
 > ⚠️ **Fail-closed verification (since v2.204).** When EST runs behind a TLS-terminating reverse proxy, UCM requires an **explicit verification-success header**: the forwarded client certificate is only honoured when `X-SSL-Client-Verify` (or the `SSL_CLIENT_VERIFY` WSGI variable) is `SUCCESS`. A missing or non-`SUCCESS` value is **not** treated as verified — the certificate is refused and the client falls back to HTTP Basic authentication. Proxies that forward the certificate but not the verify result therefore stop authenticating clients via mTLS after upgrading to v2.204: add the `X-SSL-Client-Verify` header shown above.
 >
-> The proxy's IP must also be listed in `UCM_TRUSTED_PROXIES` (see the gate above) — client-cert headers from any other peer are ignored and logged as a spoof attempt.
+> The proxy's IP (or its network as a CIDR, since v2.224) must also be listed in `UCM_TRUSTED_PROXIES` (see the gate above) — client-cert headers from any other peer are ignored and logged as a spoof attempt.
 
 ### Gunicorn (Direct)
 
@@ -353,7 +353,7 @@ UCM's built-in Gunicorn server handles TLS directly:
 - Verify credentials in EST Settings
 - Check that client cert is issued by a trusted CA
 - Verify the reverse proxy forwards **both** the client certificate and `X-SSL-Client-Verify: $ssl_client_verify` (see [Reverse Proxy (Nginx)](#reverse-proxy-nginx))
-- Add the proxy IP to `UCM_TRUSTED_PROXIES`
+- Add the proxy IP (or CIDR network) to `UCM_TRUSTED_PROXIES`
 - Check the logs: `EST: SSL_CLIENT_VERIFY=... — refusing client cert` means the certificate arrived without a verification-success result; `EST: ignoring SSL_CLIENT_CERT from untrusted peer` means the peer is not a trusted proxy
 
 ### simplereenroll Fails

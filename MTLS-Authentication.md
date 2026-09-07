@@ -168,8 +168,9 @@ If you terminate TLS on a reverse proxy (Nginx, Traefik, HAProxy, NPM) and forwa
 **1. Declare the proxy IP(s)** via `UCM_TRUSTED_PROXIES`:
 
 ```bash
-# Comma-separated list of proxy IPs — exact IP match, CIDR ranges are NOT supported
+# Comma-separated list of proxy IPs, or CIDR networks since v2.224
 UCM_TRUSTED_PROXIES=10.0.0.5,192.168.10.7
+UCM_TRUSTED_PROXIES=10.42.0.0/16        # ingress controller pod range
 
 # Default (unset): loopback only (127.0.0.1, ::1)
 ```
