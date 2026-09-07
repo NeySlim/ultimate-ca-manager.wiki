@@ -18,8 +18,11 @@ Instead of manually configuring each certificate, use templates for:
 | **VPN Client** | VPN user authentication | Digital Signature, Key Encipherment | Client Auth, IPsec User |
 | **Code Signing** | Software signing | Digital Signature | Code Signing |
 | **Client Authentication** | User/device authentication (802.1X, mTLS) | Digital Signature, Key Encipherment | Client Auth |
+| **Smartcard Logon** (since v2.224) | Windows smartcard / PKINIT logon to Active Directory | Digital Signature, Key Encipherment | Client Auth, Microsoft Smartcard Logon (`1.3.6.1.4.1.311.20.2.2`), with the user's UPN as an otherName SAN |
 
 Key usage is adjusted to the key algorithm at issuance. `keyEncipherment` and `dataEncipherment` describe RSA key transport, so a certificate issued for a non-RSA key (EC, Ed25519) never carries them whatever the template lists (RFC 5480 §3): a TLS template yields `digitalSignature` only, and an S/MIME template yields `keyAgreement` in their place. RSA keys get the bits exactly as listed.
+
+Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key Usage list and `UPN` among the SAN types, so a custom smartcard logon template can be assembled as well. At issuance, enter the account's UPN (`john.doe@example.com`) as a UPN SAN: it is encoded as the Microsoft UPN otherName (`1.3.6.1.4.1.311.20.2.3`) that smartcard logon and PKINIT expect.
 
 ## Using Templates
 
