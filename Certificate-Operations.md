@@ -68,6 +68,18 @@ Complete guide to certificate lifecycle management in UCM.
 
 > 💡 **Empty-subject CSRs**: when a CSR carries no subject (common with ACME-style clients), UCM populates the certificate's CN from the CSR's first SAN entry — a DNS name, or, since v2.207, an IP address (`certbot`-style CSRs whose only SAN is an IP previously produced certificates with a genuinely empty subject, which some clients such as Safari on iOS reject).
 
+#### For a Certificate from an External CA (since v2.225)
+When a public or third-party CA issues the certificate, keep the key in UCM and send only the request:
+
+1. **CSRs** → **Generate CSR** (UCM creates and stores the key pair)
+2. **Download CSR** and submit it to the external CA
+3. Import the returned certificate: **Certificates** → **Import** (file or pasted PEM), or **Operations** → **Smart Import**
+4. UCM recognises the certificate by its public key, completes the pending CSR and keeps its private key: the certificate exports with the key (PEM, PKCS#12, JKS) like any other
+
+The CSR moves from **Pending** to **History**. The match is made on the key pair, so it holds when the CA rewrites the subject (many public CAs keep only the CN). A key that arrives alongside the certificate is attached when the CSR was uploaded without one.
+
+To install the key elsewhere before the certificate comes back, **Download Private Key** on the pending CSR (or `GET /api/v2/csrs/<id>/export?format=key`; POST with a `password` for encrypted PKCS#8) provides it. Like every direct key export it requires the admin-only `read:private_keys` permission and is recorded in the audit log.
+
 ---
 
 ## 📋 Viewing Certificate Details

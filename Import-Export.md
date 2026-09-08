@@ -31,6 +31,7 @@ UCM automatically:
 - Identifies certificate chains
 - Orders certificates correctly
 - Links to existing CAs if matching
+- Completes a pending CSR whose public key is the certificate's (since v2.225): the CSR record receives the certificate and keeps its private key, instead of a separate keyless record being created. This is the return path of a CSR generated in UCM and signed by an external CA — see [Certificate Operations](Certificate-Operations#for-a-certificate-from-an-external-ca-since-v2225)
 
 ### What Gets Imported
 
