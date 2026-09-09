@@ -35,8 +35,9 @@ OCSP is a faster alternative to CRL:
 
 ### 🔄 Delegated OCSP Responder (v2.109)
 - Assign a dedicated OCSP signing certificate per CA instead of using the CA key directly
-- Delegated responder must have the `id-kp-OCSPSigning` Extended Key Usage (EKU)
-- API to list eligible certificates with OCSPSigning EKU
+- Delegated responder must have the `id-kp-OCSPSigning` Extended Key Usage (EKU) **and the `id-pkix-ocsp-nocheck` extension** (RFC 6960 §4.2.2.2.1), so clients do not try to check the responder certificate's own revocation status
+- Since v2.227 a certificate issued with the OCSP signing EKU carries `id-pkix-ocsp-nocheck` automatically, on every issuance path. A certificate issued earlier does not: reissue it, otherwise the responder refuses it and the CA keeps signing the responses itself
+- API to list eligible certificates, applying the same two rules the responder applies; assigning a certificate that lacks the extension is refused with that reason
 - Configure via CRL/OCSP page in the Delegated Responder section
 - **Automatic renewal (since v2.204)** — a daily task re-issues delegated responder certificates before they expire (same key pair and extensions, renewed at par) and rebinds the CA's responder configuration to the new certificate, so a short-lived OCSP signing certificate (e.g. the 90-day system template) rotates without manual action:
   - **Enabled by default**; disable via the SystemConfig key `ocsp_responder_auto_renew` (`false`)
@@ -201,6 +202,10 @@ OCSP responder doesn't know about certificate:
 Status: unknown
 This Update: Jan 10 12:00:00 2026 GMT
 ```
+
+### Which identity signs the response
+
+`responderID` is the SHA-1 of the signing certificate's own public key (RFC 6960 §4.2.1), so it equals that certificate's subject key identifier: the CA's when the CA signs, the delegated responder's when one is configured and usable. A response whose `responderID` is the responder certificate's *authority* key identifier means the responder was not used and the CA signed instead; before v2.227 that happened whenever the responder certificate lacked `id-pkix-ocsp-nocheck`.
 
 ### Intermediate CA certificates (since v2.226)
 
