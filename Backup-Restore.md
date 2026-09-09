@@ -14,8 +14,9 @@
 
 UCM backups are **not** raw database copies. A backup is a single **encrypted archive** (`.ucmbkp`) containing a JSON export of the system:
 
-- Certificate Authorities (including encrypted private keys)
+- Certificate Authorities (including encrypted private keys, and their revocation state since v2.227)
 - Certificates and CSRs
+- The persistent revocation records, which keep a revoked certificate or CA on the CRL and answered `revoked` over OCSP after the object itself is deleted (since v2.227)
 - Users, roles and groups
 - System configuration
 - ACME accounts and EAB credentials
@@ -24,7 +25,8 @@ UCM backups are **not** raw database copies. A backup is a single **encrypted ar
 - **AES-256-GCM** authenticated encryption — tampered archives are rejected
 - Key derived from your password with **Argon2id** (or PBKDF2-SHA256 with 600,000 iterations when Argon2 is unavailable)
 - Payload is gzip-compressed JSON
-- A **password of at least 12 characters is required**; without it the backup cannot be decrypted — **there is no recovery if the password is lost**
+- A **password of at least 12 characters is required**, using at least 8 distinct characters (6 once the password reaches 16 characters), so a repeated pattern cannot stand in for a passphrase; without it the backup cannot be decrypted, and **there is no recovery if the password is lost**
+- A refused password is answered with the rule it failed, and the dialog applies the same rule before submitting (since v2.227)
 
 Because the export is read through the ORM, the same backup works regardless of the active database backend (SQLite or PostgreSQL).
 
@@ -196,6 +198,10 @@ GET    /api/v2/settings/backup/history              # Backup history
 ---
 
 ## Troubleshooting
+
+### Backup Refused With a Password Message
+
+The password rules are checked before anything is written: at least 12 characters, and at least 8 distinct characters, relaxed to 6 once the password is 16 characters or longer. A password such as a short pattern repeated twice fails the distinct-character rule even when it looks long. The dialog now shows the rule under the field and the API answers with it; before v2.227 the answer was a generic "Invalid backup parameters".
 
 ### Backup Button Not Working
 
