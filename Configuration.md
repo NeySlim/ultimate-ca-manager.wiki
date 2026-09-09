@@ -1,6 +1,6 @@
 # Configuration
 
-**Version:** 2.225
+**Version:** 2.226
 
 Quick guide to UCM configuration options.
 
