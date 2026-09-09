@@ -249,7 +249,7 @@ What happens next:
 
 Revocation is permanent, as for certificates. API: `POST /api/v2/cas/<id>/revoke` with `{"reason": "keyCompromise", "invalidity_date": "2026-09-01T00:00:00Z"}` (`invalidity_date` optional, `write:cas`).
 
-The revocation record belongs to the parent CA and outlives the sub-CA's row: a revoked CA that is deleted and imported again (certificate and key) comes back revoked, and the parent's OCSP responder and every signing path trust that record. If the parent cannot regenerate its CRL when you revoke (parent taken offline, key-less parent) or has CDP disabled, the revocation is still recorded and the response says so: the CRL currently served does not list the serial until the parent can sign again, so regenerate it then. A dedicated [TSA signer](Timestamp-Authority) issued under a revoked CA is refused too.
+The revocation record belongs to the parent CA and outlives the sub-CA's row: a revoked CA that is deleted and imported again (certificate and key) comes back revoked, and the parent's OCSP responder and every signing path trust that record. If the parent cannot regenerate its CRL when you revoke (parent taken offline, key-less parent) or has CDP disabled, the revocation is still recorded and the response says so: the CRL currently served does not list the serial until the parent can sign again, so regenerate it then. A dedicated [TSA signer](TSA-Timestamp-Authority) issued under a revoked CA is refused too.
 
 > ⚠️ A **root CA cannot be revoked** from UCM (self-signed: relying parties remove it from their trust stores). An intermediate **signed by an external root** is revoked at that root; the root's CRL can then be [served from UCM](CRL-CDP#-externally-signed-crls-for-offline--key-less-cas-since-v2215).
 
