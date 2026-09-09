@@ -234,7 +234,22 @@ POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an 
 
 ## 🗑️ Retiring a CA
 
-CAs are not revoked in UCM. To retire a CA you can:
+### Revoke it (intermediate CAs, since v2.226)
+An intermediate CA whose key is compromised or that is decommissioned is revoked from its parent, like a certificate:
+
+1. Go to the CA Details page of the intermediate CA
+2. Click **"Revoke CA"**, choose the RFC 5280 reason (key compromise, CA compromise, cessation of operation, ...) and confirm
+
+What happens next:
+- The CA's serial is published on the **parent CA's CRL** (regenerated immediately) and the parent's **OCSP responder** answers `revoked` with the reason
+- The revoked CA **can no longer sign** anything (certificates, CSRs, renewals, sub-CAs, ACME/EST/SCEP/WSTEP enrollment, TSA), and neither can the CAs below it
+- Certificates it issued are no longer trusted by clients that validate the chain; its own CRL and OCSP keep being served until the CA is deleted
+- Deleting the revoked CA keeps its entry on the parent's CRL until the certificate's original expiry
+- The audit log records `ca_revoked`; the CA list shows a **Revoked** status and filter
+
+Revocation is permanent, as for certificates. API: `POST /api/v2/cas/<id>/revoke` with `{"reason": "keyCompromise", "invalidity_date": "2026-09-01T00:00:00Z"}` (`invalidity_date` optional, `write:cas`).
+
+> ⚠️ A **root CA cannot be revoked** from UCM (self-signed: relying parties remove it from their trust stores). An intermediate **signed by an external root** is revoked at that root; the root's CRL can then be [served from UCM](CRL-CDP#-externally-signed-crls-for-offline--key-less-cas-since-v2215).
 
 ### Take it Offline
 1. Go to CA Details page

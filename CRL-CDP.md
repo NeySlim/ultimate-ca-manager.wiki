@@ -163,6 +163,10 @@ http://backup-server/cdp/{ca_refid}.crl
 
 ---
 
+### Revoked intermediate CAs (since v2.226)
+
+When an intermediate CA is [revoked from its parent](CA-Management#revoke-it-intermediate-cas-since-v2226), its serial is added to the parent's persistent revocation list and the parent's CRL is regenerated at once; the entry stays on the CRL until the sub-CA certificate's original expiry, even after the sub-CA is deleted from UCM.
+
 ## 📤 CRL Distribution Endpoints
 
 UCM provides **public CRL endpoints** per CA (no authentication required). These are served on both the main HTTPS server (port 8443) and the HTTP protocol server (port 8080).

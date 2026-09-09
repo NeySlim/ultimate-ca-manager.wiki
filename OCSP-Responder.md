@@ -202,6 +202,10 @@ Status: unknown
 This Update: Jan 10 12:00:00 2026 GMT
 ```
 
+### Intermediate CA certificates (since v2.226)
+
+A request for the certificate of an intermediate CA, sent to its parent's responder, is answered like any other: `good` while the sub-CA is valid, `revoked` (with the reason) once it has been [revoked from its parent](CA-Management#revoke-it-intermediate-cas-since-v2226). Earlier versions answered `unknown` for sub-CA serials, since the lookup only covered end-entity certificates.
+
 ---
 
 ## Browser Integration
