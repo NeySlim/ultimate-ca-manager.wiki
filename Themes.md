@@ -1,6 +1,6 @@
 # Theme Customization Guide
 
-**Version:** 2.226
+**Version:** 2.227
 
 UCM features 3 color schemes with light and dark mode support (6 variants total).
 
