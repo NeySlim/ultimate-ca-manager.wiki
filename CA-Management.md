@@ -327,3 +327,11 @@ See [CA Offline Mode](CA-Offline-Mode) for details.
 ---
 
 **Last Updated**: 2026-01-07
+
+### Certificate-only CAs (since v2.227)
+
+Signing an external CA request (for example a Windows sub-CA request signed by a UCM root, **Sign as Intermediate CA**) creates a CA record that holds only its certificate: the private key stayed where the request was made. Such a CA is marked **Certificate only** in the list and its details. It cannot sign certificates or CRLs, nor be taken offline, until its private key is imported with **Import private key** (`POST /api/v2/cas/<id>/key`; the key must match the certificate, Ed25519 and Ed448 keys are not accepted for a CA). It can still be revoked by its parent and appears in the chain like any other CA.
+
+### Revocation of a CA, seen from below
+
+A CA under a revoked ancestor is shown as **Revoked upstream**: it can no longer sign, and neither can the CAs below it, whatever their own state. Pickers that name a signing CA (issue form, CSR signing, parent of a new sub-CA, ACME, SCEP, EST, XCEP/WSTEP, TSA) offer only CAs able to sign now, and the matching settings refuse any other. A CA revocation is permanent: `certificateHold` is refused. A revoked CA cannot be taken offline, so its state stays visible.
