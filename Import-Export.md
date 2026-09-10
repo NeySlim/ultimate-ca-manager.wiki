@@ -36,7 +36,7 @@ UCM automatically:
 ### What Gets Imported
 
 - ✅ Certificates (to Certificates or Trust Store)
-- ✅ Private keys (to Certificates)
+- ✅ Private keys (to Certificates), refused since v2.227 when the key in the file is not the certificate's own
 - ✅ CA certificates (to CAs or Trust Store)
 - ❌ CSRs are decoded, not imported
 
