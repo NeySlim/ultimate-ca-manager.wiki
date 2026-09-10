@@ -37,7 +37,7 @@ UCM automatically:
 
 - ✅ Certificates (to Certificates or Trust Store)
 - ✅ Private keys (to Certificates), refused since v2.227 when the key in the file is not the certificate's own; RSA, EC, DSA, Ed25519 and Ed448 keys are accepted (Ed keys since v2.227)
-- Re-importing a certificate or CA that already exists updates it in place; when the new certificate comes without its key and the stored key is not that certificate's (a re-keyed certificate), the stored key is removed and the response says so (since v2.227). A CA whose key lives in an HSM is checked the same way against the HSM key's public key: a re-keyed certificate unbinds the HSM key, and the update is refused when the HSM cannot be reached
+- Re-importing a certificate or CA that already exists updates it in place; when the new certificate comes without its key and the stored key is not that certificate's (a re-keyed certificate), the stored key is removed and the response says so (since v2.227). A CA whose key lives in an HSM is checked the same way against the HSM key's public key: a re-keyed certificate unbinds the HSM key, and the update is refused when the HSM cannot be reached. A stored key that cannot be read (corrupt, or encrypted with a key the instance no longer has) is not taken for another certificate's: the update is refused with that reason and the key is kept
 - ✅ CA certificates (to CAs or Trust Store)
 - ❌ CSRs are decoded, not imported
 
