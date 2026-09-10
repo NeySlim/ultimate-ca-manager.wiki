@@ -37,6 +37,7 @@ UCM automatically:
 
 - ✅ Certificates (to Certificates or Trust Store)
 - ✅ Private keys (to Certificates), refused since v2.227 when the key in the file is not the certificate's own
+- Re-importing a certificate or CA that already exists updates it in place; when the new certificate comes without its key and the stored key is not that certificate's (a re-keyed certificate), the stored key is removed and the response says so (since v2.227)
 - ✅ CA certificates (to CAs or Trust Store)
 - ❌ CSRs are decoded, not imported
 
