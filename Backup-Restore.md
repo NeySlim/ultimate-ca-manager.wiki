@@ -83,6 +83,8 @@ docker run --rm \
 
 ## Restore
 
+> Since v2.227 a restore keeps a CA's offline state, validity dates and publication settings (CRL, OCSP, AIA, CPS), restores a certificate's invalidity date, leaves a revoked CA revoked when the backup predates the revocation fields, and skips revocation records whose CA is unknown rather than failing. A wrong backup password is reported as such.
+
 > ⚠️ **Trust model — a backup is a root-level secret.** A restore *replaces*
 > the entire instance: users, roles, password hashes, CA and certificate
 > private keys, API keys, and stored SSO/SMTP secrets all come from the archive.

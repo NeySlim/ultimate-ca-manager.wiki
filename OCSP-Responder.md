@@ -39,6 +39,7 @@ OCSP is a faster alternative to CRL:
 - Since v2.227 a certificate issued with the OCSP signing EKU carries `id-pkix-ocsp-nocheck` automatically, on every issuance path. A certificate issued earlier does not: renew it (the renewal adds the extension) or reissue it, otherwise the responder refuses it and the CA keeps signing the responses itself
 - API to list eligible certificates, applying the same rules the responder applies (issued and signed by the CA, currently valid, not revoked, OCSPSigning EKU, `id-pkix-ocsp-nocheck`, a Key Usage that permits digitalSignature when the extension is present, and a stored private key that is the certificate's own); assigning a certificate that fails any of them is refused with that reason
 - A responder may hold an RSA, ECDSA, DSA, Ed25519 or Ed448 key (Ed keys sign without a digest choice, and DSA signs the multi-certificate answers too, since v2.227)
+- The responder configuration reports why a configured responder would be refused at answer time (expired, on hold, unreadable key), since the CA then signs itself; a delegated responder's answers never claim to be current beyond the responder's own expiry (since v2.227)
 - A revoked responder is not used: the CA signs again with its own key. Assigning, removing, revoking a responder, or taking it off a certificate hold, drops the CA's cached responses, so the signing identity changes at once rather than when the cached answers expire (since v2.227)
 - Configure via CRL/OCSP page in the Delegated Responder section
 - **Automatic renewal (since v2.204)** — a daily task re-issues delegated responder certificates before they expire (same key pair and extensions, renewed at par) and rebinds the CA's responder configuration to the new certificate, so a short-lived OCSP signing certificate (e.g. the 90-day system template) rotates without manual action:
@@ -276,7 +277,7 @@ UCM caches OCSP responses:
 
 ### HSM Note
 
-OCSP response signing is fully supported for CAs backed by an HSM provider — responses are signed through the HSM, the private key never leaves the device.
+OCSP response signing is fully supported for CAs backed by an HSM provider — responses are signed through the HSM, the private key never leaves the device. Since v2.227 the response names the digest the provider actually signs with (SHA-256 unless the provider binds another one to the key), so responses from RSA-4096 or P-384 HSM keys verify.
 
 ### High Availability
 
