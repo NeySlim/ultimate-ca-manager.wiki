@@ -71,7 +71,7 @@ Navigate to **Governance → Approvals** to view and manage pending requests.
 | `pending` | Waiting for approver review |
 | `approved` | Approved and executed |
 | `rejected` | Rejected by approver |
-| `expired` | Not reviewed within the timeout period |
+| `expired` | Not decided within seven days; never counted as pending (since v2.228) |
 
 ### Reviewing a Request
 
@@ -102,6 +102,30 @@ When a deferred certificate request is finally issued after approval, the issuan
 - The issued private key is stored **encrypted**
 - The `template_id` link and the `template_overrides` divergence record are preserved (see [Certificate Templates](Certificate-Templates))
 - Validity extending beyond the CA's own expiration is refused
+
+### Sign CSR, bulk signing and renewal (since v2.228)
+
+A policy that requires approval binds every operator issuance path, not only the issue form:
+
+- **Sign CSR** (`POST /api/v2/csrs/{id}/sign`) and **bulk signing** (Operations) queue a request of type `csr`; approving it performs the signing with the stored parameters (CA, validity, type, extra EKUs)
+- **Renew** (`POST /api/v2/certificates/{id}/renew`) and **bulk renew** queue a request of type `renewal`; approving it performs the renewal. A renewal that could not be honoured (revoked certificate, key not held by the server) is refused at once (HTTP 409) rather than queued
+- The queued call returns `approval_required: true` with the `approval_id`; bulk operations report the requests they queued under `pending_approval`
+- Administrators bypass the queue on every path, as on the issue form
+- The Approvals page shows what each request is about (type, target, validity, extra key usages)
+
+### Requests closed by another action (since v2.228)
+
+- A queued request whose target an administrator **signed or renewed directly** meanwhile is closed as `approved` by that action (the signer or renewer is recorded as approver) and linked to the certificate. A request completed by a certificate issued elsewhere, or signed through the Microsoft CA connector, is closed the same way
+- A request whose target was **deleted or revoked** is closed as `rejected` ("Request deleted", "Certificate deleted", "Certificate revoked"). A `certificateHold` keeps the renewal request pending: approving it during the hold is refused, and it becomes approvable again after the unhold
+- Approving a request **already satisfied** closes it on the existing certificate (`already_issued: true` in the response); approving one of several requests for the same target closes the others as approved by the same approver ("Approved with request #N")
+- Approving a request whose stored request, certificate or signing CA **no longer exists** closes it as `rejected` (`request_closed: true`)
+- Every closure notifies webhooks as for a rejection (`csr.rejected`)
+
+### Deadline and expiry (since v2.228)
+
+A request waits **seven days** for a decision (a request restored from a backup without an expiry gets the same lifetime). Past that deadline it is closed as `expired` by whichever comes first: an hourly task, the pending list or counters, or an action on its target. An expired request is never counted as pending (badge, user deletion, policy deletion) and never holds anything back.
+
+The renewal scheduler leaves a certificate whose renewal awaits approval to that decision, as long as the decision (or the request's expiry) comes before the certificate expires; otherwise it renews and closes the request as "Renewed by the scheduler".
 
 ## RBAC Integration
 
@@ -142,6 +166,10 @@ Approve a pending request.
 Reject a pending request with a reason.
 
 **Permission**: `write:approvals`
+
+### POST /api/v2/csrs/{id}/sign and POST /api/v2/certificates/{id}/renew
+
+When a policy requires approval for the caller, these return `200` with `approval_required: true`, `approval_id` and `status: pending_approval` instead of performing the action (since v2.228).
 
 ### GET /api/v2/policies
 

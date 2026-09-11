@@ -184,6 +184,7 @@ The client presents a certificate during the TLS handshake:
 - Client must have a valid certificate (typically issued by the same CA or a trusted CA)
 - TLS termination must be configured to request and forward client certificates
 - The `/simplereenroll` endpoint **requires** mTLS (client must present the certificate being renewed)
+- For `/simpleenroll` and `/serverkeygen`, a presented certificate signed by the EST CA must be one the CA still holds: a revoked, superseded or deleted certificate is refused (RFC 7030 §3.3.2). A certificate from another authority the TLS layer trusts is still accepted (since v2.228)
 
 ### HTTP Basic Auth — Fallback
 

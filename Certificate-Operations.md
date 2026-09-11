@@ -226,10 +226,16 @@ Renewing a certificate (the **Renew** button, `POST /api/v2/certificates/<id>/re
 - certificates bound to [deploy targets](Deploy-Hooks) are **automatically redeployed** after the renewal (files pushed again, reload command run)
 - a **revoked** certificate cannot be renewed (HTTP 409) — issue a new certificate instead
 
+### Archived rows (protocol re-enrolments)
+
+When a device re-enrols through SCEP, EST or ACME, the previous record is kept as **archived** for history. Archived rows show an "Archived" badge on the Certificates page and can be listed with the `archived` status filter (`GET /api/v2/certificates?status=archived`) (since v2.228).
+
 ### Auto-Renewal
 - SCEP clients can auto-renew via SCEP protocol
 - EST clients can auto-renew via `/simplereenroll` (requires mTLS)
 - UCM includes a built-in auto-renewal scheduler that checks every 12 hours for certificates nearing expiration — it uses the same in-place renewal routine as manual and bulk renewal
+- **Sources** (Settings): the scheduler renews certificates whose private key the server holds. The default sources are `manual` (issued from the form or a signed request), `scep`, `acme` and `est` (enrolments with a server-generated key); devices holding their own key renew through their protocol (since v2.228)
+- A certificate whose renewal is **queued for approval** is left to that decision, as long as it can come before the certificate expires; a certificate an operator renewed during the batch is not renewed a second time, and one deleted during the batch is skipped (since v2.228)
 - See [SCEP Server Guide](SCEP-Server), [EST Protocol](EST-Protocol)
 
 ---

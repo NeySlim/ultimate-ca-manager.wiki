@@ -335,3 +335,8 @@ Signing an external CA request (for example a Windows sub-CA request signed by a
 ### Revocation of a CA, seen from below
 
 A CA under a revoked ancestor is shown as **Revoked upstream**: it can no longer sign, and neither can the CAs below it, whatever their own state. Pickers that name a signing CA (issue form, CSR signing, parent of a new sub-CA, ACME, SCEP, EST, XCEP/WSTEP, TSA) offer only CAs able to sign now, and the matching settings refuse any other. A CA revocation is permanent: `certificateHold` is refused. A revoked CA cannot be taken offline, so its state stays visible.
+
+## Name constraints and the subject
+
+UCM writes certificate subjects with the Common Name as the first RDN, followed by the other attributes given in the request. Per RFC 5280 §4.2.1.10 a `directoryName` name constraint matches when the constraint is a leading sequence of the subject's RDNs, so a subtree such as `O=Example` does not match a subject UCM issues (`CN=host, O=Example`). Prefer DNS, e-mail, URI or IP address constraints, which do not depend on RDN order.
+
