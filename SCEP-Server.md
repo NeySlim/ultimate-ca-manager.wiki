@@ -109,7 +109,7 @@ https://your-ucm-server:8443/scep/<profile>/pkiclient.exe
 | **Challenge password** | Per-profile secret, stored encrypted, with the same expiry window as the global challenge (`Challenge Validity`) |
 | **Auto-approve** | Per-profile approval policy |
 | **Enabled** | Disable a profile to refuse its enrollments without deleting it |
-| **Manual approval** | A request that came through the profile is approved with the profile's template (validity, key usages), exactly as auto-approval issues it (since v2.228) |
+| **Manual approval** | A request that came through the profile is approved with the profile's template (validity, key usages), exactly as auto-approval issues it, even if the profile was disabled meanwhile; the profile cannot be deleted while such requests are pending, and a renewal request approved by hand archives the certificate it renews (since v2.228) |
 
 A template bound to a profile cannot carry the purposes no enrollee may hold (OCSP signing, timestamping, any purpose, Smartcard Logon), and a SCEP renewal never carries them over from the previous certificate. Smartcard Logon is the one exception: it is allowed when the profile validates against Microsoft Intune, which vouches for the requester's identity (since v2.228).
 
