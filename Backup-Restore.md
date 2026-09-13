@@ -1,6 +1,6 @@
 # Backup & Restore
 
-**Version:** 2.227  
+**Version:** 2.230  
 **Status:** ✅ Production Ready
 
 ## Current Status
@@ -24,7 +24,7 @@ UCM backups are **not** raw database copies. A backup is a single **encrypted ar
 
 What a backup carries is declared in a single manifest, and every column of every model is exported unless that manifest records why it is not, so a field added to UCM is in the next archive without anyone having to remember it. Sections that are history rather than configuration (audit log, scan runs, discovered certificates, SCEP and ACME order history, approval and key-recovery requests) are carried only when asked for.
 
-Some of the newest sections are carried but not yet restored. A restore names them, in its answer and in the server log, rather than reporting a complete success: the archive holds them, and a later version will put them back.
+Every section the manifest declares is now restored, not only carried. If a future archive holds a section this version does not know, the restore names it in its answer and in the server log rather than reporting a complete success.
 
 **Encryption:**
 - **AES-256-GCM** authenticated encryption — tampered archives are rejected
@@ -103,6 +103,15 @@ docker run --rm \
 >
 > Every session open before a restore is revoked, including your own, and the
 > service is asked to restart: sign in again once it is back.
+>
+> A restore is decided before it writes. The archive is validated whole, each
+> archived row is matched to the row here by a stable identity (a username, a
+> reference, a fingerprint) rather than by the number it carried on the source,
+> and only then is anything applied, in a single transaction. Files (the key
+> mirrors, the server's HTTPS pair) are staged while that transaction runs and
+> published once it has committed, putting back what they replaced if a
+> publication fails partway: the database and the files on disk can never
+> disagree about whether the restore happened.
 
 > ⚠️ **Trust model — a backup is a root-level secret.** A restore *replaces*
 > the entire instance: users, roles, password hashes, CA and certificate
@@ -115,6 +124,18 @@ docker run --rm \
 > restoring a backup to `admin:system`, encrypts backups
 > with AES-256-GCM and an Argon2id-derived key, and rejects tampered archives —
 > but no encryption protects you from restoring an archive an attacker authored.
+
+### What a restore reports
+
+The answer names what it did and what it could not do for you:
+
+- the mode it ran in, and how many rows each section received
+- sections the archive carries that this version does not apply
+- records whose stored private key is not their certificate's. A backup
+  records those rather than refusing to be taken, since the state an
+  administrator needs to repair has to be saveable, and the restore repeats
+  the list instead of reporting a clean success: such an authority signs
+  certificates nobody can verify, and you need to know before you rely on it
 
 ### Via Web UI
 
@@ -169,6 +190,17 @@ UCM can run unattended encrypted backups with no external tooling. Configure the
 - **Backup password** — required; scheduled backups are encrypted with it
 - **Retention** — backups older than the configured number of days are pruned automatically, with three limits on what pruning may take away. The most recent archive whose bytes still match what UCM recorded when it wrote them is always kept, whatever its age, so a run of failed backups cannot leave you without a restore point. A minimum number of archives is kept for the same reason (two by default, `backup_min_keep`), and archives created before UCM recorded these digests count towards it. An archive proven to differ from what was written is not protected by either rule
 - **Size ceiling** — `backup_max_total_mb` caps the room the archives may take (unset by default). Above it, the oldest go first, and the ceiling is never enforced to the point of removing the last restore point: daily backups of a growing instance used to fill the filesystem without ever tripping a retention date
+
+Every archive is read back after it is written and recorded with its size and
+its digest. That record is what retention trusts: an archive whose bytes no
+longer match it is not a restore point and does not protect anything, and a
+backup that does not read back as it was written is reported as a failed
+backup instead of being listed as one more restore point.
+
+Only one backup operation touches the archive directory at a time, across
+every worker: creating, validating, deleting and pruning take the same lock,
+so two runs cannot pick the same filename or delete what the other is still
+reading back.
 
 Retention can also be applied on demand via the API (`POST /api/v2/system/backups/run-retention`).
 
