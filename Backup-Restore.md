@@ -165,9 +165,10 @@ docker start ucm
 
 UCM can run unattended encrypted backups with no external tooling. Configure them in **Settings → Backup**:
 
-- **Frequency** — daily, weekly or monthly
+- **Frequency** — daily, weekly or monthly. This is an interval since the last run, not a time of day: "daily" means a backup is taken once twenty-four hours have passed since the previous one, so the hour drifts with restarts. There is no schedule by clock time
 - **Backup password** — required; scheduled backups are encrypted with it
-- **Retention** — backups older than the configured number of days are pruned automatically, except the most recent archive whose bytes still match what UCM recorded when it wrote them, which is kept whatever its age so a run of failed backups cannot leave you without a restore point. Archives created before UCM recorded these digests are kept in the two most recent
+- **Retention** — backups older than the configured number of days are pruned automatically, with three limits on what pruning may take away. The most recent archive whose bytes still match what UCM recorded when it wrote them is always kept, whatever its age, so a run of failed backups cannot leave you without a restore point. A minimum number of archives is kept for the same reason (two by default, `backup_min_keep`), and archives created before UCM recorded these digests count towards it. An archive proven to differ from what was written is not protected by either rule
+- **Size ceiling** — `backup_max_total_mb` caps the room the archives may take (unset by default). Above it, the oldest go first, and the ceiling is never enforced to the point of removing the last restore point: daily backups of a growing instance used to fill the filesystem without ever tripping a retention date
 
 Retention can also be applied on demand via the API (`POST /api/v2/system/backups/run-retention`).
 
