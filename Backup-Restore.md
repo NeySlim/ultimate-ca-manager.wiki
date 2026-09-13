@@ -112,6 +112,20 @@ docker run --rm \
 > published once it has committed, putting back what they replaced if a
 > publication fails partway: the database and the files on disk can never
 > disagree about whether the restore happened.
+>
+> Links between rows travel as the identity of the row they name, not as the
+> number it happened to hold on the source, so a certificate keeps its
+> authority, an API key its owner and an ACME zone its signing CA on an
+> installation that numbers its rows differently. Where such a link is
+> required and the archive names a row this server does not have, the restore
+> refuses the archive and says which section and which column, before writing
+> anything, instead of failing partway through on a database constraint.
+>
+> Secrets travel in the clear inside the archive, which is what makes one
+> restorable on a server whose encryption key is not the source's, and each
+> one goes back under the key of the server restoring it. A restore never
+> leaves a credential readable in the database that the instance kept
+> encrypted before it.
 
 > ⚠️ **Trust model — a backup is a root-level secret.** A restore *replaces*
 > the entire instance: users, roles, password hashes, CA and certificate
