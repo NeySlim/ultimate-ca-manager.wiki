@@ -17,14 +17,21 @@ UCM backups are **not** raw database copies. A backup is a single **encrypted ar
 - Certificate Authorities (including encrypted private keys, and their revocation state since v2.227)
 - Certificates and CSRs
 - The persistent revocation records, which keep a revoked certificate or CA on the CRL and answered `revoked` over OCSP after the object itself is deleted (since v2.227)
-- Users, roles and groups
+- Users with their authentication state (MFA secret, backup codes, SSO identity), roles with their permissions, and groups with their members
 - System configuration
-- ACME accounts and EAB credentials
+- ACME accounts and EAB credentials, ACME client accounts with their upstream account key
+- Integrations: SSO providers, SMTP (including OAuth2 credentials), webhook endpoints, deployment targets and bindings, SCEP profiles and their Intune settings, the Active Directory connector, Microsoft CA connections, HSM providers and keys, DNS providers
+
+What a backup carries is declared in a single manifest, and every column of every model is exported unless that manifest records why it is not, so a field added to UCM is in the next archive without anyone having to remember it. Sections that are history rather than configuration (audit log, scan runs, discovered certificates, SCEP and ACME order history, approval and key-recovery requests) are carried only when asked for.
+
+Some of the newest sections are carried but not yet restored. A restore names them, in its answer and in the server log, rather than reporting a complete success: the archive holds them, and a later version will put them back.
 
 **Encryption:**
 - **AES-256-GCM** authenticated encryption — tampered archives are rejected
-- Key derived from your password with **Argon2id** (or PBKDF2-SHA256 with 600,000 iterations when Argon2 is unavailable)
-- Payload is gzip-compressed JSON
+- The archive's entire header is covered by that authentication: its format version, backup type, UCM version, creation date and key-derivation profile cannot be edited without the archive being refused. Archives written before this change are still restored, and are recognised by their format version
+- Key derived from your password with **Argon2id** (or PBKDF2-SHA256 with 600,000 iterations when Argon2 is unavailable). Only the profiles UCM emits are accepted on restore, within fixed ranges, so an archive cannot ask the server for an unreasonable amount of memory or work before its password has been verified
+- Payload is gzip-compressed JSON, expanded under a size ceiling, with limits on how deeply it may nest and how many objects it may hold
+- The archive records the schema it was written with, the database dialect the source was running, the sections it carries with their row counts, and the sections excluded on purpose. A restore refuses an archive written by a newer version of UCM, or one whose sections are short of the counts it announces, before changing anything
 - A **password of at least 12 characters is required**, using at least 8 distinct characters (6 once the password reaches 16 characters), so a repeated pattern cannot stand in for a passphrase; without it the backup cannot be decrypted, and **there is no recovery if the password is lost**
 - A refused password is answered with the rule it failed, and the dialog applies the same rule before submitting (since v2.227)
 
@@ -85,6 +92,18 @@ docker run --rm \
 
 > Since v2.227 a restore keeps a CA's offline state, validity dates and publication settings (CRL, OCSP, AIA, CPS), restores a certificate's invalidity date, leaves a revoked CA revoked when the backup predates the revocation fields, and skips revocation records whose CA is unknown rather than failing. A wrong backup password is reported as such.
 
+> **A restore replaces this instance with the archive.** Rows a section held
+> when the backup was taken are what it holds afterwards: an account, an API
+> key or a client certificate added after the snapshot is removed, which is
+> what makes a restore useful after a compromise. Only the sections the
+> archive describes are replaced, so an archive taken of part of the system
+> leaves the rest alone, and an archive carrying no users is refused rather
+> than leaving a server nobody can sign in to. Pass `mode=merge` to the
+> restore endpoint to add an archive's rows to a live instance instead.
+>
+> Every session open before a restore is revoked, including your own, and the
+> service is asked to restart: sign in again once it is back.
+
 > ⚠️ **Trust model — a backup is a root-level secret.** A restore *replaces*
 > the entire instance: users, roles, password hashes, CA and certificate
 > private keys, API keys, and stored SSO/SMTP secrets all come from the archive.
@@ -92,7 +111,8 @@ docker run --rm \
 > persistent admin account or a client certificate bound to `admin`. **Only
 > restore a backup you produced yourself**, kept somewhere only you control.
 > Treat backup files (and their passwords) with the same care as the CA private
-> keys they contain. UCM restricts restore to `admin:system`, encrypts backups
+> keys they contain. UCM restricts creating, listing, downloading and
+> restoring a backup to `admin:system`, encrypts backups
 > with AES-256-GCM and an Argon2id-derived key, and rejects tampered archives —
 > but no encryption protects you from restoring an archive an attacker authored.
 
@@ -147,9 +167,13 @@ UCM can run unattended encrypted backups with no external tooling. Configure the
 
 - **Frequency** — daily, weekly or monthly
 - **Backup password** — required; scheduled backups are encrypted with it
-- **Retention** — backups older than the configured number of days are pruned automatically
+- **Retention** — backups older than the configured number of days are pruned automatically, except the most recent archive whose bytes still match what UCM recorded when it wrote them, which is kept whatever its age so a run of failed backups cannot leave you without a restore point. Archives created before UCM recorded these digests are kept in the two most recent
 
 Retention can also be applied on demand via the API (`POST /api/v2/system/backups/run-retention`).
+
+Each run reports what it did: an unattended backup that fails, or one that is skipped because automatic backups are off or none is due yet, is shown as such under **Settings → Scheduler** instead of counting as a successful run. A run fails when no valid backup password is configured, when the stored password can no longer be decrypted, and when the archive cannot be written.
+
+The backup schedule (frequency, retention and the backup password) is an administrator setting, like the backup routes themselves.
 
 ---
 
