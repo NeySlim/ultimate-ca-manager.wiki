@@ -1,6 +1,6 @@
 # Database Backend
 
-**Version:** 2.227
+**Version:** 2.230
 
 UCM supports two database backends:
 
@@ -53,27 +53,110 @@ Persists `DATABASE_URL` to `/etc/ucm/ucm.env` (DEB/RPM only) and restarts the se
 
 ### 3. Migrate data
 
-Copies all data from the **current** backend to a **target** `DATABASE_URL`. The migration is bidirectional — both `SQLite → PostgreSQL` and `PostgreSQL → SQLite` are supported and verified end-to-end (47 tables, 3800+ rows).
+Copies all data from the **current** backend to a **target** `DATABASE_URL`. The migration is bidirectional: both `SQLite to PostgreSQL` and `PostgreSQL to SQLite` are supported and verified end to end.
 
-#### Safety checks (fail fast, source untouched)
+The migration is a fixed sequence, and every step can stop it. Nothing is switched until all of them have passed.
 
-1. **Pre-flight emptiness check** — the target is probed before any write. If `users`, `cas` or `certificates` already contain rows, migration is **refused** with HTTP 409 and a cleanup hint:
-   - **PostgreSQL target:** `psql -d ucm -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'`
-   - **SQLite target:** delete the target file
-2. **Source backup first** — UCM creates a full backup of the current database before any migration.
-3. **Source untouched on failure** — if the migration fails mid-way, the source backend is unchanged. The error message points to the backup location.
-4. **PostgreSQL ≥ 13 enforcement** — applied to the target during `Test connection`.
+#### 1. The target must be empty
 
-#### How the migration works
+Every table of the target is inspected, not a sample of them. The migration is refused when the target holds:
 
-- Schema is created on the target via SQLAlchemy `create_all()` (no manual SQL).
-- Foreign key checks are temporarily disabled during bulk load:
-  - PostgreSQL: `SET session_replication_role = 'replica'`. This needs a superuser role (or, on PostgreSQL 15+, `GRANT SET ON PARAMETER session_replication_role TO <role>`). When the role cannot set it, the copy falls back to a topological insert order (parents before children) and completes anyway (fixed in v2.216: earlier versions failed with "Can't operate on closed transaction inside context manager" and copied nothing).
-  - SQLite: `PRAGMA foreign_keys = OFF`
-- Source/target columns are intersected to handle legacy schema drift.
-- `memoryview` and JSON values are normalized across drivers.
-- PostgreSQL sequences are reset to the max existing ID after load.
-- The `_migrations` bookkeeping table is created on the target if missing.
+- a single row in any UCM table,
+- a table that is not part of the UCM schema (a database that belongs to another application),
+- a UCM table that is missing columns (a partial or outdated schema).
+
+The refusal names the table and the row count, and returns HTTP 409. Reset the target and retry:
+
+- **PostgreSQL:** `psql -d ucm -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'`
+- **SQLite:** delete the target file
+
+An already created but completely empty UCM schema is accepted.
+
+#### 2. The source must satisfy its own foreign keys
+
+SQLite enforces no foreign key unless a connection asks it to, so an installation can carry rows that point at something that no longer exists. PostgreSQL does enforce them, so those rows cannot be copied: either the target ends up contradicting its own schema, or the copy dies halfway through on one row.
+
+The check runs on the foreign keys the models declare, not the ones the database happens to carry, because the target is built from the models. It runs before anything is written or dumped, and the refusal names the table, the parent and the number of rows:
+
+```
+Table 'certificates' holds 3 row(s) referencing a missing row of
+'certificate_authorities' (caref -> refid) on the current database.
+```
+
+Remove those rows, or restore what they point at, and retry. A certificate whose issuing CA is no longer present (the "orphan" filter in the certificate list) is the most common case: it is a state SQLite tolerates and PostgreSQL does not.
+
+#### 3. A verified snapshot of the source
+
+The migration refuses to start without a rollback point it has read back:
+
+- **SQLite:** an online backup taken through SQLite's own backup API, then reopened read only and checked with `PRAGMA quick_check` and a table-by-table comparison against the live database. There is no fall back to a plain file copy: on SQLite the snapshot is also what the copy reads from.
+- **PostgreSQL:** a `pg_dump` in custom format, then listed back with `pg_restore --list`.
+
+Snapshots are named with a UUID and created exclusively, so two migrations starting in the same second cannot overwrite each other's rollback point. The API returns the snapshot's name, size, SHA-256 and how it was produced.
+
+> **pg_dump version:** `pg_dump` refuses to dump a server newer than itself. Migrating **away from** PostgreSQL therefore needs client tools at least as new as the server. The refusal quotes the version mismatch.
+
+#### 4. The copy
+
+- The schema is created on the target from the models, then checked table by table and column by column.
+- Every table and every column of the source is copied. A table or a column the target cannot hold refuses the migration instead of being skipped, with one documented exception below.
+- The source is read through a single consistent view: the verified snapshot on SQLite, a `REPEATABLE READ` transaction on PostgreSQL. The live database is never locked by the copy.
+- Rows are streamed and inserted in batches, so memory does not grow with the size of the installation.
+- Foreign key enforcement is disabled for the load where the role allows it (`SET LOCAL session_replication_role` on PostgreSQL, `PRAGMA foreign_keys` on SQLite). When it does not, the copy falls back to inserting parents before children, in an order computed from the **target's** constraints.
+- The whole copy is one transaction: a failure leaves the target empty rather than half filled.
+
+#### 5. What landed is checked
+
+Six checks run on the target before the switch is allowed, and any one of them stops it:
+
+| Check | What it catches |
+|---|---|
+| Row counts | A table that lost rows on the way |
+| Foreign keys | A child row copied without its parent (nothing was enforced during the load) |
+| Unique constraints | Values a unique constraint or index would have refused |
+| Sequences | A PostgreSQL sequence left behind the data, which would make the first insert collide |
+| Schema | A table or column of the model that is not on the target |
+| Secret decryption | Encrypted columns that no longer decrypt after the crossing (private keys, SSO secrets, SMTP credentials) |
+
+The result is returned to the caller and recorded in the audit log, including what could **not** be verified: a partial or expression based unique index cannot be checked by a global query, so it is listed by name rather than silently counted as verified.
+
+#### 6. Only then does the backend change
+
+`ucm.env` is written to a temporary file in the same directory, fsynced, given the original file's mode and owner, renamed into place, and read back. Every other variable in the file keeps its text and its position. If the re-read does not match, or the restart cannot be requested, the previous content is put back and the switch is refused.
+
+One migration runs at a time across every worker, and a switch that has been requested but not yet applied refuses the next one until the service has restarted.
+
+### What a migration knowingly leaves behind
+
+#### Legacy columns
+
+A handful of columns exist in databases built by older versions and are no longer part of any model, so the target has nowhere to put them. They are the only columns allowed to be dropped, each one is listed with the reason in the source code, and the migration reports how many values it is actually dropping on **your** database:
+
+```json
+"dropped_columns": {
+  "group_members": {
+    "created_at": {"reason": "the membership date moved to joined_at ...", "values": 12}
+  }
+}
+```
+
+Three of them were replaced by a column that was added empty, with no migration copying anything across. On an installation old enough to have used the previous model, those columns are the only copy of what they hold. Read the counts before switching.
+
+#### Rows written during the migration
+
+The copy reads a fixed image of the source, so anything written to the running instance after the snapshot is taken stays on the old backend: a certificate issued, an audit entry, an ACME order. The migration measures this and says so:
+
+```
+Data migrated and verified. 3 row(s) reached the source after the snapshot was
+taken (2 table(s) moved) and are NOT on the target: stop writing to this
+instance before switching, or migrate again from a quiet source.
+```
+
+Plan the switch for a quiet period, or stop the clients that write to UCM for the duration.
+
+### Docker
+
+The container cannot persist `ucm.env`, so the migration copies and verifies the data and then returns the same proof the native path acts on: the snapshot, the row counts, the six checks and anything left behind. Update `DATABASE_URL` on the container and restart it once you have read it.
 
 ## Production patterns
 
@@ -99,10 +182,22 @@ The standard **Settings → Backup** workflow reads from the **active backend** 
 Upgrade your PostgreSQL server. UCM does not support PG < 13 due to JSON/sequence behaviour.
 
 ### `Migrate` returns HTTP 409 "Target database is not empty"
-Either the target was already used or a previous migration partially populated it. Reset the target as suggested in the error message and retry.
+Either the target was already used or a previous migration partially populated it. The message names the table and the number of rows it found. Reset the target as suggested in the error message and retry.
 
-### `Migrate` failed with FK / sequence errors
-Check the application logs at `/var/log/ucm/ucm.log`. The source database is **untouched** — fix the target (drop schema, fix permissions, etc.) and retry. Restore the source from the backup created at the start of the migration if anything looks off.
+### `Migrate` says the current database breaks its own foreign keys
+The source holds rows pointing at something that no longer exists. SQLite tolerates them, PostgreSQL does not, so they cannot be copied. The message names the table, the parent table and the number of rows. Delete those rows (or restore what they point at) and retry. The certificate list's "orphan" filter shows the most common case: certificates whose issuing CA is gone.
+
+### `Migrate` says no snapshot of the source could be taken
+The migration will not start without a rollback point. The message carries the reason: no free space, missing PostgreSQL client tools, or a `pg_dump` older than the server it is dumping. Install client tools at least as new as the server for the last case.
+
+### `Migrate` returns HTTP 409 "a backend switch was requested and the service has not restarted yet"
+A previous switch wrote the configuration and asked for a restart that has not happened. Restart the service to apply it; that also clears the marker.
+
+### `Migrate` failed with FK, unique or sequence errors after the copy
+The data reached the target but one of the post-copy checks refused it, so the backend was **not** switched and the source is untouched. The message names the constraint and the rows. Reset the target, fix the source, and retry.
+
+### The migration succeeded but says rows are NOT on the target
+Writes reached the instance after the snapshot was taken. They are still on the old backend. Stop the clients that write to UCM and migrate again from a quiet source.
 
 ### Docker can't persist `DATABASE_URL`
 Edit your `docker-compose.yml`:
