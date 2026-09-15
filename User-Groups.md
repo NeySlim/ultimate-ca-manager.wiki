@@ -1,6 +1,6 @@
 # User Groups
 
-**Version:** 2.227
+**Version:** 2.230
 
 Organize users into groups and grant permissions at the group level.
 
