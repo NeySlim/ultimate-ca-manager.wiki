@@ -475,11 +475,8 @@ sudo journalctl -u ucm -f | grep SCEP
 ```
 
 **Microsoft Intune (Windows/Android/iOS)**
-```
-- Add SCEP certificate profile
-- Assign to device groups
-- Monitor deployment status
-```
+
+Intune issues a per-device challenge that only its own API can validate, so the profile needs an Entra app registration and Intune validation switched on. The full walkthrough, from the app registration to the per-platform Intune profile, is in the repository: [docs/integrations/intune-scep.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/intune-scep.md). Two platform details from it: the Windows client appends `/pkiclient.exe` to the URL it is given, so the Windows profile takes the URL without it, and Windows needs UCM v2.232 or later.
 
 ### Network Equipment
 
