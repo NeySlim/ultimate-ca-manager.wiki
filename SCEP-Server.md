@@ -476,7 +476,7 @@ sudo journalctl -u ucm -f | grep SCEP
 
 **Microsoft Intune (Windows/Android/iOS)**
 
-Intune issues a per-device challenge that only its own API can validate, so the profile needs Intune validation switched on and an Entra app registration, defined once under SCEP › Intune apps (since 2.233) and picked by every profile of that tenant; on upgrade, profiles that shared the same credentials share one registration, a different secret keeps its own. The full walkthrough, from the app registration to the per-platform Intune profile, is in the repository: [docs/integrations/intune-scep.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/intune-scep.md). Two platform details from it: the Windows client appends `/pkiclient.exe` to the URL it is given, so the Windows profile takes the URL without it, and Windows needs UCM v2.232 or later.
+Intune issues a per-device challenge that only its own API can validate, so the profile needs Intune validation switched on and an Entra app registration, defined once under SCEP › Intune app registrations (since 2.233) and picked by every profile of that tenant; on upgrade, profiles that shared the same credentials share one registration, a different secret keeps its own. The full walkthrough, from the app registration to the per-platform Intune profile, is in the repository: [docs/integrations/intune-scep.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/intune-scep.md). Two platform details from it: the Windows client appends `/pkiclient.exe` to the URL it is given, so the Windows profile takes the URL without it, and Windows needs UCM v2.232 or later.
 
 ### Network Equipment
 
