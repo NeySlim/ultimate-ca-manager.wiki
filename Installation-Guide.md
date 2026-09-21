@@ -67,10 +67,10 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:2.231
+docker pull neyslim/ultimate-ca-manager:2.232
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.231
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.232
 
 # Run
 docker run -d \

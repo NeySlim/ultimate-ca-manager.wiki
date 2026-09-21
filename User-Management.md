@@ -1,6 +1,6 @@
 # User Management
 
-**Version:** 2.231
+**Version:** 2.232
 
 ## Overview
 
