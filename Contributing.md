@@ -548,7 +548,7 @@ Related to #456
 
 **Template:**
 ```markdown
-**Version:** 2.232
+**Version:** 2.233
 **OS:** Ubuntu 22.04
 **Python:** 3.10.12
 

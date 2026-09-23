@@ -1,6 +1,6 @@
 # SCEP Server
 
-**Version:** 2.232  
+**Version:** 2.233  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8894](https://datatracker.ietf.org/doc/html/rfc8894)
 
