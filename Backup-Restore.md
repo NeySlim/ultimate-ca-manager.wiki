@@ -1,6 +1,6 @@
 # Backup & Restore
 
-**Version:** 2.234  
+**Version:** 2.235  
 **Status:** ✅ Production Ready
 
 ## Current Status
