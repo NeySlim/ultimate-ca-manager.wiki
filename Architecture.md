@@ -37,7 +37,7 @@ UCM is a single-binary deployment (Python backend + compiled React SPA) served o
 │  │  └──────────┘ └──────────┘ └──────────┘ └──────────┘ └─────────┘  │   │
 │  │                              │                                      │   │
 │  │  ┌──────────────────────────────────────────────────────────────┐  │   │
-│  │  │              Data Layer  (raw SQL — no ORM)                  │  │   │
+│  │  │              Data Layer  (SQLAlchemy models)                 │  │   │
 │  │  │       SQLite (default) │ PostgreSQL (DATABASE_URL)           │  │   │
 │  │  └──────────────────────────────────────────────────────────────┘  │   │
 │  └──────────────────────────────────────────────────────────────────────┘   │
@@ -52,7 +52,7 @@ UCM is a single-binary deployment (Python backend + compiled React SPA) served o
 ┌────────▼─────────┐                     ┌──────────▼──────────┐
 │   ucm-watcher    │                     │   Session Store     │
 │  systemd path    │                     │  Filesystem (default)│
-│  signal-file     │                     │  Redis (REDIS_URL)  │
+│  signal-file     │                     │                     │
 │  restart/update  │                     └─────────────────────┘
 └──────────────────┘
 ```
@@ -64,10 +64,10 @@ UCM is a single-binary deployment (Python backend + compiled React SPA) served o
 | Layer | Technology | Version / Notes |
 |-------|-----------|-----------------|
 | **Web server** | Gunicorn + gevent | Custom `MTLSGeventWebSocketWorker` for mTLS + WebSocket |
-| **Backend** | Flask 2.x | Blueprint architecture, no ORM |
+| **Backend** | Flask 2.x | Blueprint architecture, SQLAlchemy models |
 | **Frontend** | React 18.3 + Vite 7.x | Tailwind CSS 3.4, Radix UI primitives |
-| **Database** | SQLite (default) | PostgreSQL via `DATABASE_URL` for HA |
-| **Sessions** | Filesystem (default) | Redis via `REDIS_URL` for HA |
+| **Database** | SQLite (default) | PostgreSQL via `DATABASE_URL` |
+| **Sessions** | Filesystem | Redis via `REDIS_URL`, reserved for a future HA mode |
 | **WebSocket** | Flask-SocketIO | gevent async, Socket.IO 4.x client |
 | **Crypto** | `cryptography` + `pyOpenSSL` | RSA, ECDSA, Ed25519, PKCS#12 |
 | **i18n** | i18next | 9 languages, 2273+ keys each |
@@ -96,7 +96,7 @@ The `create_app()` factory:
 | Setting | Value |
 |---------|-------|
 | Bind | `0.0.0.0:8443` (env `HTTPS_PORT`) |
-| Workers | 2 (env `GUNICORN_WORKERS`) |
+| Workers | 1 (fixed; WebSocket broadcast needs a single worker) |
 | Worker class | `workers.MTLSGeventWebSocketWorker` |
 | Worker connections | 1 000 |
 | Timeout | 120 s |
@@ -324,8 +324,8 @@ All strings use `t()` from `react-i18next`. Interpolation variables are always E
 ### Engine
 
 - **Default**: SQLite at `/opt/ucm/data/ucm.db`
-- **HA / Scale**: PostgreSQL via `DATABASE_URL` environment variable
-- **Access**: Raw SQL (no ORM) — direct `sqlite3` / `psycopg2` connections
+- **Alternative**: PostgreSQL via `DATABASE_URL` environment variable
+- **Access**: SQLAlchemy models (Flask-SQLAlchemy), on SQLite or PostgreSQL
 - **Multi-worker safety**: File lock during initial table creation
 
 ### Migrations
@@ -382,7 +382,7 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 ### Session Management
 
 - **Transport**: HTTPS-only, HttpOnly, SameSite=Lax cookies
-- **Storage**: Filesystem (default) or Redis (`REDIS_URL`)
+- **Storage**: Filesystem (Redis via `REDIS_URL` is reserved for a future HA mode)
 - **Lifetime**: 24 hours (configurable via `PERMANENT_SESSION_LIFETIME`)
 - **CSRF**: Double-submit cookie pattern, token in API responses
 
@@ -545,23 +545,9 @@ Managed by systemd: `ucm.service` + `ucm-watcher.path`.
 No ucm-watcher in Docker — Gunicorn handles `SIGHUP` for reload.
 Logs to stdout by default.
 
-### HA / Scale-out
+### High availability
 
-```
-┌─────────────┐   ┌─────────────┐
-│   UCM  #1   │   │   UCM  #2   │
-│  :8443      │   │  :8443      │
-└──────┬──────┘   └──────┬──────┘
-       │                 │
-       └────────┬────────┘
-                │
-       ┌────────▼────────┐
-       │   PostgreSQL    │   ← DATABASE_URL
-       │   Redis         │   ← REDIS_URL (sessions)
-       └─────────────────┘
-```
-
-Replace SQLite with PostgreSQL and filesystem sessions with Redis for multi-instance deployments behind a load balancer.
+UCM runs as a single instance: its built-in scheduler (CRL refresh, auto-renewal, webhook delivery, scheduled backups) would run every task twice on a second instance. A high-availability mode is planned. PostgreSQL gives durable, replicable storage, but never point two instances at it. Redis support (`REDIS_URL`: sessions and WebSocket events) is in place for that mode and unused until then.
 
 ---
 
@@ -684,7 +670,7 @@ Key settings from `config/settings.py` (all overridable via environment variable
 | Database | SQLite | `DATABASE_URL` |
 | Session store | Filesystem | `REDIS_URL` |
 | Session lifetime | 24 hours | `PERMANENT_SESSION_LIFETIME` |
-| Gunicorn workers | 2 | `GUNICORN_WORKERS` |
+| Gunicorn workers | 1 (fixed) | *(none)* |
 | Rate limiting | 200/min, 2000/hour | `RATE_LIMIT_ENABLED` |
 | HTTP → HTTPS redirect | Enabled | `HTTP_REDIRECT` |
 | SCEP enabled | `true` | `SCEP_ENABLED` |

@@ -281,15 +281,7 @@ OCSP response signing is fully supported for CAs backed by an HSM provider — r
 
 ### High Availability
 
-For production:
-1. **Multiple OCSP URLs**: List multiple in certificate
-   ```
-   OCSP - URI:http://ocsp1.example.com/ocsp
-   OCSP - URI:http://ocsp2.example.com/ocsp
-   ```
-
-2. **Load Balancer**: Distribute OCSP traffic
-3. **Geographic Distribution**: OCSP servers in different regions
+UCM runs as a single instance, so its OCSP responder is available when UCM is. A caching reverse proxy in front of `GET /ocsp` can answer during a short outage: good responses carry `Cache-Control: max-age=3600`. A high-availability mode is planned.
 
 ---
 

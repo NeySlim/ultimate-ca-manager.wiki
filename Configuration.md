@@ -78,16 +78,16 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `DB_POOL_TIMEOUT` | `30` | Pool timeout in seconds (PostgreSQL only) |
 | `DB_POOL_RECYCLE` | `1800` | Recycle connections after 30 min (PostgreSQL only) |
 
-> UCM uses SQLite by default. Set `DATABASE_URL=postgresql://user:pass@host:5432/ucm` for PostgreSQL (HA deployments).
+> UCM uses SQLite by default. Set `DATABASE_URL=postgresql://user:pass@host:5432/ucm` for PostgreSQL.
 
 ### Session Storage
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `REDIS_URL` | *(none)* | Redis URL for session store (e.g., `redis://host:6379`) |
+| `REDIS_URL` | *(none)* | Redis URL for sessions and WebSocket events (e.g., `redis://host:6379/0`); `UCM_REDIS_URL` is read too |
 | `SESSION_KEY_PREFIX` | `ucm:session:` | Redis session key prefix |
 
-> Sessions are stored on the filesystem by default. Set `REDIS_URL` for multi-instance deployments.
+> Sessions are stored on the filesystem by default and survive restarts. Redis is reserved for a future high-availability mode and brings nothing to a single instance; it also needs the `redis` Python package, which UCM packages and the Docker image do not ship.
 
 ### SCEP Protocol
 

@@ -7,7 +7,7 @@ UCM supports two database backends:
 | Backend     | Default | Use case                                 |
 |-------------|---------|------------------------------------------|
 | SQLite      | ✅ yes  | Single-node, simple, zero-config         |
-| PostgreSQL  | opt-in  | HA, multi-instance, larger PKIs, backups |
+| PostgreSQL  | opt-in  | Managed or replicated database, larger PKIs |
 
 The backend is selected at runtime via the `DATABASE_URL` environment variable. When unset, UCM uses the bundled SQLite database at `${DATA_DIR}/ucm.db`.
 
@@ -163,11 +163,12 @@ The container cannot persist `ucm.env`, so the migration copies and verifies the
 ### Single-node, default
 Leave `DATABASE_URL` unset. UCM uses `${DATA_DIR}/ucm.db`. Use the standard backup tooling.
 
-### HA / shared backend (PostgreSQL)
+### PostgreSQL backend
 1. Provision an empty PG database (`CREATE DATABASE ucm OWNER ucm;`).
 2. On a freshly installed UCM: set `DATABASE_URL` and start — the schema is created automatically.
 3. On an existing SQLite UCM: use **Settings → Database → Migrate data** to copy SQLite → PG, then **Switch backend**.
-4. Point all UCM instances at the same `DATABASE_URL`.
+
+PostgreSQL makes the data durable and replicable, but the application still runs as one instance: never point two UCM instances at the same database. Its built-in scheduler (CRL refresh, auto-renewal, webhook delivery, scheduled backups) would run every task twice on a second instance. A high-availability mode is planned.
 
 ### Reversibility (PostgreSQL → SQLite)
 Same workflow in the other direction — set `DATABASE_URL` to the SQLite URL, run `Migrate data`, then switch.

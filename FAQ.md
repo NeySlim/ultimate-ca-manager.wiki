@@ -427,36 +427,12 @@ map $http_upgrade $connection_upgrade {
 
 ### Can UCM be deployed in high availability (HA)?
 
-**Yes, with some considerations**:
+**Not yet.** UCM runs as a single instance: its built-in scheduler (CRL refresh, auto-renewal, webhook delivery, scheduled backups) would run every task twice on a second instance, even on a shared PostgreSQL database. A high-availability mode is planned.
 
-**HA Architecture**:
-```
-                Load Balancer
-                     |
-        +------------+------------+
-        |                         |
-    UCM Node 1              UCM Node 2
-        |                         |
-        +------------+------------+
-                     |
-              PostgreSQL
-          (with replication)
-```
-
-**Requirements**:
-- PostgreSQL (not SQLite)
-- Shared storage for `/data` (NFS, S3, etc.)
-- External session store (Redis)
-- Load balancer (HAProxy, nginx)
-
-**Limitations**:
-- Shared private keys (security)
-- Increased complexity
-- Overhead for <10k certs
-
-**Recommendation**: 
-- <10k certs: Single node + backups
-- >10k certs: HA setup
+**What you can do today**:
+- Put the database on PostgreSQL, which you can replicate and back up with your usual tools
+- Keep regular encrypted backups (**Settings → Backup**) and test a restore
+- Place a caching reverse proxy in front of `GET /ocsp`: good responses carry `Cache-Control: max-age=3600`
 
 ---
 
