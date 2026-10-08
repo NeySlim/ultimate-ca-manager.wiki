@@ -17,7 +17,7 @@ System-wide configuration via Web UI (System Settings).
 ### Email
 - SMTP server
 - Port (25, 587, 465)
-- TLS/SSL
+- Encryption: None, STARTTLS or SSL/TLS (implicit TLS, port 465)
 - From address
 - ☑ Enable expiration notifications
 

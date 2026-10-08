@@ -225,6 +225,7 @@ Renewing a certificate (the **Renew** button, `POST /api/v2/certificates/<id>/re
 - certificates whose private key UCM holds are **re-keyed** on renewal; protocol-enrolled certificates (SCEP / EST / ACME) are **re-signed with their existing public key**, since the private key lives on the client
 - certificates bound to [deploy targets](Deploy-Hooks) are **automatically redeployed** after the renewal (files pushed again, reload command run)
 - a **revoked** certificate cannot be renewed (HTTP 409) — issue a new certificate instead
+- since v2.236 the **Renew** button asks for the validity of the new certificate, prefilled with the current duration; the API takes `validity_days` (1-3650). Issuance policies and the CA's expiry still cap it, and a shortened duration is reported. Bulk renewal keeps each certificate's duration, and a certificate issued by a Microsoft CA takes its duration from that CA
 
 ### Archived rows (protocol re-enrolments)
 
@@ -234,6 +235,7 @@ When a device re-enrols through SCEP, EST or ACME, the previous record is kept a
 - SCEP clients can auto-renew via SCEP protocol
 - EST clients can auto-renew via `/simplereenroll` (requires mTLS)
 - UCM includes a built-in auto-renewal scheduler that checks every 12 hours for certificates nearing expiration — it uses the same in-place renewal routine as manual and bulk renewal
+- **Short-lived certificates (since v2.236)**: renewal never starts before the last third of a certificate's lifetime, whatever the configured window. A 27-day certificate is renewed with 9 days left instead of on every pass
 - **Sources** (Settings): the scheduler renews certificates whose private key the server holds. The default sources are `manual` (issued from the form or a signed request), `scep`, `acme` and `est` (enrolments with a server-generated key); devices holding their own key renew through their protocol (since v2.228)
 - A certificate whose renewal is **queued for approval** is left to that decision, as long as it can come before the certificate expires; a certificate an operator renewed during the batch is not renewed a second time, and one deleted during the batch is skipped (since v2.228)
 - See [SCEP Server Guide](SCEP-Server), [EST Protocol](EST-Protocol)

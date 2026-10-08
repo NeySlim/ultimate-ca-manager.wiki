@@ -102,6 +102,12 @@ services:
     restart: unless-stopped
 ```
 
+**Settings that are not environment variables.** SMTP, ACME, session timeout and certificate defaults are set in the web interface and stored in the database. Variables such as `UCM_SMTP_*`, `UCM_ACME_*` or `UCM_SESSION_TIMEOUT` were never read and were removed from the examples in v2.236.
+
+**Changing the HTTPS port.** With `UCM_HTTPS_PORT`, UCM listens on that port inside the container: publish the same port (`"443:443"`) and point any health check at it. Since v2.236 the image's own health check follows `UCM_HTTPS_PORT`.
+
+**CRL/OCSP on port 80.** Keep the container side at 8080 and publish it on the host as `"80:8080"`. The protocol port setting refuses ports below 1024, which the unprivileged DEB and RPM services could not bind.
+
 ---
 
 ## 🔐 Default Credentials

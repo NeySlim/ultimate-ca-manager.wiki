@@ -47,7 +47,7 @@ UCM supports the following CA operations:
   - `SHA-512` - Maximum security
 
 #### Validity Period
-- **Validity Days** - How long the CA will be valid (e.g., 3650 = 10 years)
+- **Validity** - 1, 2, 3, 5, 10, 15 or 20 years, or **Custom (days)** for any duration up to 50 years (short presets and days since v2.236). An intermediate CA never outlives its parent. API: `validityYears` (1-50) or `validityDays` (1-18250), which wins when both are sent
 - Recommendation:
   - Root CA: 10-20 years (3650-7300 days)
   - Intermediate CA: 5-10 years (1825-3650 days)

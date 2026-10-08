@@ -22,7 +22,7 @@ UCM supports both classic password-based SMTP and OAuth2 (currently Microsoft 36
 | Field | Notes |
 |---|---|
 | Host / Port | e.g. `smtp.gmail.com:587` |
-| Encryption | `STARTTLS` (587) or `SSL/TLS` (465) |
+| Encryption | `None`, `STARTTLS` (usually port 587) or `SSL/TLS`, implicit TLS (usually port 465). Before v2.236 only STARTTLS could be turned on, so a port 465 server timed out |
 | Username | Full mailbox address |
 | Password | App password recommended for Gmail / Outlook |
 | From address | Must match (or be allowed as alias of) the authenticated mailbox |
