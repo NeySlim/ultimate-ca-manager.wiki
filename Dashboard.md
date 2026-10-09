@@ -1,6 +1,6 @@
 # Dashboard
 
-**Version:** 2.236
+**Version:** 2.237
 
 ## Overview
 
