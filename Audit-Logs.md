@@ -1,6 +1,6 @@
 # Audit Logs
 
-**Version:** 2.237
+**Version:** 2.238
 
 UCM provides comprehensive audit logging with tamper-proof integrity verification.
 
