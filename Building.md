@@ -51,13 +51,13 @@ sudo dnf install -y \
 
 **Node.js (for frontend):**
 ```bash
-# Node.js 18+ and npm required for frontend build
+# Node.js 20.19+ or 22.12+ and npm required for frontend build
 # Ubuntu/Debian
-curl -fsSL https://deb.nodesource.com/setup_18.x | sudo bash -
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -
 sudo apt install -y nodejs
 
 # Rocky Linux/AlmaLinux
-curl -fsSL https://rpm.nodesource.com/setup_18.x | sudo bash -
+curl -fsSL https://rpm.nodesource.com/setup_22.x | sudo bash -
 sudo dnf install -y nodejs
 ```
 
@@ -65,7 +65,7 @@ sudo dnf install -y nodejs
 ```bash
 python3 --version  # Should be 3.12+
 pip3 --version
-node --version     # Should be 18+
+node --version     # Should be 20.19+ or 22.12+
 npm --version
 git --version
 ```
@@ -126,7 +126,7 @@ pip list
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run build
 cd ..
 ```
@@ -364,8 +364,12 @@ ls -l ~/rpmbuild/RPMS/noarch/ucm-*.rpm
 ### Docker Image
 
 **Build Image:**
+
+The `Dockerfile` copies the prebuilt `frontend/dist/`, so build the frontend first (step 3 above).
+
 ```bash
-# Build
+# Build the frontend, then the image
+(cd frontend && npm ci && npm run build)
 docker build -t ucm:2.200 .
 
 # Tag
