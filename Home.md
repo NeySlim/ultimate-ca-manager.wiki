@@ -1,6 +1,6 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.238-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.239-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
@@ -203,10 +203,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.238`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.238`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.238/ucm_2.238_all.deb`
-- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.238/ucm-2.238-1.fc43.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.239`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.239`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.239/ucm_2.239_all.deb`
+- **RPM**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.239/ucm-2.239-1.fc43.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -228,7 +228,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.238 |
+| Latest Stable | 2.239 |
 | Previous Stable | 2.207 |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
