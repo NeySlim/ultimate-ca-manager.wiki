@@ -268,10 +268,10 @@ Cumulative highlights of the 2.204 → 2.208 releases:
 - **Dashboard scroll fix (#144)** — on narrow desktop viewports (where the sidebar pushes the grid below the large breakpoint) the lower dashboard widgets were clipped and unreachable; the grid now scrolls vertically when it overflows.
 - **Lint toast cascade fix (#145)** — a failed certificate lint no longer spawns an unbounded stack of error toasts; notification callbacks are now stable and concurrent lint calls are guarded.
 - **Diagnostic log bundle** — admin-only one-click download (Settings → About → Diagnostic) of `ucm.log` + `error.log` + `access.log` + systemd journal + a secret-free system diagnostic as a ZIP, with Bearer tokens, passwords, API tokens, JWTs and PEM private keys redacted. See [Monitoring → Diagnostic Log Bundle](Monitoring#diagnostic-log-bundle-v2179).
-- See [Release Notes v2.179](Release-Notes-v2.179).
+- See [Release Notes v2.179](Release-Notes-Archive#v2179).
 
 ### Older releases
-The full history back to v1.x lives in the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md) and the per-version Release-Notes pages (e.g. [v2.179](Release-Notes-v2.179), [v2.174](Release-Notes-v2.174), [v2.173](Release-Notes-v2.173), [v2.170](Release-Notes-v2.170)).
+The full history back to v1.x lives in the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md) and the [Release Notes Archive](Release-Notes-Archive).
 
 [See Full Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
 
@@ -306,11 +306,11 @@ The full history back to v1.x lives in the [CHANGELOG](https://github.com/NeySli
 - **[v2.127 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.127)** - Native PostgreSQL backend, bidirectional migration UI, safety checks
 - **[v2.109 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.109)** - CT logs, OCSP delegated, TSA, CPS, security audit
 - **[v2.107 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.107)** - SoftHSM auto-register, CDP auto-enable, ACME Proxy
-- **[v2.75 Release](Release-Notes-v2.75)** - Delta CRL, security audit, PDF templates
-- **[v2.69 Release](Release-Notes-v2.69)** - Executive PDF reports, report scheduler, accessibility
-- **[v2.68 Release](Release-Notes-v2.68)** - ACME wildcard CSR fix, cert import metadata, Discord UI fixes
-- **[v2.52 Release](Release-Notes-v2.52)** - Certificate discovery and security hardening
-- **[v2.50 Release](Release-Notes-v2.50)** - Login architecture redesign, mTLS auto-login
+- **[v2.75 Release](Release-Notes-Archive#v275)** - Delta CRL, security audit, PDF templates
+- **[v2.69 Release](Release-Notes-Archive#v269)** - Executive PDF reports, report scheduler, accessibility
+- **[v2.68 Release](Release-Notes-Archive#v268)** - ACME wildcard CSR fix, cert import metadata, Discord UI fixes
+- **[v2.52 Release](Release-Notes-Archive#v252)** - Certificate discovery and security hardening
+- **[v2.50 Release](Release-Notes-Archive#v250)** - Login architecture redesign, mTLS auto-login
 - **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/wiki)** - See v2.0 in action
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
 

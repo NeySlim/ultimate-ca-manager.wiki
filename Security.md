@@ -553,7 +553,7 @@ A consolidated audit pass landed in v2.142. All changes are operator-transparent
 | **EST endpoints** | Per-request `est_enabled` check returns `503` instead of HTML when disabled | None |
 | **Database commits** | All `api/v2/*` go through `safe_commit()` (rollback + log on failure) | None |
 
-See [Release-Notes-v2.141-v2.142](Release-Notes-v2.141-v2.142) for the full changelog.
+See the [v2.141 to v2.142 release notes](Release-Notes-Archive#v2141-v2142) for the full changelog.
 
 ### System Hardening
 
