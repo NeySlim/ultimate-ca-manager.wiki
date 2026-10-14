@@ -88,7 +88,7 @@ Resolvers used to check `_acme-challenge` TXT records, for the client, the proxy
 - Useful when the authoritative server is internal and not reachable from public resolvers
 - Avoids public-resolver caching during fast automated renewals
 - Entries accept `host:port` (since v2.205) for resolvers not listening on port 53, e.g. a loopback-only BIND or a dnsmasq instance on an alternate port; since v2.239 each entry keeps its own port and `[ipv6]:port` is accepted
-- **Resolver mode (v2.239)**, under ACME → Let's Encrypt → *DNS-01 resolvers* (`acme.dns01_resolver_mode`): **Automatic** (listed resolvers, then the zone's authoritative servers, then 9.9.9.9 / 8.8.8.8 / 1.1.1.1, then the system resolver), **System resolver only**, or **Listed resolvers only**. The restricted modes never contact public resolvers, for networks that block them
+- **Resolver mode (v2.239)**, under ACME → Let's Encrypt → *DNS-01 resolvers* (`acme.dns01_resolver_mode`): **Automatic** (listed resolvers, then the zone's authoritative servers, then 9.9.9.9 / 8.8.8.8 / 1.1.1.1, then the system resolver), **System resolver only**, or **Listed resolvers only**. The restricted modes never contact public resolvers, for networks that block them; the public-endpoints preflight skips its public DNS check too
 
 ### 🏠 ACME on Internal / Private IPs (v2.139+)
 HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `.lan` / `.local` / `.corp` targets — UCM's primary deployment model:
@@ -203,7 +203,7 @@ location /.well-known/acme-challenge/ {
 }
 ```
 
-With Docker, `-p 80:8080` also works. **Verify Challenge** fetches the URL first and does not submit when the file is not served (a failed CA validation invalidates the order); **Force verification** submits anyway, for split-horizon setups where UCM and the CA see the domain differently. HTTP-01 orders renew automatically; when the URL does not answer, the renewal stops before reaching the CA and the new order stays pending with the reason.
+With Docker, `-p 80:8080` also works. **Verify Challenge** fetches the URL first and does not submit when the file is not served (a failed CA validation invalidates the order); **Force verification** submits anyway, for split-horizon setups where UCM and the CA see the domain differently. HTTP-01 orders renew automatically; when the URL does not answer, the renewal stops before reaching the CA and the new order stays pending with the reason; the next attempt reuses it.
 
 #### Custom Command DNS provider (v2.205)
 
