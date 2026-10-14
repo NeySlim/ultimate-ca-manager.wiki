@@ -7,7 +7,7 @@
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **v2.214 Released!** Headlined by **externally-signed CAs** (generate the key pair and a CA-type CSR in UCM, have an offline/external root sign it — the private key never leaves UCM; see [CA Management](CA-Management#-externally-signed-cas-csr-mode)) and a **PKI-correctness overhaul of the certificate lifecycle**: in-place renewal (stable IDs, superseded serials stay on CRL/OCSP), revocations that survive deletion, and a deletion guard for valid certificates. Recent releases also brought an ACME-proxy security hardening pass, http-01 redirect support and mutable certificate display names. See [What's New](#-whats-new) below and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md).
+> What changed recently: see the [latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest) and [What's New](#-whats-new) below.
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -218,62 +218,9 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 📖 What's New
 
-### v2.214 (Latest) ✨
-Cumulative highlights of the 2.209 → 2.214 releases:
-- **Externally-signed CAs (v2.214)** — a new CA creation mode for the offline-root / online-issuing-CA pattern: UCM generates the key pair (local or HSM) and a CA-type CSR, the external root signs it, and uploading the certificate activates the CA after strict checks (public key must match the stored private key, CA constraints enforced, automatic chain linking). Renewal re-issues a CSR from the same key. See [CA Management](CA-Management#-externally-signed-cas-csr-mode).
-- **Certificate lifecycle correctness (v2.214)** — renewal is now **in-place** (`id`/`refid`/`created_at` stable, `renewed_at`/`renewed_times` history, superseded serials published on CRL/OCSP until their original expiry); revocations are persisted independently of certificate records and **survive deletion**; a **valid, non-revoked certificate can no longer be deleted** — revoke first (409 otherwise). Contributed by @gb-123-git & PMGA Tech LLP.
-- **ACME proxy hardening (v2.213)** — `new-order` requires a kid (RFC 8555 §6.2) with orders bound to RFC 7638 thumbprints, positive owner matching on every proxied resource, exact upstream authorization matching, fail-closed challenge resolution, and upstream directory/nonce caching. ⚠️ Pending pre-2.213 jwk-signed proxy orders must be re-created (see the upgrade note in the CHANGELOG).
-- **Operations** — discovery scans are bounded and restart-safe (v2.213); certificate/CSR bulk-action lists paginate, search and filter server-side (v2.213); API keys gained a proper revoke/delete lifecycle with "Last used" (v2.212); certificates have a mutable **display name** independent from the CN (v2.211).
-- **ACME** — http-01 validation follows redirects (RFC 8555 §8.3, v2.212); bare private TLDs (`local`, `internal`) can be registered as local domains (v2.212); multiple ACME accounts per upstream directory URL and a Tencent DNSPod DNS provider (v2.210).
-- **Fixes** — SSH certificates got the same deletion guard (v2.213); Azure Key Vault HSM key generation works again (v2.213); DEB/RPM upgrades keep manually installed Kerberos extras (v2.211); deleting certificates/CAs removes their on-disk files (v2.212).
-
-### v2.208 ✨
-Cumulative highlights of the 2.204 → 2.208 releases:
-- **Native Windows autoenrollment (MS-XCEP + MS-WSTEP, v2.207)** — UCM serves the AD CS enrollment protocols: XCEP policy discovery and WSTEP issuance/renewal with three authentication bindings (WS-Security UsernameToken, client-certificate renewal, Kerberos/SPNEGO), an AD Connector to derive subjects for GPO's empty CSRs, and per-template autoenrollment flags (`autoenroll_enabled`, AD-derived subjects, AD-group Enroll ACL). v2.208 adds per-template pinned subject fields (C/ST/L/O/OU) and the KB5014754 SID security extension for strong certificate mapping. See [Windows Autoenrollment](Windows-Autoenrollment).
-- **Community security audit (v2.204)** — direct private-key export moved behind the admin-only `read:private_keys` scope; ACME finalize validates every SAN **and** the CSR subject against the order (no smuggled emails/UPNs/extra CNs); the RSA ≥ 2048 / P-256+ key floor and EKU capping enforced on every issuance path; sub-CA creation gated on `write:cas` with pathLen clamping; opt-in `UCM_REQUIRE_DB_ENCRYPTION_KEY` / `UCM_REQUIRE_KEY_ENCRYPTION`; API keys capped to their owner's current permissions.
-- **SCEP profiles (v2.204)** — multiple named enrollment endpoints (`/scep/<profile>/pkiclient.exe`), each bound to its own CA, template, encrypted challenge and approval policy.
-- **ACME improvements** — per-EAB domain restrictions (v2.204), Custom Command DNS provider for DNS-01 (v2.205), **dns-persist-01** persistent DNS validation (v2.205), proxy resource-ownership enforcement (v2.205), optional pruning of replaced proxy certificates (v2.206).
-- **Ops & PKI** — delegated OCSP responder certificates renew automatically (v2.204), CRL validity up to 5 years for offline CAs (v2.206), certificates record how they diverged from their template with a Template filter (v2.205), reverse-proxy trust decisions keyed on the real TCP peer (v2.205).
-- **WebSocket security overhaul (v2.207)** — authenticated handshakes (fail-closed), server-managed permission-scoped rooms, periodic re-authentication, rate-limited subscriptions.
-
-### v2.200 ✨
-- **ACME client protocol coverage** — upstream revocation through the proxy, ARI consumption (RFC 9773), TLS-ALPN-01 challenges (RFC 8737) and IP identifiers (RFC 8738).
-- **ACME server conformance (RFC 8555)** — registered error types, full order/authorization state machine, subproblem documents, contact validation, EAB `protected.url` verification.
-- **Protocol hardening per RFC** — SCEP GetCert/GetCRL + signed GetNextCACert (RFC 8894), OCSP multi-certificate requests and cache invalidation on revocation (RFC 6960), EST strict content types (RFC 7030), TSA `reqPolicy` validation (RFC 3161), CT pre-certificate submission with embedded SCTs (RFC 6962), CAA `accounturi`/`validationmethods` enforcement (RFC 8657).
-- **Security** — OIDC id_token verification against provider JWKS (fail-closed; configure the issuer in Settings → SSO before upgrading OIDC providers), ACME POST-as-GET enforced, name constraints enforced on every issuance path, delegated-authority EKUs restricted for protocol enrollees.
-
-### v2.186 ✨
-- **ACME proxy fixed on fresh installs** — `/acme/proxy/directory` and `/new-nonce` no longer 500 before any external CA account exists (lazy upstream account resolution; key-bearing operations still surface the configuration error).
-- **Saner ACME timings** — the manual DNS-01 verify is capped at 30s (the background auto-poll keeps the full `dns_propagation_timeout`), and per-domain authorization polling is throttled to respect CA rate limits.
-- **Contact-less proxy registration** — upstream account registration works again without a public contact email (RFC 8555 makes `contact` optional); preflight cleanup and key-reuse renewal fallback fixes.
-
-### v2.185 ✨
-- **Multi-CA ACME proxy endpoints (#170)** — each external CA account can expose its own proxy path at `/acme/proxy/<slug>/directory` (Let's Encrypt staging, production, ZeroSSL, … in parallel), alongside the legacy default endpoint. See [ACME Support → Per-CA proxy endpoints](ACME-Support#per-ca-proxy-endpoints-v2185).
-- **Typed SAN validation on certificate issuance (#169)** — SAN entries are validated per type (DNS/IP/Email/URI/UPN) with cross-type hints; RSA 3072 and NIST P-384/P-521 join the Issue Certificate selector.
-- **DNS-01 propagation fixes (#171)** — multi-string TXT records (Quad9) are joined before matching, `dns_propagation_timeout=0` really skips the pre-check, and per-resolver diagnostics are clearly informational.
-
-### v2.184 ✨
-- **Configurable RFC 5280 CA profile (#160)** — Create CA exposes signature digest and Key Usage / EKU with Let's Encrypt-style defaults; intermediate `notAfter` is clamped to the parent CA expiry.
-- **ACME key source & staging preflight (#161, #162)** — reuse the same private key across renewals (DANE/TLSA), finalize with an external CSR (key never enters UCM), and dry-run requests against staging before touching production rate limits. See [ACME Support](ACME-Support#key-source-v2184).
-- **Security fixes (#163)** — API keys can no longer carry permissions their creator lacks; mTLS enrollment ignores client-cert headers from untrusted peers.
-
-### v2.183 ✨
-- **Configurable HSTS (#154)** — enable/disable, `includeSubDomains` and `max-age` from Settings → Security or `UCM_HSTS_*` env overrides. See [Security](Security).
-- **mTLS PKCS#12 export (#156)** and **SSH setup script hostname validation (#157)**.
-
-### v2.182 / v2.181 / v2.180 ✨
-- **Multi-CA ACME client (#147, #149, #150)** — manage several external ACME CA accounts (per-account EAB, default selection, per-CA timing), pick the CA per request, orders pinned to their CA so renewals stay on the same authority; custom directory + EAB honored for issuance; robust DNS-01 TXT verification via authoritative nameservers; auto-renewal expiry fix. See [ACME Support → External CA Accounts](ACME-Support#external-ca-accounts-v2181).
-
-### v2.179
-- **Dashboard scroll fix (#144)** — on narrow desktop viewports (where the sidebar pushes the grid below the large breakpoint) the lower dashboard widgets were clipped and unreachable; the grid now scrolls vertically when it overflows.
-- **Lint toast cascade fix (#145)** — a failed certificate lint no longer spawns an unbounded stack of error toasts; notification callbacks are now stable and concurrent lint calls are guarded.
-- **Diagnostic log bundle** — admin-only one-click download (Settings → About → Diagnostic) of `ucm.log` + `error.log` + `access.log` + systemd journal + a secret-free system diagnostic as a ZIP, with Bearer tokens, passwords, API tokens, JWTs and PEM private keys redacted. See [Monitoring → Diagnostic Log Bundle](Monitoring#diagnostic-log-bundle-v2179).
-- See [Release Notes v2.179](Release-Notes-Archive#v2179).
-
-### Older releases
-The full history back to v1.x lives in the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md) and the [Release Notes Archive](Release-Notes-Archive).
-
-[See Full Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
+- **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
+- **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
+- **[Release Notes Archive](Release-Notes-Archive)**: highlights and notes of older versions
 
 ---
 
