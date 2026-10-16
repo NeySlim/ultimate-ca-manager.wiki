@@ -37,10 +37,13 @@ A policy's **Rules** bind every request in the policy's scope, whether or not it
 |------|--------|
 | **Max Validity (days)** | The requested validity is capped to this value |
 | **Allowed Key Types** | A request whose key type (RSA-2048, EC-P256, ...) is not in the list is refused |
+| **Allowed Signature Hashes** | SHA-256, SHA-384 or SHA-512. A request signed with another hash is refused; when nobody chose a hash, UCM uses the weakest allowed one. None selected means any hash (v2.240) |
 | **Max SANs** | A request carrying more DNS names than this (CN included when it is added as a SAN) is refused |
 | **DNS Pattern** | Scoping only: the policy applies to requests whose CN or DNS SANs match the pattern |
 
-The rules apply on the issue form and again when an approved request is issued; a refused request names the policy and the rule. Certificates obtained over ACME, SCEP, EST or WSTEP are not covered by policies.
+The rules apply on the issue form and again when an approved request is issued; a refused request names the policy and the rule. Since v2.240 the allowed key types and allowed signature hashes also bind every other issuance: CSR signing, ACME, SCEP, EST, WSTEP, CA creation, renewals, mTLS, and TSA and OCSP responder certificates. The issue and CA forms only offer the key types and hashes the policies allow.
+
+> **Upgrade note (v2.240):** an active policy with allowed key types or hashes now also refuses ACME, SCEP, EST and WSTEP requests outside them, and CAs created outside them. Review active policies before upgrading.
 
 ### Creating a Policy
 

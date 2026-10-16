@@ -10,7 +10,7 @@ UCM supports **8 authentication methods**: Password, mTLS auto-login, WebAuthn/F
 
 **Requirements:**
 - Minimum 8 characters
-- All passwords hashed with **scrypt**
+- All passwords hashed with **PBKDF2-HMAC-SHA256** (600,000 iterations, since v2.240; scrypt before). Passwords, 2FA backup codes and the EST, WSTEP and XCEP secrets use the same scheme, which a FIPS-mode host accepts. Outside FIPS mode, existing scrypt hashes keep working and are replaced at the next login; on a FIPS host they cannot be verified and must be reset
 - Session management with secure cookies
 
 **Best Practices:**
@@ -437,7 +437,7 @@ PERMANENT_SESSION_LIFETIME = timedelta(hours=24)  # 24 hours
 
 **Sensitive Data:**
 - Private keys: encrypted with Fernet (AES-128-CBC + HMAC-SHA256)
-- Passwords: **scrypt** hashed
+- Passwords: **PBKDF2-HMAC-SHA256** hashed (600,000 iterations)
 - API keys: Secure random generation with `ucm_ak_` prefix, hashed for storage
 
 **Encryption at Rest:**
@@ -545,7 +545,7 @@ A consolidated audit pass landed in v2.142. All changes are operator-transparent
 | **CSV bulk import** (`/api/v2/users/import`) | Capped at 5 MB / 10 000 rows, returns `413` on overflow | Split larger imports |
 | **CRL on-demand** (`/cdp/<ca>.crl`) | Per-CA serialisation lock, returns `503` + `Retry-After: 5` under contention | None — clients honour `Retry-After` |
 | **Webhooks** | DNS revalidated at delivery time (closes DNS-rebinding window) | None |
-| **2FA backup codes** | Hashed at rest (scrypt), atomic single-use consumption | None — re-generate codes if you want fresh ones |
+| **2FA backup codes** | Hashed at rest (PBKDF2-HMAC-SHA256), atomic single-use consumption | None: re-generate codes if you want fresh ones |
 | **Approval quorum** | Per-request DB lock, recount-in-transaction, idempotent re-submit | None |
 | **ACME account keys** | Encrypted at rest with master key | None — migrated transparently |
 | **Audit IP** | `client_ip()` honours `X-Forwarded-For` only behind a trusted proxy (`UCM_TRUSTED_PROXIES`) | None — same as mTLS row |

@@ -219,7 +219,7 @@ with app.app_context():
 ```
 
 > Use `set_password()` rather than writing `password_hash` directly — it applies
-> the hashing scheme the application expects (scrypt). A hash produced any other
+> the hashing scheme the application expects (PBKDF2-HMAC-SHA256). A hash produced any other
 > way will not authenticate.
 
 ### Issue: "Account locked"

@@ -368,7 +368,7 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 
 | Method | Mechanism | Notes |
 |--------|-----------|-------|
-| **Password** | PBKDF2-SHA256 salted hash | Account lockout after N failures |
+| **Password** | PBKDF2-HMAC-SHA256 salted hash (600,000 iterations) | Account lockout after N failures |
 | **mTLS** | Client certificate auto-login | DN-to-user mapping, Gunicorn-level SSL |
 | **WebAuthn / FIDO2** | Public-key challenge-response | Multiple authenticators per user |
 | **TOTP 2FA** | Time-based one-time password | Optional second factor |

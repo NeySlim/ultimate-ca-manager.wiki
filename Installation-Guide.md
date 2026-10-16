@@ -82,6 +82,8 @@ docker run -d \
   neyslim/ultimate-ca-manager:2.200
 ```
 
+Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with system OpenSSL 3.5 and the PostgreSQL 17 client. Existing volumes are upgraded in place.
+
 > ⚠️ **The `/etc/ucm` volume is critical.** It holds `master.key` — the symmetric key that decrypts every private key stored in the database. If the container is recreated without this volume, `master.key` is destroyed and **all encrypted CA / certificate / ACME / SSH-CA private keys become unrecoverable**. Always mount both `/opt/ucm/data` and `/etc/ucm` to named volumes or host paths.
 
 **Docker Compose:**

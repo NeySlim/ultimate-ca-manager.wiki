@@ -30,7 +30,7 @@ UCM supports **passwordless authentication** using WebAuthn/FIDO2 security keys 
 - Use as primary authentication
 - Or combine with password (2FA)
 - Multiple credentials per user
-- **Backup codes are hashed at rest** (scrypt, since v2.142) — only the plaintext set returned at generation time is usable. Stolen DB snapshots cannot replay 2FA codes. Code consumption is atomic (`UPDATE ... WHERE hash = ? AND used_at IS NULL`) so concurrent uses of the same code cannot both succeed.
+- **Backup codes are hashed at rest** (since v2.142; PBKDF2-HMAC-SHA256 since v2.240, existing scrypt hashes keep working outside FIPS mode): only the plaintext set returned at generation time is usable. Stolen DB snapshots cannot replay 2FA codes. Code consumption is atomic (`UPDATE ... WHERE hash = ? AND used_at IS NULL`) so concurrent uses of the same code cannot both succeed.
 
 ### 🔑 Supported Authenticators
 - **USB Security Keys**: YubiKey, Titan, SoloKey

@@ -35,6 +35,8 @@ UCM also includes an integrated **ACME client** with support for any RFC 8555-co
 - **ECDSA P-256** - Modern, efficient (recommended)
 - **ECDSA P-384** - Higher security
 
+The key type set in the client settings applies to new orders (v2.240); an unknown type fails at finalize instead of falling back to RSA-2048.
+
 ### 🔐 Account Key Algorithms
 - **ES256** - ECDSA P-256 (recommended, default)
 - **ES384** - ECDSA P-384
@@ -106,6 +108,7 @@ HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `
 
 #### DNS-01 Challenge  
 - Add a TXT record to DNS
+- **Every authoritative nameserver must serve the TXT** (CNAME delegations are followed) before UCM submits the challenge (v2.240), followed by a settle delay (`acme.client.dns_propagation_delay`, 10 s by default, 0 to 300 s)
 - Works with wildcard certificates
 - Supports multiple domains
 

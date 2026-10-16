@@ -187,6 +187,8 @@ Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](
 | **Delete** | Remove a key from the HSM |
 | **Sign** | Sign data using an HSM key (used internally for CA operations) |
 
+**Key sync (v2.240):** synchronizing a provider adds the keys it lists and removes keys it no longer lists, except that it never removes a key used by a CA, and removes nothing when the listing reports unreadable keys. EC keys show their real curve (for example `EC-P384`), or `UNKNOWN` when it cannot be read.
+
 ---
 
 ## API Endpoints

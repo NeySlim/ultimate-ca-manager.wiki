@@ -245,6 +245,8 @@ curl -sk https://localhost:8443/api/v2/cas \
 }
 ```
 
+`keyAlgo` is `RSA`, `ECDSA` or `EC` (case-insensitive) with an optional `keySize`, or a full label such as `RSA-4096` or `EC-P384`. Anything else is refused with a 400 (v2.240; earlier versions silently fell back to RSA-2048).
+
 **Response**:
 ```json
 {
