@@ -169,7 +169,7 @@ A refused operation usually answers HTTP 400 with the problem type `urn:ucm:prob
 | **PKCS#12 legacy export** (3DES/SHA-1) | Refused | Default PKCS#12 export (AES-256), or PEM |
 | **JKS export** | Refused | PKCS#12 (default mode), which Java reads as a keystore |
 | **PKCS#12 import** | Refused: the module has no PKCS#12 key derivation, so no archive's MAC can be verified | Import the certificate as PEM and the private key as PEM or encrypted PKCS#8 |
-| **Argon2id backups** | New backups use PBKDF2; requesting `"kdf": "argon2id"` is refused, and an Argon2id archive cannot be restored | On the standard instance, create a backup with `"kdf": "pbkdf2"` (API, see [Backup and Restore](Backup-Restore)) |
+| **Argon2id backups** | New backups use PBKDF2; requesting `"kdf": "argon2id"` is refused, and an Argon2id archive cannot be restored | On the standard instance, create a backup with `"kdf": "pbkdf2"` (API, see [Backup and Restore](Backup-Restore)), and set **Key derivation** of scheduled backups to PBKDF2 |
 | **scrypt password hashes** (from before v2.240) | Cannot be verified: the login fails and the password must be reset | Before switching, have each local user log in once on v2.240 or later: the hash is replaced with PBKDF2 at login |
 | **SCEP** | 3DES content encryption and PKCS#1 v1.5 key transport are refused (`badAlg`); GetCACaps announces nothing refused, and replies never use PKCS#1 v1.5 | Clients using RSA-OAEP and AES are served |
 | **NTLM to a Microsoft AD CS** (WinRM admin channel) | Testing or saving an NTLM channel is refused; a stored NTLM channel is not opened | Kerberos transport (see [Microsoft CA](Microsoft-CA-Integration#winrm-admin-channel)) |
@@ -182,7 +182,11 @@ A refused operation usually answers HTTP 400 with the problem type `urn:ucm:prob
 ## Switching an Existing Instance to FIPS Mode
 
 1. **Upgrade the standard instance** to v2.241 or later, on the standard image, and check that it runs normally.
-2. **Run the FIPS preflight**, which lists what FIPS mode would refuse on this instance: `python -m scripts.fips_preflight` in the container, `GET /api/v2/system/fips-preflight`, or the button in **Settings**. <!-- TODO preflight: vérifier noms exacts -->
+2. **Run the FIPS preflight**, which lists what FIPS mode would refuse on this instance and changes nothing: **Settings > About > Check FIPS readiness**, `GET /api/v2/system/fips-preflight` (permission `admin:system`), or from the command line:
+   ```bash
+   docker exec -u ucm -w /opt/ucm/backend ucm python -m scripts.fips_preflight          # add --json for JSON
+   ```
+   Each finding is a blocker, a warning or an information, with a remedy. The command exits with 0 when nothing blocks, 1 with blockers, 2 when a check could not run.
 3. **Replace what FIPS mode refuses:** Ed25519/Ed448 CAs, SSH CAs and deploy keys (create ECDSA or RSA replacements and reissue), TSIG `hmac-md5` DNS providers, NTLM admin channels to AD CS (switch to Kerberos), SCEP clients that only send 3DES or PKCS#1 v1.5, policies that allow Ed25519/Ed448.
 4. **Refresh password hashes:** every local user logs in once (the scrypt hash is replaced at login). 2FA backup codes generated before v2.240 and EST, WSTEP and XCEP passwords set before v2.240 are not replaced at use: regenerate the codes and set the passwords again.
 5. **Back up with PBKDF2**, so that the FIPS instance can restore the archive:
@@ -190,7 +194,7 @@ A refused operation usually answers HTTP 400 with the problem type `urn:ucm:prob
    POST /api/v2/system/backup/create
    {"password": "...", "kdf": "pbkdf2"}
    ```
-   Keep a copy of both volumes as well (see [Backup and Restore](Backup-Restore#docker-backup)).
+   Set **Key derivation** of scheduled backups to PBKDF2 too. Keep a copy of both volumes as well (see [Backup and Restore](Backup-Restore#docker-backup)).
 6. **Switch the image** to `<version>-fips` with the same volumes, add `UCM_FIPS=1` (and the `/run/ucm` tmpfs if the root filesystem is read-only).
 7. **Verify:** the startup log line, `fips_active: true` on `/api/v2/health`, then issue a test certificate from each CA you use.
 
