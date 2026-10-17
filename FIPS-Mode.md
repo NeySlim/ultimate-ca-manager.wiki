@@ -210,7 +210,7 @@ To go back, remove `UCM_FIPS` (the `-fips` image then runs in standard mode) or 
 - **SoftHSM is not a validated module.** In FIPS mode no default SoftHSM token is created; a SoftHSM provider you configure still works, but its keys are not protected by a validated module.
 - **External HSMs** carry their own validation: with an HSM-backed CA, signatures are made by the HSM, so check that HSM's certificate and mode (see [HSM Support](HSM-Support)).
 - **DEB and RPM packages on a FIPS host** (RHEL, Ubuntu Pro) are not supported yet: the packages install Python wheels that bundle their own OpenSSL, so on a FIPS host, issuance does not go through the host's module, and `UCM_FIPS=1` there refuses to start. Use the `-fips` Docker image.
-- **PostgreSQL:** in the `-fips` image, psycopg2 is linked to the system libpq and OpenSSL. Use `sslmode=require` at minimum (`verify-full` when the server certificate can be checked); an unencrypted connection uses no cryptography at all. See [Database Backend](Database-Backend).
+- **PostgreSQL:** in the `-fips` image, psycopg2 is linked to the system libpq and OpenSSL. In FIPS mode, UCM refuses to start when `DATABASE_URL` reaches PostgreSQL over TCP without `sslmode=require` or stricter (a Unix socket is accepted); use `verify-full` when the server certificate can be checked. See [Database Backend](Database-Backend).
 
 ---
 
