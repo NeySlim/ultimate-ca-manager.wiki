@@ -3,7 +3,7 @@
 > Run UCM's cryptography in the validated OpenSSL FIPS Provider.
 
 **Version:** 2.241 (preview)  
-**Status:** 🧪 Preview, Docker image `-fips` only
+**Status:** 🧪 Preview, Docker image `-fips`, DEB and RPM packages built on a FIPS host
 
 ---
 
@@ -19,6 +19,8 @@ FIPS mode is available from v2.241 as a preview. It needs two things:
 | **`UCM_FIPS=1`** | Turns FIPS mode on: the module is configured at start, checked, and UCM refuses what the module does not approve |
 
 The same `-fips` image without `UCM_FIPS` runs in standard mode. The standard image with `UCM_FIPS=1` refuses to start.
+
+On RHEL 9 and Ubuntu 24.04 Pro, the DEB and RPM packages can instead run on the FIPS module of the host (see [DEB and RPM packages](#deb-and-rpm-packages)).
 
 ---
 
@@ -90,6 +92,37 @@ docker build --build-arg UCM_FIPS_BUILD=1 -t ucm:fips .
 ```
 
 The build downloads `openssl-3.1.2.tar.gz`, checks its SHA-256, builds the provider with the commands of its security policy (`./Configure enable-fips`, `make`) and keeps only `fips.so`. It also compiles cryptography, psycopg2, lxml and xmlsec from source against the system libraries, and fails if any of them still bundles its own OpenSSL or libxml2. Expect a longer build than the standard image. `docker/build.sh --fips` tags the result `<tag>-fips`.
+
+### DEB and RPM packages
+
+On a host in FIPS mode, the packages can use the FIPS module of the distribution instead of the 3.1.2 provider. Supported hosts: **RHEL, AlmaLinux and Rocky Linux 9** (RPM `ucm-el9-VERSION-1.el9.noarch.rpm`) and **Ubuntu 24.04 with Ubuntu Pro** (`sudo pro enable fips-updates`, then reboot). With `UCM_FIPS_BUILD=1`, the package compiles cryptography, psycopg2, lxml and xmlsec against the system OpenSSL; other distributions refuse the option.
+
+RHEL, AlmaLinux and Rocky Linux 9 (on RHEL, enable CodeReady Builder with `sudo subscription-manager repos --enable codeready-builder-for-rhel-9-$(arch)-rpms` instead of the first line):
+
+```bash
+sudo dnf config-manager --set-enabled crb
+sudo dnf install -y python3.12-devel gcc pkgconf-pkg-config libpq-devel libxml2-devel libxslt-devel \
+    openssl-devel xmlsec1-devel xmlsec1-openssl libtool-ltdl-devel rust cargo
+sudo install -d -m 750 /etc/ucm && echo 'UCM_FIPS_BUILD=1' | sudo tee /etc/ucm/ucm.env
+sudo dnf install ./ucm-el9-VERSION-1.el9.noarch.rpm
+```
+
+Ubuntu 24.04 with Ubuntu Pro:
+
+```bash
+sudo apt-get install -y gcc pkg-config python3-dev python3-venv libpq-dev libxml2-dev libxslt1-dev \
+    zlib1g-dev libssl-dev libxmlsec1-dev libxmlsec1t64-openssl rustc-1.91 cargo-1.91
+sudo install -d -m 750 /etc/ucm && echo 'UCM_FIPS_BUILD=1' | sudo tee /etc/ucm/ucm.env
+sudo apt install ./ucm_VERSION_all.deb
+```
+
+The first build takes about five minutes (log: `/var/log/ucm/fips-build.log`); later installs rebuild a package only when its version changed. When a tool is missing, the installation stops with the command to run and downloads nothing. On a host in FIPS mode, the package adds `UCM_FIPS=1` to `ucm.env` (an explicit `UCM_FIPS=0` is kept) and prints the readiness report. The built-in updater checks the build tools before each update and refuses it when one is missing.
+
+The readiness check runs the same way on a native install:
+
+```bash
+cd /opt/ucm/backend && sudo -u ucm bash -c 'set -a; . /etc/ucm/ucm.env; set +a; /opt/ucm/venv/bin/python -m scripts.fips_preflight'
+```
 
 ---
 
@@ -210,7 +243,7 @@ To go back, remove `UCM_FIPS` (the `-fips` image then runs in standard mode) or 
 - **Entropy.** The module expects an entropy source supplied by its environment, outside the module boundary. The image relies on the host kernel's entropy, through OpenSSL; the 3.1.2 provider has no built-in jitter entropy source.
 - **SoftHSM is not a validated module.** In FIPS mode no default SoftHSM token is created; a SoftHSM provider you configure still works, but its keys are not protected by a validated module.
 - **External HSMs** carry their own validation: with an HSM-backed CA, signatures are made by the HSM, so check that HSM's certificate and mode (see [HSM Support](HSM-Support)).
-- **DEB and RPM packages on a FIPS host** (RHEL, Ubuntu Pro) are not supported yet: the packages install Python wheels that bundle their own OpenSSL, so on a FIPS host, issuance does not go through the host's module, and `UCM_FIPS=1` there refuses to start. Use the `-fips` Docker image.
+- **DEB and RPM packages** run on the FIPS module of the distribution, whose validation is the distribution's: check its certificate and the configurations it covers for your release. Without `UCM_FIPS_BUILD=1`, the packages install Python wheels that bundle their own OpenSSL, and `UCM_FIPS=1` refuses to start. Ubuntu 22.04 is not supported.
 - **PostgreSQL:** in the `-fips` image, psycopg2 is linked to the system libpq and OpenSSL. In FIPS mode, UCM refuses to start when `DATABASE_URL` reaches PostgreSQL over TCP without `sslmode=require` or stricter; use `verify-full` when the server certificate can be checked. A server on the same host can be reached through its Unix socket instead, which needs no TLS: `DATABASE_URL=postgresql://ucm:<password>@/ucm?host=/var/run/postgresql`. See [Database Backend](Database-Backend).
 
 ---

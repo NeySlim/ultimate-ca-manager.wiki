@@ -55,6 +55,8 @@ wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VER
 # Install
 sudo dnf install ./ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
+# RHEL, AlmaLinux and Rocky Linux 9 (from v2.241): use ucm-el9-${UCM_VERSION}-1.el9.noarch.rpm instead
+
 # Verify
 sudo systemctl status ucm
 ```
