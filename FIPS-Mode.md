@@ -28,7 +28,7 @@ The same `-fips` image without `UCM_FIPS` runs in standard mode. The standard im
 
 - Image `neyslim/ultimate-ca-manager:<version>-fips` (also on `ghcr.io/neyslim/ultimate-ca-manager`), for **amd64** and **arm64**. `latest-fips` follows the latest stable release
 - `UCM_FIPS=1` (also accepted: `true`, `yes`, `on`)
-- A writable `/run/ucm` for the container user (uid 1000): the entrypoint writes the module configuration there at every start. The image provides it; with a read-only root filesystem (`--read-only`), mount a tmpfs there
+- A writable `/run/ucm` for the container user (uid 1000): the entrypoint writes the module configuration there at every start. The image provides it; with a read-only root filesystem (`--read-only`), mount a tmpfs there, and one on `/tmp`, which UCM needs for temporary files
 - The usual volumes: `/opt/ucm/data` and `/etc/ucm` (see [Installation Guide](Installation-Guide))
 
 ### Docker
@@ -44,7 +44,7 @@ docker run -d \
   neyslim/ultimate-ca-manager:2.241-fips
 
 # With a read-only root filesystem, add:
-#   --read-only --tmpfs /run/ucm:uid=1000
+#   --read-only --tmpfs /run/ucm:uid=1000 --tmpfs /tmp
 ```
 
 ### Docker Compose
@@ -66,6 +66,7 @@ services:
     # read_only: true
     # tmpfs:
     #   - /run/ucm:uid=1000
+    #   - /tmp
 
 volumes:
   ucm-data:
@@ -195,7 +196,7 @@ A refused operation usually answers HTTP 400 with the problem type `urn:ucm:prob
    {"password": "...", "kdf": "pbkdf2"}
    ```
    Set **Key derivation** of scheduled backups to PBKDF2 too. Keep a copy of both volumes as well (see [Backup and Restore](Backup-Restore#docker-backup)).
-6. **Switch the image** to `<version>-fips` with the same volumes, add `UCM_FIPS=1` (and the `/run/ucm` tmpfs if the root filesystem is read-only).
+6. **Switch the image** to `<version>-fips` with the same volumes, add `UCM_FIPS=1` (and the `/run/ucm` and `/tmp` tmpfs if the root filesystem is read-only).
 7. **Verify:** the startup log line, `fips_active: true` on `/api/v2/health`, then issue a test certificate from each CA you use.
 
 To go back, remove `UCM_FIPS` (the `-fips` image then runs in standard mode) or return to the standard image. Backups and password hashes written in FIPS mode use PBKDF2, which a standard instance reads.
