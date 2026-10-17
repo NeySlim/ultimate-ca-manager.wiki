@@ -761,6 +761,7 @@ pip install --upgrade -r requirements.txt
 - RFC 8555 (ACME)
 - RFC 8894 (SCEP)
 - FIPS 140-2 (cryptographic modules)
+- FIPS mode (preview, from v2.241): see [FIPS Mode](FIPS-Mode); UCM itself is not validated
 
 ### Best Practices
 

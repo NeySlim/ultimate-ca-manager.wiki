@@ -1,0 +1,219 @@
+# FIPS Mode
+
+> Run UCM's cryptography in the validated OpenSSL FIPS Provider.
+
+**Version:** 2.241 (preview)  
+**Status:** 🧪 Preview, Docker image `-fips` only
+
+---
+
+## Overview
+
+When deployed as documented on this page, UCM runs its cryptography in the validated OpenSSL FIPS Provider (**OpenSSL FIPS Provider 3.1.2, CMVP certificate #4985**). **UCM itself is not validated**: the validation covers the OpenSSL module, not UCM or its configuration.
+
+FIPS mode is available from v2.241 as a preview. It needs two things:
+
+| Piece | Role |
+|-------|------|
+| The **`-fips` image** (`<version>-fips`) | Ships the 3.1.2 provider (`fips.so`) and links every crypto library to the system OpenSSL, so no Python package carries its own copy of OpenSSL |
+| **`UCM_FIPS=1`** | Turns FIPS mode on: the module is configured at start, checked, and UCM refuses what the module does not approve |
+
+The same `-fips` image without `UCM_FIPS` runs in standard mode. The standard image with `UCM_FIPS=1` refuses to start.
+
+---
+
+## Deployment
+
+### Requirements
+
+- Image `neyslim/ultimate-ca-manager:<version>-fips` (also on `ghcr.io/neyslim/ultimate-ca-manager`), for **amd64** and **arm64**. `latest-fips` follows the latest stable release
+- `UCM_FIPS=1` (also accepted: `true`, `yes`, `on`)
+- A writable `/run/ucm` for the container user (uid 1000): the entrypoint writes the module configuration there at every start. The image provides it; with a read-only root filesystem (`--read-only`), mount a tmpfs there
+- The usual volumes: `/opt/ucm/data` and `/etc/ucm` (see [Installation Guide](Installation-Guide))
+
+### Docker
+
+```bash
+docker run -d \
+  --name ucm \
+  -p 8443:8443 \
+  -p 8080:8080 \
+  -e UCM_FIPS=1 \
+  -v ucm-data:/opt/ucm/data \
+  -v ucm-config:/etc/ucm \
+  neyslim/ultimate-ca-manager:2.241-fips
+
+# With a read-only root filesystem, add:
+#   --read-only --tmpfs /run/ucm:uid=1000
+```
+
+### Docker Compose
+
+```yaml
+services:
+  ucm:
+    image: neyslim/ultimate-ca-manager:2.241-fips
+    container_name: ucm
+    ports:
+      - "8443:8443"
+      - "8080:8080"
+    environment:
+      - UCM_FIPS=1
+    volumes:
+      - ucm-data:/opt/ucm/data
+      - ucm-config:/etc/ucm
+    # Only with a read-only root filesystem:
+    # read_only: true
+    # tmpfs:
+    #   - /run/ucm:uid=1000
+
+volumes:
+  ucm-data:
+  ucm-config:
+```
+
+### Helm
+
+```bash
+helm install ucm ./charts/ucm --set fips.enabled=true
+```
+
+`fips.enabled: true` adds the `-fips` suffix to the image tag (unless the tag already has it), sets `UCM_FIPS=1` and mounts an in-memory volume on `/run/ucm`. The pod refuses to start if the provider is missing or fails its self-tests.
+
+### Building the image yourself
+
+```bash
+docker build --build-arg UCM_FIPS_BUILD=1 -t ucm:fips .
+# or
+./docker/build.sh --fips
+```
+
+The build downloads `openssl-3.1.2.tar.gz`, checks its SHA-256, builds the provider with the commands of its security policy (`./Configure enable-fips`, `make`) and keeps only `fips.so`. It also compiles cryptography, psycopg2, lxml and xmlsec from source against the system libraries, and fails if any of them still bundles its own OpenSSL or libxml2. Expect a longer build than the standard image. `docker/build.sh --fips` tags the result `<tag>-fips`.
+
+---
+
+## What Happens at Startup
+
+With `UCM_FIPS=1`, the entrypoint and then the application check the module before anything is served:
+
+1. **Provider present:** without `fips.so` in the image (standard image), the container stops and says to use the `-fips` variant or remove `UCM_FIPS`
+2. **`/run/ucm` writable:** otherwise the container stops and names the tmpfs to mount
+3. **`openssl fipsinstall`** runs on the machine at every start and writes the module configuration; it runs the module's self-tests, and a failure stops the container
+4. **OpenSSL configuration:** `fips` and `base` providers, `default_properties = fips=yes` (approved algorithms only)
+5. **Pre-checks:** the `fips` provider is active, MD5 is refused, SHA-256 works, and Python's `hashlib` runs on the provider
+6. **Application checks:** both `cryptography` and `hashlib` must run on the FIPS provider, approved operations (ECDSA P-256, AES-GCM, PBKDF2) must work and refused ones (MD5, scrypt) must fail. Otherwise UCM logs the reason and exits
+
+When everything passes, the log shows:
+
+```
+FIPS mode active: OpenSSL FIPS Provider 3.1.2 (library OpenSSL 3.5.x ...)
+```
+
+The entrypoint also forces `HSM_AUTO_INIT=false`: no default SoftHSM token is created in FIPS mode (see [Limitations](#limitations)).
+
+---
+
+## Verifying FIPS Mode
+
+**Health endpoint** (no authentication):
+
+```bash
+curl -sk https://localhost:8443/api/v2/health
+# {"status": "ok", ..., "fips_active": true}
+```
+
+`fips_active` is `true` only when `UCM_FIPS=1` is set and the provider is active.
+
+**Service status** (authenticated): `GET /api/v2/system/service/status` includes a `crypto` block:
+
+```json
+"crypto": {
+  "fips_requested": true,
+  "fips_active": true,
+  "provider_active": true,
+  "library": "OpenSSL 3.5.x ...",
+  "provider": {"name": "OpenSSL FIPS Provider", "version": "3.1.2", "buildinfo": "3.1.2"}
+}
+```
+
+**From inside the container:** the entrypoint sets `OPENSSL_CONF` for UCM's own process only, so name it in `docker exec`:
+
+```bash
+docker exec -e OPENSSL_CONF=/run/ucm/openssl-fips.cnf ucm openssl list -providers
+# Providers:
+#   base
+#     name: OpenSSL Base Provider
+#     ...
+#   fips
+#     name: OpenSSL FIPS Provider
+#     version: 3.1.2
+#     status: active
+
+docker exec -e OPENSSL_CONF=/run/ucm/openssl-fips.cnf ucm sh -c 'echo x | openssl md5'
+# must fail: MD5 is not in the module
+```
+
+---
+
+## What Changes in FIPS Mode
+
+A refused operation answers HTTP 400 with the problem type `urn:ucm:problem:fips-restricted` and a message of the form `<feature> not available in FIPS mode`. Protocol endpoints answer in their own terms (SCEP `badAlg`, OCSP `unauthorized`).
+
+| Feature | In FIPS mode | Alternative |
+|---------|--------------|-------------|
+| **Ed25519 and Ed448 keys** (X.509 CAs and certificates, SSH CAs and SSH keys, deploy keys, OCSP responders) | Refused at creation. Existing Ed25519/Ed448 objects stay in the database but cannot be used: signing, CRL, OCSP, SCEP, renewal and SSH deployment answer a clear error naming the object | ECDSA P-256, P-384, P-521 or RSA. The SSH CA, SSH user keys and deploy keys default to **ECDSA P-256** in FIPS mode (Ed25519 otherwise) |
+| **RSA below 2048 bits, curves other than P-256/P-384/P-521** | Refused | RSA 2048, 3072, 4096; NIST P-256, P-384, P-521 |
+| **SHA-1 signatures** | The FIPS policy allows SHA-256, SHA-384 and SHA-512 only; SCEP requests signed with SHA-1 are refused | SHA-256 or stronger. SHA-1 as a plain digest stays (OCSP CertID, SHA-1 fingerprint) |
+| **MD5 fingerprint** | Not computed: the field is empty | SHA-256 (or SHA-1) fingerprint |
+| **TSIG `hmac-md5`** (RFC 2136 DNS provider) | Not offered; creating or switching a provider to it is refused, and an existing one sends nothing | `hmac-sha256` or another SHA-2 TSIG algorithm |
+| **PKCS#12 legacy export** (3DES/SHA-1) | Refused | Default PKCS#12 export (AES-256), or PEM |
+| **JKS export** | Refused | PKCS#12 (default mode), which Java reads as a keystore |
+| **PKCS#12 import** | Refused: the module has no PKCS#12 key derivation, so no archive's MAC can be verified | Import the certificate as PEM and the private key as PEM or encrypted PKCS#8 |
+| **Argon2id backups** | New backups use PBKDF2; requesting `"kdf": "argon2id"` is refused, and an Argon2id archive cannot be restored | On the standard instance, create a backup with `"kdf": "pbkdf2"` (API, see [Backup and Restore](Backup-Restore)) |
+| **scrypt password hashes** (from before v2.240) | Cannot be verified: the login fails and the password must be reset | Before switching, have each local user log in once on v2.240 or later: the hash is replaced with PBKDF2 at login |
+| **SCEP** | 3DES content encryption and PKCS#1 v1.5 key transport are refused (`badAlg`); GetCACaps announces nothing refused, and replies never use PKCS#1 v1.5 | Clients using RSA-OAEP and AES are served |
+| **NTLM to a Microsoft AD CS** (WinRM admin channel) | Testing or saving an NTLM channel is refused; a stored NTLM channel is not opened | Kerberos transport (see [Microsoft CA](Microsoft-CA-Integration#winrm-admin-channel)) |
+| **OpenBao / Vault Transit keys** | Ed25519 and ChaCha20-Poly1305 Transit keys are not listed | RSA or ECDSA Transit keys |
+| **Issuance policy** | An implicit **FIPS mode** system policy applies ahead of all others on every issuance path: RSA 2048 to 4096 and EC P-256 to P-521 keys, SHA-256 to SHA-512 signatures. It cannot be edited; your [policies](Approval-Workflows#policies) can only narrow it, and saving a policy that allows Ed25519 or Ed448 is refused | |
+| **Key generation and randomness** | Keys are generated by `openssl genpkey` on the module; random bytes for keys, IVs, salts and nonces come from the module's DRBG | |
+
+---
+
+## Switching an Existing Instance to FIPS Mode
+
+1. **Upgrade the standard instance** to v2.241 or later, on the standard image, and check that it runs normally.
+2. **Run the FIPS preflight**, which lists what FIPS mode would refuse on this instance: `python -m scripts.fips_preflight` in the container, `GET /api/v2/system/fips-preflight`, or the button in **Settings**. <!-- TODO preflight: vérifier noms exacts -->
+3. **Replace what FIPS mode refuses:** Ed25519/Ed448 CAs, SSH CAs and deploy keys (create ECDSA or RSA replacements and reissue), TSIG `hmac-md5` DNS providers, NTLM admin channels to AD CS (switch to Kerberos), SCEP clients that only send 3DES or PKCS#1 v1.5, policies that allow Ed25519/Ed448.
+4. **Refresh password hashes:** every local user logs in once (the scrypt hash is replaced at login). 2FA backup codes generated before v2.240 and EST, WSTEP and XCEP passwords set before v2.240 are not replaced at use: regenerate the codes and set the passwords again.
+5. **Back up with PBKDF2**, so that the FIPS instance can restore the archive:
+   ```bash
+   POST /api/v2/system/backup/create
+   {"password": "...", "kdf": "pbkdf2"}
+   ```
+   Keep a copy of both volumes as well (see [Backup and Restore](Backup-Restore#docker-backup)).
+6. **Switch the image** to `<version>-fips` with the same volumes, add `UCM_FIPS=1` (and the `/run/ucm` tmpfs if the root filesystem is read-only).
+7. **Verify:** the startup log line, `fips_active: true` on `/api/v2/health`, then issue a test certificate from each CA you use.
+
+To go back, remove `UCM_FIPS` (the `-fips` image then runs in standard mode) or return to the standard image. Backups and password hashes written in FIPS mode use PBKDF2, which a standard instance reads.
+
+---
+
+## Limitations
+
+- **UCM is not validated.** Only the OpenSSL FIPS Provider 3.1.2 holds a validation (CMVP #4985). Whether a deployment meets your requirements is your assessment.
+- **Operational environment.** The tested configurations of certificate #4985 include Ubuntu 22.04 and Debian 11 on x86-64 (and FreeBSD, Windows and macOS platforms). The image is based on **Debian 13**, and the **arm64** image runs on Linux aarch64: neither is in that list. They are operational environments affirmed by the user, in the sense of the CMVP program, not tested ones. The library is the system OpenSSL 3.5 of Debian 13; the validated part is the provider it loads.
+- **Entropy.** The module expects an entropy source supplied by its environment, outside the module boundary. The image relies on the host kernel's entropy, through OpenSSL; the 3.1.2 provider has no built-in jitter entropy source.
+- **SoftHSM is not a validated module.** In FIPS mode no default SoftHSM token is created; a SoftHSM provider you configure still works, but its keys are not protected by a validated module.
+- **External HSMs** carry their own validation: with an HSM-backed CA, signatures are made by the HSM, so check that HSM's certificate and mode (see [HSM Support](HSM-Support)).
+- **DEB and RPM packages on a FIPS host** (RHEL, Ubuntu Pro) are not supported yet: the packages install Python wheels that bundle their own OpenSSL, so on a FIPS host, issuance does not go through the host's module. Use the `-fips` Docker image.
+- **PostgreSQL:** in the `-fips` image, psycopg2 is linked to the system libpq and OpenSSL. Use `sslmode=require` at minimum (`verify-full` when the server certificate can be checked); an unencrypted connection uses no cryptography at all. See [Database Backend](Database-Backend).
+
+---
+
+## Related Documentation
+
+- [Security](Security): password hashing, key protection
+- [HSM Support](HSM-Support): HSM-backed CA keys
+- [Backup and Restore](Backup-Restore): backup encryption and KDF
+- [Installation Guide](Installation-Guide): Docker volumes and environment
+- [Microsoft CA](Microsoft-CA-Integration): WinRM admin channel transports

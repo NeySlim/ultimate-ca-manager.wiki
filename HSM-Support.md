@@ -267,6 +267,8 @@ The UCM Docker image includes SoftHSM v2 for testing HSM features without physic
 
 When a SoftHSM token is initialized in Docker, UCM automatically registers it as an HSM provider on startup.
 
+In [FIPS mode](FIPS-Mode) no default token is created: SoftHSM is not a validated module.
+
 ### Manual Setup
 
 ```bash
