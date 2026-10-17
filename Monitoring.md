@@ -56,7 +56,7 @@ Response:
   "status": "healthy",
   "database": "connected",
   "ca_available": true,
-  "version": "2.239"
+  "version": "2.240"
 }
 ```
 
