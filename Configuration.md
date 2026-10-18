@@ -114,6 +114,8 @@ INITIAL_ADMIN_PASSWORD=changeme123
 
 > If users access UCM via a reverse proxy URL (e.g., `https://pki.example.com`), that origin **must** be listed in `CORS_EXTRA_ORIGINS`. Otherwise, WebSocket connections will be blocked by CORS. See [FAQ — UCM behind a reverse proxy](FAQ#ucm-behind-a-reverse-proxy) for full nginx configuration.
 
+> With the Helm chart (`charts/ucm` in the repository), set `proxy.behindProxy` and `proxy.trustedProxies` (since v2.224) instead of `extraEnv` entries.
+
 > Without `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS` > 0), `X-Forwarded-*` headers are deliberately ignored — otherwise any direct client could spoof its apparent IP in audit logs and bypass rate limiting. Set one of them whenever UCM sits behind nginx, Traefik, or a Kubernetes ingress, and list the proxy in `UCM_TRUSTED_PROXIES` when it does not run on the same host: since v2.224 forwarded headers from a peer outside that list are dropped, so an unlisted proxy sees its own address in the audit log and rate limits.
 
 ### Docker-Specific
