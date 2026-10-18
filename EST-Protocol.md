@@ -141,6 +141,8 @@ curl -k --user est-user:est-password \
 
 Renew an existing certificate. Returns the renewed certificate with the full CA chain in a PKCS#7 response (RFC 7030 §4.2.3). **Requires mTLS** — the client must present the certificate being renewed during the TLS handshake.
 
+Since v2.228 the presented certificate must be one this CA issued and still holds, byte for byte, neither revoked (even after deletion) nor expired; a certificate from another CA with the same names is refused. The CSR must keep the certificate's Subject Alternative Names, the renewed record is archived, and a renewal webhook is sent.
+
 ```bash
 # Re-enroll with mTLS
 curl -k --cert client.pem --key client.key \
