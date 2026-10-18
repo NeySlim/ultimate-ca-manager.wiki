@@ -152,4 +152,4 @@ curl -X POST "https://ucm:8443/api/v2/users/import" \
   --data-binary @users.csv
 ```
 
-CSV format: `username,email,full_name,role,password` (header row required).
+CSV format: `username,email,full_name,role,password` (header row required). A row with an unknown role is refused, as on the single-user route, instead of being created with the least privileged role (since v2.230).
