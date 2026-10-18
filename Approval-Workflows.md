@@ -24,10 +24,16 @@ Navigate to **Governance → Policies** to manage approval policies.
 |---------|-------------|
 | **Name** | Policy name for identification |
 | **Description** | Explanation of what the policy covers |
-| **Actions** | Which operations require approval (issue, revoke, renew, delete) |
-| **CAs** | Which Certificate Authorities this policy applies to |
-| **Templates** | Optionally restrict to specific certificate templates |
-| **Enabled** | Toggle the policy on/off without deleting it |
+| **Type** | Issuance, renewal or revocation |
+| **Target CA** | All CAs, or one Certificate Authority |
+| **Template** | Optionally restrict to one certificate template (API field `template_id`) |
+| **Priority** | Lower number = evaluated first |
+| **Require approval** | Queue requests in scope for approval, with the **Approval group** and **Min approvers** |
+| **Active** | Toggle the policy on/off without deleting it |
+
+In [FIPS mode](FIPS-Mode) a read-only system policy (RSA 2048 to 4096, EC P-256 to P-521, SHA-256 to SHA-512) applies ahead of these; policies can only narrow it.
+
+> Since v2.231, the five example policies seeded active and unscoped on installations upgraded from older releases are switched off when nobody adapted them: their contradicting ceilings capped every request (a three-year request came back valid for 90 days). Policies renamed, scoped, edited or created by hand are left as they are.
 
 ### Rules (enforced since v2.223)
 
@@ -36,12 +42,12 @@ A policy's **Rules** bind every request in the policy's scope, whether or not it
 | Rule | Effect |
 |------|--------|
 | **Max Validity (days)** | The requested validity is capped to this value |
-| **Allowed Key Types** | A request whose key type (RSA-2048, EC-P256, ...) is not in the list is refused |
+| **Allowed Key Types** | A request whose key type (RSA-2048, EC-P256, ...) is not in the list is refused, Ed25519 and Ed448 included (v2.240). None selected means any key type; since v2.240 the form no longer ticks key types on its own |
 | **Allowed Signature Hashes** | SHA-256, SHA-384 or SHA-512. A request signed with another hash is refused; when nobody chose a hash, UCM uses the weakest allowed one. None selected means any hash (v2.240) |
 | **Max SANs** | A request carrying more DNS names than this (CN included when it is added as a SAN) is refused |
 | **DNS Pattern** | Scoping only: the policy applies to requests whose CN or DNS SANs match the pattern |
 
-The rules apply on the issue form and again when an approved request is issued; a refused request names the policy and the rule. Since v2.240 the allowed key types and allowed signature hashes also bind every other issuance: CSR signing, ACME, SCEP, EST, WSTEP, CA creation, renewals, mTLS, and TSA and OCSP responder certificates. The issue and CA forms only offer the key types and hashes the policies allow.
+Max Validity and Max SANs apply on the issue form, Sign CSR, bulk signing, renewals and approved requests (since v2.228); a refused request names the policy and the rule, and a validity shortened by a policy or by the CA's own expiry is reported with what was asked and what decided (v2.231), to the requester and the approver alike (v2.236). Since v2.240 the allowed key types and allowed signature hashes also bind every other issuance: CSR signing, ACME, SCEP, EST, WSTEP, CA creation, renewals, mTLS, and TSA and OCSP responder certificates. The issue and CA forms only offer the key types and hashes the policies allow.
 
 > **Upgrade note (v2.240):** an active policy with allowed key types or hashes now also refuses ACME, SCEP, EST and WSTEP requests outside them, and CAs created outside them. Review active policies before upgrading.
 

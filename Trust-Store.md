@@ -29,7 +29,7 @@ Navigate to **Trust Store** in the sidebar.
 ## Trust Store Contents
 
 ### System Roots
-Operating system CA bundle (read-only).
+Imported from the operating system CA bundle with **Sync** (up to 1000 certificates; most systems hold about 150).
 
 ### Custom Roots
 User-imported root CA certificates.
@@ -38,7 +38,7 @@ User-imported root CA certificates.
 User-imported intermediate certificates.
 
 ### Internal CAs
-CAs created in UCM are automatically trusted.
+CAs managed in UCM are added with **Add from managed CAs**.
 
 ## Certificate Details
 
@@ -55,8 +55,11 @@ Click any certificate to view:
 ### Delete
 Remove a certificate from the trust store.
 
+### Bulk removal (v2.238+)
+Select several rows and use **Delete selected**, for instance the system CAs filtered as expired. Only the rows the current filters show are removed. API: `POST /api/v2/truststore/bulk/delete` with `{"ids": [...]}` (100 per request, `delete:truststore`).
+
 ### Export
-Download certificate in PEM format.
+Download one certificate in PEM format, or the whole store with **Export bundle** (`GET /api/v2/truststore/export?format=pem|p7b&purpose=root_ca|intermediate_ca|system|all`).
 
 ## Chain Validation
 
