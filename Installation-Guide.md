@@ -28,7 +28,7 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=2.200
+UCM_VERSION=2.242
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
@@ -49,7 +49,7 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=2.200
+UCM_VERSION=2.242
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
@@ -81,7 +81,7 @@ docker run -d \
   -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  neyslim/ultimate-ca-manager:2.200
+  neyslim/ultimate-ca-manager:2.242
 ```
 
 Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with system OpenSSL 3.5 and the PostgreSQL 17 client. Existing volumes are upgraded in place.
@@ -93,7 +93,7 @@ Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with
 version: '3.8'
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.200
+    image: neyslim/ultimate-ca-manager:2.242
     container_name: ucm
     ports:
       - "8443:8443"   # HTTPS (Web UI + API)
@@ -109,6 +109,8 @@ services:
 **Settings that are not environment variables.** SMTP, ACME, session timeout and certificate defaults are set in the web interface and stored in the database. Variables such as `UCM_SMTP_*`, `UCM_ACME_*` or `UCM_SESSION_TIMEOUT` were never read and were removed from the examples in v2.236.
 
 **Changing the HTTPS port.** With `UCM_HTTPS_PORT`, UCM listens on that port inside the container: publish the same port (`"443:443"`) and point any health check at it. Since v2.236 the image's own health check follows `UCM_HTTPS_PORT`.
+
+**Bind-mounted directories.** The container runs as UID 1000 and cannot change the owner of a bind-mounted directory, so give it to that user before the first start (`chown -R 1000:1000 ./data ./config`) rather than opening it with `chmod 777`. Since v2.238 the startup error names the directory's owner and this fix.
 
 **CRL/OCSP on port 80.** Keep the container side at 8080 and publish it on the host as `"80:8080"`. The protocol port setting refuses ports below 1024, which the unprivileged DEB and RPM services could not bind.
 
@@ -187,17 +189,23 @@ sudo systemctl enable ucm
 
 ## ⬆️ Upgrading from Previous Versions
 
-Upgrades are **automatic**! The installer:
-1. Creates a backup in `/opt/ucm/data/backups/`
-2. Migrates database schema
-3. Preserves all certificates and configuration
+Upgrades are **automatic**! The package:
+1. Keeps a copy of `/etc/ucm/ucm.env` (DEB: under `/var/lib/ucm/backups/`); take an encrypted backup from **Settings → Backup** before a major upgrade
+2. Stops the service while the Python environment is rebuilt, and starts it again on the previous environment if the build fails or is interrupted (since v2.242)
+3. Migrates the database schema at startup
+4. Preserves all certificates and configuration
+
+An `/etc/ucm/ucm.env` written before the first install is completed with the missing secrets and defaults, without changing any value already there (since v2.241). The in-app updater picks the package matching the host (Debian, Fedora or EL9 RPM).
 
 ```bash
 # Debian/Ubuntu
 sudo dpkg -i ucm_${UCM_VERSION}_all.deb
 
-# RHEL/Rocky/Fedora
+# Fedora
 sudo dnf install ./ucm-${UCM_VERSION}-1.fc43.noarch.rpm
+
+# RHEL, AlmaLinux, Rocky Linux 9
+sudo dnf install ./ucm-el9-${UCM_VERSION}-1.el9.noarch.rpm
 ```
 
 ### What Gets Migrated
@@ -309,5 +317,5 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 
 ---
 
-**Last Updated**: 2026-07-22  
-**Version**: 2.200
+**Last Updated**: 2026-10-19  
+**Version**: 2.242
