@@ -29,7 +29,7 @@ Every section the manifest declares is now restored, not only carried. If a futu
 **Encryption:**
 - **AES-256-GCM** authenticated encryption — tampered archives are rejected
 - The archive's entire header is covered by that authentication: its format version, backup type, UCM version, creation date and key-derivation profile cannot be edited without the archive being refused. Archives written before this change are still restored, and are recognised by their format version
-- Key derived from your password with **Argon2id** (or PBKDF2-SHA256 with 600,000 iterations when Argon2 is unavailable). Only the profiles UCM emits are accepted on restore, within fixed ranges, so an archive cannot ask the server for an unreasonable amount of memory or work before its password has been verified
+- Key derived from your password with **Argon2id** (or PBKDF2-SHA256 with 600,000 iterations when Argon2 is unavailable, or when asked for with `"kdf": "pbkdf2"` at creation since v2.241: such an archive can be restored on a [FIPS-mode](FIPS-Mode) instance, which refuses Argon2id). Only the profiles UCM emits are accepted on restore, within fixed ranges, so an archive cannot ask the server for an unreasonable amount of memory or work before its password has been verified
 - Payload is gzip-compressed JSON, expanded under a size ceiling, with limits on how deeply it may nest and how many objects it may hold
 - The archive records the schema it was written with, the database dialect the source was running, the sections it carries with their row counts, and the sections excluded on purpose. A restore refuses an archive written by a newer version of UCM, or one whose sections are short of the counts it announces, before changing anything
 - A **password of at least 12 characters is required**, using at least 8 distinct characters (6 once the password reaches 16 characters), so a repeated pattern cannot stand in for a passphrase; without it the backup cannot be decrypted, and **there is no recovery if the password is lost**
@@ -58,6 +58,7 @@ curl -X POST https://your-ucm-server:8443/api/v2/system/backup \
   -H "Cookie: session=YOUR_SESSION_COOKIE" \
   -H "Content-Type: application/json" \
   -d '{"password": "a-strong-backup-password"}'
+# Add "kdf": "pbkdf2" for an archive a FIPS-mode instance can restore
 
 # Download it
 curl -O https://your-ucm-server:8443/api/v2/system/backup/ucm_backup_20260722_020000.ucmbkp/download \
@@ -201,7 +202,8 @@ docker start ucm
 UCM can run unattended encrypted backups with no external tooling. Configure them in **Settings → Backup**:
 
 - **Frequency** — daily, weekly or monthly. This is an interval since the last run, not a time of day: "daily" means a backup is taken once twenty-four hours have passed since the previous one, so the hour drifts with restarts. There is no schedule by clock time
-- **Backup password** — required; scheduled backups are encrypted with it
+- **Key derivation** — Auto or PBKDF2-HMAC-SHA256 (since v2.241), for archives a FIPS-mode instance can restore
+- **Backup password** — required; scheduled backups are encrypted with it. The screen shows whether one is set; saving with the field blank keeps the stored password (before v2.234, saving any settings section erased it), and an API client clears it with `"clear_backup_password": true`
 - **Retention** — backups older than the configured number of days are pruned automatically, with three limits on what pruning may take away. The most recent archive whose bytes still match what UCM recorded when it wrote them is always kept, whatever its age, so a run of failed backups cannot leave you without a restore point. A minimum number of archives is kept for the same reason (two by default, `backup_min_keep`), and archives created before UCM recorded these digests count towards it. An archive proven to differ from what was written is not protected by either rule
 - **Size ceiling** — `backup_max_total_mb` caps the room the archives may take (unset by default). Above it, the oldest go first, and the ceiling is never enforced to the point of removing the last restore point: daily backups of a growing instance used to fill the filesystem without ever tripping a retention date
 
