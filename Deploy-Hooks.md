@@ -1,15 +1,17 @@
 # Deploy Hooks
 
-Push issued and renewed certificates to remote hosts over SSH, then reload the consuming service — for systems that cannot enroll on their own (IoT devices, appliances, firewalls) or when one certificate (e.g. a wildcard) fans out to several frontends. Available since v2.215, admin-only.
+Push issued and renewed certificates, and updated CRLs (v2.233+), to remote hosts over SSH, then reload the consuming service — for systems that cannot enroll on their own (IoT devices, appliances, firewalls) or when one certificate (e.g. a wildcard) fans out to several frontends. Available since v2.215, admin-only.
 
 ---
 
 ## Overview
 
-A **deploy target** is a remote host UCM can reach over SSH. Certificates are **bound** to targets with fixed destination paths; on every issuance and renewal (and on demand), UCM:
+A **deploy target** is a reusable SSH/SFTP connection to a remote host. Certificates and CRLs are **bound** to targets with fixed destination paths; on every issuance, renewal or CRL update (and on demand), UCM:
 
-1. Pushes the chosen files over **SFTP** — certificate, private key and/or full chain, each to its configured absolute path
-2. Runs the target's fixed **reload command** over SSH (e.g. `systemctl reload nginx`)
+1. Pushes the chosen files over **SFTP** — certificate, private key and/or full chain, or the CRL, each to its configured absolute path
+2. Runs the binding's fixed **reload command** over SSH (e.g. `systemctl reload nginx`)
+
+Since v2.233 the target holds only the connection: destination paths, file options and the reload command belong to each binding, so one target can serve several services with different reloads. Migration 091 copied the reload command of existing targets to their bindings.
 
 Pushes go through a **durable delivery queue** (same model as webhooks): the issuing operation is never blocked, deliveries survive restarts, retry with exponential backoff (5 attempts), and leave a per-delivery history plus a full audit trail.
 
@@ -26,7 +28,6 @@ Pushes go through a **durable delivery queue** (same model as webhooks): the iss
 | Name | Unique label |
 | Host / Port | Hostname or IP, SSH port (default 22) |
 | SSH user | The dedicated account on the target |
-| Reload command | Optional. One fixed command, run after a successful push; exit 0 = success. No templating, no uploaded scripts |
 | SSH private key | Optional: leave empty and UCM generates an **ed25519** keypair (ECDSA P-256 in [FIPS mode](FIPS-Mode)) |
 
 - The private key is stored **encrypted at rest** like every other secret in UCM and is never returned by the API.
@@ -50,14 +51,33 @@ From the **certificate detail view → Deployment → Attach target**: pick a ta
 | Certificate path | Leaf certificate (PEM) | 0644 |
 | Private key path | Private key (PEM) — only for certificates whose key UCM holds | 0600 |
 | Full chain path | Leaf + intermediate CA certificates (PEM); the self-signed root only when **Include Root CA** is ticked | 0644 |
+| Reload command | Optional. One fixed command, run after a successful push; exit 0 = success. No templating, no uploaded scripts | |
 
 - **Include Root CA** (shown once a full chain path is entered) appends the trust anchor to the full chain file. TLS servers normally send only the leaf and the intermediates, so it is off for new bindings; bindings created before 2.232 keep the root, as they always did, until you detach and re-attach them without it.
 - Paths are **absolute file paths on the target**, per binding — the same certificate can land in different locations on different hosts. At least one path is required, and the three paths must be distinct files.
 - Files are written **atomically** (temp file + rename), so a reader never sees a half-written certificate.
 - The **parent directory must already exist** and be writable by the SSH account — UCM does not create directories.
+- The dialog names the certificate being attached; a binding can be edited (paths, reload command) and enabled or disabled from its edit dialog.
 - **Attaching a target queues the first deployment immediately** (drained by the scheduler within ~30 s, with retries); later renewals redeploy automatically (`certificate.renewed`). **Deploy now** pushes on the spot and reports the result inline. Failed deliveries can be retried from the API.
 
 Protocol-enrolled certificates (SCEP/EST/ACME proxy) whose private key lives on the client can still be deployed — bind the certificate and/or full chain paths and leave the key path empty.
+
+Pending retries show their last error and a live countdown to the next attempt, and the section refreshes on its own while waiting.
+
+---
+
+## Deploying CRLs (v2.233+)
+
+From **CRL & OCSP → select a CA → CRL Deployment → Attach target**: pick a target and set
+
+| Field | Notes |
+|---|---|
+| CRL destination path | Absolute path on the target |
+| Format | **PEM** or **DER**. DER is a single CRL |
+| Include parent CRLs | PEM only: the CA's CRL followed by the CRLs of its issuers, as one bundle |
+| Reload command | Optional, as for certificate bindings |
+
+Every time the CA publishes a new complete CRL, it is pushed through the same durable queue (retries, history, audit). **Deploy now** pushes on demand.
 
 ---
 
@@ -79,7 +99,7 @@ echo 'ucm-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx' \
   > /etc/sudoers.d/ucm-deploy
 ```
 
-Reload command on the target: `sudo systemctl reload nginx`.
+Reload command on the binding: `sudo systemctl reload nginx`.
 
 ## Deploying on the UCM host itself
 
@@ -88,9 +108,9 @@ The UCM service is sandboxed with `ProtectSystem=strict`, `NoNewPrivileges=true`
 1. Create the dedicated `ucm-deploy` account shown above on the UCM host.
 2. Install the deploy target's public key in that account's `authorized_keys`.
 3. Create the destination directory with `ucm-deploy` as owner and add the narrowly scoped sudoers reload rule.
-4. In **Settings → Deployment**, add a target with **Host** `127.0.0.1`, **SSH user** `ucm-deploy`, and **Reload command** `sudo systemctl reload nginx`. The **This host** preset fills these values.
+4. In **Settings → Deployment**, add a target with **Host** `127.0.0.1` and **SSH user** `ucm-deploy`. The **This host** preset fills these values.
 
-Bind the certificate and key to their consumer paths as usual. SFTP keeps the writes atomic, the SSH account supplies the file owner, and the reload runs outside the UCM service sandbox.
+Bind the certificate and key to their consumer paths as usual, with **Reload command** `sudo systemctl reload nginx` on the binding. SFTP keeps the writes atomic, the SSH account supplies the file owner, and the reload runs outside the UCM service sandbox.
 
 For Docker deployments, point the target at the host or at the consuming container if it runs an SSH server. A container cannot reload a service on its host directly.
 
@@ -107,6 +127,9 @@ POST                /api/v2/deploy/targets/<id>/test
 GET/POST            /api/v2/deploy/bindings          ?certificate_id= | ?target_id=
 PATCH/DELETE        /api/v2/deploy/bindings/<id>
 POST                /api/v2/deploy/bindings/<id>/deploy
+GET/POST            /api/v2/deploy/crl-bindings
+PATCH/DELETE        /api/v2/deploy/crl-bindings/<id>
+POST                /api/v2/deploy/crl-bindings/<id>/deploy
 GET                 /api/v2/deploy/deliveries        ?binding_id= | ?certificate_id=
 POST                /api/v2/deploy/deliveries/<id>/retry
 ```

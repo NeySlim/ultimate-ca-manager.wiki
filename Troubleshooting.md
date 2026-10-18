@@ -36,7 +36,9 @@ The fastest way to collect everything needed for a bug report — no SSH require
 
 Requires the **`admin:system`** permission. Each file is truncated to its most recent portion, so the archive stays small enough to attach to an issue.
 
-**Secrets are redacted** before the archive is written: `Authorization` headers and bearer tokens, `password=` / `secret=` / `token=` / `api_key=` assignments, JWT-like strings, and whole PEM private-key blocks.
+**Secrets are redacted** before the archive is written: `Authorization` headers and bearer tokens, `password=` / `secret=` / `token=` / `api_key=` assignments and the prefixed names UCM uses (`client_secret`, `challenge_password`...) in query-string, JSON and quoted forms, cookies, passwords in URLs, JWT-like strings, and whole PEM private-key blocks.
+
+Administrators can also read and filter these logs in the interface under **System Logs** (v2.232+); see [Monitoring](Monitoring#system-logs-viewer-v2232).
 
 > ⚠️ **Review before posting publicly.** Redaction covers credentials, not identifiers: the bundle still contains your **hostname**, internal IP addresses, certificate subjects and domain names. That is exactly what makes it useful for diagnosis — but check it before attaching to a public GitHub issue, or send it privately instead.
 
@@ -65,7 +67,7 @@ journalctl -u ucm --no-pager -n 50
 **Docker:**
 ```bash
 docker logs <container_id> --tail 50        # both streams
-docker exec <container_id> tail -50 /var/log/ucm/ucm.log
+docker exec <container_id> tail -50 /opt/ucm/data/ucm.log   # application log in the data volume
 ```
 
 **Which file for which symptom:**
@@ -86,7 +88,7 @@ LOG_LEVEL=debug
 sudo systemctl restart ucm
 ```
 
-Revert to `info` afterwards: debug logging is verbose and rotates your history away faster. Log files rotate by size (10 MB, 5 generations kept as `ucm.log.1` … `ucm.log.5`), so verbose logging shortens how far back you can look.
+Revert to `info` afterwards: debug logging is verbose and rotates your history away faster. The application log rotates by size (10 MB, 5 generations kept as `ucm.log.1` … `ucm.log.5`, adjustable with `UCM_LOG_MAX_BYTES` and `UCM_LOG_BACKUPS`), so verbose logging shortens how far back you can look.
 
 ### Common 500 Errors
 

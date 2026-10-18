@@ -237,7 +237,7 @@ sudo systemctl restart ucm
 # Add to the service environment (e.g. /etc/default/ucm or systemd drop-in)
 UCM_ALLOW_RUNTIME_PIP=1
 
-# Restart, then click "Install dependencies" in Settings → HSM
+# Restart, then click "Install dependencies" on the HSM page (Administration → HSM)
 sudo systemctl restart ucm
 ```
 
@@ -269,6 +269,12 @@ When a SoftHSM token is initialized in Docker, UCM automatically registers it as
 
 In [FIPS mode](FIPS-Mode) no default token is created: SoftHSM is not a validated module.
 
+### Persistent tokens (since v2.233)
+
+Tokens live in the data volume, under `/opt/ucm/data/softhsm/tokens`, so a recreated container (an upgrade) keeps every SoftHSM key without an extra volume. Before 2.233 tokens stayed inside the container unless a volume was mounted at `/var/lib/softhsm/tokens`. Keep such a volume mounted for the first start of 2.233 or later: its tokens are copied into the data volume when that one holds none yet, and the `SoftHSM-Default` provider keeps its PIN. Details in [docs/HSM_DOCKER.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/HSM_DOCKER.md).
+
+On DEB and RPM installs the service unit opens the SoftHSM token directory to the service (since v2.233), so creating a SoftHSM key no longer fails with a read-only file system error.
+
 ### Manual Setup
 
 ```bash
@@ -282,7 +288,7 @@ softhsm2-util --init-token --slot 0 --label "ucm-token" --pin 1234 --so-pin 5678
 
 ## Security Considerations
 
-- **PIN/secrets** are stored encrypted in the UCM database (Fernet: AES-128-CBC + HMAC-SHA256)
+- **PIN/secrets** are stored encrypted in the UCM database (Fernet: AES-128-CBC + HMAC-SHA256). Editing a provider without retyping its PIN, password, client secret or token keeps the stored one (since v2.233)
 - **Private keys** never leave the HSM boundary
 - HSM operations are **audited** in UCM's audit log
 - Use **network HSMs** (not SoftHSM) for production deployments

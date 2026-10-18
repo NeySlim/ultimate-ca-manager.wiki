@@ -59,12 +59,15 @@ Complete guide to certificate lifecycle management in UCM.
    ```
 
 2. In UCM:
-   - Go to **Certificates** → **"Sign CSR"**
-   - Upload or paste CSR content
-   - Select Issuer CA
-   - Configure validity and extensions
-   - Click **"Sign CSR"**
-   - Download signed certificate
+   - Go to **CSRs** → **Upload CSR** (file or pasted PEM)
+   - Select the pending request and click **Sign**
+   - Select Issuer CA, validity and extensions
+   - Optionally **Add names** (DNS, IP, email, URI) to those of the request, for instance the email address of an S/MIME certificate requested from a smart card (v2.238; API fields `san_dns`, `san_ip`, `san_email`, `san_uri`)
+   - Sign, then download the certificate from **History**
+
+On **CSRs › History**, **Download certificate** downloads the issued certificate and the request has its own button (before v2.238 the first one returned the request). **Sign again** (`POST /api/v2/csrs/<id>/resubmit`) puts a signed request back in the pending list, with its key when the server holds it, for a device that cannot produce the same request twice; the certificate already issued is left untouched.
+
+Only Subject Alternative Name, Key Usage, Extended Key Usage, Basic Constraints, TLS Feature and OCSP No Check are taken from a leaf request (since v2.228): CRL Distribution Points, Authority Information Access, Certificate Policies and any other extension come from the CA, so a request cannot override them. Issuance policies and approval apply to Sign CSR and bulk signing as to the issue form (see [Approval Workflows](Approval-Workflows)).
 
 > 💡 **Empty-subject CSRs**: when a CSR carries no subject (common with ACME-style clients), UCM populates the certificate's CN from the CSR's first SAN entry — a DNS name, or, since v2.207, an IP address (`certbot`-style CSRs whose only SAN is an IP previously produced certificates with a genuinely empty subject, which some clients such as Safari on iOS reject).
 
@@ -152,7 +155,7 @@ The **Lint** action on a certificate's detail panel runs it through standards li
   - ⚠️ Keep private key secure!
 
 - **Full Chain**:
-  - Certificate + Intermediate CA(s) + Root CA
+  - Certificate + Intermediate CA(s); since v2.230 the self-signed Root CA is added only when **Include Root CA** is ticked (PEM, PKCS#7, PKCS#12 and JKS alike)
   - Click **"Export → Chain (PEM)"**
 
 #### 2. DER Format
@@ -166,7 +169,7 @@ The **Lint** action on a certificate's detail panel runs it through standards li
 - Use for: Windows, browsers, email clients
 - Steps:
   1. Click **"Export → PKCS#12"**
-  2. Enter password (strong password required)
+  2. Enter password (at least 8 characters, on every export route since v2.230); tick **Compatibility mode** for older importers (see [Certificate Export](Certificate-Export))
   3. Re-enter password
   4. Download `.p12` file
 
@@ -222,7 +225,8 @@ Renewing a certificate (the **Renew** button, `POST /api/v2/certificates/<id>/re
 - the certificate's `id` and `refid` **never change** — API consumers and integrations keep their stored references across renewals
 - `created_at` keeps the original issuance date; `renewed_at` and `renewed_times` track the renewal history
 - a new serial number and validity window are issued; the **superseded serial stays published on the CRL** (reason `superseded`) and answers `revoked` over OCSP until the old certificate's original expiry, so relying parties that cached the old certificate see it invalidated
-- certificates whose private key UCM holds are **re-keyed** on renewal; protocol-enrolled certificates (SCEP / EST / ACME) are **re-signed with their existing public key**, since the private key lives on the client
+- certificates whose private key UCM holds are **re-keyed** on renewal, with the same key family and curve (a DSA certificate cannot be renewed, v2.240). Since v2.228 a certificate whose private key the server does not hold (SCEP, EST, WSTEP and ACME enrolments, imports without a key) is **not renewed in place**: manual and bulk renewal refuse it with the reason, since the device renews through its own protocol
+- extensions are rebuilt from the CA's current configuration and the issuance rules (CRL Distribution Points, AIA, policies, Key Usage constrained to the key type, Certificate Transparency), not copied from the old certificate (since v2.228)
 - certificates bound to [deploy targets](Deploy-Hooks) are **automatically redeployed** after the renewal (files pushed again, reload command run)
 - a **revoked** certificate cannot be renewed (HTTP 409) — issue a new certificate instead
 - since v2.236 the **Renew** button asks for the validity of the new certificate, prefilled with the current duration; the API takes `validity_days` (1-3650). Issuance policies and the CA's expiry still cap it, and a shortened duration is reported. Bulk renewal keeps each certificate's duration, and a certificate issued by a Microsoft CA takes its duration from that CA
@@ -236,6 +240,7 @@ When a device re-enrols through SCEP, EST or ACME, the previous record is kept a
 - EST clients can auto-renew via `/simplereenroll` (requires mTLS)
 - UCM includes a built-in auto-renewal scheduler that checks every 12 hours for certificates nearing expiration — it uses the same in-place renewal routine as manual and bulk renewal
 - **Short-lived certificates (since v2.236)**: renewal never starts before the last third of a certificate's lifetime, whatever the configured window. A 27-day certificate is renewed with 9 days left instead of on every pass
+- **Run now** (Settings › Auto-renewal) also reports the expiring certificates it left alone and why: not yet in the last third of their lifetime, private key not held by the server, or source not selected (since v2.238)
 - **Sources** (Settings): the scheduler renews certificates whose private key the server holds. The default sources are `manual` (issued from the form or a signed request), `scep`, `acme` and `est` (enrolments with a server-generated key); devices holding their own key renew through their protocol (since v2.228)
 - A certificate whose renewal is **queued for approval** is left to that decision, as long as it can come before the certificate expires; a certificate an operator renewed during the batch is not renewed a second time, and one deleted during the batch is skipped (since v2.228)
 - See [SCEP Server Guide](SCEP-Server), [EST Protocol](EST-Protocol)
@@ -292,11 +297,13 @@ If a certificate was revoked with the **Certificate Hold** reason, it can be res
 
 ### Deleting Certificates (since v2.214)
 
-A **valid, non-revoked** certificate can no longer be deleted — deletion used to remove the record while the certificate stayed trusted until expiry, with no CRL/OCSP trace. **Revoke it first** so relying parties see the change; a delete attempt on a valid certificate returns HTTP 409 (bulk delete reports the item as failed). Expired or revoked certificates, and CSR-only records, delete normally. Revocations are persisted independently of the certificate record (`revoked_serials`), so a revoked-then-deleted serial keeps appearing on the CRL and answering `revoked` over OCSP until its original expiry. The same guard applies to SSH certificates (since v2.213).
+A **valid, non-revoked** certificate can no longer be deleted — deletion used to remove the record while the certificate stayed trusted until expiry, with no CRL/OCSP trace. **Revoke it first** so relying parties see the change; a delete attempt on a valid certificate returns HTTP 409 (bulk delete reports the item as failed). Since v2.231 the delete dialog explains this before anything is deleted and offers **Revoke, then delete** in one step. Deleting a user (mTLS) certificate revokes it on the way out (since v2.230). Expired or revoked certificates, and CSR-only records, delete normally. Revocations are persisted independently of the certificate record (`revoked_serials`), so a revoked-then-deleted serial keeps appearing on the CRL and answering `revoked` over OCSP until its original expiry. The same guard applies to SSH certificates (since v2.213).
 
 ### Display name (since v2.211)
 
-Certificates have a mutable **display name** independent from the CN — rename from the certificates list. It defaults to the CN, or to the first SAN DNS name for CN-less certificates (CA/B Forum profiles, Let's Encrypt `tlsserver`/`shortlived`), and is shown in lists and selectors together with the key type.
+Certificates have a mutable **display name** (description) independent from the CN — rename from the certificates list. It defaults to the CN, or to the first SAN DNS name for CN-less certificates (CA/B Forum profiles, Let's Encrypt `tlsserver`/`shortlived`). Since v2.233 the list, its CSV export and the certificate pickers show the Common Name first with the description alongside, and the picker counts the SANs of a certificate that has several.
+
+The list also has a sortable **Created** column (the date the entry was added to UCM), and whatever is created from the interface (issued, signed or approved certificate, CA, CSR, trust store entry, SSH CA or certificate, single Smart Import object) opens straight away (since v2.234).
 
 ---
 
@@ -420,4 +427,4 @@ Policies can require approval before certificate issuance. When a certificate re
 
 ---
 
-**Last Updated**: 2026-01-07
+**Last Updated**: 2026-10-19

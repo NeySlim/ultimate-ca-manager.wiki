@@ -37,6 +37,9 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `HTTP_REDIRECT` | `true` | Redirect HTTP → HTTPS |
 | `UCM_DISABLE_CANONICAL_REDIRECT` | unset | Since v2.217: set to `1` to disable the canonical admin-URL redirect entirely; the recovery switch when a wrong Base URL locked the UI out. Saving an unreachable Base URL is also refused unless forced |
 | `LOG_LEVEL` | `INFO` | Logging level (DEBUG, INFO, WARNING, ERROR) |
+| `UCM_LOG_FILE` | `/var/log/ucm/ucm.log` | Application log file on a native install; falls back to `DATA_DIR/ucm.log` when it cannot be opened. Docker always writes `DATA_DIR/ucm.log` |
+| `UCM_LOG_MAX_BYTES` | `10485760` | Size at which the application log rotates (v2.232+) |
+| `UCM_LOG_BACKUPS` | `5` | Rotated application log generations kept (v2.232+) |
 | `DEBUG` | `false` | Enable debug mode |
 | `FLASK_ENV` | `production` | Flask environment |
 
@@ -87,7 +90,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `REDIS_URL` | *(none)* | Redis URL for sessions and WebSocket events (e.g., `redis://host:6379/0`); `UCM_REDIS_URL` is read too |
 | `SESSION_KEY_PREFIX` | `ucm:session:` | Redis session key prefix |
 
-> Sessions are stored on the filesystem by default and survive restarts. Redis is reserved for a future high-availability mode and brings nothing to a single instance; it also needs the `redis` Python package, which UCM packages and the Docker image do not ship.
+> Sessions are stored on the filesystem by default and survive restarts. Redis is reserved for a future high-availability mode and brings nothing to a single instance. Since v2.236 a Redis URL is really used once set (sessions move there and users sign in again), and the DEB and RPM packages and the Docker image include the `redis` Python package it needs.
 
 ### SCEP Protocol
 
@@ -110,6 +113,8 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `UCM_TRUSTED_PROXY_HOPS` | `0` | Number of trusted proxy hops (see Security table above) |
 
 > If users access UCM via a reverse proxy URL (e.g., `https://pki.example.com`), that origin **must** be listed in `CORS_EXTRA_ORIGINS`. Otherwise, WebSocket connections will be blocked by CORS. See [FAQ — UCM behind a reverse proxy](FAQ#ucm-behind-a-reverse-proxy) for full nginx configuration.
+
+> With the Helm chart (`charts/ucm` in the repository), set `proxy.behindProxy` and `proxy.trustedProxies` (since v2.224) instead of `extraEnv` entries.
 
 > Without `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS` > 0), `X-Forwarded-*` headers are deliberately ignored — otherwise any direct client could spoof its apparent IP in audit logs and bypass rate limiting. Set one of them whenever UCM sits behind nginx, Traefik, or a Kubernetes ingress, and list the proxy in `UCM_TRUSTED_PROXIES` when it does not run on the same host: since v2.224 forwarded headers from a peer outside that list are dropped, so an unlisted proxy sees its own address in the audit log and rate limits.
 
@@ -184,6 +189,8 @@ Customize notification emails with the built-in split-pane editor:
 Enable automatic certificate expiry notifications:
 
 - Select warning thresholds: 90d, 60d, 30d, 14d, 7d, 3d, 1d
+- Each threshold fires once per validity period; revoked certificates are skipped unless **Include revoked certificates** is on
+- **Skip certificates issued over ACME** (v2.238+) leaves out what ACME clients renew themselves
 - **Check Now** runs an immediate scan
 - Requires SMTP to be configured and at least one alert recipient
 

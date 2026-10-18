@@ -80,6 +80,18 @@ sudo journalctl -u ucm -f
 tail -f /var/log/ucm/ucm.log
 ```
 
+The application log is written to `/var/log/ucm/ucm.log` on DEB and RPM installs, or to `DATA_DIR/ucm.log` when that file cannot be opened. The Docker image writes it to `/opt/ucm/data/ucm.log` (the data volume) as well as to standard output. It rotates by size: `UCM_LOG_MAX_BYTES` (default 10 MB) and `UCM_LOG_BACKUPS` (default 5 generations). Since v2.230 the DEB and RPM packages also install `/etc/logrotate.d/ucm`, which rotates the gunicorn `access.log` and `error.log` daily over 14 generations.
+
+### System Logs viewer (v2.232+)
+
+Administrators can read the server logs from the interface under **System Logs** (admin section of the sidebar), without SSH:
+
+- **Source:** application log, gunicorn access and error streams, and the systemd journal where it exists
+- **Filters:** subsystem, minimum level (INFO by default), time window, a search text and an exclusion text (plain substrings, case-insensitive)
+- Filtering runs on the server, secrets are redacted before anything is returned, and a traceback stays one entry
+
+Reading the log is restricted to administrators and deliberately not audited (the audit trail is written to that same log and the page polls). **REST endpoint:** `GET /api/v2/system/logs` (requires `admin:system`; `source`, `level`, `q`, `exclude`, `component`, `since`, `until`, `lines` up to 5000).
+
 **Log Levels:**
 - `INFO`: Normal operations
 - `WARNING`: Non-critical issues
@@ -105,8 +117,11 @@ support bundle from the UI: **Settings → About → Diagnostic → Download**.
 a GitHub issue, so sensitive material is redacted before packaging:
 
 - `Authorization: Bearer ...` / bare `Bearer ...` tokens
-- `password=...`, `secret=...`, `pass=...`, `passwd=...` assignments
+- `password=...`, `secret=...`, `pass=...`, `passwd=...` assignments, and the
+  prefixed names UCM's settings and providers use (`client_secret`,
+  `challenge_password`...), in query-string, JSON and quoted forms (v2.232)
 - `token=...`, `api_key=...`, `access_token=...`, `refresh_token=...`
+- Cookies and the password in a URL (`scheme://user:password@host`)
 - JWT-like strings (three base64 segments)
 - Whole PEM private-key blocks (`-----BEGIN ... PRIVATE KEY-----`)
 
@@ -115,11 +130,13 @@ so the most recent activity (where issues usually live) is always present.
 
 **Notes**
 - Only the `admin:system` role can download the bundle.
-- On Docker the container logs go to stdout/journald, not to `/var/log/ucm/*`
-  files, so the bundle contains only `system.txt`; use `docker logs` directly
-  for full container logs.
-- On systemd hosts without the `systemd-journal` group on the `ucm` user,
-  the journal is omitted (the file logs are still included).
+- On Docker the bundle holds the application log from the data volume and
+  `system.txt`; the gunicorn streams go to standard output, so use
+  `docker logs` for those.
+- Since v2.232 the DEB and RPM units run the service with the
+  `systemd-journal` supplementary group so it can read its own journal; on a
+  host where the journal cannot be read, it is omitted (the file logs are
+  still included).
 - Each download is recorded in the audit log as `log_bundle_downloaded`.
 
 **REST endpoint:** `GET /api/v2/system/logs/bundle` (requires `admin:system`,
@@ -181,7 +198,7 @@ scrape_configs:
 
 ## Background Task Scheduler (v2.170+)
 
-**Settings → System → Scheduler** lists UCM's background tasks with their **status**, **last run**, **last duration** and **failure count**, and lets an admin **Run now** on demand. Covered tasks include expiry checks, CRL refresh, webhook delivery, scheduled backups and certificate auto-renewal.
+**Settings → Scheduler** lists UCM's background tasks with their **status**, **last run**, **last duration** and **failure count**, and lets an admin **Run now** on demand. Covered tasks include expiry checks, CRL refresh, webhook delivery, scheduled backups and certificate auto-renewal.
 
 ## ACME/SCEP Monitoring
 
@@ -419,7 +436,7 @@ curl -H "Authorization: Bearer $TOKEN" https://ca.example.com/api/v2/cas
 ## Best Practices
 
 1. **Regular Monitoring**: Check dashboard daily for expiring certificates
-2. **Log Rotation**: Configure logrotate for `/var/log/ucm/`
+2. **Log Rotation**: DEB and RPM packages ship `/etc/logrotate.d/ucm`; a source install needs its own rule for the gunicorn logs
 3. **Disk Space**: Monitor `/opt/ucm/data/` growth
 4. **Backup Verification**: Test backup restoration monthly
 5. **Security Audits**: Review authentication logs weekly

@@ -24,6 +24,8 @@ When a user logs in for the first time through an SSO provider:
    - A sentinel password (`!SSO_NO_PASSWORD!`) so password login is disabled
 4. The user is signed in with the resolved role.
 
+The login page retries the provider list when it fails to load (for instance after a laptop wakes with the network briefly down) and reselects the LDAP provider last used (since v2.237). A login for a disabled account is refused without writing to it (since v2.230).
+
 On subsequent logins:
 
 - User attributes (email, display name) are refreshed from the IdP.
@@ -93,7 +95,7 @@ UCM now records where each user comes from, so admins can audit account origins:
 - `auth_source` (column on `users`) — `local` | `ldap` | `oauth2` | `saml`
 - `sso_provider_id` (column on `users`) — FK to the SSO provider, nullable
 
-The user list (**Settings → Users & Groups**) shows a **Source** badge with both the auth method and the originating provider name (e.g. `LDAP · Corporate AD`, `OAuth2 · Keycloak`).
+The user list (**Administration → Users**) shows a **Source** badge with both the auth method and the originating provider name (e.g. `LDAP · Corporate AD`, `OAuth2 · Keycloak`).
 
 Existing SSO users are backfilled by migration `024_user_auth_source`, which uses `pro_sso_sessions` history to attribute users to their provider. Any users still showing `local` after the migration are resolved on their next SSO login (in-place backfill).
 
@@ -115,6 +117,8 @@ curl -k -X POST https://ucm:8443/api/v2/sso/ldap/login \
 ```
 
 OAuth2 and SAML require a browser flow.
+
+LDAP is configured and tested on the SSO provider itself: the former `/api/v2/settings/ldap` routes, which nothing read, were removed in v2.236.
 
 ---
 
@@ -151,6 +155,7 @@ Common providers:
 - **NameID format**: typically `emailAddress` or `persistent`
 - **Attribute mapping**: configurable claims for username / email / groups
 - **Signing**: SP-side signing certificate auto-generated; SP metadata exposed via `/api/v2/sso/saml/metadata`
+- **Algorithms**: since v2.241, responses and assertions signed or digested with SHA-1 are refused. An identity provider still using SHA-1 (an older ADFS relying party trust, for instance) must switch to SHA-256
 
 ---
 

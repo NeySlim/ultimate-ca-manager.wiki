@@ -98,7 +98,7 @@ curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem" \
   -H "Authorization: Bearer $TOKEN"
 
 # Export with chain
-curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem&chain=true" \
+curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem&include_chain=true" \
   -H "Authorization: Bearer $TOKEN"
 
 # Bulk export (all certificates, PEM or P7B)

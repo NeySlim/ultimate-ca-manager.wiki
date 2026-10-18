@@ -137,7 +137,7 @@ Use DNS-01 when:
 
 ### 1. Issue an EAB credential in UCM
 
-1. Log in as **admin** → **Settings → ACME** → enable **External Account Required**.
+1. Log in as **admin** → **ACME → Settings** (Local ACME) → enable **External Account Required**.
 2. Open **ACME → EAB Credentials → Create**. UCM returns once:
    ```
    kid:  XPD3ZsFCbGrWWib9pWYIMw
@@ -315,7 +315,7 @@ does not enforce a SAN count cap.
 
 | Trigger | UCM behaviour |
 |---|---|
-| `renewBefore` reached | cert-manager creates a new Order. Same ACME account. No EAB consumed. UCM issues a new certificate; the previous one is **not** revoked unless `revoke_on_renewal` is enabled in UCM Settings → ACME. |
+| `renewBefore` reached | cert-manager creates a new Order. Same ACME account. No EAB consumed. UCM issues a new certificate; the previous one is **not** revoked unless `revoke_on_renewal` is enabled in UCM under ACME → Settings. |
 | Account key compromise | Issuer's `key-change` (RFC 8555 §7.3.5) is supported and audited. Or rotate the EAB and force re-registration (see above). |
 | EAB revoked mid-life | Existing certs keep working. cert-manager renews fine (it doesn't re-present the EAB). New ACME account creation will fail until you issue a new EAB. |
 

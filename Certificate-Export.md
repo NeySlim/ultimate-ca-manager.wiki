@@ -17,6 +17,10 @@ UCM supports multiple export formats via the unified ExportModal and API.
    - **JKS** — Password-protected Java KeyStore with certificate + key
 4. Click **Download** to save the file
 
+**Root CA in chains (since v2.230).** PEM, PKCS#7, PKCS#12/PFX and JKS exports carry the intermediate certificates but omit the self-signed Root CA unless **Include Root CA** is ticked (API: `include_root: true`). The option applies to account and user-certificate exports too; deployment full chains have their own per-binding setting (see [Deploy Hooks](Deploy-Hooks)). The issuer chain is rebuilt from key identifiers and verified signatures, so homonymous CAs and rollover certificates cannot produce a wrong chain.
+
+**Export passwords (since v2.230).** Every export route requires a password of 8 to 256 characters; the rule is published at `GET /api/v2/export/password-policy`. The downloaded file name is sanitised from the certificate name.
+
 **RBAC**: Since v2.204, exporting a certificate's **private key** (the `include_key` option, or any key-carrying format: `pkcs12`/`pfx`/`key`/`jks`) requires the **admin-only `read:private_keys` scope**. `write:certificates` alone — which the built-in operator role holds — no longer grants direct key export. Roles without `read:private_keys` must go through the approval-gated [Key Recovery](Key-Recovery) flow instead; certificate-only exports (PEM, DER, PKCS#7, chain) are unaffected.
 
 > **Upgrade note (v2.204):** operators can no longer export certificate private keys directly. Where direct export is required, grant `read:private_keys` to a custom role or use an admin account / admin-scoped API key — otherwise route the request through Key Recovery. This closes the bypass that made the four-eyes Key Recovery approval pointless. CA private-key export was already restricted (`write:cas`) and is unchanged.
@@ -35,9 +39,9 @@ curl -b "session=..." \
 curl -b "session=..." \
   https://ucm.example.com/api/v2/certificates/123/export?format=pem&include_key=true
 
-# With chain
+# With chain (intermediates; add include_root=true for the Root CA)
 curl -b "session=..." \
-  https://ucm.example.com/api/v2/certificates/123/export?format=pem&chain=true
+  "https://ucm.example.com/api/v2/certificates/123/export?format=pem&include_chain=true&include_root=true"
 ```
 
 **DER Format:**
@@ -113,7 +117,7 @@ JKS is a password-protected Java keystore format used by Java/Tomcat/Spring appl
 ### How It Works
 
 1. Certificate and private key are converted to DER format
-2. If chain is requested, the full CA hierarchy is traversed (leaf → root)
+2. If chain is requested, the CA hierarchy is traversed from the leaf; the Root CA is added only with `include_root` (since v2.230)
 3. A `PrivateKeyEntry` is created with an auto-generated alias
 4. The keystore is serialized with the provided password
 

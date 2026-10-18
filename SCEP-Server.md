@@ -34,16 +34,23 @@ SCEP automates certificate distribution to devices that can't use interactive en
 - Certificate renewal
 - Challenge-based authentication
 
+### Protocol behaviour (since v2.232)
+- The session key may be wrapped with PKCS#1 v1.5 or RSAES-OAEP (the Windows SCEP client uses OAEP); the reply is wrapped the way the request was. In [FIPS mode](FIPS-Mode) PKCS#1 v1.5 key transport is refused
+- The reply carries the issued certificate only, as RFC 8894 requires, so Apple clients pair it with their key whatever the CA certificate's size
+- A request reusing an already-issued transactionID with a different key is refused with `badRequest`
+- With SCEP switched off or not configured, every operation answers **503** with the reason (capabilities are no longer advertised), and an unknown profile answers **404**
+- A renewal must keep the certificate's Subject Alternative Names and be signed by a certificate this CA issued and still holds, neither revoked nor expired (since v2.228)
+
 ### 🛡️ Security hardening (since v2.142)
 
 - **RFC 8894 P0/P1/P2 hardening** — stricter PKCS#7 parsing, transaction-ID validation, signed/encrypted response envelope checks. iOS / macOS enrollment regressions (#102) are fixed.
 - **KU / EKU whitelist on CSR copy** — when SCEP issues a certificate from an incoming CSR, only a whitelisted set of Key Usage and Extended Key Usage bits is propagated:
-  - **KU**: `digitalSignature`, `keyEncipherment`
-  - **EKU**: `serverAuth`, `clientAuth`
+  - **KU**: end-entity bits only (`keyCertSign` and `cRLSign` are never copied)
+  - **EKU**: `serverAuth`, `clientAuth`, `emailProtection`, `codeSigning`, `ipsecIKE`
   
-  Arbitrary KU/EKU bits supplied by the client (`codeSigning`, `OCSPSigning`, raw OIDs, etc.) are stripped. Templates and policies remain the only path to grant non-default usages.
+  Other KU/EKU bits supplied by the client (`OCSPSigning`, `timeStamping`, raw OIDs, etc.) are stripped. A request carrying neither Key Usage nor Extended Key Usage gets the TLS defaults (`digitalSignature`, `keyEncipherment`, `serverAuth`, `clientAuth`) since v2.228, instead of a certificate usable for anything. Templates and policies remain the only path to grant non-default usages.
 - **EKU capping with a safe fallback (since v2.204)** — CSR-supplied Extended Key Usages are capped to the profile of the resolved certificate type. If **every** EKU the CSR requested is refused, the certificate is issued with `serverAuth` + `clientAuth` instead: the EKU extension is **never omitted**, since an absent EKU extension would make the certificate unrestricted for every purpose (RFC 5280 §4.2.1.12). Renewals preserve the certificate's existing EKUs at par, so e.g. a delegated OCSP responder certificate renewing over SCEP keeps working.
-- **Proxy headers gated.** Client-identifying headers such as `X-Forwarded-For` are only honoured when the request comes from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated exact IPs, loopback by default; CIDR ranges are not supported). Direct deployments (UCM terminates TLS itself) are unaffected.
+- **Proxy headers gated.** Client-identifying headers such as `X-Forwarded-For` are only honoured when the request comes from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated IPs or CIDR networks since v2.224, loopback by default). Direct deployments (UCM terminates TLS itself) are unaffected.
 
 ---
 
@@ -318,7 +325,7 @@ Shows:
 
 ### Auto-Approval
 
-Configure in System Settings → SCEP:
+Configure in SCEP → Configuration:
 
 ```
 ☑ Auto-approve SCEP requests

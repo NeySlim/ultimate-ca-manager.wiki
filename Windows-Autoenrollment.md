@@ -112,7 +112,8 @@ For renewal, the RST itself is **WS-Security signed (XML-DSig)** with the privat
 - the signature covers the embedded CSR,
 - the signing certificate **matches byte-for-byte a certificate UCM itself issued from the configured CA** — matching on serial/subject alone is deliberately not enough, since both are public and could be forged onto a self-signed lookalike,
 - the stored certificate is neither revoked nor expired,
-- the CSR's subject (and SAN, if present) match the signing certificate.
+- the CSR's subject (and SAN, if present) match the signing certificate,
+- the WS-Security signature uses RSA or ECDSA with SHA-256, SHA-384 or SHA-512; other algorithms are refused since v2.241.
 
 ### 3. Kerberos/SPNEGO (`Negotiate`)
 
@@ -126,11 +127,14 @@ Transport-level HTTP authentication per RFC 4559, exactly like IIS Windows Integ
 
 | Setting | Description |
 |---------|-------------|
-| Server / Port | Domain controller hostname/IP (default port 389) |
-| LDAPS / Verify SSL | LDAP over SSL/TLS, with optional custom CA bundle |
+| Domain Controllers / Port | One domain controller per row, each by its own hostname, tried in order with failover (since v2.233); default port 389 |
+| LDAPS / Verify SSL | LDAP over SSL/TLS, with optional custom CA bundle. Naming each DC by its own hostname is what makes Verify SSL usable on a multi-DC domain: a DC certificate names only its own host |
 | Base DN | Search base, e.g. `DC=example,DC=com` |
-| Bind DN / Password | Service account for lookups — the bind password is **encrypted at rest** |
+| Bind DN / Password | Service account for lookups — the bind password is **encrypted at rest**. Both are required while the connector is enabled (since v2.233) |
+| Health Check Interval | Seconds between real binds to each DC (default 120). An unreachable DC is skipped at enrollment time; the verdict shows on the settings row and against each DC, expires, and never rules out every DC |
 | Test Connection | Verifies connectivity and credentials before saving |
+
+> **Upgrade note (v2.233):** an enabled connector saved without a bind password stops answering lookups until credentials are entered in the settings dialog, and an API client must send both when it enables one.
 
 ### Why it exists: subject derivation for empty CSRs
 

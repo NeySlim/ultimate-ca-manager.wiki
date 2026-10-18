@@ -36,12 +36,12 @@ Note: for a *strict* verifier (`openssl ts -verify`) the signer must carry a **c
 
 ### One-click signer issuance (since v2.218)
 
-Settings > TSA > Signing certificate has a **Generate a signing certificate** action that issues an end-entity certificate purpose-built for RFC 3161 timestamping: `BasicConstraints` CA:FALSE, `KeyUsage` digitalSignature only (critical), and a **critical, exclusive** `timeStamping` EKU. This is the shape strict verifiers require and the one the regular issue form cannot produce.
+The TSA page (Signing certificate section) has a **Generate a signing certificate** action that issues an end-entity certificate purpose-built for RFC 3161 timestamping: `BasicConstraints` CA:FALSE, `KeyUsage` digitalSignature only (critical), and a **critical, exclusive** `timeStamping` EKU. This is the shape strict verifiers require and the one the regular issue form cannot produce.
 
 - Issued from the configured TSA CA by default (RSA 3072, 397 days, clamped to the CA's own expiry); common name, validity and key type are configurable in the dialog.
 - The private key is stored encrypted in UCM.
 - When no usable dedicated signer is configured yet, the new certificate is selected automatically; an already-healthy signer is never swapped without an explicit request.
-- The certificate is an ordinary UCM certificate with source `manual`: in-place renewal keeps the critical exclusive EKU and expiry alerts apply, but the auto-renewal scheduler only covers it if `manual` is added to the renewal sources (Settings > Automatic Renewal). The dialog says so.
+- The certificate is an ordinary UCM certificate with source `manual`: in-place renewal keeps the critical exclusive EKU and expiry alerts apply, but the auto-renewal scheduler only covers it if `manual` is added to the renewal sources (Settings > Auto-Renewal). The dialog says so.
 
 ### Dashboard visibility (since v2.218)
 

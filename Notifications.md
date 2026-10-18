@@ -27,7 +27,7 @@ UCM supports both classic password-based SMTP and OAuth2 (currently Microsoft 36
 | Password | App password recommended for Gmail / Outlook |
 | From address | Must match (or be allowed as alias of) the authenticated mailbox |
 
-Use **Test Connection** in the SMTP card to send a probe email before saving.
+Use **Test Connection** in the SMTP card to send a probe email before saving. The test recipient defaults to the signed-in user's email and stays filled in after a save (v2.238).
 
 ### SMTP with OAuth2 (Microsoft 365)
 
@@ -110,7 +110,7 @@ Where `<hex>` is `HMAC-SHA256(secret, raw_request_body)`. Always verify it serve
 
 UCM is designed for on-prem deployments. Webhooks to RFC1918 addresses, `.lan` / `.local` / `.corp` hostnames are **allowed by design** — Slack/Mattermost/Jenkins/Gitea/n8n/Home Assistant on your LAN all work out of the box.
 
-Cloud metadata IPs (`169.254.169.254` and the AWS/GCP/Azure equivalents) are blocked to prevent SSRF abuse.
+Cloud metadata IPs (`169.254.169.254` and the AWS/GCP/Azure/Oracle/Scaleway equivalents, including IPv4 written as IPv6) are blocked to prevent SSRF abuse. Every redirect hop is checked again, and since v2.230 a hop to another origin is followed as a bare GET: the body, the query and every header but a small harmless set (so no `Authorization`) are left behind.
 
 ### DNS-rebinding protection (since v2.142)
 
@@ -127,6 +127,7 @@ With v2.142 the second resolution is checked again against the cloud-metadata bl
 - Failed deliveries (HTTP non-2xx, connection error, timeout) are retried automatically with exponential backoff (up to **5 attempts**)
 - Any delivery can be **re-queued manually** with the **Retry** button in the history modal
 - After the final failure, the webhook stays enabled — only that single event is marked `failed`
+- Delivery history is pruned (v2.231+): delivered rows after **30 days**, failed rows after **90 days**; a delivery still pending or awaiting a retry is never removed, and deleting a webhook removes its history. The windows are the system settings `deliveries.retention.succeeded_days` and `deliveries.retention.failed_days` (0 keeps that kind for ever); deployment deliveries and the notification log follow the same rule
 
 ---
 
@@ -138,11 +139,13 @@ Settings → Email
 
 | Setting | Default |
 |---|---|
-| Thresholds (days) | 30, 14, 7, 1 |
+| Thresholds (days) | 30, 14, 7, 1 (any of 90, 60, 30, 14, 7, 3, 1) |
+| Include revoked certificates | Off |
+| Skip certificates issued over ACME | Off (v2.238+): their ACME clients renew them |
 | Recipients (email) | Additional recipients besides certificate contacts |
 | Webhook event | `certificate.expiring` is emitted at every threshold crossing |
 
-The scheduled check runs **daily**; only certificates crossing a configured threshold trigger a notification (no spam).
+The scheduled check runs **daily**. Since v2.220 every selected threshold is stored and fires **once per validity period** (and again after a renewal); before, only the largest threshold was kept and a reminder went out every day inside it. API: `GET`/`PUT /api/v2/system/alerts/expiry` (`alert_days`, `include_revoked`, `exclude_acme`).
 
 ---
 

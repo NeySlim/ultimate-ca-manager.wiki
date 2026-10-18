@@ -668,13 +668,15 @@ mTLS not working help!!!
 ## Recognition
 
 Contributors will be:
-- Listed in CONTRIBUTORS.md
+- Credited in the CHANGELOG entry of their change
 - Mentioned in release notes
 - Acknowledged in commit messages
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the same license as the project (MIT License).
+UCM is distributed under the BSD 3-Clause License with the Commons Clause, which does not grant the right to sell the software: it is source-available, not open source. See [LICENSE](https://github.com/NeySlim/ultimate-ca-manager/blob/main/LICENSE).
+
+Your first pull request has to carry your signature of the [CLA](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CLA.md): one line added to `signatures/cla-v1.1.md` in that same pull request. A check on the pull request reports any author missing; a commit whose email GitHub links to no account counts as the pull request author's, who ticks the attestation line of the pull request template. You keep the copyright on your work; contributions are distributed under the license in LICENSE and under the project's commercial license. Details in [CONTRIBUTING.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CONTRIBUTING.md).
 
 ## See Also
 

@@ -1,6 +1,6 @@
 # Security
 
-Ultimate Certificate Manager (v2.107) implements comprehensive security features to protect your Certificate Authority infrastructure.
+Ultimate Certificate Manager implements comprehensive security features to protect your Certificate Authority infrastructure.
 
 UCM supports **8 authentication methods**: Password, mTLS auto-login, WebAuthn/FIDO2, TOTP 2FA, LDAP, OAuth2/OIDC, SAML, and API Keys. All authentication is **session-based** — UCM does not use JWT tokens.
 
@@ -150,7 +150,7 @@ UCM uses a permission-based RBAC model. Permissions follow the format **`action:
 - **Viewer**: Read-only access (7 permissions)
 
 **Custom Roles:**
-Administrators can create custom roles with any combination of permissions from Settings → Users & Roles.
+Administrators can create custom roles with any combination of permissions from Administration → Access Control.
 
 **Permission Matrix:**
 
@@ -245,6 +245,8 @@ chown ucm:ucm /etc/ucm/master.key
 2. Click "Enable Encryption" — generates a master key and encrypts all private keys
 3. Back up `/etc/ucm/master.key` immediately
 4. If the key file is lost, UCM enters safe mode until it is restored
+
+While encryption is enabled, the section shows how many keys are still stored unencrypted and offers **Encrypt remaining keys** (since v2.234), which also covers the secrets under the master key: SSH CA keys, deploy target keys, ACME account and EAB keys, SCEP challenges and LDAP bind passwords. Disabling encryption decrypts every one of them first and changes nothing if one fails. It is refused, and not offered, when the key comes from the `KEY_ENCRYPTION_KEY` environment variable.
 
 **Key files on disk:**
 
@@ -419,7 +421,7 @@ PERMANENT_SESSION_LIFETIME = timedelta(hours=24)  # 24 hours
 ```
 
 **Session Features:**
-- Automatic timeout after inactivity
+- Automatic timeout after inactivity. When the timeout runs out while the server is unreachable, the tab asks again every 30 seconds and locks locally only after 5 minutes without an answer; **Stay logged in** no longer signs the user out (since v2.237)
 - Secure cookie encryption
 - CSRF token protection
 - Session invalidation on logout
@@ -452,7 +454,7 @@ mkfs.ext4 /dev/mapper/ucm-data
 
 **Backup Encryption:**
 
-Backups are created and restored from the web UI (Settings → Backup) or via the API. See [Backup & Restore](Backup-Restore.md) for the full procedure and encryption options.
+Backups are created and restored from the web UI (Settings → Backup) or via the API. An archive carries every private key and secret of the installation, so listing, downloading, creating and restoring archives require `admin:system` (since v2.230), and the whole archive header is authenticated. See [Backup & Restore](Backup-Restore.md) for the full procedure and encryption options.
 
 **Backup Storage:**
 - Store offsite in secure location
@@ -541,7 +543,7 @@ A consolidated audit pass landed in v2.142. All changes are operator-transparent
 |------|--------|-----------------|
 | **HSM runtime installer** | `POST /api/v2/hsm/dependencies/install` is opt-in (`UCM_ALLOW_RUNTIME_PIP=1`), returns `403` by default | Set env var **or** install `python3-pkcs11` / `PyKCS11` via OS package manager |
 | **Session directory** | Boot refuses to start if perms are not `0o700` | DEB/RPM/Docker handle this; manual installs must `chmod 0700 <session-dir>` |
-| **Reverse-proxy mTLS** (mTLS / EST / SCEP) | Proxy-injected `X-SSL-Client-*` headers only honoured from IPs listed in the `UCM_TRUSTED_PROXIES` environment variable (exact IP match, no CIDR; default: loopback only) | Set `UCM_TRUSTED_PROXIES` if you terminate TLS on a reverse proxy |
+| **Reverse-proxy mTLS** (mTLS / EST / SCEP) | Proxy-injected `X-SSL-Client-*` headers only honoured from IPs listed in the `UCM_TRUSTED_PROXIES` environment variable (IPs or CIDR networks since v2.224; default: loopback only) | Set `UCM_TRUSTED_PROXIES` if you terminate TLS on a reverse proxy |
 | **CSV bulk import** (`/api/v2/users/import`) | Capped at 5 MB / 10 000 rows, returns `413` on overflow | Split larger imports |
 | **CRL on-demand** (`/cdp/<ca>.crl`) | Per-CA serialisation lock, returns `503` + `Retry-After: 5` under contention | None — clients honour `Retry-After` |
 | **Webhooks** | DNS revalidated at delivery time (closes DNS-rebinding window) | None |
