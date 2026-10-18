@@ -12,7 +12,7 @@ All significant actions in UCM are logged with:
 - **Action Type** - What was done (create, update, delete, login, etc.)
 - **Resource** - What was affected
 - **Details** - Additional context
-- **IP Address** - Source of the request (since v2.142, resolved via `client_ip()` — honours `X-Forwarded-For` **only** when the request comes from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (exact IP match, no CIDR; default: loopback only), otherwise falls back to the direct `remote_addr`. Spoofed `X-Forwarded-For` headers from untrusted networks are ignored.)
+- **IP Address** - Source of the request (since v2.142, resolved via `client_ip()` — honours `X-Forwarded-For` **only** when the request comes from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (IPs or CIDR networks since v2.224; default: loopback only), otherwise falls back to the direct `remote_addr`. Spoofed `X-Forwarded-For` headers from untrusted networks are ignored.)
 - **Hash Chain** - Integrity verification
 
 ## Accessing Audit Logs

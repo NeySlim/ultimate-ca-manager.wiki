@@ -37,7 +37,7 @@
 - **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
 - **HTTP Basic Auth** — Username/password fallback over HTTPS
 
-> **Since v2.142 — proxy-injected mTLS is gated.** EST mTLS client certificates passed via `X-SSL-Client-*` (or equivalent) headers are only honoured when the request originates from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated exact IP addresses — CIDR ranges are not supported; defaults to loopback). Direct hits without TLS termination by UCM no longer accept proxy-injected client cert headers. Direct deployments (UCM terminates TLS itself) are unaffected.
+> **Since v2.142 — proxy-injected mTLS is gated.** EST mTLS client certificates passed via `X-SSL-Client-*` (or equivalent) headers are only honoured when the request originates from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated IP addresses or, since v2.224, CIDR networks; defaults to loopback). Direct hits without TLS termination by UCM no longer accept proxy-injected client cert headers. Direct deployments (UCM terminates TLS itself) are unaffected.
 
 ### 🛡️ Per-request enable check (since v2.142)
 
