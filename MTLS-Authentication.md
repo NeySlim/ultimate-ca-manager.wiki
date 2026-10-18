@@ -1,6 +1,6 @@
 # mTLS Authentication
 
-**Version:** 2.240  
+**Version:** 2.241  
 **Status:** ✅ Production Ready
 
 ---
