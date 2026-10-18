@@ -27,7 +27,7 @@ Pushes go through a **durable delivery queue** (same model as webhooks): the iss
 | Host / Port | Hostname or IP, SSH port (default 22) |
 | SSH user | The dedicated account on the target |
 | Reload command | Optional. One fixed command, run after a successful push; exit 0 = success. No templating, no uploaded scripts |
-| SSH private key | Optional — leave empty and UCM generates an **ed25519** keypair |
+| SSH private key | Optional: leave empty and UCM generates an **ed25519** keypair (ECDSA P-256 in [FIPS mode](FIPS-Mode)) |
 
 - The private key is stored **encrypted at rest** like every other secret in UCM and is never returned by the API.
 - After creation, UCM shows the **public key**: append it to the SSH account's `authorized_keys` on the target.
@@ -36,6 +36,8 @@ Pushes go through a **durable delivery queue** (same model as webhooks): the iss
 ### Host key pinning (trust-on-first-use)
 
 The target's host key is recorded on the **first successful connection** and required to match on every later one — a changed host key **fails closed** (no push, no command). If the host was legitimately reinstalled, edit the target and reset the pinned host key (changing the host or port also re-pins automatically). The pinned key's SHA256 fingerprint is shown on the target so you can compare it with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the host.
+
+In [FIPS mode](FIPS-Mode#what-changes-in-fips-mode), deployments accept only ECDSA or RSA host keys: compare with `ssh_host_ecdsa_key.pub` or `ssh_host_rsa_key.pub` instead, and reset the pin of a target pinned to an Ed25519 host key.
 
 ---
 

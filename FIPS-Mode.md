@@ -9,14 +9,14 @@
 
 ## Overview
 
-When deployed as documented on this page, UCM runs its cryptography in the validated OpenSSL FIPS Provider (**OpenSSL FIPS Provider 3.1.2, CMVP certificate #4985**). **UCM itself is not validated**: the validation covers the OpenSSL module, not UCM or its configuration.
+When deployed as documented on this page, UCM performs its cryptographic operations using the CMVP-validated **OpenSSL FIPS Provider 3.1.2 (certificate #4985)**, or, with the DEB and RPM packages, the FIPS module of the distribution. **UCM itself is not a validated cryptographic module**; the validation applies only to that module, not to UCM or how it is configured.
 
 FIPS mode is available from v2.241 as a preview. It needs two things:
 
 | Piece | Role |
 |-------|------|
-| The **`-fips` image** (`<version>-fips`) | Ships the 3.1.2 provider (`fips.so`) and links every library that uses OpenSSL (cryptography, psycopg2, xmlsec, Python's `ssl` and `hashlib`) to the system OpenSSL, so none carries its own copy |
-| **`UCM_FIPS=1`** | Turns FIPS mode on: the module is configured at start, checked, and UCM refuses what the module does not approve |
+| The **`-fips` image** (`<version>-fips`) | Ships the 3.1.2 provider (`fips.so`) and links the libraries that carry UCM's cryptography (cryptography, psycopg2, xmlsec, Python's `ssl` and `hashlib`) to the system OpenSSL. The components that do not use it are listed in the [dependency matrix](#dependency-matrix) |
+| **`UCM_FIPS=1`** | Turns FIPS mode on: the module is configured at start, checked, and UCM refuses the algorithms the module does not approve |
 
 The same `-fips` image without `UCM_FIPS` runs in standard mode. The standard image with `UCM_FIPS=1` refuses to start.
 
@@ -132,10 +132,14 @@ With `UCM_FIPS=1`, the entrypoint and then the application check the module befo
 
 1. **Provider present:** without `fips.so` in the image (standard image), the container stops and says to use the `-fips` variant or remove `UCM_FIPS`
 2. **`/run/ucm` writable:** otherwise the container stops and names the tmpfs to mount
-3. **`openssl fipsinstall`** runs on the machine at every start and writes the module configuration; it runs the module's self-tests, and a failure stops the container
-4. **OpenSSL configuration:** `fips` and `base` providers, `default_properties = fips=yes` (approved algorithms only)
-5. **Pre-checks:** the `fips` provider is active, MD5 is refused, SHA-256 works, and Python's `hashlib` runs on the provider
-6. **Application checks:** both `cryptography` and `hashlib` must run on the FIPS provider, approved operations (ECDSA P-256, AES-GCM, PBKDF2) must work and refused ones (MD5, scrypt) must fail. Otherwise UCM logs the reason and exits
+3. **`openssl fipsinstall -pedantic`** runs on the machine at every start and writes the module configuration with the settings its security policy requires in the approved mode; it runs the module's self-tests, and a failure stops the container. The entrypoint then checks that `security-checks`, `conditional-errors`, `tls1-prf-ems-check` and `drbg-no-trunc-md` are set to 1, and stops otherwise
+4. **OpenSSL configuration:** `fips` and `base` providers, `default_properties = fips=yes` (approved algorithms only), and TLS groups limited to P-256, P-384, P-521 and ffdhe2048 to ffdhe4096 for every TLS context of the process. The entrypoint also sets `PGGSSENCMODE=disable` unless it is already set
+5. **Pre-checks:** the `fips` provider is active, MD5 is refused, SHA-256 works, and Python's `hashlib` reports FIPS mode
+6. **Application checks**, after which UCM logs the reason and exits on any failure:
+   - both `cryptography` and `hashlib` run on the FIPS provider; approved operations (ECDSA P-256, AES-GCM, PBKDF2) work, MD5 in `cryptography` and scrypt in `hashlib` fail
+   - an in-memory TLS handshake fails on X25519 and on X448, and succeeds on P-256
+   - on the OpenSSL FIPS Provider, `security-checks`, `tls1-prf-ems-check` and `drbg-no-trunc-md` report 1 (a distribution module follows its own security policy and is not checked here)
+   - PostgreSQL over TCP uses `sslmode=require` or stricter, and neither `gssencmode` in `DATABASE_URL` nor `PGGSSENCMODE` asks for anything other than `disable`. UCM then sets `PGGSSENCMODE=disable` for itself and for `pg_dump`
 
 When everything passes, the log shows:
 
@@ -166,9 +170,12 @@ curl -sk https://localhost:8443/api/v2/health
   "fips_active": true,
   "provider_active": true,
   "library": "OpenSSL 3.5.x ...",
-  "provider": {"name": "OpenSSL FIPS Provider", "version": "3.1.2", "buildinfo": "3.1.2"}
+  "provider": {"name": "OpenSSL FIPS Provider", "version": "3.1.2", "buildinfo": "3.1.2"},
+  "module_settings": {"security-checks": 1, "tls1-prf-ems-check": 1, "drbg-no-trunc-md": 1}
 }
 ```
+
+`module_settings` lists the approved-mode settings as the provider reports them (`null` for one it does not report; `provider` and `module_settings` are `null` without an active provider). UCM refuses to start when one of them is not 1 on the OpenSSL FIPS Provider; a distribution module follows its own security policy.
 
 **From inside the container:** the entrypoint sets `OPENSSL_CONF` for UCM's own process only, so name it in `docker exec`:
 
@@ -191,7 +198,7 @@ docker exec -e OPENSSL_CONF=/run/ucm/openssl-fips.cnf ucm sh -c 'echo x | openss
 
 ## What Changes in FIPS Mode
 
-A refused operation usually answers HTTP 400 with the problem type `urn:ucm:problem:fips-restricted` and a message of the form `<feature> not available in FIPS mode`; a few refusals give their own message (Argon2id restore, NTLM channel). Protocol endpoints answer in their own terms (SCEP `badAlg`, or 503 for a SCEP CA whose key is refused; OCSP `unauthorized`). In the web interface, forms stop offering what FIPS mode refuses: no Ed25519 for SSH CAs and keys, a FIPS rules notice on the Policies page.
+A refused operation usually answers HTTP 400 with the problem type `urn:ucm:problem:fips-restricted` and a message of the form `<feature> not available in FIPS mode`; a few refusals give their own message (Argon2id restore, NTLM channel, SSH deployment). Protocol endpoints answer in their own terms (SCEP `badAlg`, or 503 for a SCEP CA whose key is refused; OCSP `unauthorized`). In the web interface, forms stop offering what FIPS mode refuses: no Ed25519 for SSH CAs and keys, a FIPS rules notice on the Policies page.
 
 | Feature | In FIPS mode | Alternative |
 |---------|--------------|-------------|
@@ -206,10 +213,54 @@ A refused operation usually answers HTTP 400 with the problem type `urn:ucm:prob
 | **Argon2id backups** | New backups use PBKDF2; requesting `"kdf": "argon2id"` is refused, and an Argon2id archive cannot be restored | On the standard instance, create a backup with `"kdf": "pbkdf2"` (API, see [Backup and Restore](Backup-Restore)), and set **Key derivation** of scheduled backups to PBKDF2 |
 | **scrypt password hashes** (from before v2.240) | Cannot be verified: the login fails and the password must be reset | Before switching, have each local user log in once on v2.240 or later: the hash is replaced with PBKDF2 at login |
 | **SCEP** | 3DES content encryption and PKCS#1 v1.5 key transport are refused (`badAlg`); GetCACaps announces nothing refused, and replies never use PKCS#1 v1.5 | Clients using RSA-OAEP and AES are served |
-| **NTLM to a Microsoft AD CS** (WinRM admin channel) | Testing or saving an NTLM channel is refused; a stored NTLM channel is not opened | Kerberos transport (see [Microsoft CA](Microsoft-CA-Integration#winrm-admin-channel)) |
+| **TLS key exchange** (HTTPS server and UCM's TLS clients) | X25519 and X448 are neither offered nor accepted: TLS uses P-256, P-384, P-521 and ffdhe2048 to ffdhe4096. In the `-fips` image, TLS 1.2 peers without Extended Master Secret are refused | Peers that support one of these groups, and Extended Master Secret with TLS 1.2. With the DEB and RPM packages, the groups follow the host's configuration, and UCM refuses to start if TLS still accepts X25519 or X448 |
+| **SSH deployment** | Deployments negotiate only ECDSA or RSA (SHA-2) host keys, ECDH on P-256, P-384 or P-521, AES and HMAC-SHA-1/SHA-2. A target that offers only an Ed25519 host key or only Diffie-Hellman key exchange is refused with a message naming what is missing; a target pinned to an Ed25519 host key fails until its pin is reset | Give the host an ECDSA or RSA host key, then reset the pinned host key of the target: the next connection pins that key (see [Deploy Hooks](Deploy-Hooks#host-key-pinning-trust-on-first-use)) |
+| **NTLM to a Microsoft AD CS** (WinRM admin channel) | Testing or saving an NTLM channel is refused; a stored NTLM channel is not opened | Turn the WinRM channel off. The Kerberos transport replaces NTLM only on a native install with `pywinrm[kerberos]` and a Kerberos library built on the system OpenSSL (RHEL); the Docker image has neither |
 | **OpenBao / Vault Transit keys** | Ed25519 and ChaCha20-Poly1305 Transit keys are not listed | RSA or ECDSA Transit keys |
 | **Issuance policy** | An implicit **FIPS mode** system policy applies ahead of all others on every issuance path: RSA 2048 to 4096 and EC P-256 to P-521 keys, SHA-256 to SHA-512 signatures. It cannot be edited; your [policies](Approval-Workflows#policies) can only narrow it, and saving a policy that allows Ed25519 or Ed448 is refused | |
-| **Key generation and randomness** | RSA and EC keys are generated by `openssl genpkey` on the module. The salts, IVs and nonces of backups and of the EST and SCEP envelopes come from the module's DRBG; the encryption of stored private keys and secrets (Fernet) takes its IV from the kernel | |
+| **Key generation and randomness** | RSA and EC keys are generated by `openssl genpkey` on the module. The salts, IVs and nonces of backups and of the EST and SCEP envelopes come from the module's DRBG; the encryption of stored private keys and secrets (Fernet) takes its IV from the kernel, as do tokens, TOTP seeds and challenges (see [Outside the module](#outside-the-module)) | |
+
+### Dependency matrix
+
+In the `-fips` image, every component listed as "System OpenSSL" is linked to the image's OpenSSL 3.5 library, which loads the OpenSSL FIPS Provider 3.1.2 (the validated module). With the DEB and RPM packages built with `UCM_FIPS_BUILD=1`, the same libraries are linked to the distribution's OpenSSL and its FIPS module. Rows marked **outside the module** are detailed below the table.
+
+| Component | Used in UCM for | Cryptographic path | In FIPS mode |
+|---|---|---|---|
+| **cryptography** (pyca), built from source | Certificate, CRL, OCSP, TSA, SCEP and EST signing; CSRs; SSH CA; ACME JWS; OIDC ID token checks; backup encryption (AES-GCM, PBKDF2); Fernet | System OpenSSL | In the module. Ed25519/Ed448, MD5 and X25519 refused |
+| **openssl** command | RSA and EC key generation (`genpkey`), PKCS#7 certificate bundles | System OpenSSL | In the module |
+| **Python `ssl`** (gunicorn, requests/urllib3, ldap3, smtplib, redis) | HTTPS server; TLS clients (ACME, OIDC, OpenBao, Azure, webhooks, DNS APIs, LDAPS/StartTLS, SMTP, Redis) | System OpenSSL | In the module. X25519 and X448 refused (see TLS key exchange above) |
+| **Python `hashlib` / `hmac`** | Password hashes (PBKDF2-HMAC-SHA256), HMACs (webhooks, CSRF, TSIG, DNS provider APIs), digests | System OpenSSL | In the module. scrypt refused. Python falls back to its own MD5 when OpenSSL refuses it; UCM does not use MD5 in FIPS mode |
+| **`ssl.RAND_bytes`** | Backup salts and nonces, EST and SCEP content keys and IVs, master key and ACME EAB key generation | Module DRBG | In the module |
+| **`secrets` / `os.urandom`** | Session IDs, CSRF and API tokens and other random tokens, TOTP seeds, WebAuthn challenges, SCEP sender nonces, PKCS#11 key IDs, Fernet IVs | Kernel random generator | **Outside the module** |
+| **psycopg2** (from source), **libpq**, `pg_dump` | PostgreSQL connection and backups | System libpq and OpenSSL | In the module. TCP without `sslmode=require` or stricter refused at startup; GSSAPI encryption turned off |
+| **xmlsec** (from source), **python3-saml** | SAML signature checks; WS-Security signatures (WSTEP renewal) | System libxmlsec1-openssl and OpenSSL | In the module. SHA-1 XML signatures rejected |
+| **ldap3** | LDAP and Active Directory lookups and login | Python `ssl`, simple bind | In the module |
+| **pyotp** | TOTP (2FA) | Python `hmac` (HMAC-SHA-1) | In the module; the seed comes from the kernel |
+| **webauthn**, **pyOpenSSL** | WebAuthn (ES256, RS256) | cryptography and system OpenSSL | In the module |
+| **josepy**, **PyJWT**, **msal** | ACME JWS; Azure sign-in | cryptography and Python `ssl` | In the module |
+| **Fernet** (cryptography) | Private keys and integration secrets at rest | System OpenSSL (AES-128-CBC, HMAC-SHA-256) | In the module. Optional: without a master key, private keys are stored unencrypted, and the FIPS preflight warns about it |
+| **dnspython** | TSIG for RFC 2136 DNS updates | Python `hmac` | In the module. `hmac-md5` refused |
+| **paramiko** | SSH and SFTP certificate deployment | ECDH, ECDSA, RSA, AES and HMAC through cryptography and `hmac` | In the module. Ed25519 host keys and Diffie-Hellman key exchange, which paramiko runs outside OpenSSL, are not negotiated |
+| **PyNaCl** (libsodium) | Ed25519 SSH keys in paramiko | Own implementation | Not reached: Ed25519 deploy keys are refused and Ed25519 host keys are not negotiated |
+| **bcrypt** | Passphrase-protected OpenSSH keys in paramiko | Own implementation | Not reached: UCM never passes a passphrase |
+| **argon2-cffi** | Argon2id backup key derivation | Own implementation | Refused (backup and restore) |
+| **pyjks**, **pycryptodomex** | JKS export | Own implementation | Refused |
+| **pyspnego**, **requests-ntlm** | NTLM for the AD CS WinRM channel | Own MD4, RC4 through cryptography | Refused |
+| **grpcio** (google-cloud-kms) | TLS to Google Cloud KMS | Bundled BoringSSL | **Outside the module**; the FIPS preflight warns about it |
+| **MIT Kerberos** (libkrb5) | GSSAPI for libpq; Kerberos for WSTEP, XCEP and WinRM needs optional packages the image does not ship | Its own cryptography in the image (not OpenSSL) | **Outside the module** when used |
+| **python-pkcs11** | HSM-backed CA keys | The HSM's PKCS#11 module | Outside OpenSSL: the HSM's own validation applies |
+| **SoftHSM** | Software PKCS#11 token | System OpenSSL, inside a module that is not validated | **Outside the module**: no default token; a configured one still works, and the FIPS preflight warns about it |
+| asn1crypto, pyasn1, pkilint, cbor2, lxml, SQLite, OpenSSH `ssh-keygen -k` | ASN.1, CBOR and XML parsing, certificate linting, database, SSH revocation lists | No cryptography | Not cryptographic |
+
+### Outside the module
+
+In FIPS mode, these components perform authentication or cryptographic generation outside the validated module:
+
+- **Kernel random generator** (`secrets`, `os.urandom`): session IDs, CSRF and API tokens, TOTP seeds, WebAuthn challenges, SCEP sender nonces, PKCS#11 key IDs and the IVs of Fernet encryption. Keys, salts and nonces of backups and of EST and SCEP envelopes come from the module's DRBG.
+- **Google Cloud KMS:** its gRPC client carries its own TLS (BoringSSL). It is not refused; the FIPS preflight warns about it. Signing happens in Cloud KMS.
+- **Kerberos:** in the image, the Kerberos library has its own cryptography. UCM turns GSSAPI encryption off for PostgreSQL, but a PostgreSQL server that requires GSSAPI authentication still authenticates through that library. Kerberos for WSTEP, XCEP and WinRM needs optional packages the image does not ship.
+- **SoftHSM:** its operations run on the system OpenSSL, but SoftHSM itself (key storage, PIN protection) is not a validated module.
+- **External HSMs and cloud key services** (PKCS#11, Azure Key Vault, OpenBao) sign under their own validation, if any: check it (see [HSM Support](HSM-Support)).
 
 ---
 
@@ -221,7 +272,7 @@ A refused operation usually answers HTTP 400 with the problem type `urn:ucm:prob
    docker exec -u ucm -w /opt/ucm/backend ucm python -m scripts.fips_preflight          # add --json for JSON
    ```
    Each finding is a blocker, a warning or an information, with a remedy. The command exits with 0 when nothing blocks, 1 with blockers, 2 when a check could not run. On an instance already in FIPS mode, add `-e OPENSSL_CONF=/run/ucm/openssl-fips.cnf` to `docker exec`: without it the command runs outside the module, reports a `fips.provider` error and exits with 2.
-3. **Replace what FIPS mode refuses:** Ed25519/Ed448 CAs, SSH CAs and deploy keys (create ECDSA or RSA replacements and reissue), TSIG `hmac-md5` DNS providers, NTLM admin channels to AD CS (switch to Kerberos), SCEP clients that only send 3DES or PKCS#1 v1.5, policies that allow Ed25519/Ed448.
+3. **Replace what FIPS mode refuses:** Ed25519/Ed448 CAs, SSH CAs and deploy keys (create ECDSA or RSA replacements and reissue), TSIG `hmac-md5` DNS providers, NTLM admin channels to AD CS (turn the channel off, see the table above), SCEP clients that only send 3DES or PKCS#1 v1.5, policies that allow Ed25519/Ed448, deploy targets pinned to an Ed25519 host key (reset the pin), `gssencmode` or `PGGSSENCMODE` set to anything other than `disable`. The preflight also warns when private keys are stored without a master key.
 4. **Refresh password hashes:** every local user logs in once (the scrypt hash is replaced at login). 2FA backup codes generated before v2.240 and EST, WSTEP and XCEP passwords set before v2.240 are not replaced at use: regenerate the codes and set the passwords again.
 5. **Back up with PBKDF2**, so that the FIPS instance can restore the archive:
    ```bash
@@ -238,13 +289,14 @@ To go back, remove `UCM_FIPS` (the `-fips` image then runs in standard mode) or 
 
 ## Limitations
 
-- **UCM is not validated.** Only the OpenSSL FIPS Provider 3.1.2 holds a validation (CMVP #4985), and its certificate notes that it gives no assurance of the minimum strength of the keys it generates. Whether a deployment meets your requirements is your assessment.
-- **Operational environment.** The tested configurations of certificate #4985 include Ubuntu 22.04 and Debian 11 on x86-64 (and FreeBSD, Windows and macOS platforms). The image is based on **Debian 13**, and the **arm64** image runs on Linux aarch64: neither is in that list. The module runs there on platforms outside its tested configurations: what the CMVP calls user affirmation, which extends no validation to them. The library is the system OpenSSL 3.5 of Debian 13; the validated part is the provider it loads.
-- **Entropy.** The module expects an entropy source supplied by its environment, outside the module boundary. The image relies on the host kernel's entropy, through OpenSSL; the 3.1.2 provider has no built-in jitter entropy source.
+- **UCM is not a validated module, it is an application.** Only the OpenSSL FIPS Provider 3.1.2 holds a validation (CMVP #4985), and its certificate notes that it gives no assurance of the minimum strength of the keys it generates. Whether a deployment meets your requirements for certification is your assessment.
+- **Operational environment.** The tested configurations of systems using certificate #4985 include Ubuntu 22.04 and Debian 11. The image is based on **Debian 13**, and the **arm64** image runs on Linux aarch64: neither is in that list. The module runs there on platforms outside its tested configurations: what the CMVP calls user affirmation, which extends no validation to them. The library is the system OpenSSL 3.5 of Debian 13; the validated part is the provider it loads.
+- **Windows and macOS hosts.** Docker Desktop runs the `-fips` image in a Linux virtual machine: UCM's cryptography runs in the image's 3.1.2 provider on that machine's kernel, not in the validated module of the host. The host's validated module only applies to the host's own programs that talk to UCM, such as a browser or `certutil`. The image was tested under Docker Desktop (WSL 2) on Windows 11 with the Windows FIPS policy enabled: startup in FIPS mode, the API, Windows TLS clients in FIPS mode (TLS 1.3 and 1.2) and `certutil -verify` of EC and RSA chains with CRL and OCSP checks. It has not been tested on macOS yet.
+- **Entropy.** The module expects an entropy source supplied by its environment, outside the module boundary. The image relies on the host kernel's entropy (with Docker Desktop, the kernel of its Linux virtual machine), through OpenSSL; the 3.1.2 provider has no built-in jitter entropy source.
 - **SoftHSM is not a validated module.** In FIPS mode no default SoftHSM token is created; a SoftHSM provider you configure still works, but its keys are not protected by a validated module.
 - **External HSMs** carry their own validation: with an HSM-backed CA, signatures are made by the HSM, so check that HSM's certificate and mode (see [HSM Support](HSM-Support)).
 - **DEB and RPM packages** run on the FIPS module of the distribution, whose validation is the distribution's: check its certificate and the configurations it covers for your release. Without `UCM_FIPS_BUILD=1`, the packages install Python wheels that bundle their own OpenSSL, and `UCM_FIPS=1` refuses to start. Ubuntu 22.04 is not supported.
-- **PostgreSQL:** in the `-fips` image, psycopg2 is linked to the system libpq and OpenSSL. In FIPS mode, UCM refuses to start when `DATABASE_URL` reaches PostgreSQL over TCP without `sslmode=require` or stricter; use `verify-full` when the server certificate can be checked. A server on the same host can be reached through its Unix socket instead, which needs no TLS: `DATABASE_URL=postgresql://ucm:<password>@/ucm?host=/var/run/postgresql`. See [Database Backend](Database-Backend).
+- **PostgreSQL:** in the `-fips` image, psycopg2 is linked to the system libpq and OpenSSL. In FIPS mode, UCM refuses to start when `DATABASE_URL` reaches PostgreSQL over TCP without `sslmode=require` or stricter, or when `gssencmode` or `PGGSSENCMODE` asks for GSSAPI encryption; use `verify-full` when the server certificate can be checked. A server on the same host can be reached through its Unix socket instead, which needs no TLS: `DATABASE_URL=postgresql://ucm:<password>@/ucm?host=/var/run/postgresql`. See [Database Backend](Database-Backend).
 
 ---
 
