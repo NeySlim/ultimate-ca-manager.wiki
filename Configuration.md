@@ -37,6 +37,9 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `HTTP_REDIRECT` | `true` | Redirect HTTP → HTTPS |
 | `UCM_DISABLE_CANONICAL_REDIRECT` | unset | Since v2.217: set to `1` to disable the canonical admin-URL redirect entirely; the recovery switch when a wrong Base URL locked the UI out. Saving an unreachable Base URL is also refused unless forced |
 | `LOG_LEVEL` | `INFO` | Logging level (DEBUG, INFO, WARNING, ERROR) |
+| `UCM_LOG_FILE` | `/var/log/ucm/ucm.log` | Application log file on a native install; falls back to `DATA_DIR/ucm.log` when it cannot be opened. Docker always writes `DATA_DIR/ucm.log` |
+| `UCM_LOG_MAX_BYTES` | `10485760` | Size at which the application log rotates (v2.232+) |
+| `UCM_LOG_BACKUPS` | `5` | Rotated application log generations kept (v2.232+) |
 | `DEBUG` | `false` | Enable debug mode |
 | `FLASK_ENV` | `production` | Flask environment |
 
@@ -87,7 +90,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `REDIS_URL` | *(none)* | Redis URL for sessions and WebSocket events (e.g., `redis://host:6379/0`); `UCM_REDIS_URL` is read too |
 | `SESSION_KEY_PREFIX` | `ucm:session:` | Redis session key prefix |
 
-> Sessions are stored on the filesystem by default and survive restarts. Redis is reserved for a future high-availability mode and brings nothing to a single instance; it also needs the `redis` Python package, which UCM packages and the Docker image do not ship.
+> Sessions are stored on the filesystem by default and survive restarts. Redis is reserved for a future high-availability mode and brings nothing to a single instance. Since v2.236 a Redis URL is really used once set (sessions move there and users sign in again), and the DEB and RPM packages and the Docker image include the `redis` Python package it needs.
 
 ### SCEP Protocol
 
