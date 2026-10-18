@@ -151,7 +151,7 @@ After issuance:
 | Issue Certificate | Certificates → Create Certificate |
 | Revoke Certificate | Certificates → [Certificate] → Revoke |
 | View CRL | CRL & OCSP |
-| SCEP URL | SCEP → Info |
+| SCEP URL | SCEP → Information |
 | OCSP URL | CRL & OCSP |
 | Change Password | My Account (user menu) |
 | Add User | Administration → Users |
