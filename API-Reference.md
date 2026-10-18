@@ -38,6 +38,8 @@ https://<your-server>:8443/api/v2
 - **Request**: JSON
 - **Response**: JSON
 - **Encoding**: UTF-8
+- **Bulk routes** (`.../bulk/*`) take `{"ids": [...]}` and accept at most **100** identifiers per request (since v2.230); the interface splits a larger selection
+- **Listing routes** clamp the page size at both ends, and an unrecognised `status` filter is refused rather than ignored (since v2.230)
 
 ### Required Headers
 
@@ -922,13 +924,13 @@ Returns the latest base CRL per CA with delta CRL info.
 
 ## 🚀 Deploy Hooks Endpoints (since v2.215)
 
-Push certificates to remote hosts over SSH/SFTP with a fixed reload command — see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource — `read:deploy` for reads, `write:deploy` for create/update/test/deploy/retry, `delete:deploy` for the DELETE routes; API keys can be scoped to them.
+Push certificates and CRLs to remote hosts over SSH/SFTP, with a fixed reload command per binding — see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource — `read:deploy` for reads, `write:deploy` for create/update/test/deploy/retry, `delete:deploy` for the DELETE routes; API keys can be scoped to them.
 
 ### Targets
 
 **List / create**: `GET | POST /api/v2/deploy/targets`
 
-Create body: `{"name", "host", "port"?, "username", "reload_command"?, "private_key"?}` — without `private_key`, UCM generates an ed25519 keypair and returns the `public_key` to install on the target. The private key is stored encrypted and never returned.
+Create body: `{"name", "host", "port"?, "username", "private_key"?}` (since v2.233 the reload command belongs to each binding) — without `private_key`, UCM generates an ed25519 keypair and returns the `public_key` to install on the target. The private key is stored encrypted and never returned.
 
 **Get / update / delete**: `GET | PATCH | DELETE /api/v2/deploy/targets/{id}` — PATCH accepts the same fields plus `enabled` and `reset_host_key: true` (changing `host`/`port` also resets the pinned host key). DELETE removes the target's bindings and delivery history.
 
@@ -936,11 +938,17 @@ Create body: `{"name", "host", "port"?, "username", "reload_command"?, "private_
 
 ### Bindings
 
-**List / create**: `GET | POST /api/v2/deploy/bindings` — list filters: `?certificate_id=` or `?target_id=` (each row includes the latest delivery). Create body: `{"target_id", "certificate_id", "cert_path"?, "key_path"?, "fullchain_path"?}` — absolute, mutually distinct file paths on the target, at least one required; `key_path` is refused when UCM does not hold the certificate's private key. One binding per (target, certificate) pair (`409` on duplicate). Creating a binding **queues the initial deployment** right away.
+**List / create**: `GET | POST /api/v2/deploy/bindings` — list filters: `?certificate_id=` or `?target_id=` (each row includes the latest delivery). Create body: `{"target_id", "certificate_id", "cert_path"?, "key_path"?, "fullchain_path"?, "include_root"?, "reload_command"?, "enabled"?}` — absolute, mutually distinct file paths on the target, at least one required; `key_path` is refused when UCM does not hold the certificate's private key. One binding per (target, certificate) pair (`409` on duplicate). Creating a binding **queues the initial deployment** right away.
 
 **Update / delete**: `PATCH | DELETE /api/v2/deploy/bindings/{id}`
 
 **Deploy now**: `POST /api/v2/deploy/bindings/{id}/deploy` — synchronous manual push; returns the delivery record (`502` with the error when the push fails; manual runs don't background-retry).
+
+### CRL bindings (since v2.233)
+
+**List / create**: `GET | POST /api/v2/deploy/crl-bindings` — create body: `{"target_id", "ca_id", "crl_path", "format"? ("pem" or "der"), "include_parent_crls"? (PEM only), "reload_command"?, "enabled"?}`. Creating one queues the initial push; every new complete CRL of the CA is pushed again.
+
+**Update / delete / deploy now**: `PATCH | DELETE /api/v2/deploy/crl-bindings/{id}`, `POST /api/v2/deploy/crl-bindings/{id}/deploy`
 
 ### Deliveries
 
@@ -1894,7 +1902,7 @@ Notes:
 
 ## 🔗 Resources
 
-- **OpenAPI Spec**: [`docs/openapi.yaml`](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/openapi.yaml) in the repository (partial coverage — this page is the reference)
+- **OpenAPI Spec**: served by each instance at `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, versioned with the release (since v2.230; the outdated `docs/openapi.yaml` was removed from the repository)
 - **Rate Limiting**: standard tier 600 req/min per IP, auth endpoints 30 req/min; private/LAN addresses are exempt by default (all configurable via `RATE_LIMIT_*` environment variables)
 
 ---
