@@ -53,15 +53,20 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
    - **Description** - Purpose description
    - **Type** - Template type (`web_server`, `email`, `vpn_server`, `vpn_client`, `code_signing`, `client_auth`, `piv`, `custom`)
    - **Validity Days** - Default lifetime
-   - **Key Type** - Combined type and size: `RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`, `EC-P521`, `ED25519`
+   - **Key Type** - Combined type and size: `RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`, `EC-P521`. `ED25519` is refused since v2.222 (the issuance path cannot generate an Edwards key); key types are stored under these canonical labels, a legacy spelling such as `ec:p384` being converted at upgrade (v2.240)
    - **Digest** - Hash algorithm (sha256, sha384, sha512)
    - **Key Usage** - Select applicable usages
    - **Extended Key Usage** - Select purposes
-   - **SAN Types** - Allowed SAN types (DNS, IP, Email, URI)
-   - **DN Template** - Default subject fields
+   - **SAN Types** - Allowed SAN types (DNS, IP, Email, URI, UPN)
+   - **DN Template** - Default subject fields, including a subject **Email** (v2.234) that Issue Certificate fills in when the template is chosen; on email and combined certificates it also becomes an email SAN
 4. Click **Save**
 
+A template describes end-entity certificates: the CA-only key usages `keyCertSign` and `cRLSign` are dropped (v2.228). Templates have no maximum validity: the field was removed in v2.236 because nothing stored it; a ceiling is set on an [issuance policy](Approval-Workflows), which caps issuance and renewal.
+
 ## Managing Templates
+
+### System and custom templates
+The list's type column says **System** (built in) or **Custom** (since v2.233). A system template cannot be edited or deleted: both actions are greyed with the reason, while **Duplicate** (to make an editable copy) and **Export** stay available. The **Show system** toggle hides the built-in templates; it is remembered and forced on while no custom template exists.
 
 ### Edit Template
 Click on a template to view/edit its settings.
@@ -70,10 +75,13 @@ Click on a template to view/edit its settings.
 Click **Export** to download all templates as JSON for backup or migration.
 
 ### Import Templates
-Click **Import** to load templates from a JSON file.
+Click **Import** to load templates from a JSON file or pasted JSON; one file can hold several templates (v2.234), and the result reports what was imported, updated or skipped. Subject fields, key usage, extended key usage, the AD-derived subject, autoenrollment, allowed AD group and pinned subject fields survive an export and import round trip.
 
 ### Delete Template
-Built-in templates cannot be deleted. Custom templates can be deleted if not in use.
+Built-in templates cannot be deleted. Custom templates can be deleted if not in use; a template bound to an ACME profile or a SCEP profile must be unbound first.
+
+### Templates bound to protocols
+An [ACME profile](ACME-Support) or a [SCEP profile](SCEP-Server) can bind a template, whose key usage and extended key usage then govern the certificates issued there. Templates granting OCSP signing, timestamping, any purpose or Smartcard Logon are refused for ACME profiles, as are CA templates (since v2.221), and for SCEP profiles, where Smartcard Logon is allowed only with Intune validation (since v2.228).
 
 ## Template Pinning (v2.159+)
 
