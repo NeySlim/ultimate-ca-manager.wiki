@@ -36,6 +36,7 @@ The Dashboard provides at-a-glance statistics, charts, and quick access to commo
 ### System Status
 - Service health badges: Database, ACME, SCEP, EST, OCSP, CRL/CDP, TSA (since v2.218), Auto-Renewal, SMTP, Webhooks, Core
 - Badges have a distinct amber **warning** state (since v2.218): near-expiry TSA signer, SMTP configured but disabled, webhook endpoints all inactive; hover a badge to see its status message
+- Since v2.221 the **SCEP** badge follows the SCEP configuration: Disabled, Enabled with no CA assigned, Enabled with CA not usable (offline, without key, HSM-backed...), or Configured with the number of usable profiles; it follows the CA chain, so a CA under a revoked ancestor is not usable (v2.227). The **SMTP** badge reads the Email settings: Not configured without a host, Configured but disabled, a warning when the port or From address is missing, and the host name when ready
 - TSA shows disabled, signing with the CA certificate, or dedicated signer health; a grey badge means `/tsa` is returning 503
 - EST status shows enabled/disabled and assigned CA
 - CRL/CDP shows count of CAs with CDP enabled
