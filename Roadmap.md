@@ -1,27 +1,78 @@
 # Roadmap
 
-Planned and proposed features for Ultimate Certificate Manager. Items here are
-**not commitments or dates** — they capture direction and accepted enhancement
-requests. Shipped features move to the [Release Notes](Home#-whats-new).
+Planned features for Ultimate Certificate Manager. Items here are **not
+commitments and carry no dates**: they show the direction of the project and
+may change. Shipped features are listed in the
+[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)
+and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/releases).
 
-## Under consideration
+## Planned
 
-### Integrations
-- **Microsoft Intune SCEP** — support for Intune's third‑party CA SCEP flow
-  ([Intune docs](https://learn.microsoft.com/en-us/intune/fundamentals/certificates/third-party-ca-scep)),
-  so UCM can act as the SCEP CA for Intune-managed device certificate deployment.
-  Requires the Intune SCEP challenge‑validation callback and the device CSR
-  validation contract on top of the existing SCEP server. (from #130)
-  *Prerequisite shipped in v2.204: SCEP profiles — multiple named enrollment
-  endpoints with per-profile encrypted challenges, the groundwork for Intune
-  dynamic challenge validation.*
+- **High Availability / Clustering**: an active-passive or active-active
+  deployment. UCM runs as a single instance today (see the
+  [FAQ](FAQ#can-ucm-be-deployed-in-high-availability-ha)).
+- **Post-Quantum Cryptography**: ML-DSA, ML-KEM and SLH-DSA key types
+  (NIST FIPS 203, 204 and 205), requested in
+  [#396](https://github.com/NeySlim/ultimate-ca-manager/issues/396).
+- **CMP Protocol (RFC 4210)**: Certificate Management Protocol support.
+- **European compliance profiles**: ANSSI, BSI and EUCC (ECCG ACM) profiles
+  that restrict algorithms and key sizes per CA, with RSA-PSS signatures,
+  RSA-3072 by default for new CAs and Brainpool curves.
 
 ## Recently shipped
 
-- **Native Windows autoenrollment (MS-XCEP + MS-WSTEP)** — shipped in
-  **v2.207** (completed in v2.208 with pinned subject fields and KB5014754
-  strong certificate mapping). See [Windows Autoenrollment](Windows-Autoenrollment)
-  and [What's New](Home#-whats-new).
+- **v2.242**: FIPS mode hardening: the module is installed with `-pedantic`
+  (Extended Master Secret, DRBG digest restriction), TLS no longer offers
+  X25519 or X448, SSH deployments and PostgreSQL connections stay inside the
+  module (no Ed25519 host keys, no GSSAPI encryption); a dismissible Ko-fi card
+  for administrators; DEB and RPM upgrades stop the service while the Python
+  environment is rebuilt. See [FIPS Mode](FIPS-Mode).
+- **v2.241**: FIPS mode (preview) with `UCM_FIPS=1` on the OpenSSL 3.1.2 FIPS
+  provider (UCM itself is not FIPS validated), a `-fips` Docker build, DEB and
+  RPM packages built against the system OpenSSL on RHEL 9 and Ubuntu 24.04, a
+  readiness check, and an RPM for RHEL, AlmaLinux and Rocky Linux 9; feedback
+  on [#399](https://github.com/NeySlim/ultimate-ca-manager/issues/399). See
+  [FIPS Mode](FIPS-Mode) and the [Installation Guide](Installation-Guide).
+- **v2.240**: policies restrict signature hashes as well as key types on every
+  issuance path, passwords and enrollment secrets are hashed with PBKDF2, the
+  Docker image moves to Debian 13, DNS-01 waits for every authoritative
+  nameserver, and no path silently falls back to RSA-2048. See
+  [Approval Workflows](Approval-Workflows#policies).
+- **v2.239**: UCM serves the HTTP-01 file of its pending Let's Encrypt orders
+  and renews HTTP-01 orders automatically; DNS-01 checks can be limited to the
+  system resolver or to listed resolvers. See
+  [ACME Support](ACME-Support#http-01-challenge).
+- **v2.238**: names can be added when signing a CSR, the trust store removes a
+  filtered selection at once, expiry e-mails can leave out ACME certificates,
+  and audit log retention purges only once an administrator sets it. See
+  [Certificate Operations](Certificate-Operations) and
+  [Audit Logs](Audit-Logs#log-retention).
+- **v2.237**: remote syslog can be switched to TCP and its framing changed, and
+  the login page keeps its SSO buttons when the provider list fails to load. See
+  [Audit Logs](Audit-Logs#remote-syslog-forwarding).
+- **v2.236**: short-lived certificates end to end: an ACME default profile, a
+  validity chosen at renewal, auto-renewal in the last third of a certificate's
+  lifetime, CAs of any number of days, and SMTP over implicit TLS (port 465).
+  See [ACME Support](ACME-Support#certificate-profiles) and
+  [CA Management](CA-Management).
+- **v2.235**: a SCEP profile with a static challenge and Intune validation off
+  saves again. See [SCEP Server](SCEP-Server).
+- **v2.234**: every secret under the master key, with **Encrypt remaining
+  keys** for those stored before encryption was enabled; templates keep all
+  their fields across export and import; a PostgreSQL installation keeps
+  starting when pip brings SQLAlchemy 2.1. See [Security](Security) and
+  [Certificate Templates](Certificate-Templates).
+- **v2.233**: CRLs deployed over SSH/SFTP, Intune app registrations shared
+  between SCEP profiles, an Active Directory Connector with several domain
+  controllers, and DER signatures from EC keys in PKCS#11 and Azure Key Vault
+  HSMs. See [Deploy Hooks](Deploy-Hooks) and
+  [SCEP Server](SCEP-Server#mdm-systems).
+
+Microsoft Intune SCEP challenge validation shipped in v2.209, and Windows
+devices enroll through Intune since v2.232. Native Windows autoenrollment
+(MS-XCEP and MS-WSTEP) shipped in v2.207: see
+[Windows Autoenrollment](Windows-Autoenrollment). Older versions are in the
+[Release Notes Archive](Release-Notes-Archive).
 
 ---
 

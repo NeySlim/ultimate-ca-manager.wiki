@@ -1,7 +1,7 @@
 # Ultimate Certificate Manager - Wiki
 
 ![Version](https://img.shields.io/badge/version-2.242-brightgreen.svg)
-![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
+![License](https://img.shields.io/badge/license-BSD--3--Clause%20%2B%20Commons%20Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
@@ -91,6 +91,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ### 📡 Industry Standard Protocols
 - **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
+- **Microsoft Intune SCEP** - Per-device challenge validation for Intune-managed devices, Windows included (v2.209, Windows v2.232)
 - **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, auto-supersede on renewal (v2.92, v2.110), Renewal Information (ARI, RFC 9773) (v2.170)
 - **EST Protocol** - RFC 7030 Enrollment over Secure Transport with full chain responses (v2.95)
 - **TSA** - RFC 3161 Time Stamp Authority for trusted timestamps (v2.109)
@@ -107,6 +108,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Password Strength** - Visual strength indicator with policy enforcement
 - **Session Management** - Timeout warning, force password change
 - **Audit Logs** - Full action logging with hash chain integrity verification
+- **FIPS Mode (preview)** - `UCM_FIPS=1` runs on the OpenSSL 3.1.2 FIPS provider and refuses non-approved algorithms; UCM itself is not FIPS validated (v2.241)
 - **Rate Limiting** - Brute force protection on all auth endpoints (v2.109)
 - **CSP Headers** - Content Security Policy, X-Frame-Options (v2.109)
 - **Account Lockout** - Configurable lockout on failed login attempts (v2.109)
@@ -182,6 +184,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [Troubleshooting](Troubleshooting)
 - [FAQ](FAQ)
 - [Security Best Practices](Security)
+- [FIPS Mode](FIPS-Mode)
 
 ### Administration
 - [User Management](User-Management)
@@ -190,12 +193,14 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [Database Backend](Database-Backend)
 - [Backup & Restore](Backup-Restore)
 - [Monitoring](Monitoring)
+- [Notifications](Notifications)
 
 ### Development
 - [Building from Source](Building)
 - [Contributing](Contributing)
 - [Developer Patterns](Developer-Patterns)
 - [API Reference](API-Reference)
+- [API Documentation](API-Documentation)
 - [Architecture](Architecture)
 
 ---
@@ -221,6 +226,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
+- **[Recently shipped](Roadmap#recently-shipped)**: one line per recent version, from 2.233 to 2.242
 - **[Release Notes Archive](Release-Notes-Archive)**: highlights and notes of older versions
 
 ---
@@ -230,10 +236,10 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 | Property | Value |
 |----------|-------|
 | Latest Stable | 2.242 |
-| Previous Stable | 2.207 |
+| Previous Stable | 2.241 |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
-| License | BSD-3-Clause |
+| License | BSD-3-Clause with Commons Clause |
 | Repository | [GitHub](https://github.com/NeySlim/ultimate-ca-manager) |
 | Docker Registry | [GHCR](https://github.com/NeySlim/ultimate-ca-manager/pkgs/container/ultimate-ca-manager) |
 
@@ -272,5 +278,5 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-**Last Updated**: 2026-08-13  
+**Last Updated**: 2026-10-19  
 **Maintained By**: NeySlim

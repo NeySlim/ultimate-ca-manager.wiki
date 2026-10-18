@@ -528,7 +528,7 @@ openssl crl -in crl.der -inform DER -text -noout
 - ✅ iOS / iPadOS (all versions)
 - ✅ macOS (10.7+)
 - ✅ Android (with third-party app or MDM)
-- ✅ Windows (via NDES/Intune)
+- ✅ Windows (through Microsoft Intune, since v2.232, see [SCEP Server](SCEP-Server#mdm-systems))
 - ✅ Cisco routers/switches
 - ✅ Palo Alto firewalls
 - ✅ Juniper devices
@@ -606,11 +606,12 @@ If you cannot use the bundle, state the UCM version (About page), the OS and dep
 
 ### Is UCM free?
 
-**Yes!** UCM is open source under BSD-3-Clause license.
+**Yes, free to use.** UCM is distributed under the BSD 3-Clause License with the Commons Clause ([LICENSE](https://github.com/NeySlim/ultimate-ca-manager/blob/main/LICENSE)). It is source-available, not open source: the Commons Clause forbids selling it.
 
 - ✅ Free use (personal, business)
 - ✅ Modification allowed
 - ✅ Distribution allowed
+- ❌ Selling UCM, or a paid service (hosting, support) whose value derives substantially from it
 - ✅ No certificate limit
 - ✅ Community support
 
