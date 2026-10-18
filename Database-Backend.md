@@ -18,7 +18,7 @@ The backend is selected at runtime via the `DATABASE_URL` environment variable. 
 | *(unset)*                                                   | SQLite (default) |
 | `sqlite:////opt/ucm/data/ucm.db`                            | SQLite (explicit) |
 | `postgresql+psycopg2://user:pass@host:5432/ucm`             | PostgreSQL  |
-| `postgresql://user:pass@host:5432/ucm`                      | PostgreSQL (driver auto) |
+| `postgresql://user:pass@host:5432/ucm`                      | PostgreSQL (psycopg2; since v2.234 a URL without a driver no longer resolves to psycopg 3, which UCM does not ship) |
 
 ## Requirements
 
@@ -28,7 +28,7 @@ The backend is selected at runtime via the `DATABASE_URL` environment variable. 
 
 The `psycopg2-binary` driver is bundled in DEB, RPM and Docker images.
 
-> **Admin lockout fix (v2.141)** — switching the active backend from PostgreSQL back to SQLite no longer locks out the admin account. The bcrypt password hash from the SQLite source-of-truth is preserved across the swap and the in-process SQLAlchemy session pool is rebuilt before the next login attempt. Previously the swap could leave a stale connection pool pointing at the old backend, causing the next admin login to fail with `Invalid credentials`.
+> **Admin lockout fix (v2.141)** — switching the active backend from PostgreSQL back to SQLite no longer locks out the admin account. The password hash from the SQLite source-of-truth is preserved across the swap and the in-process SQLAlchemy session pool is rebuilt before the next login attempt. Previously the swap could leave a stale connection pool pointing at the old backend, causing the next admin login to fail with `Invalid credentials`.
 
 ## Settings → Database
 
@@ -90,7 +90,7 @@ Remove those rows, or restore what they point at, and retry. A certificate whose
 The migration refuses to start without a rollback point it has read back:
 
 - **SQLite:** an online backup taken through SQLite's own backup API, then reopened read only and checked with `PRAGMA quick_check` and a table-by-table comparison against the live database. There is no fall back to a plain file copy: on SQLite the snapshot is also what the copy reads from.
-- **PostgreSQL:** a `pg_dump` in custom format, then listed back with `pg_restore --list`.
+- **PostgreSQL:** a `pg_dump` in custom format, then listed back with `pg_restore --list`. Since v2.242 it keeps the service's libpq settings (`PGSSLMODE`, `PGSSLROOTCERT`, `PGGSSENCMODE`...) when the URL does not repeat them, as the live connection does.
 
 Snapshots are named with a UUID and created exclusively, so two migrations starting in the same second cannot overwrite each other's rollback point. The API returns the snapshot's name, size, SHA-256 and how it was produced.
 
