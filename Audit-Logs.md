@@ -42,13 +42,15 @@ UCM uses a hash chain to ensure log integrity:
 Entry N: hash = SHA256(Entry N data + Entry N-1 hash)
 ```
 
-If verification fails, the affected entries are highlighted.
+If verification fails, the affected entries are highlighted. Since v2.230 every writer seals its entry, and the check reports the entries it cannot attest instead of restarting the chain after an unsealed one.
 
 ## Log Retention
 
-Configure retention in **Settings > System**:
-- **Days to Keep** - Auto-delete old logs (0 = keep forever)
-- **Manual Cleanup** - Delete logs older than specified date
+Configure retention in **Settings → Audit → Log Retention (days)**:
+- **0** (default) keeps every entry; nothing is purged until an administrator sets a value
+- **7 to 1825 days**: older entries are deleted by a daily task
+
+Before v2.238 the field was disabled and the daily purge failed whenever it had something to delete. API: `GET`/`PUT /api/v2/system/audit/retention` (`retention_days`), and `POST /api/v2/system/audit/cleanup` for a manual run; `archive_before_delete`, never implemented, is refused.
 
 ## Action Types
 
@@ -94,8 +96,11 @@ Navigate to **Settings → Audit → Remote Syslog**.
 | **Host** | Syslog server hostname or IP | — |
 | **Port** | Syslog server port | 514 |
 | **Protocol** | UDP or TCP | UDP |
-| **TLS** | Encrypt TCP connections with TLS | Off |
-| **Facility** | Syslog facility (local0–local7, auth, daemon, etc.) | local0 |
+| **TLS** | Encrypt TCP connections with TLS, with optional certificate verification | Off |
+| **Framing** | TCP only: line (newline-delimited, most collectors) or octet counting (RFC 6587) | Line, octet with TLS |
+| **Categories** | Event types to forward (certificates, CAs, CSRs, users, system...) | All |
+
+Messages use the `local0` facility. The protocol and framing selectors work since v2.237; before, they failed on every choice, so TCP, TLS and octet framing could not be selected from the interface.
 
 ### Message Format
 
@@ -136,7 +141,7 @@ curl -X GET "https://ucm:8443/api/v2/system/audit/syslog" \
 curl -X PUT "https://ucm:8443/api/v2/system/audit/syslog" \
   -H "Content-Type: application/json" \
   -H "Cookie: session=..." \
-  -d '{"enabled":true,"host":"syslog.example.com","port":514,"protocol":"udp","facility":"local0","tls":false}'
+  -d '{"enabled":true,"host":"syslog.example.com","port":6514,"protocol":"tcp","tls":true,"tls_verify":true,"framing":"octet"}'
 
 # Test syslog connection
 curl -X POST "https://ucm:8443/api/v2/system/audit/syslog/test" \
