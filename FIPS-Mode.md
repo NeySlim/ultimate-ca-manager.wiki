@@ -248,6 +248,18 @@ To go back, remove `UCM_FIPS` (the `-fips` image then runs in standard mode) or 
 
 ---
 
+## Compliance Frameworks
+
+In FIPS mode, UCM performs its cryptographic operations in a CMVP-validated module: the OpenSSL FIPS Provider 3.1.2 (certificate #4985) in the `-fips` image, or the FIPS module of the distribution with the DEB and RPM packages. Record the module's CMVP certificate in your register, with the systems that rely on it. UCM itself is not a validated cryptographic module and is not FIPS certified.
+
+- **NIST SP 800-53 Rev. 5 (FedRAMP), SC-13:** a validated module is necessary but not sufficient. Authorization covers the whole system, including its environment, its operations and the provider's development controls.
+- **NIST SP 800-171 Rev. 2 (CMMC Level 2), 3.13.11:** the requirement is FIPS-validated cryptography to protect CUI; FIPS mode helps meet it when the deployment is configured and operated as documented on this page.
+- **Outside the US and Canada**, FIPS mode is supporting evidence at most (Australia's ISM, Germany's BSI TR-02102, France's ANSSI guide PG-083), and it does not cover national algorithm suites such as SM2/SM3/SM4 or GOST, which UCM does not implement today.
+
+Whether a deployment meets a given framework depends on that framework and on how your organization supports it.
+
+---
+
 ## Related Documentation
 
 - [Security](Security): password hashing, key protection
