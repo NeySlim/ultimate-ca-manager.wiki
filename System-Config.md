@@ -19,21 +19,23 @@ System-wide configuration via Web UI (System Settings).
 - Port (25, 587, 465)
 - Encryption: None, STARTTLS or SSL/TLS (implicit TLS, port 465)
 - From address
-- ☑ Enable expiration notifications
+- Test recipient (defaults to the signed-in user's email since v2.238)
+- ☑ Enable expiration notifications: thresholds, include revoked, skip certificates issued over ACME (see [Notifications](Notifications#expiry-alerts))
 
 ### Security
 - **Password policy** — minimum length, complexity requirements
 - **Session timeout** — idle and absolute session duration
 - **Rate limiting** — login attempt limits and lockout duration
 - **mTLS configuration** — client certificate authentication settings
-- **Encryption at rest** — encrypt stored private keys and sensitive data
+- **Encryption at rest** — encrypt stored private keys and sensitive data. Shows the count of unencrypted keys and of key files still on disk; **Encrypt remaining keys** (v2.234) encrypts what is still stored in the clear. Disabling encryption is not offered when the key comes from `KEY_ENCRYPTION_KEY`
+- **HSTS**, CRL clean-up of expired revoked serials, OCSP response validity, key recovery dual control
 
 ### HTTPS
 - TLS certificate and key management
 - Certificate auto-follow (since v2.217): the certificate applied to the web UI is remembered, and when it is renewed (auto-renewal included) the HTTPS files are re-materialized and the service restarts by itself. Regenerating a self-signed certificate clears the binding; on Docker a log line asks for a container restart instead
 - Bound certificate indicator (since v2.218): the HTTPS section shows which certificate is currently bound, with an unbind button to stop following renewals
-- Redirect HTTP → HTTPS
-- HSTS settings
+- The section states when no certificate is bound (v2.219)
+- The picker lists short-lived certificates too (the 30-day floor was removed in v2.236); a revoked or expired certificate is refused
 
 ### Database
 - Database path and status
@@ -41,10 +43,21 @@ System-wide configuration via Web UI (System Settings).
 - Maintenance operations (vacuum, integrity check)
 
 ### Backup
-- ☑ Automatic backups (daily / weekly / monthly)
-- Backup password (encrypts scheduled backups)
-- Retention period (days)
+- ☑ Automatic backups (daily / weekly / monthly): an interval since the last run, not a time of day
+- Key derivation (Auto or PBKDF2, v2.241; PBKDF2 archives restore on a [FIPS-mode](FIPS-Mode) instance)
+- Backup password (encrypts scheduled backups): shows whether one is set; leaving it blank keeps the stored one (v2.234)
+- Retention period (days), with **Clean up now**; the most recent verified archive and a minimum count are always kept (see [Backup & Restore](Backup-Restore))
 - Backup list (download / delete) and restore upload
+- Administrators only (`admin:system`) since v2.230
+
+### Audit
+- Audit logging on/off and the events to log
+- **Log retention**: nothing is purged until an administrator sets a retention (v2.238)
+- **Remote syslog**: host, port, UDP / TCP / TLS, line or octet framing (selectable since v2.237), categories, test button. See [Audit Logs](Audit-Logs)
+
+### Auto-renewal
+- Renewal window, sources and notifications; renewal never starts before the last third of a certificate's lifetime (v2.236)
+- **Run now** also lists the expiring certificates it left alone and why (v2.238). See [Certificate Operations](Certificate-Operations)
 
 ### Updates
 - Manual check and one-click install from GitHub Releases (DEB/RPM installs)
@@ -54,12 +67,13 @@ System-wide configuration via Web UI (System Settings).
   - the install outcome is truthful: `system.update_initiated` fires when the install trigger is written, and `system.update_installed` / `system.update_failed` only after the restart, from the update watcher's durable result — success requires the installed package version to match the target
   - manual installs also verify the SHA256 whenever the release publishes one
   - **post-update release notes** (since v2.217, off by default): each user gets a one-time window with the installed version, install date and release notes the next time a new version is running; dismissal follows the account across browsers
+  - DEB and RPM upgrades stop the service while the Python environment is rebuilt and start it again on the previous environment if the build fails (v2.242); the update screen waits up to ten minutes
   - Docker deployments cannot self-update: the check and notification still work, update by pulling the new image (`docker compose pull` or a tool like Watchtower)
 
 ### Deployment (since v2.215)
-- **Deploy targets** (admin-only): remote hosts UCM pushes certificates to over SSH/SFTP on issuance and renewal, followed by one fixed reload command
+- **Deploy targets** (admin-only): reusable SSH/SFTP connections to remote hosts. Since v2.233 destination paths, file options and the reload command belong to each certificate or CRL binding, so one target can serve several services; a **same host** preset exists for local services (v2.220)
 - Key-based SSH auth (ed25519 key generated by UCM or imported, encrypted at rest; ECDSA P-256 in [FIPS mode](FIPS-Mode)), host key pinned on first connect
-- Certificates are attached to targets from the certificate detail view — see [Deploy Hooks](Deploy-Hooks)
+- Certificates are attached to targets from the certificate detail view, and CRLs can be deployed whenever they change (v2.233) — see [Deploy Hooks](Deploy-Hooks)
 
 See [Backup & Restore](Backup-Restore) for the backup format and API.
 

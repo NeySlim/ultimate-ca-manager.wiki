@@ -187,6 +187,8 @@ Customize notification emails with the built-in split-pane editor:
 Enable automatic certificate expiry notifications:
 
 - Select warning thresholds: 90d, 60d, 30d, 14d, 7d, 3d, 1d
+- Each threshold fires once per validity period; revoked certificates are skipped unless **Include revoked certificates** is on
+- **Skip certificates issued over ACME** (v2.238+) leaves out what ACME clients renew themselves
 - **Check Now** runs an immediate scan
 - Requires SMTP to be configured and at least one alert recipient
 

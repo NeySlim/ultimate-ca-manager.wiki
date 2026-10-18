@@ -266,6 +266,10 @@ curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/config \
 
 ---
 
+## 🚚 Pushing CRLs to other hosts (since v2.233)
+
+A CA's complete CRL can be pushed over SSH/SFTP to a deploy target every time it changes, for services that read a local CRL file (FreeRADIUS, nginx, HAProxy...). On the CRL & OCSP page, select the CA and use **CRL Deployment → Attach target**: destination path, PEM or DER, optional parent CRLs (PEM bundle) and an optional reload command. See [Deploy Hooks](Deploy-Hooks#deploying-crls-v2233).
+
 ## 📊 CRL Management Page
 
 Access: **Sidebar → CRL Management**
