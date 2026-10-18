@@ -337,7 +337,7 @@ A CA is refused with 409 while it still has certificates or is still named by a 
 
 ---
 
-**Last Updated**: 2026-01-07
+**Last Updated**: 2026-10-19
 
 ### Certificate-only CAs (since v2.227)
 

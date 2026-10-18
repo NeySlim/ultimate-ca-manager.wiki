@@ -603,4 +603,4 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ---
 
-**Last Updated**: 2026-08-13
+**Last Updated**: 2026-10-19

@@ -201,5 +201,5 @@ sudo journalctl -u ucm -n 50
 
 **Need Help?** Check [Troubleshooting](Troubleshooting) or [FAQ](FAQ)
 
-**Last Updated**: 2026-07-22  
-**Version**: 2.200
+**Last Updated**: 2026-10-19  
+**Version**: 2.242
