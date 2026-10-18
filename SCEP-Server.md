@@ -325,7 +325,7 @@ Shows:
 
 ### Auto-Approval
 
-Configure in System Settings → SCEP:
+Configure in SCEP → Configuration:
 
 ```
 ☑ Auto-approve SCEP requests

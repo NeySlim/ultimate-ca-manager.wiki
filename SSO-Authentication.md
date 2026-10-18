@@ -95,7 +95,7 @@ UCM now records where each user comes from, so admins can audit account origins:
 - `auth_source` (column on `users`) — `local` | `ldap` | `oauth2` | `saml`
 - `sso_provider_id` (column on `users`) — FK to the SSO provider, nullable
 
-The user list (**Settings → Users & Groups**) shows a **Source** badge with both the auth method and the originating provider name (e.g. `LDAP · Corporate AD`, `OAuth2 · Keycloak`).
+The user list (**Administration → Users**) shows a **Source** badge with both the auth method and the originating provider name (e.g. `LDAP · Corporate AD`, `OAuth2 · Keycloak`).
 
 Existing SSO users are backfilled by migration `024_user_auth_source`, which uses `pro_sso_sessions` history to attribute users to their provider. Any users still showing `local` after the migration are resolved on their next SSO login (in-place backfill).
 

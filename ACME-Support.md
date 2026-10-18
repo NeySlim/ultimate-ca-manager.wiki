@@ -724,7 +724,7 @@ certbot unregister --server $ACME_DIR
 3. **Rate limiting**
    ```
    - UCM may have rate limits configured
-   - Check System Settings → ACME
+   - Check ACME → Settings
    - Contact admin to adjust limits
    ```
 

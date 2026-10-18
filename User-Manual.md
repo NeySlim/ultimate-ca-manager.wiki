@@ -466,7 +466,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
 
 ### Create a User
 
-1. **Menu → Settings → Users → Add User**
+1. **Menu → Administration → Users → Add User**
 
 2. **User information**
    ```
@@ -523,7 +523,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
 
 ### General Configuration
 
-**Menu → Settings → System**
+**Menu → Settings → General**
 
 ```
 System Name: My Company PKI

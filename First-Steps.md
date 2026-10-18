@@ -150,12 +150,12 @@ After issuance:
 | Create CA | Certificate Authorities → Create CA |
 | Issue Certificate | Certificates → Create Certificate |
 | Revoke Certificate | Certificates → [Certificate] → Revoke |
-| View CRL | CRL Information (public page) |
-| SCEP URL | Settings → SCEP Configuration |
-| OCSP URL | Settings → OCSP Configuration |
-| Change Password | Settings → My Account |
-| Add User | Settings → User Management |
-| System Logs | Settings → System Logs |
+| View CRL | CRL & OCSP |
+| SCEP URL | SCEP → Info |
+| OCSP URL | CRL & OCSP |
+| Change Password | My Account (user menu) |
+| Add User | Administration → Users |
+| System Logs | Administration → System Logs |
 
 ---
 

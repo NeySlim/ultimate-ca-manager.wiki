@@ -150,7 +150,7 @@ UCM uses a permission-based RBAC model. Permissions follow the format **`action:
 - **Viewer**: Read-only access (7 permissions)
 
 **Custom Roles:**
-Administrators can create custom roles with any combination of permissions from Settings → Users & Roles.
+Administrators can create custom roles with any combination of permissions from Administration → Access Control.
 
 **Permission Matrix:**
 

@@ -237,7 +237,7 @@ sudo systemctl restart ucm
 # Add to the service environment (e.g. /etc/default/ucm or systemd drop-in)
 UCM_ALLOW_RUNTIME_PIP=1
 
-# Restart, then click "Install dependencies" in Settings → HSM
+# Restart, then click "Install dependencies" on the HSM page (Administration → HSM)
 sudo systemctl restart ucm
 ```
 
