@@ -36,6 +36,7 @@ UCM supports the following CA operations:
 #### Cryptographic Settings
 - **Key Type**:
   - `RSA 2048` - Standard, widely compatible
+  - `RSA 3072`
   - `RSA 4096` - Higher security, slower
   - `ECDSA P-256` - Modern, efficient (recommended)
   - `ECDSA P-384` - Higher security
@@ -45,6 +46,8 @@ UCM supports the following CA operations:
   - `SHA-256` - Standard (recommended)
   - `SHA-384` - Higher security
   - `SHA-512` - Maximum security
+
+Since v2.240 the form offers only the key types and hashes the active [issuance policies](Approval-Workflows) allow, and the API refuses the others. Over the API, `keyAlgo` accepts `RSA`, `EC`/`ECDSA` in any case; an unsupported algorithm is refused instead of silently producing an RSA-2048 key, and the CA detail view shows the real key algorithm and size.
 
 #### Validity Period
 - **Validity** - 1, 2, 3, 5, 10, 15 or 20 years, or **Custom (days)** for any duration up to 50 years (short presets and days since v2.236). An intermediate CA never outlives its parent. API: `validityYears` (1-50) or `validityDays` (1-18250), which wins when both are sent
@@ -63,6 +66,12 @@ UCM supports the following CA operations:
 
 #### Named protocol URLs (Advanced, since v2.195)
 - **Use CA name in protocol URLs** (opt-in) - the CA gets an immutable unique slug derived from its name, used instead of the random refid in CDP/AIA URL paths (`/cdp/my-issuing-ca.crl`). Easier to configure manually in relying products; both slug and refid forms always resolve. The slug cannot be changed after creation and reveals the CA name in URLs. API: `namedUrls: true` on `POST /api/v2/cas`.
+
+#### Advanced Constraints
+- **Path length** and the **serverAuth** Extended Key Usage box, which starts unticked since v2.232 (a CA restricted to serverAuth makes every client certificate beneath it invalid)
+- **Name constraints** (since v2.220): permitted and excluded subtrees of type DNS, IP range or email, emitted as a critical NameConstraints extension. API: `nameConstraintsPermitted` / `nameConstraintsExcluded` as lists of `{type, value}`. A malformed entry (unknown type, IP network with host bits set, URL or wildcard as DNS value, invalid mailbox...) is refused with 400. Email constraints follow RFC 5280 (`example.com` that host only, `.example.com` its subdomains, `user@example.com` that mailbox) and also apply to the subject `emailAddress`. Constraints cannot be changed after creation, and are refused for an externally signed CA, where the signing CA applies them
+
+Since v2.228 name constraints are checked against every Common Name of a subject, URI names (by host), directory names and UPN names (by domain), on every issuance path.
 
 ### Step 3: Create CA
 
@@ -265,6 +274,8 @@ See [CA Offline Mode](CA-Offline-Mode) for details.
 2. Click **"Delete"** and confirm
 
 ⚠️ **Warning**: Deletion permanently removes the CA and its private key. Certificates issued by a deleted CA can no longer be revoked or have CRLs refreshed.
+
+A CA is refused with 409 while it still has certificates or is still named by a SCEP profile, an ACME domain or an issuance policy (since v2.232); its SCEP enrollment history goes with it, and its files are removed only once the deletion is committed.
 
 ---
 
