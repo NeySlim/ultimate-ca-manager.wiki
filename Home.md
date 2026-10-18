@@ -1,6 +1,6 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.241-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.242-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
@@ -203,11 +203,11 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## 🚀 Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.241`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.241`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.241/ucm_2.241_all.deb`
-- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.241/ucm-2.241-1.fc43.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.241/ucm-el9-2.241-1.el9.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.242`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.242`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.242/ucm_2.242_all.deb`
+- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.242/ucm-2.242-1.fc43.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.242/ucm-el9-2.242-1.el9.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -229,7 +229,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.241 |
+| Latest Stable | 2.242 |
 | Previous Stable | 2.207 |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |

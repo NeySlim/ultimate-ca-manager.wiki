@@ -781,7 +781,7 @@ Upload a private key file for an existing certificate.
   "data": {
     "total_cas": 3,
     "total_certificates": 150,
-    "version": "2.241"
+    "version": "2.242"
   }
 }
 ```

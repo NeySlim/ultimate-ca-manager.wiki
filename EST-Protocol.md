@@ -1,6 +1,6 @@
 # EST Protocol
 
-**Version:** 2.241  
+**Version:** 2.242  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
 

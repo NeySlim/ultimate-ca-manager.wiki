@@ -1,6 +1,6 @@
 # System Configuration
 
-**Version:** 2.241
+**Version:** 2.242
 
 ## Overview
 
