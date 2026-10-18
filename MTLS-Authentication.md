@@ -143,6 +143,15 @@ The service performs three lookups:
 3. Convert decimal → hex, try again
 4. Fallback: match by SHA-256 fingerprint
 
+### Enrollment rules (since v2.228)
+
+- Only a certificate issued by a CA of this server can be enrolled, so a serial number cannot be squatted; the login refuses a certificate whose fingerprint differs from the enrolled one, and a revoked certificate, whatever the proxy checked
+- Non-administrators can enroll, import or assign only certificates of records they created; the list of certificates available for assignment is limited the same way
+- The routes joining an enrolment to a certificate (account export, user certificate detail, export, revoke, delete) resolve the certificate that was enrolled (identical bytes, else SHA-1 or SHA-256 fingerprint, else serial and issuer together)
+- Exporting another user's certificate with its private key requires `read:private_keys` (since v2.230)
+- Removing an enrolled certificate revokes it (`cessationOfOperation`) before deleting it, so it does not stay valid for other services trusting the same CA (since v2.230)
+- Client certificate authentication is read on either database backend; before v2.230 a PostgreSQL installation never asked for a client certificate
+
 ### Frontend Auto-Login
 
 `AuthContext` calls `checkSession()` on mount (including on the `/login` page). If the middleware already created a session, `checkSession()` returns `authenticated=true` and the app redirects to the dashboard — the login form never renders.
@@ -273,7 +282,7 @@ The `auth_certificates` table stores:
 |--------|----------|------------|-------------|
 | `GET` | `/api/v2/mtls/certificates` | authenticated | List own enrolled mTLS certificates |
 | `POST` | `/api/v2/mtls/certificates` | authenticated | Generate new mTLS certificate + auto-enroll |
-| `DELETE` | `/api/v2/mtls/certificates/<id>` | authenticated | Delete enrolled certificate |
+| `DELETE` | `/api/v2/mtls/certificates/<id>` | authenticated | Revoke and delete enrolled certificate |
 | `GET` | `/api/v2/mtls/certificates/<id>/download` | authenticated | Export as PEM or PKCS#12 |
 | `POST` | `/api/v2/mtls/enroll` | authenticated | Enroll the certificate currently in the TLS session |
 | `POST` | `/api/v2/mtls/enroll-import` | authenticated | Import a PEM certificate + enroll |
@@ -289,7 +298,7 @@ The `auth_certificates` table stores:
 | `GET` | `/api/v2/user-certificates/<id>` | `read:user_certificates` | Get single cert detail |
 | `GET` | `/api/v2/user-certificates/<id>/export` | `read:user_certificates` | Export PEM/PKCS#12 (not for auditors) |
 | `POST` | `/api/v2/user-certificates/<id>/revoke` | `write:user_certificates` | Revoke certificate (soft disable) |
-| `DELETE` | `/api/v2/user-certificates/<id>` | `delete:user_certificates` | Delete certificate |
+| `DELETE` | `/api/v2/user-certificates/<id>` | `delete:user_certificates` | Revoke and delete certificate (refused if it cannot be revoked) |
 
 ### Admin Certificate Management
 
