@@ -35,12 +35,14 @@ UCM also includes an integrated **ACME client** with support for any RFC 8555-co
 - **ECDSA P-256** - Modern, efficient (recommended)
 - **ECDSA P-384** - Higher security
 
-The key type set in the client settings applies to new orders (v2.240); an unknown type fails at finalize instead of falling back to RSA-2048.
+The key type set in the client settings applies to new orders (v2.240); an unknown type fails at finalize instead of falling back to RSA-2048. Certificates obtained by the ACME client have their private key encrypted at rest like every other key when private key encryption is enabled (v2.234; older ones are encrypted with **Encrypt remaining keys** under Settings → Security).
 
 ### 🔐 Account Key Algorithms
 - **ES256** - ECDSA P-256 (recommended, default)
 - **ES384** - ECDSA P-384
 - **RS256** - RSA 2048
+
+Creating an account refuses a key type the installation does not support, and an RSA key above 8192 bits is refused everywhere (since v2.230; before, EC-P521 silently produced P-256 and an unknown label RSA-2048).
 
 > **Account keys encrypted at rest (since v2.142).** ACME account private keys stored in the UCM database are encrypted with the master key. Stolen DB snapshots no longer expose ACME account credentials. Existing accounts are migrated transparently on first read.
 
@@ -279,6 +281,7 @@ For example `.../acme/proxy/letsencrypt-staging/directory` and `.../acme/proxy/z
 
 - **`new-order` requires a kid** (RFC 8555 §6.2): jwk-signed new-orders are refused, every order is bound to its account's RFC 7638 thumbprint, and deactivated **and revoked** accounts are refused. ⚠️ **Upgrade note**: a *pending* proxy order created before v2.213 through a jwk-signed new-order becomes inaccessible and must be re-created — ACME automation self-heals on its next run; already-issued certificates are unaffected
 - Resource access (authz, challenge, order, certificate) requires a **positive owner match**; challenge-to-order resolution has no approximate fallback and fails closed when the identifier cannot be determined
+- An authorization the upstream CA already reports as valid (a pre-validated or onboarded domain, typically on an EAB-bound account) is passed through untouched, so the client goes straight to finalize (since v2.220); a pending authorization without a dns-01 challenge is still refused, since the proxy automates dns-01 only
 - Proxied calls **cache the upstream directory, finalize URLs, challenge mappings and pool `Replay-Nonce` values** — fewer upstream round-trips per request; all caches are advisory (a miss falls back to the upstream)
 
 #### Example: certbot via proxy
@@ -387,6 +390,10 @@ When a certificate is requested, UCM determines which CA signs it:
 
 > **Note:** Both root CAs and intermediate CAs can sign certificates, as long as they have a private key.
 
+A domain can be registered as `example.com` or `*.example.com`; both spellings name the same zone at every level, the most specific entry decides, and registering the second spelling of a zone that already has one is refused (since v2.230). A mapping is refused for a CA that cannot sign (offline, revoked, without key...).
+
+When a client reuses a valid authorization of the same account, the new authorization records only the challenges the client really completed, with their original date, and keeps the original expiry (since v2.224). The account's **Orders** tab names the validated challenge per identifier, the attempted one when validation failed, and N/A for an order never answered.
+
 ### Example Setup
 
 | Domain | Issuing CA | Notes |
@@ -414,6 +421,8 @@ When a certificate is requested, UCM determines which CA signs it:
    - Default CA for ACME certificates
    - Challenge timeout (default: 300s)
    - Rate limiting (optional)
+
+While the ACME server is switched off, every `/acme` endpoint answers **503** (since v2.230; before, the switch changed nothing at the endpoints). The TLS certificate selector of the public ACME endpoint lists every certificate (since v2.233).
 
 ### Auto-Supersede on Renewal (v2.110)
 
