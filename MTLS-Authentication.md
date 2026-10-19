@@ -10,9 +10,9 @@
 **Mutual TLS (mTLS)** enables certificate-based authentication in UCM. When a user presents a client certificate during the TLS handshake, UCM can automatically log them in — zero interaction required.
 
 mTLS is **off by default**. Once enabled, it supports three certificate sources:
-- **Native mode** — Gunicorn handles mTLS directly
-- **Nginx reverse proxy** — Certificate passed via `X-SSL-Client-*` headers
-- **Apache reverse proxy** — Certificate passed via `X-SSL-Client-*` headers
+- **Native mode**: Gunicorn handles mTLS directly
+- **Nginx reverse proxy**: Certificate passed via `X-SSL-Client-*` headers
+- **Apache reverse proxy**: Certificate passed via `X-SSL-Client-*` headers
 
 ### How It Works (High Level)
 
