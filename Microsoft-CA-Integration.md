@@ -82,6 +82,8 @@ Multiple MS CA connections can be configured simultaneously, each with different
 5. Click **Test Connection** to verify connectivity and discover templates
 6. Click **Save**
 
+Since 2.243 a saved password goes only to the server it was saved for: changing the hostname, TLS settings, CA bundle or username of a Basic connection, or the WinRM host, port, transport, TLS settings or username, requires typing the password again.
+
 ---
 
 ## Authentication Methods
@@ -385,14 +387,14 @@ The admin channel runs management operations on the Windows CA via **PowerShell 
 2. **Host** (defaults to the connection server), **port** (5986 HTTPS / 5985 HTTP)
 3. **Transport**: `kerberos` (recommended) or `ntlm`, over HTTP or HTTPS
 4. **Credentials**: leave empty to reuse the connection's own; set an override for a dedicated officer account
-5. **Test admin channel** — the test uses the form's current values, so you can adjust settings and re-test without saving first
+5. **Test admin channel** — the test uses the form's current values, so you can adjust settings and re-test without saving first. Since 2.243 a test with the password left blank uses the saved password against the saved host only
 
 ### Credential reuse by enroll auth mode
 
 | Enroll auth mode | Reusable for WinRM? |
 |------------------|---------------------|
 | **Kerberos** (keytab) | ✅ same principal/keytab |
-| **Basic** (user/pass) | ✅ password → NTLM/Kerberos |
+| **Basic** (user/pass) | ✅ password → NTLM/Kerberos, only when the WinRM host is the CA server itself (since 2.243); another host needs its own password |
 | **Certificate (mTLS)** | ❌ no reusable credential — set a dedicated WinRM account |
 
 > **Recommended:** Kerberos + HTTPS. NTLM and HTTP work but are less secure; document which your environment allows.
