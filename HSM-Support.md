@@ -84,7 +84,7 @@ Azure Key Vault with HSM-backed keys:
 | **Client ID** | Application (client) ID | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
 | **Client Secret** | Application secret | (stored encrypted) |
 
-The API also accepts `use_managed_identity: true` instead of client credentials (not exposed in the UI).
+If the tenant ID, client ID and client secret are all left empty, UCM uses the managed identity of the host. Before 2.243 the typed credentials were ignored and UCM always signed in with the host's identity.
 
 ### Google Cloud KMS
 
@@ -95,7 +95,7 @@ Google Cloud Key Management Service:
 | **Project** | GCP project ID | `my-project-123` |
 | **Location** | KMS key ring location | `us-east1` |
 | **Key Ring** | Key ring name | `ucm-keyring` |
-| **Credentials** | Service account JSON key | (stored encrypted) |
+| **Credentials** | Service account JSON key (since 2.243; before, only the server's default credentials were used). Empty, or removed with **Remove the stored key and use the server's default credentials**, uses the server's default credentials | (stored encrypted) |
 
 ### OpenBao / Vault Transit (v2.117+)
 
