@@ -1,6 +1,6 @@
 # Approval Workflows
 
-UCM includes an approval workflow system that requires designated approvers to review and approve certificate operations before they are executed. This adds a governance layer to certificate issuance in your PKI: the issue form, Sign CSR, bulk signing and renewals. Revocation is never held for approval, and certificates requested through ACME, SCEP, EST or WSTEP do not enter this approval queue (SCEP has its own manual approval of requests, see [SCEP-Server](SCEP-Server)).
+UCM includes an approval workflow system that requires designated approvers to review and approve certificate operations before they are executed. This adds a governance layer to your PKI: issuance (the issue form, Sign CSR, bulk signing), renewals and, since 2.243, revocations of certificates and intermediate CAs and renewals by the scheduler. Before 2.243 revocation was never held for approval. Certificates requested through ACME, SCEP, EST or WSTEP do not enter this approval queue (SCEP has its own manual approval of requests, see [SCEP-Server](SCEP-Server)), and an ACME revocation that a revocation policy covers is refused.
 
 ## Overview
 
@@ -24,12 +24,14 @@ Navigate to **Governance → Policies** to manage approval policies.
 |---------|-------------|
 | **Name** | Policy name for identification |
 | **Description** | Explanation of what the policy covers |
-| **Type** | Only **Issuance** policies are evaluated; they also cover CSR signing and renewals. The Renewal and Revocation types can be selected but have no effect |
+| **Operations** | Since 2.243, one or more of **Issuance**, **Renewal** and **Revocation** (see [Operations](#operations-since-2243)). Before 2.243 a policy had a single type, and only Issuance was evaluated |
 | **Target CA** | All CAs, or one Certificate Authority |
 | **Template** | Optionally restrict to one certificate template (API field `template_id`) |
 | **Priority** | Lower number = evaluated first |
 | **Require approval** | Queue requests in scope for approval, with the **Approval group** and **Min approvers** |
 | **Active** | Toggle the policy on/off without deleting it |
+| **Notify on policy violation** | On by default. Since 2.243, e-mails a refusal by the policy's rules or a request held for approval (see [Notifications](#notifications-since-2243)) |
+| **Notification addresses** | Since 2.243, one address per line (at most 50). Empty: the policy's approvers |
 
 In [FIPS mode](FIPS-Mode) a read-only system policy (RSA 2048 to 4096, EC P-256 to P-521, SHA-256 to SHA-512) applies ahead of these; policies can only narrow it.
 
@@ -51,11 +53,25 @@ Max Validity and Max SANs apply on the issue form, Sign CSR, bulk signing, renew
 
 > **Upgrade note (v2.240):** an active policy with allowed key types or hashes now also refuses ACME, SCEP, EST and WSTEP requests outside them, and CAs created outside them. Review active policies before upgrading.
 
+### Operations (since 2.243)
+
+A policy governs one or more operations; its approval requirement and its rules apply to those.
+
+| Operation | Covers |
+|-----------|--------|
+| **Issuance** | The issue form, CSR signing and bulk signing, and the renewals an operator performs |
+| **Renewal** | Renewals by an operator, one or in bulk, and by the renewal scheduler. Under a renewal policy that requires approval, the scheduler queues the renewal instead of performing it, and the approval re-signs the key the server holds |
+| **Revocation** | Revocations of certificates (one, in bulk, from the user certificates) and of intermediate CAs. Scoped by the issuing CA, the template and the DNS pattern; a CA's revocation is also held by the policies scoped on that CA, since every certificate it issued falls with it. The rules (validity, key types, hashes, SANs) do not apply |
+
+An ACME client cannot wait for a decision: under a revocation policy, its `revokeCert` is refused (`403 unauthorized`) and the revocation is left to the operators. Under such a policy, removing an mTLS enrolment is also refused (`409`) until its certificate is revoked; administrators bypass.
+
+> **Upgrade note (2.243):** a policy created before operations existed keeps what it did: an issuance policy stays one, and a renewal or revocation type, never enforced, governs nothing until you choose its operations.
+
 ### Creating a Policy
 
 1. Go to **Governance → Policies**
 2. Click **Create Policy**
-3. Fill in the name and description, and leave the type on **Issuance**
+3. Fill in the name and description, and tick the **Operations** the policy governs
 4. Choose the **Target CA** (all CAs, or one CA) and the priority
 5. Set the rules, and the approval settings (approval group, minimum approvers) if requests in scope must be approved
 6. Click **Create**
@@ -71,7 +87,7 @@ Policies can be scoped to:
 - **One template** (API only): only certificates using that template
 - **DNS pattern**: only requests whose CN or DNS SANs match the pattern
 
-There is no per-operation scope: an active Issuance policy covers issuance, CSR signing and renewal alike.
+Since 2.243 the **Operations** choose what the policy governs. Before, an active Issuance policy covered issuance, CSR signing and renewal alike.
 
 ## Approval Requests
 
@@ -85,6 +101,7 @@ Navigate to **Governance → Approvals** to view and manage pending requests.
 | `approved` | Approved and executed |
 | `rejected` | Rejected by approver |
 | `expired` | Not decided within seven days; never counted as pending (since v2.228) |
+| `cancelled` | Since 2.243: its requester performed the action directly, or approved another request for the same target. Nobody approves their own request, so it is closed without a vote |
 
 ### Reviewing a Request
 
@@ -125,6 +142,23 @@ A policy that requires approval binds every operator issuance path, not only the
 - The queued call returns `approval_required: true` with the `approval_id`; bulk operations report the requests they queued under `pending_approval`
 - Administrators bypass the queue on every path, as on the issue form
 - The Approvals page shows what each request is about (type, target, validity, extra key usages)
+
+### Revocation (since 2.243)
+
+- **Revoke** (a certificate, in bulk, a user certificate, an intermediate CA) under a revocation policy that requires approval queues a request of type `revocation` or `ca_revocation`; the approval revokes with the reason and invalidity date asked for, once checked again (a certificate renewed since the request is not revoked)
+- The call returns `approval_required: true` with the `approval_id` and the `request_type`; bulk revocation reports the requests it queued under `pending_approval`
+- A queued revocation whose certificate was revoked directly is closed as approved (cancelled when its requester revoked it); one whose certificate was renewed since is closed as rejected when approved; during a certificate hold it waits for the unhold
+- Administrators bypass the queue, as for issuance
+
+### Renewal scheduler (since 2.243)
+
+Under a renewal policy that requires approval, the renewal scheduler queues the renewal once instead of performing it, and the approval performs it as the scheduler would have. Under a renewal policy the scheduler never renews without a decision.
+
+### Notifications (since 2.243)
+
+With **Notify on policy violation** on, UCM e-mails when the policy refuses an operation (a rule broken) or holds one for approval. The mail goes to the policy's notification addresses, else to its approvers: the members of its approval group, or without one every active user who holds `write:approvals`. Each held request is reported once, with a link to it; the same refusal repeated (an ACME client retrying, for instance) is reported once per hour. SMTP must be configured.
+
+> **Upgrade note (2.243):** the setting was stored before but sent nothing. It is on by default, so existing policies start mailing on upgrade; untick it on the policies that should stay silent.
 
 ### Requests closed by another action (since v2.228)
 
@@ -185,6 +219,10 @@ Reject a pending request with a reason.
 
 When a policy requires approval for the caller, these return `200` with `approval_required: true`, `approval_id` and `status: pending_approval` instead of performing the action (since v2.228).
 
+### Revocation routes (since 2.243)
+
+`POST /api/v2/certificates/{id}/revoke`, `POST /api/v2/certificates/bulk/revoke` (under `pending_approval`), `POST /api/v2/user-certificates/{id}/revoke` and `POST /api/v2/cas/{id}/revoke` answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation` or `ca_revocation`) instead of revoking.
+
 ### GET /api/v2/policies
 
 List all approval policies.
@@ -193,7 +231,7 @@ List all approval policies.
 
 ### POST /api/v2/policies
 
-Create a new approval policy.
+Create a new approval policy. Since 2.243, `operations` lists what it governs (`issuance`, `renewal`, `revocation`); without it, the older `policy_type` names a single operation, and with neither the policy governs `issuance`. `notify_on_violation` and `notification_emails` (a list of mailbox addresses, `400` otherwise) set the notifications.
 
 **Permission**: `write:policies`
 
