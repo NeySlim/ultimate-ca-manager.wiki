@@ -66,7 +66,7 @@ Since 2.243:
 
 - With TOTP enabled, or with 2FA enforced by an administrator, a password login can be completed with a registered key instead of a code: choose **Use a security key** at the second step
 - Without enforcement, turn on **Security key as second factor** in **My Account** once a key is registered: every password login then asks for one of your keys. Keys used only for passwordless login change nothing until you do. Turning it off asks for your password (local accounts)
-- The last second factor cannot be removed while one is required: TOTP cannot be disabled, and the last enabled key cannot be removed or disabled, when that would leave neither. An administrator can still remove another user's lost key, and resetting a user's 2FA also turns the key second factor off
+- The last second factor cannot be removed while one is required: TOTP cannot be disabled, and the last enabled key cannot be removed or disabled, when that would leave neither. An administrator who resets a user's 2FA (`POST /api/v2/users/{id}/reset-2fa`) clears TOTP and turns the key second factor off; registered keys stay, and only their owner can remove them
 - A key that became the second factor stays one when an administrator later lifts enforcement
 - Failures with a code or a key count toward the same 2FA lockout
 
