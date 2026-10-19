@@ -538,13 +538,13 @@ sudo systemctl restart ucm
 **Diagnostic**:
 ```bash
 # Container logs
-docker-compose logs ucm
+docker compose logs ucm
 
 # Status
-docker-compose ps
+docker compose ps
 
 # Inspect
-docker-compose exec ucm /bin/bash
+docker compose exec ucm /bin/bash
 ```
 
 ### Issue: Permission denied on volumes
@@ -560,12 +560,11 @@ PermissionError: [Errno 13] Permission denied: '/data'
 ls -ld ./data
 
 # Fix (UID 1000 = ucm user in container)
-sudo chown -R 1000:1000 ./data
-sudo chown -R 1000:1000 ./postgres-data
+sudo chown -R 1000:1000 ./data ./config
 
 # Restart
-docker-compose down
-docker-compose up -d
+docker compose down
+docker compose up -d
 ```
 
 ### Issue: Port already in use
@@ -577,15 +576,12 @@ Error: port is already allocated
 
 **Solution**:
 ```bash
-# Edit .env
-UCM_HTTPS_PORT=9443
-
-# Or docker-compose.yml
+# Publish the container port on another host port in docker-compose.yml
 ports:
   - "9443:8443"
 
 # Restart
-docker-compose up -d
+docker compose up -d
 ```
 
 ### Issue: Host migration fails

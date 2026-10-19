@@ -168,7 +168,7 @@ The answer names what it did and what it could not do for you:
 1. Go to **Settings → Backup → Restore from Backup**
 2. Select (upload) the `.ucmbkp` backup file
 3. Enter the backup password in the confirmation dialog
-4. Confirm — then restart the application when prompted
+4. Confirm. UCM revokes every session and restarts itself; sign in again once it is back
 
 ### Via API
 
@@ -181,7 +181,7 @@ curl -X POST https://your-ucm-server:8443/api/v2/system/restore \
   -F "password=a-strong-backup-password"
 ```
 
-Restart the service after a successful restore:
+The response reports `restart_requested`. When it is `false`, restart the service yourself:
 
 ```bash
 sudo systemctl restart ucm    # DEB/RPM
@@ -255,7 +255,7 @@ POST   /api/v2/system/backup/restore                # Alias of the above
 Additional endpoints via Settings:
 ```
 GET    /api/v2/settings/backup                      # Backup settings
-POST   /api/v2/settings/backup/create               # Create backup (auto-generates a password if omitted)
+POST   /api/v2/settings/backup/create               # Create backup (without a password, generates one and returns it once, in `password`)
 POST   /api/v2/settings/backup/restore              # Restore (multipart: file + password)
 GET    /api/v2/settings/backup/<filename>/download  # Download backup
 DELETE /api/v2/settings/backup/<filename>           # Delete backup
