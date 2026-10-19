@@ -104,18 +104,18 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **SSO** - LDAP, OAuth2 (Azure/Google/GitHub), SAML single sign-on with role mapping
 - **WebAuthn/FIDO2** - Hardware security key support (YubiKey, Passkeys)
 - **mTLS Authentication** - Mutual TLS certificate-based authentication
-- **TOTP Two-Factor** - Time-based one-time passwords
+- **Two-Factor** - TOTP codes, or a security key as second factor since 2.243
 - **Password Strength** - Visual strength indicator with policy enforcement
 - **Session Management** - Timeout warning, force password change
-- **Audit Logs** - Full action logging with hash chain integrity verification
+- **Audit Logs** - Full action logging, chained and sealed with a key derived from the master key since 2.243, with integrity verification
 - **FIPS Mode (preview)** - `UCM_FIPS=1` runs on the OpenSSL 3.1.2 FIPS provider and refuses non-approved algorithms; UCM itself is not FIPS validated (v2.241)
 - **Rate Limiting** - Brute force protection on all auth endpoints (v2.109)
 - **CSP Headers** - Content Security Policy, X-Frame-Options (v2.109)
 - **Account Lockout** - Configurable lockout on failed login attempts (v2.109)
 
 ### User & Group Management
-- **RBAC** - 4 system roles (Admin, Operator, Auditor, Viewer) plus custom roles with granular permissions
-- **User Groups** - Groups grant additional permissions on top of a user's role (effective permissions = role ∪ groups)
+- **RBAC** - 4 system roles (Admin, Operator, Auditor, Viewer) plus custom roles with granular permissions, applied on top of the built-in role since 2.243
+- **User Groups** - Groups grant additional permissions on top of a user's role (effective permissions = role ∪ custom role ∪ groups)
 - **API Keys** - Generate keys for automation and integrations
 - **Session History** - Track all login sessions
 
