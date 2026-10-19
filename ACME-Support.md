@@ -10,7 +10,7 @@
 
 UCM provides a **full ACME v2 server** implementation, making it compatible with all ACME clients like certbot, acme.sh, and more. Run your own internal certificate authority with automated certificate issuance!
 
-UCM also includes an integrated **ACME client** with support for any RFC 8555-compliant CA — not just Let's Encrypt. Connect to ZeroSSL, Buypass, HARICA, Google Trust Services, or any custom ACME CA.
+UCM also includes an integrated **ACME client** with support for any RFC 8555-compliant CA, not just Let's Encrypt. Connect to ZeroSSL, HARICA, Google Trust Services, or any custom ACME CA.
 
 ### What is ACME?
 
@@ -53,7 +53,6 @@ Connect to any RFC 8555-compliant CA:
 |---|---|
 | **Let's Encrypt** | *(default, leave empty)* |
 | **ZeroSSL** | `https://acme.zerossl.com/v2/DV90` |
-| **Buypass** | `https://api.buypass.com/acme/directory` |
 | **HARICA** | `https://acme-v02.harica.gr/acme/<token>/directory` |
 | **Google Trust** | `https://dv.acme-v02.api.pki.goog/directory` |
 
@@ -123,7 +122,7 @@ HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `
 - The challenge object advertises the expected `accounturi` and `issuer-domain-names` (derived from the configured CAA identifiers, or the ACME public hostname)
 - Append `policy=wildcard` to also authorize **wildcard certificates** and **subdomains** of the validated name (a record on a parent domain then covers its children)
 - Optional `persistUntil=<unix-timestamp>` stops new validation attempts after that time
-- **Opt-in, off by default** (ACME → Configuration): the record grants issuance capability to the ACME account key for as long as it exists — delete the TXT record to revoke it
+- **Opt-in, off by default** (ACME → Local ACME tab): the record grants issuance capability to the ACME account key for as long as it exists; delete the TXT record to revoke it
 
 ### 🔢 IP Address Certificates (RFC 8738)
 
@@ -176,7 +175,8 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 
 | Tab | Description |
 |-----|-------------|
-| **Settings** | Client configuration: environment, key type, account algorithm, custom server URL, EAB credentials |
+| **Let's Encrypt** | Client configuration: external CA accounts (environment, custom directory URL, EAB), key type, account algorithm, ACME Proxy section |
+| **Let's Encrypt orders** | Orders placed by the client (and proxy orders, for tracking) |
 | **DNS Providers** | Configure DNS providers (Cloudflare, Route53, Azure, GCP, Tencent Cloud DNSPod, OVH, inwx, BookMyName, and more — plus a Custom Command escape hatch since v2.205) for DNS-01 challenges |
 | **Domains** | Map domains to DNS providers for automated validation |
 
@@ -236,9 +236,11 @@ For running your **own ACME server** with internal CAs:
 
 | Tab | Description |
 |-----|-------------|
-| **Settings** | Server configuration, default CA, challenge settings |
+| **Local ACME** | Server configuration, default CA, challenge settings |
 | **Local Domains** | Map domains to specific CAs for multi-CA issuance |
+| **Local orders** | Orders received by the local ACME server |
 | **Accounts** | Manage ACME client accounts |
+| **EAB Credentials** | Create EAB credentials and require EAB for new accounts |
 | **History** | View order and certificate history |
 
 ### ACME Proxy Mode (v2.116+)
@@ -338,7 +340,7 @@ Orders placed through the proxy appear in the Let's Encrypt view for tracking on
 4. Certificate is issued by the upstream CA and returned to the client
 5. All operations are logged in UCM's audit trail
 
-> **Note:** Proxy EAB credentials are separate from client EAB — they authenticate UCM with the upstream CA, not your clients with UCM.
+> **Note:** The upstream EAB is stored on the selected External CA account and authenticates UCM with the upstream CA. Whether your internal clients must present EAB to the proxy follows UCM's own EAB requirement (**EAB Credentials** tab), which the proxy directory advertises as `externalAccountRequired`.
 
 > **Important:** Proxy mode requires at least one DNS provider configured in UCM for challenge resolution.
 
@@ -411,16 +413,16 @@ When a client reuses a valid authorization of the same account, the new authoriz
 
 ### Enable ACME Server
 
-1. **Navigate to ACME** → **Settings** tab (under Local ACME)
+1. **Navigate to ACME** → **Local ACME** tab
 2. **Enable ACME**
    ```
    ☑ Enable ACME Server
    Directory URL: https://your-ucm:8443/acme/directory
    ```
 3. **Configure Defaults**
-   - Default CA for ACME certificates
-   - Challenge timeout (default: 300s)
-   - Rate limiting (optional)
+   - Default CA for ACME certificates (it must be able to sign: certificate present, private key present, online, not revoked)
+
+Orders and authorizations expire 7 days after creation. There is no ACME-specific rate-limit setting: the global per-IP limiter allows 250 requests per minute on `/acme/` by default (`RATE_LIMIT_PROTOCOL_RPM` / 2), and private, loopback and link-local client addresses are exempt unless `RATE_LIMIT_TRUST_LAN=false`.
 
 While the ACME server is switched off, every `/acme` endpoint answers **503** (since v2.230; before, the switch changed nothing at the endpoints). The TLS certificate selector of the public ACME endpoint lists every certificate (since v2.233).
 
@@ -653,7 +655,7 @@ acme.sh --cron --server $ACME_SERVER
 
 ### View ACME Accounts
 
-Navigate to: **ACME Accounts** page in UCM
+Navigate to: **ACME** → **Accounts** tab
 
 Shows:
 - Account ID
@@ -677,7 +679,7 @@ certbot unregister --server $ACME_DIR
 
 ### View Orders
 
-**ACME Orders** page shows:
+**ACME** → **Local orders** tab shows:
 - Order ID
 - Domain(s) requested
 - Status (pending, processing, valid, invalid)
@@ -701,7 +703,7 @@ certbot unregister --server $ACME_DIR
 ### Certificate Request Failed
 
 **Check order status in UCM:**
-- Go to ACME Orders
+- Go to **ACME** → **Local orders** (or **Let's Encrypt orders** for the client)
 - Find your order
 - Check challenge status
 
@@ -721,11 +723,11 @@ certbot unregister --server $ACME_DIR
    - Check DNS with: dig _acme-challenge.example.com TXT
    ```
 
-3. **Rate limiting**
+3. **Rate limiting (HTTP 429)**
    ```
-   - UCM may have rate limits configured
-   - Check ACME → Settings
-   - Contact admin to adjust limits
+   - The global per-IP limiter allows 250 requests/minute on /acme/ by default
+   - LAN clients are exempt unless RATE_LIMIT_TRUST_LAN=false
+   - Raise RATE_LIMIT_PROTOCOL_RPM in /etc/ucm/ucm.env if needed
    ```
 
 ### Debug Mode
