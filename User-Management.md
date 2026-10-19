@@ -20,12 +20,12 @@ The built-in roles are defined in the backend and cannot be edited. The lists be
 - Read and export the full audit log (`read:audit`)
 - Approve requests from other users (`write:approvals`) and request key recovery (`write:key_recovery`)
 - Read-only on templates, policies, SCEP, EST, HSM
-- Cannot export private keys (certificate or CA keys need `read:private_keys`), manage users or templates, or use `admin:system` features (discovery scans, HSM key management, deploy hooks, system logs)
+- Cannot export private keys (certificate or CA keys need `read:private_keys`), manage users or templates, or use `admin:system` features (discovery scans, HSM key management, deploy hooks, system logs), unless a custom role grants the permission (see below)
 
 ### Auditor
 - Read-only on certificates, CAs, CSRs, templates, trust store, CRLs, ACME, SCEP, EST, HSM, SSH, policies, approvals and groups
 - Reads and exports the audit log (`read:audit`)
-- Sees the Reports page but cannot generate reports: that needs `export:audit`, which no built-in role except Admin holds (see [Reports](Reports))
+- Sees the Reports page but cannot generate reports: that needs `export:audit`, which no built-in role except Admin holds; since 2.243 a custom role can grant it (see [Reports](Reports))
 
 ### Viewer
 - Read-only on certificates, user certificates, CAs, CSRs, templates, trust store and SSH
@@ -33,8 +33,14 @@ The built-in roles are defined in the backend and cannot be edited. The lists be
 - Cannot create or modify anything
 
 ### Custom roles
-- Defined by an admin in **Administration → Access Control** with granular `action:resource` permissions, and attached to a user next to a built-in role
-- In 2.242 the API authorizes a request on the built-in role plus the user's group permissions only: the permissions listed in a custom role are not applied. To grant extra permissions, use [User-Groups](User-Groups)
+- Defined by an admin in **Administration → Access Control** with granular `action:resource` permissions, and attached to a user next to a built-in role (**Administration → Users**, edit the user)
+- Since 2.243 an assigned custom role is applied: a user's effective permissions are the union of the built-in role, the custom role (with the roles it inherits from) and the user's [groups](User-Groups). Changes apply from the user's next request. In 2.242 and earlier the custom role was stored but never applied
+- Inheritance follows the parent chain and stops at a missing parent, a loop or 64 levels; a role cannot inherit from itself or from one of its descendants
+- A custom role can grant every permission UCM checks except those kept for administrators: `*` and any wildcard, every `admin:*` action, `write:users`, `delete:users`, `read:sso`, `write:sso`, `delete:sso`, `read:deploy`, `write:deploy`, `delete:deploy`, `read:system`, `delete:audit`, `write:ad_connector` and `write:hsm`. A role saved with one of them is refused (`400`); a reserved permission already stored in an older role stays stored but is ignored, and the role editor marks it
+- A custom role can grant permissions that no group can, for example `read:private_keys` (private key export) or `export:audit` (reports): grant them to a role only for the users who need them
+- `GET /api/v2/rbac/effective-permissions/{user_id}` returns exactly what authorization applies
+
+> **Upgrade note (2.243):** roles assigned before 2.243 start granting their permissions on upgrade. Review existing custom roles and their assignments before upgrading.
 
 ## Creating Users
 
@@ -57,7 +63,7 @@ The built-in roles are defined in the backend and cannot be edited. The lists be
 
 Users can enable:
 - **TOTP / 2FA** - Time-based one-time passwords
-- **WebAuthn / Passkeys** - Security keys and passkeys ([WebAuthn-Support](WebAuthn-Support))
+- **WebAuthn / Passkeys** - Security keys and passkeys ([WebAuthn-Support](WebAuthn-Support)). Since 2.243 a registered key can also be the second factor after a password, next to TOTP
 - **mTLS** - Client certificates ([MTLS-Authentication](MTLS-Authentication))
 
 Configure in **My Account**.
@@ -99,7 +105,7 @@ Generate API keys:
 3. Set expiration (90 days recommended)
 4. Copy key (shown once!)
 
-Use with API — API keys are sent via the `X-API-Key` header (not `Authorization: Bearer`):
+Use with API: send the key in the `X-API-Key` header or, since 2.243, as `Authorization: Bearer <key>`. Both get the key's scopes and need no CSRF token, and a key that fails is refused (`401`) even when a session cookie is present:
 ```bash
 curl -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com/api/v2/cas
