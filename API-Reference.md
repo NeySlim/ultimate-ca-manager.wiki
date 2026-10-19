@@ -47,7 +47,7 @@ https://<your-server>:8443/api/v2
 Content-Type: application/json
 ```
 
-Authentication is handled via **session cookies** (set automatically on login) or **API keys** (`X-API-Key` header, or `Authorization: Bearer <key>` since 2.243). A key that fails is refused (`401`) even when a session cookie is present (since 2.243).
+Authentication is handled via **session cookies** (set automatically on login) or **API keys** (`X-API-Key` header, or `Authorization: Bearer ucm_ak_...` since 2.243). Since 2.243 a key that fails is refused (`401`) even when a session cookie is present. A bearer token counts as an API key only when it starts with `ucm_ak_`; any other bearer token (an IdP token relayed by an authenticating proxy, for instance) is ignored and the session applies.
 
 ---
 
