@@ -245,6 +245,8 @@ For running your **own ACME server** with internal CAs:
 | **EAB Credentials** | Create EAB credentials and require EAB for new accounts |
 | **History** | View order and certificate history |
 
+Since 2.243 the ACME server also finalizes orders whose CSR has the Windows shape (Basic Constraints `CA:FALSE` with a path length).
+
 ### ACME Proxy Mode (v2.116+)
 
 ACME Proxy lets internal clients request certificates from a **public CA** (Let's Encrypt, ZeroSSL, etc.) through UCM, without direct internet access. UCM acts as an intermediary, handling DNS-01 challenges and forwarding requests to the upstream CA.
