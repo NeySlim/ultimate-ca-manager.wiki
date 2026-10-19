@@ -373,7 +373,7 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 | **LDAP** | Bind authentication | External directory |
 | **SSO / OAuth2** | Authorization code flow | External IdP |
 | **SAML** | SP-initiated SSO | Enterprise federation |
-| **API Key** | `X-API-Key` header, or `Authorization: Bearer` since 2.243 | SHA-256 hash stored, scoped permissions |
+| **API Key** | `X-API-Key` header, or `Authorization: Bearer ucm_ak_...` since 2.243 | SHA-256 hash stored, scoped permissions |
 
 **Priority**: API Key → Session Cookie → mTLS auto-login.
 
