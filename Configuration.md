@@ -33,15 +33,15 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `HOST` | `0.0.0.0` | Listen address for the HTTPS server and the HTTP protocol port. `::` listens on IPv6 and IPv4 at once (dual-stack); honored by the packaged service since v2.217 (earlier versions only used it for the development server) |
 | `HTTPS_PORT` | `8443` | HTTPS port |
 | `HTTP_PROTOCOL_PORT` | `8080` | HTTP port for CDP/OCSP protocol endpoints (0 = disabled) |
-| `HTTP_PORT` | `80` | HTTP port (for redirect) |
 | `HTTP_REDIRECT` | `true` | Redirect HTTP → HTTPS |
 | `UCM_DISABLE_CANONICAL_REDIRECT` | unset | Since v2.217: set to `1` to disable the canonical admin-URL redirect entirely; the recovery switch when a wrong Base URL locked the UI out. Saving an unreachable Base URL is also refused unless forced |
 | `LOG_LEVEL` | `INFO` | Logging level (DEBUG, INFO, WARNING, ERROR) |
 | `UCM_LOG_FILE` | `/var/log/ucm/ucm.log` | Application log file on a native install; falls back to `DATA_DIR/ucm.log` when it cannot be opened. Docker always writes `DATA_DIR/ucm.log` |
 | `UCM_LOG_MAX_BYTES` | `10485760` | Size at which the application log rotates (v2.232+) |
 | `UCM_LOG_BACKUPS` | `5` | Rotated application log generations kept (v2.232+) |
+| `UCM_LOG_DIR` | `/var/log/ucm` | Directory the support bundle reads `error.log` and `access.log` from |
 | `DEBUG` | `false` | Enable debug mode |
-| `FLASK_ENV` | `production` | Flask environment |
+| `FLASK_ENV` | `production` | Selects UCM's configuration profile: `production`, or `development` (turns on `DEBUG`). Never set `testing`: it runs on an in-memory database |
 
 ### Security
 
@@ -52,8 +52,20 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `INITIAL_ADMIN_PASSWORD` | `changeme123` | First-run admin password |
 | `INITIAL_ADMIN_EMAIL` | `admin@localhost` | First-run admin email |
 | `RATE_LIMIT_ENABLED` | `true` | Enable rate limiting |
-| `RATE_LIMIT_PER_MINUTE` | `60` | Max requests per minute |
-| `RATE_LIMIT_PER_HOUR` | `1000` | Max requests per hour |
+| `RATE_LIMIT_AUTH_RPM` / `RATE_LIMIT_AUTH_BURST` | `30` / `10` | Per-IP limit on login endpoints (requests per minute / burst) |
+| `RATE_LIMIT_STANDARD_RPM` / `RATE_LIMIT_STANDARD_BURST` | `600` / `100` | Per-IP limit on the API and the endpoints without a rule of their own |
+| `RATE_LIMIT_HEAVY_RPM` / `RATE_LIMIT_HEAVY_BURST` | `60` / `15` | Per-IP limit on costly routes (certificate issuance, the CA endpoints; imports, exports and backups get a fraction of it) |
+| `RATE_LIMIT_PROTOCOL_RPM` / `RATE_LIMIT_PROTOCOL_BURST` | `500` / `100` | Per-IP limit on OCSP and CDP; ACME, SCEP and EST get half |
+| `RATE_LIMIT_TRUST_LAN` | `true` | Private (RFC 1918), loopback and link-local client addresses bypass rate limiting. Set `false` to limit them too |
+| `RATE_LIMIT_WHITELIST` | `127.0.0.1,::1` | Comma-separated client IPs exempt from rate limiting |
+| `KEY_ENCRYPTION_KEY` | *(not set)* | Fernet key that encrypts CA and certificate private keys, used only when `/etc/ucm/master.key` does not exist. Losing it makes those keys unrecoverable |
+| `UCM_DB_ENCRYPTION_KEY` | *(not set)* | Fernet key that encrypts integration secrets (DNS provider, LDAP, SMTP, SSO, webhook, EAB and HSM credentials). Unset, the key is derived from the machine id (`/etc/machine-id`, or `/opt/ucm/data/.machine-key` when there is none), so the secrets cannot be read on another host. Set it before the first start: changing it later makes the stored secrets unreadable. Generate one with `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
+| `UCM_HSTS_ENABLED` | `true` | `0`/`false` stops sending the HSTS header. When set, it overrides the setting in the web interface, which then shows as locked |
+| `UCM_HSTS_MAX_AGE` | `31536000` | HSTS `max-age` in seconds; overrides the web interface setting |
+| `UCM_HSTS_INCLUDE_SUBDOMAINS` | `true` | Adds `includeSubDomains` to the HSTS header; overrides the web interface setting |
+| `UCM_SCEP_ALLOW_NO_CHALLENGE` | *(not set)* | `1` lets a SCEP profile with auto-approval and no challenge password issue certificates to any client. Disables a safety check; for isolated networks only |
+| `UCM_ALLOW_RUNTIME_PIP` | *(not set)* | `1` allows the in-app installer of HSM dependencies to run `pip`. Otherwise install them with the system package manager or `/opt/ucm/venv/bin/pip` |
+| `UCM_FIPS` | *(not set)* | `1` asks for FIPS mode; UCM refuses to start if the FIPS provider is not active. See [FIPS Mode](FIPS-Mode) |
 | `UCM_REQUIRE_DB_ENCRYPTION_KEY` | *(not set)* | Opt-in (since v2.204) — refuse to start unless `UCM_DB_ENCRYPTION_KEY` holds a valid explicit key (otherwise integration secrets fall back to a key derived from the machine id); an invalid key is fatal. Accepts `1`, `true`, `yes`, `on` |
 | `UCM_REQUIRE_KEY_ENCRYPTION` | *(not set)* | Opt-in (since v2.204) — refuse to start unless private-key encryption is configured (`master.key` file or `KEY_ENCRYPTION_KEY`), so CA/certificate keys are never stored unencrypted; an invalid key is fatal. Same accepted values |
 | `UCM_BEHIND_PROXY` | *(not set)* | Set to `1` when UCM runs behind a trusted reverse proxy — enables `X-Forwarded-*` handling (one trusted hop). Since v2.224 the headers are honoured only from a peer listed in `UCM_TRUSTED_PROXIES` and dropped from any other peer |
@@ -122,8 +134,9 @@ INITIAL_ADMIN_PASSWORD=changeme123
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `UCM_DOCKER` | *(not set)* | Set to `1` to indicate Docker environment |
-| `UCM_FQDN` | *(required in Docker)* | FQDN for Docker deployment |
+| `UCM_DOCKER` | `1` in the image | Set by the image; marks a Docker environment (the in-app updater is then disabled) |
+| `UCM_FQDN` | `ucm.local` | FQDN used for the generated HTTPS certificate and the initial admin email. Set it to the name clients use |
+| `UCM_HTTPS_PORT` | `8443` | Port UCM listens on inside the container; publish the same port on the host |
 
 ### Optional Dependencies — Kerberos (Windows Autoenrollment)
 

@@ -627,14 +627,14 @@ docker run --rm -v ucm-data:/data -v ucm-config:/config -v "$PWD":/backup \
 **⚠️ DO NOT use in production!**
 
 ```bash
-# .env
-FLASK_ENV=development
-FLASK_DEBUG=True
+# /etc/ucm/ucm.env (Docker: the container environment)
 LOG_LEVEL=DEBUG
 
 # Restart
 sudo systemctl restart ucm
 ```
+
+Set `LOG_LEVEL` back to `INFO` afterwards: debug logging is verbose.
 
 ### Follow logs live
 
