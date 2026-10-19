@@ -177,7 +177,7 @@ PDF reports (compliance, inventory, expiry) can be emailed on a schedule.
 
 Reports → **Schedule** → choose template, frequency, recipients.
 
-Recipients receive the PDF as an attachment using the SMTP configuration above. If SMTP is not configured the schedule is created but not delivered.
+Recipients receive the report as an attachment using the SMTP configuration above: the PDF for a PDF template, and since 2.243 the CSV or JSON file for a data report (before, data reports arrived without the file). See [Reports](Reports#report-scheduler). If SMTP is not configured the schedule is created but not delivered.
 
 ---
 
