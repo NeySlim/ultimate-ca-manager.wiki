@@ -375,7 +375,8 @@ openssl pkcs12 -in cert.pfx -out cert.pem -nodes
    b) Use public certificate (Let's Encrypt)
    
 3. Verify SCEP URL:
-   https://<FQDN>:8443/scep/endpoint-name
+   https://<FQDN>:8443/scep/pkiclient.exe
+   https://<FQDN>:8443/scep/<profile>/pkiclient.exe  (profile endpoint)
    ↑ Full FQDN, not IP
 ```
 
@@ -383,18 +384,16 @@ openssl pkcs12 -in cert.pfx -out cert.pem -nodes
 
 **Verification**:
 ```
-1. UCM → SCEP → Endpoint → View Details
-2. Check Challenge Password
-3. Type: Dynamic or Static?
-
-If Dynamic:
-- Each enrollment generates a new password
-- Use "Generate enrollment URL" to get URL with correct challenge
-
-If Static:
-- Same password for all
-- Copy-paste exactly (watch for spaces)
+1. Global endpoint: Protocols → SCEP → Challenges tab, challenge of the issuing CA
+   Profile endpoint: the profile's own challenge (Profiles tab)
+2. Copy-paste exactly (watch for spaces); the challenge goes in the
+   CSR challengePassword attribute
+3. The challenge expires after "Challenge Password Validity" (Config tab,
+   default 24 hours): "Challenge password has expired" in the log means
+   it must be regenerated and redistributed
 ```
+
+Intune profiles use Intune's per-device challenge instead, validated against Intune: see [SCEP Server](SCEP-Server).
 
 ### Issue: SCEP enrollment stuck "Pending"
 
@@ -402,23 +401,29 @@ If Static:
 
 **Solution**:
 ```
-1. UCM → SCEP → Endpoint → Settings
-2. Auto-approve: ✅ Enabled
+1. Protocols → SCEP → Config tab (or the profile, for a profile URL)
+2. Auto-approve requests: ✅ Enabled
 3. Save
 
 OR manually:
-1. UCM → Certificates → Pending Requests
+1. Protocols → SCEP → Requests tab
 2. Review → Approve
 ```
 
+Auto-approval is refused when no challenge password is configured: such requests stay pending.
+
 ### Issue: Automatic renewal doesn't work
+
+SCEP renewal is started by the device (or its MDM); UCM has no renewal setting for it.
 
 **Verification**:
 ```
-1. SCEP Endpoint → Auto-renewal: ✅ Enabled?
-2. Renewal window: 30 days (default)
-3. Device must have network access to UCM
-4. Logs: /var/log/ucm/ucm.log
+1. The device's SCEP profile must have renewal enabled
+2. The renewal request must be signed by the current certificate, which
+   must have been issued by this CA and be neither revoked nor expired
+3. It must keep the certificate's Subject Alternative Names
+4. Device must have network access to UCM
+5. Logs: /var/log/ucm/ucm.log
 
 tail -f /var/log/ucm/ucm.log
 ```

@@ -106,15 +106,11 @@ INITIAL_ADMIN_PASSWORD=changeme123
 
 ### SCEP Protocol
 
+SCEP is configured on the SCEP page (sidebar **Protocols → SCEP**) and stored in the database. The `SCEP_*` variables found in older examples (`SCEP_ENABLED`, `SCEP_CA_ID`, `SCEP_CHALLENGE_PASSWORD`, `SCEP_AUTO_APPROVE`, `SCEP_CERT_LIFETIME`, `SCEP_KEY_SIZE`, `SCEP_RENEWAL_DAYS`) have no effect on the SCEP service.
+
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SCEP_ENABLED` | `true` | Enable SCEP server |
-| `SCEP_CA_ID` | *(none)* | CA to use for SCEP enrollment |
-| `SCEP_CHALLENGE_PASSWORD` | *(auto-generated)* | SCEP challenge password |
-| `SCEP_AUTO_APPROVE` | `false` | Auto-approve SCEP requests |
-| `SCEP_CERT_LIFETIME` | `365` | Certificate validity (days) |
-| `SCEP_KEY_SIZE` | `2048` | Key size for SCEP certificates |
-| `SCEP_RENEWAL_DAYS` | `30` | Renewal window (days) |
+| `UCM_SCEP_ALLOW_NO_CHALLENGE` | *(unset)* | Set to `1` to allow auto-approval of initial enrollments when no challenge password is configured. Off by default because any anonymous client could then obtain a certificate. See [SCEP Server](SCEP-Server) |
 
 ### CORS / Reverse Proxy
 

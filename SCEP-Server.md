@@ -58,20 +58,21 @@ SCEP automates certificate distribution to devices that can't use interactive en
 
 ### Enable SCEP Server
 
-1. **Navigate to System Settings**
-   - Go to "SCEP Configuration" tab
+1. **Open the SCEP page**
+   - Sidebar **Protocols → SCEP**, then the **Config** tab (the page also has the Requests, Profiles, Intune app registrations, Challenges and Information tabs)
 
 2. **Enable SCEP**
    ```
    ☑ Enable SCEP Server
-   SCEP URL: https://your-ucm:8443/scep/pkiclient.exe
+   SCEP Endpoint URL: https://your-ucm:8443/scep/pkiclient.exe
    ```
 
 3. **Configure Options**
-   - **Auto-Approval**: Enable for trusted networks
-   - **Default CA**: Select CA for device certificates
+   - **Issuing CA**: the CA that signs certificates enrolled through the global endpoint
    - **CA Identifier**: `ca_ident` string returned to clients
-   - **Challenge Validity**: Intended lifetime of a generated challenge password (1–720 hours, default 24)
+   - **Auto-approve requests**: issue immediately when the challenge password is valid
+   - **Challenge Password Validity**: how long a generated challenge password is accepted (1 to 168 hours in the UI, up to 720 through the API, default 24). The limit is enforced: once it has passed, initial enrollments are refused with "Challenge password has expired" until the challenge is regenerated. Renewals signed by the current certificate are not affected
+   - **Return full chain in GetCACert**, **Enforce signingTime clock skew** and **Allowed clock skew (minutes)** (default 10)
 
    Certificates enrolled through the global endpoint are issued with a default validity of 365 days. To control validity (and key usage / extended key usage) per enrollment type, bind a certificate template to a [SCEP profile](#scep-profiles-multiple-endpoints) — the template's policy then governs issuance on that profile's URL.
 
@@ -91,7 +92,20 @@ https://your-ucm-server:8443/scep/pkiclient.exe
 - `GET /scep/pkiclient.exe?operation=GetCACaps` - Query capabilities  
 - `POST /scep/pkiclient.exe?operation=PKIOperation` - Enroll certificate
 
-> **Note:** The alternate path `/cgi-bin/pkiclient.exe` is also supported for compatibility with legacy SCEP clients. Configuration is available via environment variables and the Settings UI.
+> **Note:** The alternate path `/cgi-bin/pkiclient.exe` is also supported for compatibility with legacy SCEP clients. SCEP settings live in the database and are edited on the SCEP page or through `/api/v2/scep/config`; no environment variable configures them. The only SCEP environment variable is `UCM_SCEP_ALLOW_NO_CHALLENGE=1`, which lifts a safety check: by default UCM refuses to auto-approve an initial enrollment when no challenge password is configured, since any anonymous client could then obtain a certificate.
+
+Check the endpoint with:
+
+```bash
+curl "https://your-ucm-server:8443/scep/pkiclient.exe?operation=GetCACaps"
+```
+
+It lists the advertised capabilities (`POSTPKIOperation`, `SHA-256`, `SHA-384`, `SHA-512`, `AES`, `Renewal`, `GetNextCACert`, `SCEPStandard`).
+
+### Requirements
+
+- SCEP is served over **HTTPS only** (port 8443). The plain HTTP protocol port (8080) serves CRL, OCSP, AIA and ACME HTTP-01 paths, not SCEP.
+- The CA bound to the endpoint must hold its private key and certificate, be online (not in [Offline Mode](CA-Offline-Mode)) and not revoked. HSM-backed CAs are refused, because SCEP needs RSA decryption of the client envelope with the CA key. Otherwise every operation answers **503** with the reason.
 
 ---
 
@@ -113,7 +127,7 @@ https://your-ucm-server:8443/scep/<profile>/pkiclient.exe
 |---------|--------|
 | **CA** | The CA that signs certificates enrolled through this profile |
 | **Certificate template** (optional) | The template's key usage, extended key usage and **validity** govern every certificate issued through the profile — SANs still come from the device's CSR. Without a template, the CSR's requested extensions apply, filtered by the standard SCEP allowlist |
-| **Challenge password** | Per-profile secret, stored encrypted, with the same expiry window as the global challenge (`Challenge Validity`) |
+| **Challenge password** | Per-profile secret, stored encrypted, with the same enforced expiry window as the global challenge (`Challenge Password Validity`) |
 | **Auto-approve** | Per-profile approval policy |
 | **Enabled** | Disable a profile to refuse its enrollments without deleting it |
 | **Manual approval** | A request that came through the profile is approved with the profile's template (validity, key usages), exactly as auto-approval issues it, even if the profile was disabled meanwhile; the profile cannot be deleted while such requests are pending, and a renewal request approved by hand archives the certificate it renews (since v2.228) |
@@ -230,42 +244,7 @@ Create a `.mobileconfig` file:
 
 ## Windows Enrollment
 
-### Using certreq
-
-1. **Create Request File** (`request.inf`)
-
-```ini
-[Version]
-Signature="$Windows NT$"
-
-[NewRequest]
-Subject = "CN=Computer01,O=Example Corp"
-KeyLength = 2048
-Exportable = TRUE
-MachineKeySet = TRUE
-SMIME = FALSE
-PrivateKeyArchive = FALSE
-UserProtected = FALSE
-UseExistingKeySet = FALSE
-ProviderName = "Microsoft RSA SChannel Cryptographic Provider"
-ProviderType = 12
-RequestType = PKCS10
-KeyUsage = 0xA0
-
-[EnhancedKeyUsageExtension]
-OID=1.3.6.1.5.5.7.3.1 ; Server Authentication
-OID=1.3.6.1.5.5.7.3.2 ; Client Authentication
-```
-
-2. **Enroll via SCEP**
-
-```powershell
-# Create CSR
-certreq -new request.inf request.csr
-
-# Submit to SCEP (requires SCEP client)
-# Use third-party tool like Klondike SCEP Client
-```
+Windows has no command-line SCEP client: `certreq` builds a PKCS#10 request but cannot submit it over SCEP. Windows devices enroll over SCEP through Microsoft Intune (see [Microsoft Intune](#mdm-systems) below). Domain-joined machines can use [Windows Autoenrollment](Windows-Autoenrollment) instead.
 
 ---
 
@@ -283,21 +262,31 @@ sscep getca \
   -u https://ucm.example.com:8443/scep/pkiclient.exe \
   -c ca.pem
 
-# Generate key and request
+# Generate key and request; the challenge password goes in the CSR
 openssl genrsa -out device.key 2048
-openssl req -new -key device.key -out device.csr \
-  -subj "/CN=device01.example.com"
+cat > device.cnf <<'EOF'
+[req]
+prompt = no
+distinguished_name = dn
+attributes = attrs
+[dn]
+CN = device01.example.com
+[attrs]
+challengePassword = your-challenge-password
+EOF
+openssl req -new -key device.key -config device.cnf -out device.csr
 
-# Enroll
+# Enroll (AES envelope, SHA-256 signature)
 sscep enroll \
   -u https://ucm.example.com:8443/scep/pkiclient.exe \
   -c ca.pem \
   -k device.key \
   -r device.csr \
   -l device.pem \
-  -E device.cer \
-  -C your-challenge-password
+  -E aes -S sha256
 ```
+
+When the CA has a chain, `sscep getca` writes one file per certificate (`ca.pem-0`, `ca.pem-1`, ...); pass the CA certificate's file to `-c`. With manual approval, `sscep enroll` keeps polling (`-t`, `-T`, `-n`) while the request is pending.
 
 ---
 
@@ -305,7 +294,7 @@ sscep enroll \
 
 ### View Pending Requests
 
-Navigate to: **SCEP Requests** page
+Navigate to: **Protocols → SCEP**, **Requests** tab
 
 Shows:
 - Request ID
@@ -325,7 +314,7 @@ Shows:
 
 ### Auto-Approval
 
-Configure in SCEP → Configuration:
+Configure in **Protocols → SCEP**, **Config** tab:
 
 ```
 ☑ Auto-approve SCEP requests
@@ -337,15 +326,16 @@ Auto-approval is a single global toggle: when enabled, enrollment requests with 
 
 ## Challenge Password
 
-The challenge password is a **per-CA shared secret**, randomly generated by UCM — it cannot be chosen freely and is not tied to a specific device.
+The challenge password is a shared secret randomly generated by UCM: one per CA for the global endpoint, and one per [profile](#scep-profiles-multiple-endpoints) on profile URLs. It cannot be chosen freely and is not tied to a specific device.
 
-1. Generate (or rotate) the challenge for a CA:
+1. Generate (or rotate) the challenge for a CA (requires `write:scep`):
    ```bash
-   curl -X POST https://your-ucm:8443/api/v2/scep/challenge/{ca_id}/regenerate
+   curl -X POST -H "X-API-Key: $UCM_API_KEY" \
+     https://your-ucm:8443/api/v2/scep/challenge/{ca_id}/regenerate
    ```
-2. Read the current challenge from the SCEP configuration page (or `GET /api/v2/scep/challenge/{ca_id}`)
+2. Read the current challenge on the **Challenges** tab of the SCEP page, or with `GET /api/v2/scep/challenge/{ca_id}` (also requires `write:scep`)
 3. Distribute it to devices enrolling against that CA
-4. The challenge is **not** consumed on first use — it remains valid until regenerated, so rotate it via the regenerate endpoint regularly (the **Challenge Validity** setting, 1–720 hours, defines the intended rotation window)
+4. The challenge is **not** consumed on first use, but it expires: after the **Challenge Password Validity** period (default 24 hours) initial enrollments are refused until it is regenerated. Renewals are not affected
 
 ---
 
@@ -378,12 +368,7 @@ https://your-ucm-server:8443/scep/network/pkiclient.exe
 
 ### SCEP Statistics
 
-Dashboard shows:
-- Total enrollments (last 30 days)
-- Pending requests
-- Auto-approved vs manual
-- Rejected requests
-- Success rate
+The SCEP page header (and `GET /api/v2/scep/stats`) shows the number of requests: total, pending, approved and rejected.
 
 ### Logs
 
@@ -423,7 +408,7 @@ sudo journalctl -u ucm -f | grep SCEP
 3. **Request pending forever**
    ```
    - Auto-approval may be disabled
-   - Check SCEP Requests page in UCM
+   - Check the Requests tab of the SCEP page
    - Manually approve if needed
    ```
 
@@ -459,12 +444,11 @@ sudo journalctl -u ucm -f | grep SCEP
 - ✅ Use HTTPS only (no HTTP)
 - ✅ Restrict SCEP endpoint to internal network
 - ✅ Use firewall rules for IP filtering
-- ✅ Enable auto-approval only for trusted subnets
 
 ### Certificate Policies
 
-- ✅ Short validity periods (1 year max)
-- ✅ Automatic renewal before expiration
+- ✅ Short validity periods
+- ✅ Renew before expiration (renewal is started by the device)
 - ✅ Revoke certificates for lost devices
 - ✅ Monitor enrollment activity
 

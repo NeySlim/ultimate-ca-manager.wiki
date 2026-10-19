@@ -415,13 +415,13 @@ SCEP (Simple Certificate Enrollment Protocol, RFC 8894) enables automatic certif
 
 ### How SCEP Works in UCM
 
-- **Global configuration** - SCEP is configured once, in the SCEP page (`/scep-config`). There is no notion of multiple named endpoints.
-- **Single protocol endpoint** - All clients enroll against:
+- **Global configuration** - The global endpoint is configured on the SCEP page (sidebar **Protocols → SCEP**, Config tab), and all its clients enroll against:
   ```
   https://<server>:8443/scep/pkiclient.exe
   ```
-- **Per-CA challenge password** - Each CA can have its own challenge, viewable and regenerable from the SCEP configuration page.
-- **Approval workflow** - Enrollment requests can be auto-approved or held for manual approval; pending requests are approved or rejected from the SCEP page.
+- **Profiles** - Additional named endpoints, each with its own CA, optional template, challenge and approval policy, are created on the Profiles tab and served at `https://<server>:8443/scep/<profile>/pkiclient.exe`.
+- **Challenge password** - Each CA has its own challenge for the global endpoint (Challenges tab), each profile its own; challenges expire after the configured validity.
+- **Approval workflow** - Enrollment requests can be auto-approved or held for manual approval; pending requests are approved or rejected on the Requests tab.
 
 ### API
 

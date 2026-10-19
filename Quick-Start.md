@@ -158,23 +158,21 @@ Click "Issue Certificate"
 For automatic enrollment (iOS, Android, etc.)
 
 ```
-Menu → SCEP → New Endpoint
+Protocols → SCEP → Config tab
 
-Configuration:
-├─ Endpoint Name: Mobile Devices
+├─ Enable SCEP Server: ✅
 ├─ Issuing CA: My Company Issuing CA
-├─ Challenge Password: ****************
-├─ Certificate Type: Client Certificate
-├─ Validity: 365 days
-└─ Auto-renewal: ✅ Enabled
+└─ Save
 
-Click "Create Endpoint"
+Challenges tab: copy the challenge password of that CA
 ```
 
-**Generated SCEP URL**:
+**SCEP URL** (global endpoint):
 ```
-https://<your-server>:8443/scep/mobile-devices
+https://<your-server>:8443/scep/pkiclient.exe
 ```
+
+To serve several device types with their own CA, template (validity, key usages) and challenge, create a profile on the **Profiles** tab: its URL is `https://<your-server>:8443/scep/<profile>/pkiclient.exe`. See [SCEP Server](SCEP-Server).
 
 ---
 
