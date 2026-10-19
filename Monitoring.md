@@ -253,7 +253,7 @@ curl -s -o /dev/null -w '%{time_total}\n' https://ca.example.com:8443/health/rea
 
 ```bash
 # Check OCSP responder (served at /ocsp on the main HTTPS port)
-openssl ocsp -issuer ca.crt -cert test.crt \
+openssl ocsp -issuer ca.crt -cert test.crt -CAfile ca-chain.pem \
   -url https://ca.example.com:8443/ocsp \
   -resp_text
 ```
