@@ -51,6 +51,8 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `INITIAL_ADMIN_USERNAME` | `admin` | First-run admin username |
 | `INITIAL_ADMIN_PASSWORD` | `changeme123` | First-run admin password |
 | `INITIAL_ADMIN_EMAIL` | `admin@localhost` | First-run admin email |
+
+The Docker image reads `UCM_INITIAL_ADMIN_PASSWORD`, and since 2.243 `INITIAL_ADMIN_PASSWORD` too. With the Helm chart, set `initialAdminPassword`: before 2.243 it had no effect and every install started with `changeme123`.
 | `RATE_LIMIT_ENABLED` | `true` | Enable rate limiting |
 | `RATE_LIMIT_AUTH_RPM` / `RATE_LIMIT_AUTH_BURST` | `30` / `10` | Per-IP limit on login endpoints (requests per minute / burst) |
 | `RATE_LIMIT_STANDARD_RPM` / `RATE_LIMIT_STANDARD_BURST` | `600` / `100` | Per-IP limit on the API and the endpoints without a rule of their own |
@@ -72,7 +74,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `UCM_TRUSTED_PROXY_HOPS` | `0` | Number of trusted reverse-proxy hops to honor (takes precedence over `UCM_BEHIND_PROXY`; `0` disables) |
 | `UCM_TRUSTED_PROXIES` | loopback | Comma-separated proxy IP addresses or CIDR networks (CIDR since v2.224) whose `X-Forwarded-*` and client-certificate headers are honoured. Unset: `127.0.0.1` and `::1` only. A proxy on another host must be listed here |
 
-> **Note:** `JWT_SECRET_KEY` is no longer used. UCM uses session-based authentication with optional API keys.
+> **Note:** UCM uses session-based authentication with optional API keys. Since 2.243 no package, image or chart generates a JWT secret (`JWT_SECRET_KEY`, `UCM_JWT_SECRET`, `secrets.jwtSecret`); an existing value is ignored and can be deleted.
 
 ### HTTPS / TLS
 
@@ -106,7 +108,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 
 ### SCEP Protocol
 
-SCEP is configured on the SCEP page (sidebar **Protocols → SCEP**) and stored in the database. The `SCEP_*` variables found in older examples (`SCEP_ENABLED`, `SCEP_CA_ID`, `SCEP_CHALLENGE_PASSWORD`, `SCEP_AUTO_APPROVE`, `SCEP_CERT_LIFETIME`, `SCEP_KEY_SIZE`, `SCEP_RENEWAL_DAYS`) have no effect on the SCEP service.
+SCEP is configured on the SCEP page (sidebar **Protocols → SCEP**) and stored in the database. The `SCEP_*` variables found in older examples (`SCEP_ENABLED`, `SCEP_CA_ID`, `SCEP_CHALLENGE_PASSWORD`, `SCEP_AUTO_APPROVE`, `SCEP_CERT_LIFETIME`, `SCEP_KEY_SIZE`, `SCEP_RENEWAL_DAYS`) never had an effect, `SCEP_ENABLED=false` included; since 2.243 the DEB `ucm.env` no longer offers them, and existing lines are ignored.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
