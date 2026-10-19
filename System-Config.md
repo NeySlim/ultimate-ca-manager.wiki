@@ -25,7 +25,7 @@ System-wide configuration via Web UI (System Settings).
 ### Security
 - **Password policy** — minimum length, complexity requirements
 - **Session timeout** — idle and absolute session duration
-- **Rate limiting** — login attempt limits and lockout duration. API rate limits are set with the `RATE_LIMIT_*` environment variables (see [Security](Security#application-hardening)); the **API Rate Limit** field, never saved nor applied, was removed in 2.243
+- **Rate limiting**: login attempt limits and lockout duration. API rate limits are set with the `RATE_LIMIT_*` environment variables (see [Security](Security#application-hardening)); the **API Rate Limit** field, never saved nor applied, was removed in 2.243
 - **mTLS configuration** — client certificate authentication settings
 - **Encryption at rest** — encrypt stored private keys and sensitive data. Shows the count of unencrypted keys and of key files still on disk; **Encrypt remaining keys** (v2.234) encrypts what is still stored in the clear. Disabling encryption is not offered when the key comes from `KEY_ENCRYPTION_KEY`
 - **HSTS**, CRL clean-up of expired revoked serials, OCSP response validity, key recovery dual control
