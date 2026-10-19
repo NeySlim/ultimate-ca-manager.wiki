@@ -12,7 +12,7 @@ Groups allow you to:
 - Track membership from a single place
 - Simplify user management
 
-> **Note:** A member's **effective permissions are the union of their role's permissions and the permissions of every group they belong to**. Group permissions have been enforced since v2.201; since v2.204 they can also be managed from the UI (the group form previously only exposed name and description). See [User-Management](User-Management) for roles.
+> **Note:** A member's **effective permissions are the union of their role's permissions, of their custom role's (applied since 2.243) and of the permissions of every group they belong to**. Group permissions have been enforced since v2.201; since v2.204 they can also be managed from the UI (the group form previously only exposed name and description). See [User-Management](User-Management) for roles.
 
 ## Accessing Groups
 
@@ -55,11 +55,12 @@ No groups are created by default — create the groups that match your organizat
 
 ## Groups and Permissions
 
-Since v2.201, group membership **adds permissions on top of the user's role**: when a request is authorized, UCM evaluates the union of the role's permissions and the permissions of all groups the user is a member of. The login response reports the same effective set, so the UI gates on exactly what the API enforces.
+Since v2.201, group membership **adds permissions on top of the user's role**: when a request is authorized, UCM evaluates the union of the role's permissions, the user's [custom role](User-Management#custom-roles) (since 2.243) and the permissions of all groups the user is a member of. The login response reports the same effective set, so the UI gates on exactly what the API enforces.
 
 - **Permission picker (since v2.204)** — the group create/edit form includes a permission picker. It is limited to the *grantable* set: only `action:resource` scopes that some built-in role actually holds, and **never** `admin:*` scopes or the `*` wildcard — group membership can never be a path to administrator.
 - **Group detail panel** — clicking a group shows its members and the list of permissions it grants.
 - For an administrator (`*`), groups add nothing, since they already have every permission.
+- A group cannot grant what no built-in role below Admin holds, such as `read:private_keys` or `export:audit`; a custom role can (since 2.243).
 - The grantable set still contains sensitive permissions, for example `write:cas`, `write:settings` (SMTP, webhooks), `read:audit` (read and export the whole audit log), `write:approvals` and `write:key_recovery`. Adding a viewer to a group that grants them gives that viewer operator-level power. Review group permissions and membership changes like role changes.
 - Permissions that reach the database by another route (e.g. a restored backup) are filtered against the grantable set at evaluation time as well, so a group can never confer more than it is allowed to.
 
