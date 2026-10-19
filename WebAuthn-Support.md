@@ -8,7 +8,7 @@
 
 ## Overview
 
-UCM supports **passwordless login** using WebAuthn/FIDO2 security keys and biometrics. Login with YubiKey, Touch ID, Windows Hello, or fingerprint sensors.
+UCM supports **passwordless login** using WebAuthn/FIDO2 security keys and biometrics. Login with YubiKey, Touch ID, Windows Hello, or fingerprint sensors. Since 2.243 a registered key can also be the **second factor after a password**.
 
 ### What is WebAuthn?
 
@@ -29,7 +29,7 @@ UCM supports **passwordless login** using WebAuthn/FIDO2 security keys and biome
 
 ### Multi-Factor Support
 - WebAuthn is a **login method on its own**: a successful security-key login opens a full session, without a password
-- It is not offered as a second factor after a password: the only second factor after a password login is **TOTP** (authenticator app), set up in **My Account**
+- Since 2.243 it is also a **second factor after a password**, next to the TOTP code and recovery codes (see [Second factor after a password](#second-factor-after-a-password)). Before 2.243 the only second factor was TOTP
 - Multiple credentials per user
 - Backup (recovery) codes belong to TOTP, not to WebAuthn: they are generated when TOTP is enabled, stored hashed and usable once each
 
@@ -59,6 +59,16 @@ UCM supports **passwordless login** using WebAuthn/FIDO2 security keys and biome
    - Logout
    - On login page, click "Use security key instead"
    - Insert/touch key when prompted
+
+### Second factor after a password
+
+Since 2.243:
+
+- With TOTP enabled, or with 2FA enforced by an administrator, a password login can be completed with a registered key instead of a code: choose **Use a security key** at the second step
+- Without enforcement, turn on **Security key as second factor** in **My Account** once a key is registered: every password login then asks for one of your keys. Keys used only for passwordless login change nothing until you do. Turning it off asks for your password (local accounts)
+- The last second factor cannot be removed while one is required: TOTP cannot be disabled, and the last enabled key cannot be removed or disabled, when that would leave neither. An administrator can still remove another user's lost key, and resetting a user's 2FA also turns the key second factor off
+- A key that became the second factor stays one when an administrator later lifts enforcement
+- Failures with a code or a key count toward the same 2FA lockout
 
 ---
 
@@ -300,7 +310,7 @@ macOS/iOS biometric:
 
 ### Enforce Two-Factor Authentication
 
-Administrators can require a second factor via **Settings → Security → Enforce Two-Factor Authentication** (`enforce_2fa`, for local accounts; SSO providers have their own toggle). A user who logs in with a password and has no TOTP configured must enroll **TOTP** before getting a session. Logging in with WebAuthn or mTLS satisfies the requirement, and an admin can exempt individual users.
+Administrators can require a second factor via **Settings → Security → Enforce Two-Factor Authentication** (`enforce_2fa`, for local accounts; SSO providers have their own toggle). A user who logs in with a password and has no second factor must enroll one before getting a session: TOTP, or since 2.243 a security key (**Or register a security key instead**). Before 2.243 only TOTP met the requirement. Logging in with WebAuthn or mTLS satisfies it, and an admin can exempt individual users. Under enforcement TOTP can be turned off while a key remains.
 
 ### User Verification
 
@@ -321,6 +331,15 @@ POST /api/v2/webauthn/register/verify      # Verify and store credential
 POST /api/v2/auth/login/webauthn/start     # Get authentication challenge
 POST /api/v2/auth/login/webauthn/verify    # Verify assertion and login
 ```
+
+### Second factor (since 2.243)
+```
+POST /api/v2/auth/login/2fa/webauthn/options   # Challenge for the pending password login
+POST /api/v2/auth/login/2fa/webauthn/verify    # One attempt per challenge
+PUT  /api/v2/account/2fa/webauthn              # {"enabled": true} or {"enabled": false, "password": "..."}
+```
+
+When the password login answers `"requires_2fa": true`, its `methods` list says which second factors the account has: `totp` and/or `webauthn`. `GET /api/v2/account/profile` reports `webauthn_2fa`, `two_factor_enforced` and `two_factor_methods`.
 
 ### Credential Management
 ```
