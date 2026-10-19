@@ -8,6 +8,8 @@ Instead of manually configuring each certificate, use templates for:
 - Faster certificate issuance
 - Reduced configuration errors
 
+**Permissions.** Every built-in role can read and use templates (`read:templates`). Creating, editing, duplicating and importing need `write:templates`, deleting needs `delete:templates`: among the built-in roles only Admin holds them (Operator has `read:templates` only). Pinning a template to a CA needs both `write:cas` and `write:templates`.
+
 ## Built-in Templates
 
 | Template | Purpose | Key Usage | EKU |
