@@ -529,7 +529,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
 **Menu → Settings → General**
 
 ```
-System Name: My Company PKI
+Syslog hostname: ucm.example.com
 Base URL: https://pki.example.com:8443
 Administrator Email: pki-admin@example.com
 Organization: Example Inc.
