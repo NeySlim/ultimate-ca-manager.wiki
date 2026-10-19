@@ -247,25 +247,9 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## 🎯 Additional Resources
 
-- **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - All versions
-- **[v2.152 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.152)** - Security + RFC compliance hardening pass (OCSP/CRL/ACME/EST/SCEP/TSA), 6 ACME server bypasses closed, 20+ resource APIs hardened, import paths now encrypt at rest
-- **[v2.144 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.144)** - Backend hardening: `key_codec` 26-site refactor, `commit_or_rollback()` for auth/mTLS/WebAuthn, `encrypt_text`/`decrypt_text` helpers, `exc_info=True` across silent excepts, generic release tooling + PostgreSQL CI matrix
-- **[v2.143 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.143)** - PostgreSQL migration runner hotfix (#103, #104); ACME proxy account key encrypted at rest (#105); cross-target validation extended to PostgreSQL
-- **[v2.142 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.142)** - Major security hardening sweep (16 fixes) + large modular refactor; PKCS12 `include_chain` honoured; Dashboard chart fix
-- **[v2.141 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.141)** - Admin lockout prevented on DB backend switch; `pg_dump` in Docker image
-- **[v2.140 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.140)** - SAN DB columns from final SAN list, on-disk certificate files
-- **[v2.139 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.139)** - ACME EAB credentials, custom DNS resolvers, ACME on private IPs, Kubernetes/cert-manager integration
-- **[v2.130 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.130)** - HSM-backed CAs (signing key never leaves the HSM)
-- **[v2.128 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.128)** - Custom EKU OIDs, persisted filters, server-side preferences, Windows SSH .ps1
-- **[v2.127 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.127)** - Native PostgreSQL backend, bidirectional migration UI, safety checks
-- **[v2.109 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.109)** - CT logs, OCSP delegated, TSA, CPS, security audit
-- **[v2.107 Release](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v2.107)** - SoftHSM auto-register, CDP auto-enable, ACME Proxy
-- **[v2.75 Release](Release-Notes-Archive#v275)** - Delta CRL, security audit, PDF templates
-- **[v2.69 Release](Release-Notes-Archive#v269)** - Executive PDF reports, report scheduler, accessibility
-- **[v2.68 Release](Release-Notes-Archive#v268)** - ACME wildcard CSR fix, cert import metadata, Discord UI fixes
-- **[v2.52 Release](Release-Notes-Archive#v252)** - Certificate discovery and security hardening
-- **[v2.50 Release](Release-Notes-Archive#v250)** - Login architecture redesign, mTLS auto-login
-- **[Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/wiki)** - See v2.0 in action
+- **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - Recent versions, with packages and images
+- **[Recently shipped](Roadmap#recently-shipped)** - One line per recent version, with links to the documentation
+- **[Release Notes Archive](Release-Notes-Archive)** - Older versions
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
 
 ---
