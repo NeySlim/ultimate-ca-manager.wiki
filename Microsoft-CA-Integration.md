@@ -387,7 +387,7 @@ The admin channel runs management operations on the Windows CA via **PowerShell 
 2. **Host** (defaults to the connection server), **port** (5986 HTTPS / 5985 HTTP)
 3. **Transport**: `kerberos` (recommended) or `ntlm`, over HTTP or HTTPS
 4. **Credentials**: leave empty to reuse the connection's own; set an override for a dedicated officer account
-5. **Test admin channel** — the test uses the form's current values, so you can adjust settings and re-test without saving first. Since 2.243 a test with the password left blank uses the saved password against the saved host only
+5. **Test admin channel**: the test uses the form's current values, so you can adjust settings and re-test without saving first. Since 2.243 a test with the password left blank uses the saved password against the saved host only
 
 ### Credential reuse by enroll auth mode
 
