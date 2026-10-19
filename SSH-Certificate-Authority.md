@@ -13,7 +13,7 @@ Unlike X.509 certificates, SSH certificates use OpenSSH's native format and are 
 
 ## Creating an SSH CA
 
-Navigate to **SSH → Certificate Authorities** and click **Create SSH CA**.
+Navigate to **SSH → SSH CAs** and click **Create SSH CA**.
 
 | Field | Description |
 |-------|-------------|
@@ -67,19 +67,31 @@ UCM provides a **curl-friendly setup script** for each SSH CA to automate client
 
 ### One-Command Setup
 
-From the SSH CAs detail panel, copy the setup command:
+The SSH CA detail panel copies a command of this form (the setup URL is public and addressed by the CA's random reference ID):
 
 ```bash
-curl -sk -H "X-API-Key: ucm_ak_..." \
-  https://your-ucm-server:8443/api/v2/ssh/cas/1/setup-script | sudo bash
+curl -sSL https://your-ucm-server:8443/ssh/setup/<ca-refid> | sudo bash
 ```
 
-The endpoint requires authentication (`read:ssh`) — use an API key as shown, or a session cookie.
+Optional query parameters: `?type=user` or `?type=host`, `?hostname=<name>` for a host CA, `?platform=windows` for the PowerShell variant. The panel also offers **Download setup script** buttons.
 
-This script automatically:
-1. Downloads the CA public key to `/etc/ssh/`
-2. Configures `sshd_config` with `TrustedUserCAKeys` (for user CAs) or `HostCertificate` directives
-3. Restarts the SSH daemon
+Piping a download into a root shell runs whatever the server returns. Prefer downloading the script, reading it, and previewing it first:
+
+```bash
+curl -sSL -o ucm-ssh-setup.sh "https://your-ucm-server:8443/ssh/setup/<ca-refid>"
+less ucm-ssh-setup.sh
+sudo sh ucm-ssh-setup.sh --dry-run
+sudo sh ucm-ssh-setup.sh
+```
+
+Keep TLS verification on (no `-k`): make the host trust the CA that issued UCM's HTTPS certificate. An authenticated variant also exists at `GET /api/v2/ssh/cas/<id>/setup-script` (`read:ssh`, for example with `-H "X-API-Key: $UCM_API_KEY"`).
+
+The script:
+1. Writes the CA public key under `/etc/ssh/ssh_ca_keys/`
+2. Adds a `TrustedUserCAKeys` (user CA) or `HostCertificate` (host CA) directive to `sshd_config`, unless one already exists
+3. Checks the configuration with `sshd -t`, then reloads the SSH daemon
+
+Keep an open session while it runs: an `sshd_config` change can lock you out of a remote host.
 
 ### Manual Setup
 
@@ -113,7 +125,7 @@ SSH operations are governed by 3 dedicated permissions:
 
 | Permission | Roles | Description |
 |-----------|-------|-------------|
-| `read:ssh` | Admin, Operator, Viewer | View SSH CAs and certificates |
+| `read:ssh` | Admin, Operator, Auditor, Viewer | View SSH CAs and certificates, download the KRL |
 | `write:ssh` | Admin, Operator | Create CAs, sign certificates |
 | `delete:ssh` | Admin, Operator | Delete CAs and certificates |
 
@@ -140,7 +152,7 @@ The Dashboard includes an **SSH Certificates** widget showing:
 | POST | `/api/v2/ssh/cas/import` | Import existing SSH CA |
 | GET | `/api/v2/ssh/cas/:id/public-key` | Download CA public key (OpenSSH format) |
 | GET | `/api/v2/ssh/cas/:id/setup-script` | Get trust setup script |
-| GET | `/api/v2/ssh/cas/:id/krl` | Download the CA's Key Revocation List (KRL) |
+| GET | `/api/v2/ssh/cas/:id/krl` | Download the CA's Key Revocation List (KRL). Authenticated (`read:ssh`), so sshd cannot fetch it itself: download it with an API key and copy it to each server as the file named by `RevokedKeys` in `sshd_config`. The setup script does not configure `RevokedKeys`. |
 
 ### SSH Certificates
 
