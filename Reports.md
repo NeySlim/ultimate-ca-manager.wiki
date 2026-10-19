@@ -51,7 +51,7 @@ UCM provides 6 report types (5 before 2.243), plus the [Executive PDF](#executiv
 | **Audit Summary** | Security events, user activity, and login summary | CSV, JSON |
 | **Compliance Status** | Policy compliance overview and violation summary | CSV, JSON |
 | **Certificate Inventory** | Complete list of all certificates with status, issuer, and expiry | CSV, JSON |
-| **Revoked Certificates** (since 2.243) | Certificates revoked during the period (default 30 days), with revocation date and reason; optionally one reason only | CSV, JSON |
+| **Revoked Certificates** (since 2.243) | Certificates revoked during the last 30 days, with revocation date and reason. Through the API, `params.days` sets the period and `params.reason` keeps one reason | CSV, JSON |
 
 ### Generating a Report
 
