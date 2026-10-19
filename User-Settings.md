@@ -27,7 +27,9 @@ Personal settings for current user.
 ### WebAuthn / Passkeys
 - Register security key or passkey
 - Manage registered credentials
-- Remove old keys
+- Remove old keys (not the last one while it is your only required second factor)
+- **Security key as second factor** (since 2.243): once a key is registered, have every password login ask for one of your keys; turning it off asks for your password. With TOTP enabled or 2FA enforced, a key can already answer the second step
+- **Active second factors** (since 2.243) lists the factors a password login asks for
 
 See [WebAuthn-Support](WebAuthn-Support) for details.
 
@@ -39,7 +41,7 @@ See [WebAuthn-Support](WebAuthn-Support) for details.
 See [MTLS-Authentication](MTLS-Authentication) for details.
 
 ## API Keys
-- Generate new API key
+- Generate new API key (sent as `X-API-Key`, or `Authorization: Bearer` since 2.243)
 - View active keys
 - Revoke keys
 - Set expiration
