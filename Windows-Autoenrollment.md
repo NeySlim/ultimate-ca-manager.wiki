@@ -33,6 +33,8 @@ This is the protocol pair behind:
 | AD Connector configured | Unattended GPO autoenrollment | Lets UCM derive the subject of the deliberately empty CSRs GPO submits — see [AD Connector](#ad-connector) |
 | At least one template with **Allow autoenrollment** | Unattended GPO autoenrollment | See [Template flags](#template-flags) |
 
+> **Warning: enabling WSTEP caps TLS at 1.2 for the whole HTTPS listener (8443) and restarts UCM.** Browsers, ACME, SCEP, EST and the API on that port lose TLS 1.3 while WSTEP is enabled. On Docker, restart the container when prompted. See [Windows Interop Notes](#windows-interop-notes).
+
 Since **v2.208**, the Kerberos availability check requires the actual `gssapi` backend, not just an importable `spnego` package (which ships transitively with other dependencies) — XCEP no longer advertises, and clients no longer attempt, a Kerberos binding that would fail at request time.
 
 ---

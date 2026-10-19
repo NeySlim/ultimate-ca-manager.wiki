@@ -2,6 +2,8 @@
 
 UCM integrates with **Microsoft Active Directory Certificate Services (AD CS)** to sign CSRs using your existing Windows PKI infrastructure. This bridges your internal CA with UCM's certificate lifecycle management.
 
+> **Status:** Experimental. **Settings → Microsoft CA** carries an Experimental badge in the UI.
+
 > **Looking for the other direction?** This page covers UCM acting as a **client** of an existing, remote AD CS (submitting CSRs to it via certsrv/WinRM). If instead you want **UCM itself to be the CA that Windows clients autoenroll against** — MS-XCEP/MS-WSTEP, GPO machine/user autoenrollment, no AD CS required — see [Windows Autoenrollment](Windows-Autoenrollment). The Kerberos/keytab settings mentioned on this page authenticate UCM's *outbound* connection to AD CS and are unrelated to the autoenrollment endpoints' own Kerberos binding.
 
 ---
@@ -73,7 +75,7 @@ Multiple MS CA connections can be configured simultaneously, each with different
 | **Connection Name** | Friendly name for this CA | Yes |
 | **CA Server Hostname** | FQDN or IP of the CA server | Yes |
 | **CA Common Name** | CN of the CA (auto-detected if empty) | No |
-| **Authentication Method** | cert, basic, or kerberos | Yes |
+| **Authentication Method** | Client Certificate (mTLS), Kerberos or Basic Auth (HTTPS); API values `certificate`, `kerberos`, `basic` | Yes |
 | **Default Template** | Template to use when none specified | No |
 
 4. Enter credentials for the chosen authentication method
@@ -166,7 +168,7 @@ Then **certsrv** → **SSL Settings**: set **Client certificates** = **Ignore** 
 
 Grant the service account read access on the certsrv vdir (`svc_ucm` → Read).
 
-**In UCM:** create an AD CS connection with `Authentication Method = basic`, `username = DOMAIN\svc_ucm`, `password = <password>`, `Verify SSL` off unless you trust the CA's web server cert.
+**In UCM:** create an AD CS connection with `Authentication Method = basic`, `username = DOMAIN\svc_ucm`, `password = <password>`. Keep **Verify SSL Certificate** on and paste the CA that issued the AD CS web server certificate in **Custom CA Bundle (PEM)**: with verification off, the Basic credentials go to whatever host answers.
 
 > ⚠️ Basic auth sends credentials in base64 — always use HTTPS.
 

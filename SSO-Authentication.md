@@ -127,7 +127,8 @@ LDAP is configured and tested on the SSO provider itself: the former `/api/v2/se
 - **Discovery**: paste the OIDC discovery URL, UCM auto-fills endpoints
 - **Scopes**: typically `openid email profile groups`
 - **Group claim**: configurable (default `groups`)
-- **PKCE**: enabled by default
+- **Redirect (callback) URL** to register at the provider: `https://<ucm-host>:8443/api/v2/sso/callback/oauth2`
+- **PKCE** (S256): always used, no setting
 - **ID token verification**: enabled by default (`id_token_verify`)
 
 ### ID token verification (enabled by default)
@@ -147,6 +148,8 @@ Common providers:
 | Keycloak | `https://kc.example.com/realms/{realm}/.well-known/openid-configuration` |
 | Authentik | `https://auth.example.com/application/o/{slug}/.well-known/openid-configuration` |
 
+**GitHub** is plain OAuth2, not OpenID Connect: it returns no `id_token`, so the GitHub preset only logs users in when ID token verification is turned off for that provider.
+
 ---
 
 ## SAML 2.0
@@ -154,6 +157,7 @@ Common providers:
 - **Metadata**: paste IdP metadata URL or upload XML
 - **NameID format**: typically `emailAddress` or `persistent`
 - **Attribute mapping**: configurable claims for username / email / groups
+- **SP values** to register at the IdP: entity ID `https://<ucm-host>:8443/api/v2/sso`, ACS (and SLO) URL `https://<ucm-host>:8443/api/v2/sso/callback/saml`
 - **Signing**: SP-side signing certificate auto-generated; SP metadata exposed via `/api/v2/sso/saml/metadata`
 - **Algorithms**: since v2.241, responses and assertions signed or digested with SHA-1 are refused. An identity provider still using SHA-1 (an older ADFS relying party trust, for instance) must switch to SHA-256
 
