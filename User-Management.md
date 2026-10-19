@@ -74,7 +74,7 @@ Each user record includes:
 - **Username** and **Email**
 - **Role** (admin / operator / auditor / viewer / custom)
 - **Active status** — disabled users cannot log in
-- **2FA enabled** — TOTP setup status
+- **2FA**: whether TOTP is confirmed, a security key is the second factor, and whether the user is exempt from 2FA. Before 2.243 the user detail showed 2FA as off for every user and never offered **Reset 2FA**
 - **WebAuthn credentials** — registered passkeys/security keys
 - **mTLS certificates** — mapped client certificates
 - **API keys** — for programmatic access
