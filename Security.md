@@ -461,7 +461,7 @@ See: [Backup & Restore](Backup-Restore.md)
 ### Security Events Logged
 
 **Authentication:**
-- Successful/failed logins (all 8 auth methods)
+- Successful/failed logins (every sign-in method)
 - WebAuthn registration/usage
 - mTLS certificate authentication
 - TOTP 2FA enrollment/verification
