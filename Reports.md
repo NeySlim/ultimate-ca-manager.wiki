@@ -25,7 +25,7 @@ The Reports feature provides comprehensive reporting and analytics for your PKI 
 - **Download an executive PDF** with charts, risk assessment, and recommendations
 - **Schedule automated reports** with email delivery on a daily, weekly, or monthly basis
 
-Access Reports from the sidebar: **Governance → Reports**. The page is listed for holders of `read:audit`, but generating or downloading a report also needs `export:audit`, which no built-in role except Admin holds (see [Permissions](#permissions)).
+Access Reports from the sidebar: **Governance → Reports**. The page is listed for holders of `read:audit`, but generating or downloading a report also needs `export:audit`, which no built-in role except Admin holds; since 2.243 a custom role can grant it (see [Permissions](#permissions)).
 
 ---
 
@@ -42,7 +42,7 @@ The Reports page uses a modern list-based layout with:
 
 ## Available Report Types
 
-UCM provides 5 report types, plus the [Executive PDF](#executive-pdf-report). All six can be scheduled:
+UCM provides 6 report types (5 before 2.243), plus the [Executive PDF](#executive-pdf-report) and the other PDF templates. All of them can be scheduled:
 
 | Report Type | Description | Formats |
 |------------|-------------|---------|
@@ -51,6 +51,7 @@ UCM provides 5 report types, plus the [Executive PDF](#executive-pdf-report). Al
 | **Audit Summary** | Security events, user activity, and login summary | CSV, JSON |
 | **Compliance Status** | Policy compliance overview and violation summary | CSV, JSON |
 | **Certificate Inventory** | Complete list of all certificates with status, issuer, and expiry | CSV, JSON |
+| **Revoked Certificates** (since 2.243) | Certificates revoked during the period (default 30 days), with revocation date and reason; optionally one reason only | CSV, JSON |
 
 ### Generating a Report
 
@@ -118,7 +119,7 @@ Each report type can be independently scheduled with:
 | **Day of Week** | Day for weekly reports | `0`–`6` (0=Sunday, 1=Monday, ..., 6=Saturday) |
 | **Day of Month** | Day for monthly reports | `1`–`28` |
 | **Recipients** | Email addresses for delivery | Up to 50 email addresses per report |
-| **Format** | Stored output format | `csv`, `json` (or `pdf` for executive report). Reports sent by email are currently always attached as CSV, except the executive PDF. |
+| **Format** | Attachment format | `csv` (default) or `json` for data reports; always `pdf` for the PDF templates. Since 2.243 the report is attached in this format; before, it was always sent as CSV and announced as CSV |
 
 ### Setting Up a Schedule
 
@@ -163,9 +164,12 @@ Each report type can be independently scheduled with:
 ```
 
 **Monthly executive PDF on the 1st at 8 AM:**
+
+PDF templates are scheduled under `pdf_<template>` keys (`pdf_executive`, `pdf_certificate_inventory`, `pdf_compliance`, `pdf_ca_overview`, `pdf_security_audit`) since 2.243; the older `executive_pdf` key is still accepted. Before 2.243, PDF schedules saved from the Reports page were dropped by the API.
+
 ```json
 {
-  "executive_pdf": {
+  "pdf_executive": {
     "enabled": true,
     "frequency": "monthly",
     "time": "08:00",
@@ -183,7 +187,7 @@ Before relying on scheduled reports, verify your SMTP configuration:
 1. Configure SMTP in **Settings → Email**
 2. Go to **Reports** and click **Send Test Report**
 3. Select a report type and enter a recipient
-4. Check the inbox for the test report
+4. Check the inbox for the test report. Since 2.243 it is attached in the schedule's saved format, and a send that fails answers `502` instead of reporting success
 
 Or via API:
 ```bash
@@ -223,7 +227,7 @@ Generate a report on-demand.
 }
 ```
 
-`report_type` is one of `certificate_inventory`, `expiring_certificates`, `ca_hierarchy`, `audit_summary`, `compliance_status`. Without `params.format` the content is JSON.
+`report_type` is one of `certificate_inventory`, `expiring_certificates`, `ca_hierarchy`, `audit_summary`, `compliance_status` and, since 2.243, `revoked_certificates`. Without `params.format` the content is JSON. `params.days` is the look-ahead of the expiring report (default 30) and the look-back of the revoked report (default 30) and of the audit summary (default 7); `params.reason` keeps one revocation reason (`keyCompromise`, for instance) in the revoked report.
 
 **Permission:** `read:audit`, `export:audit`
 
@@ -237,7 +241,7 @@ Download a report as CSV or JSON.
 
 **Query Parameters:**
 - `format`: `csv` or `json` (default: `csv`)
-- `days`: window for the expiring report, 1 to 3650 (default: 30)
+- `days`: window for the expiring and revoked reports and the audit summary, 1 to 3650 (default: 30)
 
 **Permission:** `read:audit`, `export:audit`
 
@@ -324,7 +328,8 @@ Update the schedule for one or more report types.
 - `day_of_week`: 0–6 (required for weekly)
 - `day_of_month`: 1–28 (required for monthly)
 - `recipients`: valid email addresses, maximum 50 per report
-- `format`: `csv` or `json` (`pdf` forced for executive_pdf)
+- `format`: `csv` or `json`; another value falls back to `csv` (since 2.243). Always `pdf` for `executive_pdf` and `pdf_<template>` keys
+- A body that is not an object, or a schedule that is not one, is refused with `400` (since 2.243)
 
 **Permission:** `write:settings`
 
@@ -344,7 +349,7 @@ Send a test report email to verify SMTP configuration.
 }
 ```
 
-`report_type` may also be `executive_pdf`. The test report is attached as CSV (PDF for `executive_pdf`).
+`report_type` may be any schedule key (a report type, `pdf_<template>` or `executive_pdf`). Since 2.243 the report is attached in the schedule's saved format (PDF for the PDF templates), an optional `format` (`csv` or `json`) overrides it, and a send that fails answers `502`.
 
 **Permission:** `write:settings`
 
@@ -367,7 +372,7 @@ Send a test report email to verify SMTP configuration.
 - **Auditor**: sees the page, the report types and the schedules. Cannot generate or download a report.
 - **Viewer**: no access (no `read:audit`).
 
-Groups cannot grant `export:audit` either, so in practice only administrators generate and download reports.
+Groups cannot grant `export:audit`. Since 2.243 a [custom role](User-Management#custom-roles) can, so a user who must generate reports does not need the Admin role.
 
 ---
 
