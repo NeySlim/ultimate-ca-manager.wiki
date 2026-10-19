@@ -42,7 +42,7 @@ Before 2.243 the chain was plain SHA-256: anyone with write access to the databa
 - **broken** at entry N: the first entry that fails, and how (edited, not following the entry before it, written without the key after it took over, under a key this server has no record of rotating from, entries removed from the start outside a purge, or an entry added before where the log started). Once the key has sealed an entry, an entry written after it without the key is a break
 - **not protected**: no master key, no entry sealed under it yet, or entries under another key that this server has no record of rotating from (after a restore on another host, for instance)
 
-The response fields are described in the [API reference](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md). The checks of where the log starts apply only without `start_id` and `end_id`.
+The response gives `status` (`intact`, `broken` or `unprotected`), `first_error_id` and `first_error_code` for a break, `unsealed` (entries written with no seal by older versions) and a `protection` summary (whether the key is available, where the sealed part starts, the key rotation entry and whether it is attested). The checks of where the log starts apply only without `start_id` and `end_id`.
 
 ### Master key changes and restores
 
