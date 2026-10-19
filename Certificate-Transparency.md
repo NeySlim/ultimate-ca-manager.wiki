@@ -8,22 +8,33 @@ CT works by requiring Certificate Authorities to submit certificates (or pre-cer
 
 ## How UCM Supports CT
 
-### SCT Awareness
+UCM can submit the certificates it issues to CT logs, and embed the resulting SCTs in the certificate. Everything is off by default.
 
-UCM displays SCT information when present in certificates:
+> **Privacy and scope.** CT logs are public and permanent. Submitting a certificate publishes its subject and every DNS name in its SANs, including internal hostnames, for anyone to read. Public logs normally accept only chains that end in a publicly trusted root, so certificates from a private UCM root are usually refused. Enable CT only for CAs whose certificates are meant to be publicly logged.
 
-- **Embedded SCTs** — SCTs included in the certificate's `SignedCertificateTimestampList` extension (OID `1.3.6.1.4.1.11129.2.4.2`)
-- **Certificate detail view** — Shows CT log entries and timestamps when SCT data is available
-- **Discovery** — Identifies certificates with or without SCT extensions during network scanning
+### Settings
 
-### CT Log Verification
+**Settings → Certificate Transparency** (admin):
 
-When viewing certificate details, UCM parses and displays:
+| Setting | Effect |
+|---------|--------|
+| **Enable Certificate Transparency** | Allows manual submission and auto-submit. SCT embedding below has its own switch and does not depend on it |
+| **CT Log URLs** | Logs to submit to. Default: two Google Argon 2026 shards (`https://ct.googleapis.com/logs/us1/argon2026h1/`, `.../argon2026h2/`). Temporally sharded logs only accept certificates whose expiry falls in their window, so review the list as shards roll over |
+| **Auto-submit new certificates to CT logs** | After issuance, submits the certificate and its issuer to the logs and stores the returned SCTs (used when SCT embedding is off) |
+| **Embed SCTs at issuance (pre-certificate flow)** | Submits a pre-certificate before issuance and embeds the SCT list (OID `1.3.6.1.4.1.11129.2.4.2`) in the final certificate |
+| **Require SCTs (fail issuance if no log responds)** | With embedding on, refuses to issue when no log returns an SCT |
 
-- CT log operator name (if recognized)
-- SCT timestamp
-- SCT signature algorithm
-- Log ID (SHA-256 hash of the log's public key)
+> **Warning:** **Require SCTs** applies to every issuance path (web, ACME, EST and the others). If the CT logs are unreachable or refuse your chain, **all** issuance fails until the setting is turned off.
+
+UCM produces RFC 6962 pre-certificates and talks to RFC 6962 logs only.
+
+### Manual submission
+
+An already issued certificate can be submitted with `POST /api/v2/certificates/<id>/submit-ct` (`write:certificates`). CT must be enabled; the call fails if no log accepts the certificate.
+
+### Display
+
+The certificate detail view lists the SCTs UCM recorded for the certificate (log URL and timestamp), and the extensions list shows whether an SCT list extension is present.
 
 ## CT in the PKI Ecosystem
 
@@ -48,7 +59,7 @@ CT is primarily relevant for **publicly trusted certificates**. For internal/pri
 
 - Internal CAs are not required to log to public CT logs
 - Private CT logs can be deployed for internal audit purposes
-- UCM can issue certificates without SCTs for internal use
+- UCM issues certificates without SCTs unless CT is configured (see above)
 
 ## Monitoring Certificate Transparency
 
@@ -56,14 +67,13 @@ CT is primarily relevant for **publicly trusted certificates**. For internal/pri
 
 - [crt.sh](https://crt.sh) — Search CT logs for certificates issued to your domains
 - [Google CT Dashboard](https://transparencyreport.google.com/https/certificates) — Google's CT log statistics
-- [Facebook CT Monitor](https://developers.facebook.com/tools/ct/) — Alerts for new certificates
 
 ### Setting Up Monitoring
 
 To detect unauthorized certificate issuance for your domains:
 
 1. Visit [crt.sh](https://crt.sh) and search for your domain
-2. Set up alerts via services like [Cert Spotter](https://sslmate.com/certspotter/) or Facebook CT Monitor
+2. Set up alerts via a monitoring service such as [Cert Spotter](https://sslmate.com/certspotter/)
 3. Review alerts for any unexpected certificates
 
 ## See Also
