@@ -197,7 +197,7 @@ sudo systemctl restart ucm
 
 ### Issue: Forgotten password
 
-If another administrator can log in, reset the password from **Users & Groups**. If the only admin account is lost, reset it from the host, as the `ucm` user, with the service environment loaded:
+If another administrator can log in, reset the password from **Users**. If the only admin account is lost, reset it from the host, as the `ucm` user, with the service environment loaded:
 
 ```bash
 cd /opt/ucm/backend && sudo -u ucm bash -c 'set -a; . /etc/ucm/ucm.env; set +a; /opt/ucm/venv/bin/python3 -c "
