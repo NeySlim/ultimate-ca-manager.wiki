@@ -105,7 +105,7 @@ Generate API keys:
 3. Set expiration (90 days recommended)
 4. Copy key (shown once!)
 
-Use with API: send the key in the `X-API-Key` header or, since 2.243, as `Authorization: Bearer <key>`. Both get the key's scopes and need no CSRF token, and a key that fails is refused (`401`) even when a session cookie is present:
+Use with API: send the key in the `X-API-Key` header or, since 2.243, as `Authorization: Bearer ucm_ak_...`. Both get the key's scopes and need no CSRF token, and a key that fails is refused (`401`) even when a session cookie is present. A bearer token counts as an API key only when it starts with `ucm_ak_`; any other bearer token (an IdP token relayed by an authenticating proxy, for instance) is ignored and the session applies.:
 ```bash
 curl -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com/api/v2/cas
