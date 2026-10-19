@@ -30,7 +30,7 @@ OCSP is a faster alternative to CRL:
 ### 🔐 Security
 - OCSP responses signed by CA
 - Nonce echo (client-side replay detection)
-- SHA-256 signing (configurable)
+- SHA-256 signatures (Ed25519/Ed448 keys sign without a digest, and an HSM provider may impose its own); there is no signing algorithm setting
 - **POST Content-Type validation** — `application/ocsp-request` required per RFC 6960 §4.2.2; invalid content types receive a `malformedRequest` response
 
 ### 🔄 Delegated OCSP Responder (v2.109)
@@ -41,10 +41,10 @@ OCSP is a faster alternative to CRL:
 - A responder may hold an RSA, ECDSA, DSA, Ed25519 or Ed448 key (Ed keys sign without a digest choice, and DSA signs the multi-certificate answers too, since v2.227)
 - The responder configuration reports why a configured responder would be refused at answer time (expired, on hold, unreadable key), since the CA then signs itself; a delegated responder's answers never claim to be current beyond the responder's own expiry (since v2.227)
 - A revoked responder is not used: the CA signs again with its own key. Assigning, removing, revoking a responder, or taking it off a certificate hold, drops the CA's cached responses, so the signing identity changes at once rather than when the cached answers expire (since v2.227)
-- Configure via CRL/OCSP page in the Delegated Responder section
+- Configure on the **CRL & OCSP** page (sidebar Protocols), Delegated Responder section of the selected CA
 - **Automatic renewal (since v2.204)** — a daily task re-issues delegated responder certificates before they expire (same key pair and extensions, renewed at par) and rebinds the CA's responder configuration to the new certificate, so a short-lived OCSP signing certificate (e.g. the 90-day system template) rotates without manual action:
-  - **Enabled by default**; disable via the SystemConfig key `ocsp_responder_auto_renew` (`false`)
-  - Renewal window: SystemConfig key `ocsp_responder_renew_days` (default 30 days before expiry, bounded so a certificate never renews with more than a third of its lifetime remaining)
+  - **Enabled by default**; the database setting `ocsp_responder_auto_renew` (`false`) disables it. It has no control in the UI
+  - Renewal window: database setting `ocsp_responder_renew_days` (default 30 days before expiry, bounded so a certificate never renews with more than a third of its lifetime remaining), also without a UI control
 
 ---
 
@@ -70,19 +70,17 @@ See [CRL & CDP — HTTP Protocol Server](CRL-CDP#-http-protocol-server) for conf
 
 ### Enable OCSP
 
-1. **Navigate to CA Settings**
-   - Select your CA
-   - Go to "OCSP Configuration" tab
+1. **Open the CRL & OCSP page**
+   - Sidebar **Protocols → CRL & OCSP**
+   - Each CA is a row of the table
 
-2. **Enable OCSP Responder**
-   ```
-   ☑ Enable OCSP Responder
-   OCSP URL: http://your-ucm-server:8080/ocsp
-   ```
+2. **Enable OCSP for the CA**
+   - Switch on the **OCSP** toggle of the CA's row (disabled for CAs without a private key)
+   - Select the CA to see its **OCSP Configuration** (status, OCSP URL, request statistics) and its **Delegated Responder**
 
 3. **Configure Options**
-   - **Response Validity**: 24 hours by default, configurable via the SystemConfig key `ocsp_response_validity_hours` (capped at 168 hours)
-   - **Signing Algorithm**: SHA256 (recommended)
+   - **Response Validity**: **Settings → Security**, "OCSP response validity (hours)", 1 to 168, default 24
+   - The OCSP URL embedded in certificates is built from the **Protocol Base URL** (Settings → General), or the FQDN when it is not set
 
 ### OCSP URL
 
@@ -90,7 +88,7 @@ See [CRL & CDP — HTTP Protocol Server](CRL-CDP#-http-protocol-server) for conf
 http://your-ucm-server:8080/ocsp
 ```
 
-The OCSP responder accepts both GET and POST requests at `/ocsp`.
+The OCSP responder accepts POST requests at `/ocsp` and GET requests at `/ocsp/<base64 request>` or `/ocsp?<base64 request>`. The plain HTTP port 8080 is the default of the HTTP protocol server and can be changed or disabled (see [CRL & CDP](CRL-CDP#-http-protocol-server)).
 
 **Important:** OCSP typically uses HTTP (not HTTPS) for performance and to avoid circular dependencies.
 
@@ -218,26 +216,7 @@ A request for the certificate of an intermediate CA, sent to its parent's respon
 
 ## Browser Integration
 
-Modern browsers automatically check OCSP if URL is in certificate.
-
-### Chrome
-
-1. **Settings → Privacy and security → Security**
-2. **Advanced → Manage certificates**
-3. Chrome checks OCSP automatically
-4. View in DevTools → Security tab
-
-### Firefox
-
-1. **Settings → Privacy & Security**
-2. **Certificates → Query OCSP responder servers**
-3. ☑ to confirm current certificate validity
-
-### Safari
-
-1. **Preferences → Privacy → Manage Website Data**
-2. Safari checks OCSP by default
-3. Uses soft-fail (if OCSP unreachable, allows connection)
+Do not rely on browsers to check revocation of certificates issued by a private CA: Chrome does not query OCSP or CRLs for ordinary TLS certificates, other browsers vary by version and setting, and checks that do happen soft-fail when the responder is unreachable. For TLS servers, prefer short certificate lifetimes; OCSP stapling (see [Integration Examples](#integration-examples)) helps the clients that use it. OCSP and CRLs remain useful for clients that do check, such as VPN gateways, RADIUS/802.1X servers, mail clients and custom applications.
 
 ---
 
@@ -267,10 +246,8 @@ Shows:
 
 ### Response Caching
 
-### Response Caching
-
 UCM caches OCSP responses:
-- **Duration**: Configurable via `ocsp_response_validity_hours` (default 24 hours, max 168 hours)
+- **Duration**: the OCSP response validity set in Settings → Security (default 24 hours, max 168 hours)
 - **Invalidation**: On certificate revocation or unhold
 - **Auto-Cleanup**: Expired responses are purged daily by the scheduler
 - **Benefits**: Faster responses, reduced load
@@ -289,10 +266,10 @@ UCM runs as a single instance, so its OCSP responder is available when UCM is. A
 
 ### OCSP Request Fails
 
-**Check connectivity:**
+**Check connectivity:** an HTTP status alone proves nothing, since the responder answers HTTP 200 even when OCSP is disabled or the request is invalid (the error travels in the OCSP payload). Send a real request instead:
 ```bash
-curl -I http://your-ucm-server:8080/ocsp
-# Should return: HTTP/1.1 200 OK
+openssl ocsp -issuer ca.pem -cert cert.pem \
+  -url http://your-ucm-server:8080/ocsp -resp_text
 ```
 
 **Check certificate has OCSP URL:**
@@ -314,14 +291,17 @@ OCSP response: unsuccessful (6)
 Response status: unauthorized
 ```
 
+The CA is identified by the issuer name and key hashes inside the request, not by the URL.
+
 **Causes:**
-- OCSP responder not configured for this CA
-- Invalid CA ID in URL
-- OCSP disabled for CA
+- The issuer is not a CA managed by UCM (wrong `-issuer` certificate)
+- OCSP is disabled for this CA
+- One request asks about certificates of several CAs
 
 **Fix:**
-- Enable OCSP in CA settings
-- Verify correct CA ID in URL
+- Switch on the OCSP toggle of the CA on the CRL & OCSP page
+- Pass the certificate of the CA that issued the certificate as `-issuer`
+- Query one CA per request
 
 ### "Malformed Request"
 
@@ -398,6 +378,7 @@ SSLStaplingReturnResponderErrors off
 from cryptography.x509 import ocsp
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
+from cryptography.hazmat.primitives import hashes, serialization
 import requests
 
 # Load certificates
