@@ -65,10 +65,13 @@ AWS-managed HSM using the CloudHSM PKCS#11 provider:
 | Field | Description | Example |
 |-------|-------------|---------|
 | **Cluster ID** | CloudHSM cluster ID (optional) | `cluster-abc123` |
+| **Token Label** | Label of the CloudHSM token (since 2.243) | `<token-label>` |
 | **Crypto User** | Crypto User (CU) name | `ucm-cu` |
 | **Crypto Password** | Crypto User password | (stored encrypted) |
 
-The CloudHSM client and its PKCS#11 library must be installed on the UCM host; the UI uses the library at `/opt/cloudhsm/lib/libcloudhsm_pkcs11.so` (API field `module_path`).
+The CloudHSM client and its PKCS#11 library must be installed on the UCM host; the UI uses the library at `/opt/cloudhsm/lib/libcloudhsm_pkcs11.so` (API field `module_path`). UCM logs in as `<crypto user>:<password>`, the PIN format of the CloudHSM PKCS#11 library.
+
+> Before 2.243, a CloudHSM provider created from the form could not connect: neither its token label nor its crypto user reached the PKCS#11 login. The Region and AWS access key fields, which nothing used, are gone.
 
 ### Azure Key Vault
 
@@ -295,7 +298,7 @@ Then add it on the HSM page as a PKCS#11 provider (token label `ucm-token`, user
 
 ## Security Considerations
 
-- **PIN/secrets** are stored encrypted in the UCM database (Fernet: AES-128-CBC + HMAC-SHA256). Editing a provider without retyping its PIN, password, client secret or token keeps the stored one (since v2.233)
+- **PIN/secrets** are stored encrypted in the UCM database (Fernet: AES-128-CBC + HMAC-SHA256). Editing a provider without retyping its PIN, password, client secret or token keeps the stored one (since v2.233), unless the edit changes where it is sent: since 2.243, changing the library path, token label or slot (PKCS#11), the URL, mount, namespace or TLS check (OpenBao), the vault URL, tenant, client or managed identity (Azure), the project, location or key ring (Google Cloud KMS), or the cluster, region or crypto user (CloudHSM) requires typing the secret again
 - **Private keys** stay with the provider: inside the HSM for hardware HSMs, or on the provider side for software-backed services (OpenBao/Vault Transit, software-protected cloud keys)
 - **SCEP** cannot use an HSM-backed CA: SCEP needs RSA envelope decryption, which HSM-resident keys do not offer, so UCM refuses SCEP requests for such a CA
 - HSM operations are **audited** in UCM's audit log
