@@ -2,6 +2,8 @@
 
 > Hardware Security Module integration for secure key storage and cryptographic operations.
 
+> **Status:** Experimental. The HSM page carries an Experimental badge in the UI.
+
 ---
 
 ## Overview
@@ -62,10 +64,11 @@ AWS-managed HSM using the CloudHSM PKCS#11 provider:
 
 | Field | Description | Example |
 |-------|-------------|---------|
-| **Library Path** | CloudHSM PKCS#11 library | `/opt/cloudhsm/lib/libcloudhsm_pkcs11.so` |
-| **HSM IP** | CloudHSM cluster IP | `10.0.1.100` |
-| **CU Username** | Crypto User username | `admin` |
-| **CU Password** | Crypto User password | (stored encrypted) |
+| **Cluster ID** | CloudHSM cluster ID (optional) | `cluster-abc123` |
+| **Crypto User** | Crypto User (CU) name | `ucm-cu` |
+| **Crypto Password** | Crypto User password | (stored encrypted) |
+
+The CloudHSM client and its PKCS#11 library must be installed on the UCM host; the UI uses the library at `/opt/cloudhsm/lib/libcloudhsm_pkcs11.so` (API field `module_path`).
 
 ### Azure Key Vault
 
@@ -77,6 +80,8 @@ Azure Key Vault with HSM-backed keys:
 | **Tenant ID** | Azure AD tenant ID | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
 | **Client ID** | Application (client) ID | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
 | **Client Secret** | Application secret | (stored encrypted) |
+
+The API also accepts `use_managed_identity: true` instead of client credentials (not exposed in the UI).
 
 ### Google Cloud KMS
 
@@ -184,8 +189,10 @@ Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](
 |-----------|-------------|
 | **Generate** | Create a new key pair in the HSM |
 | **List** | View all keys in a provider |
-| **Delete** | Remove a key from the HSM |
+| **Delete** | **Destroys** the key inside the HSM and removes its record (see warning below) |
 | **Sign** | Sign data using an HSM key (used internally for CA operations) |
+
+> **Warning: deleting a key is irreversible.** `DELETE /api/v2/hsm/keys/{id}` destroys the key in the HSM itself, not only UCM's reference to it. UCM refuses with 409 while a CA uses the key; anything else signed or encrypted with it cannot be recovered. The deletion is audited as `hsm_key_deleted`. Deleting requires `delete:hsm` (admin only by default; operators and auditors hold `read:hsm`).
 
 **Key sync (v2.240):** synchronizing a provider adds the keys it lists and removes keys it no longer lists, except that it never removes a key used by a CA, and removes nothing when the listing reports unreadable keys. EC keys show their real curve (for example `EC-P384`), or `UNKNOWN` when it cannot be read.
 
@@ -204,7 +211,7 @@ Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](
 | DELETE | `/api/v2/hsm/providers/{id}` | Delete provider |
 | POST | `/api/v2/hsm/providers/{id}/test` | Test connection |
 | POST | `/api/v2/hsm/providers/{id}/keys` | Generate a key |
-| POST | `/api/v2/hsm/dependencies/install` | Install missing PKCS#11 Python deps (opt-in, see below) |
+| POST | `/api/v2/hsm/dependencies/install` | Install missing PKCS#11 Python deps (opt-in, `admin:system`, see below) |
 
 #### Runtime dependency installer (`UCM_ALLOW_RUNTIME_PIP`)
 
@@ -245,7 +252,7 @@ For the Docker image, set the env var on the container:
 ```yaml
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.142
+    image: neyslim/ultimate-ca-manager:2.242
     environment:
       - UCM_ALLOW_RUNTIME_PIP=1
 ```
@@ -255,7 +262,7 @@ services:
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/v2/hsm/keys?provider_id={id}` | List keys for a provider |
-| DELETE | `/api/v2/hsm/keys/{id}` | Delete a key |
+| DELETE | `/api/v2/hsm/keys/{id}` | Destroy a key in the HSM (irreversible; 409 if a CA uses it) |
 
 ---
 
@@ -278,18 +285,19 @@ On DEB and RPM installs the service unit opens the SoftHSM token directory to th
 ### Manual Setup
 
 ```bash
-# Inside Docker container
-softhsm2-util --init-token --slot 0 --label "ucm-token" --pin 1234 --so-pin 5678
-
-# UCM will auto-detect and register the token
+# Inside Docker container (test only: choose your own PINs)
+softhsm2-util --init-token --free --label "ucm-token" --pin <user-pin> --so-pin <so-pin>
 ```
+
+Then add it on the HSM page as a PKCS#11 provider (token label `ucm-token`, user PIN). Only the `UCM-Default` token that the image creates itself is registered automatically, as the `SoftHSM-Default` provider.
 
 ---
 
 ## Security Considerations
 
 - **PIN/secrets** are stored encrypted in the UCM database (Fernet: AES-128-CBC + HMAC-SHA256). Editing a provider without retyping its PIN, password, client secret or token keeps the stored one (since v2.233)
-- **Private keys** never leave the HSM boundary
+- **Private keys** stay with the provider: inside the HSM for hardware HSMs, or on the provider side for software-backed services (OpenBao/Vault Transit, software-protected cloud keys)
+- **SCEP** cannot use an HSM-backed CA: SCEP needs RSA envelope decryption, which HSM-resident keys do not offer, so UCM refuses SCEP requests for such a CA
 - HSM operations are **audited** in UCM's audit log
 - Use **network HSMs** (not SoftHSM) for production deployments
 - Rotate HSM authentication credentials regularly
