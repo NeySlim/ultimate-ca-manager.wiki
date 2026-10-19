@@ -40,8 +40,10 @@ Reference manifests live in
 | Issued certificate | `Certificate` row + audit entry | TLS Secret in target namespace |
 
 UCM is on-prem PKI by design. Internal domains (`*.lan`, `*.local`,
-`*.corp`) and RFC1918 IPs are first-class targets — no `allow_private_ips`
-config, no domain whitelist, no SSRF gate to disable.
+`*.corp`) and RFC1918 IPs are valid HTTP-01 / TLS-ALPN-01 targets by
+default (`acme.allow_private_ips`, default true, has no UI control).
+Cloud metadata addresses are always refused, and an EAB credential can
+restrict the domains its account may order (`allowed_domains`).
 
 ---
 
@@ -84,7 +86,7 @@ spec:
     email: pki-admin@example.lan
     privateKeySecretRef:
       name: ucm-acme-http01-account-key
-    skipTLSVerify: true     # see "Trusting UCM's TLS certificate"
+    caBundle: <base64 PEM>  # see "Trusting UCM's TLS certificate"
     solvers:
       - http01:
           ingress:
@@ -137,14 +139,15 @@ Use DNS-01 when:
 
 ### 1. Issue an EAB credential in UCM
 
-1. Log in as **admin** → **ACME → Settings** (Local ACME) → enable **External Account Required**.
+1. Log in as **admin** → **ACME → EAB Credentials** → enable **Require External Account Binding**.
 2. Open **ACME → EAB Credentials → Create**. UCM returns once:
    ```
    kid:  XPD3ZsFCbGrWWib9pWYIMw
    hmac: sVbRLYu-AHNZz52yq69Leld02zVMU68GIIkLjHbVzlM
    ```
-3. The HMAC is shown **only at creation**. UCM stores a hash. If you
-   lose it, revoke and create a new one.
+3. The HMAC is shown **only at creation**. UCM keeps it encrypted at
+   rest (it needs the key to verify bindings) but never displays it
+   again. If you lose it, revoke and create a new one.
 
 ### 2. Create the EAB Secret
 
@@ -184,7 +187,7 @@ spec:
     email: pki-admin@example.lan
     privateKeySecretRef:
       name: ucm-acme-dns01-account-key
-    skipTLSVerify: true
+    caBundle: <base64 PEM>  # see "Trusting UCM's TLS certificate"
     externalAccountBinding:
       keyID: XPD3ZsFCbGrWWib9pWYIMw
       keySecretRef:
@@ -240,7 +243,7 @@ A credential is a one-shot `(kid, hmac)` pair.
 | Field | Where it lives | Notes |
 |---|---|---|
 | `kid` | `externalAccountBinding.keyID` on the Issuer | Plain text, safe to log |
-| `hmac` | Secret referenced by `keySecretRef` | Sensitive — UCM stores a hash, you keep the original |
+| `hmac` | Secret referenced by `keySecretRef` | Sensitive: UCM stores it encrypted (reversible), you keep the original |
 | Lifecycle | UCM `AcmeEabCredential.status` | `active → used` after first registration; or `revoked` |
 | Reuse | Not allowed | One credential = one ACME account |
 | Renewals | Don't need EAB | cert-manager reuses the existing account |
@@ -262,34 +265,31 @@ A credential is a one-shot `(kid, hmac)` pair.
 
 ## Trusting UCM's TLS certificate
 
-The examples above set `skipTLSVerify: true` for convenience. In
-production, distribute UCM's serving certificate (or its CA) to
-cert-manager instead.
+The examples above pass UCM's CA in `caBundle`. Do not use
+`skipTLSVerify: true` outside a lab: the ACME channel carries the account
+key signature and the EAB binding.
 
 Two options:
 
-**Option A — UCM serves a publicly-trusted cert.** Set
-`skipTLSVerify: false` and you're done.
+**Option A: UCM serves a publicly trusted certificate.** Omit both
+`caBundle` and `skipTLSVerify`; cert-manager uses its system bundle.
 
-**Option B — UCM serves a private cert.** Mount UCM's CA into
-cert-manager:
+**Option B: UCM serves a certificate from a private CA.** Export the CA
+that issued UCM's HTTPS certificate (CAs page, export as PEM) and put it,
+base64-encoded, in the Issuer's `spec.acme.caBundle`:
 
 ```bash
-# 1. On the UCM host:
-openssl s_client -connect ucm.example.lan:8443 -showcerts < /dev/null \
-  | sed -n '/BEGIN CERT/,/END CERT/p' > ucm-ca.crt
-
-# 2. Create a ConfigMap with the CA:
-kubectl create configmap ucm-ca-bundle \
-  --namespace cert-manager \
-  --from-file=ca.crt=ucm-ca.crt
-
-# 3. Patch the cert-manager Deployment to mount the bundle and pass
-#    --acme-http01-solver-image-pull-policy / SSL_CERT_FILE.
-# See https://cert-manager.io/docs/configuration/acme/#using-a-private-acme-server
+base64 -w0 ucm-tls-ca.pem
 ```
 
-Then set `skipTLSVerify: false` on the ClusterIssuer.
+```yaml
+spec:
+  acme:
+    server: https://ucm.example.lan:8443/acme/directory
+    caBundle: <output of the command above>
+```
+
+`caBundle` and `skipTLSVerify` are mutually exclusive.
 
 ---
 
@@ -315,12 +315,14 @@ does not enforce a SAN count cap.
 
 | Trigger | UCM behaviour |
 |---|---|
-| `renewBefore` reached | cert-manager creates a new Order. Same ACME account. No EAB consumed. UCM issues a new certificate; the previous one is **not** revoked unless `revoke_on_renewal` is enabled in UCM under ACME → Settings. |
+| `renewBefore` reached | cert-manager creates a new Order. Same ACME account. No EAB consumed. UCM issues a new certificate; the previous one is **not** revoked unless `revoke_on_renewal` is enabled in UCM under ACME → Local ACME ("Revoke old certificate after renewal"). |
 | Account key compromise | Issuer's `key-change` (RFC 8555 §7.3.5) is supported and audited. Or rotate the EAB and force re-registration (see above). |
 | EAB revoked mid-life | Existing certs keep working. cert-manager renews fine (it doesn't re-present the EAB). New ACME account creation will fail until you issue a new EAB. |
 
-UCM has **no rate limit** on ACME issuance / renewal — useful for short
-internal cert lifetimes.
+UCM's global per-IP limiter applies to `/acme/` (250 requests per minute
+by default, `RATE_LIMIT_PROTOCOL_RPM` / 2). Private, loopback and
+link-local client addresses are exempt unless `RATE_LIMIT_TRUST_LAN=false`,
+so in-cluster clients on a private network are normally not limited.
 
 ---
 
@@ -330,7 +332,7 @@ Permissions touching the ACME machinery:
 
 | Permission | Default roles | What it gates |
 |---|---|---|
-| `read:acme` | admin, operator, auditor, viewer | Read accounts/orders/EAB list (UI + API) |
+| `read:acme` | admin, operator, auditor | Read accounts/orders/EAB list (UI + API) |
 | `write:acme` | admin, operator | Create/update EAB credentials, toggle settings |
 | `delete:acme` | admin, operator | Revoke EAB credentials |
 
@@ -342,20 +344,21 @@ are exempt from the auth middleware, CSRF, and the SPA catch-all.
 
 ## Audit log
 
-UCM writes audit entries (Operations → Audit Logs, source `acme`) for
-every meaningful state transition:
+UCM writes audit entries (Administration → Audit Logs; protocol-side
+entries carry the user `acme`) for every meaningful state transition:
 
 | Action | When |
 |---|---|
-| `acme.account.create` | A new ACME account is registered (with or without EAB) |
+| `acme.account.register` | A new ACME account is registered over RFC 8555 (with or without EAB) |
 | `acme.account.key_change` | RFC 8555 §7.3.5 key rotation |
 | `acme.order.create` | A new Order is created |
 | `acme.order.finalize` | CSR submitted (success or failure) |
 | `acme.challenge.respond` | Challenge reaches `valid` or `invalid` (polls are not logged to avoid noise) |
 | `acme.cert.revoke` | RFC 8555 revoke-cert |
-| `acme.eab.*` | EAB credential CRUD (UCM API, not RFC 8555) |
+| `acme.eab_credential.create`, `.update`, `.revoke`, `.deleted` | EAB credential management (UCM API, not RFC 8555) |
+| `acme.eab_required.update` | EAB requirement switched on or off |
 
-Filter by `source = acme` to follow a cert-manager session end-to-end.
+Filter by user `acme` to follow a cert-manager session end to end.
 
 ---
 
@@ -402,7 +405,7 @@ sudo tail -200 /var/log/ucm/error.log | grep -i acme   # python tracebacks land 
 | `unauthorized` (during register) | Wrong `kid`/`hmac`, HMAC re-used, or HMAC base64 corrupted |
 | `EAB credential not usable (status=used)` | Same EAB used twice — issue a new one |
 | `EAB credential not usable (status=revoked)` | Admin revoked it — issue a new one |
-| `x509: certificate signed by unknown authority` | UCM's TLS cert isn't trusted — set `skipTLSVerify: true` or distribute UCM's CA |
+| `x509: certificate signed by unknown authority` | UCM's TLS cert isn't trusted: put the issuing CA in the Issuer's `caBundle` |
 | `TSIG: bad key` | Mismatch on TSIG name / algorithm / secret with the DNS server |
 | `DNS-01 self-check failed` | Recursive resolver doesn't see the TXT record yet — set `--dns01-recursive-nameservers-only=192.168.1.10:53` on cert-manager |
 | Cert stuck `pending` 4h+ | Old Challenge holds finalizers — force-delete and recreate the Certificate |
