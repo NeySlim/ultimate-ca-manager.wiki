@@ -131,7 +131,7 @@ Scan Profiles save scan configurations for reuse and optional automated scheduli
 | **Reverse DNS** | Enable PTR resolution | No | off |
 | **Timeout** | Connection timeout (seconds) | No | 5 |
 | **Concurrency** | Parallel connections | No | 20 |
-| **Notify Email** | Email for scan notifications | No | — |
+| **Notification Email** | Recipient of scan notifications; empty: the SMTP sender address | No | none |
 
 Profile targets accept up to **1,000 entries**.
 
@@ -164,12 +164,14 @@ Click the **play** button on any profile row to trigger an immediate scan using 
 
 ### Email Notifications
 
-When notification settings are configured on a profile, UCM sends an HTML email summary after each scan with:
+Since 2.243, when a profile has notifications on (new, changed and expiring certificates, each on by default), UCM sends an HTML email summary after each scan to the profile's Notification Email, or to the SMTP sender address when it is empty. Before 2.243 no notification was sent and the address was not saved, so existing profiles start sending on upgrade: set the address or clear the switches to stop them. The summary lists:
 
 - Total certificates found
 - New certificates discovered
 - Changed certificates (fingerprint changed since last scan)
 - Error count
+
+A certificate expiring within 30 days, or expired, is reported once; it is reported again only when the target presents a different certificate.
 
 ---
 
