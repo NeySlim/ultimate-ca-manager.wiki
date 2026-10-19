@@ -106,6 +106,8 @@ services:
     restart: unless-stopped
 ```
 
+**Compose files from the repository.** Since 2.243 the bundled compose files mount the named volume `ucm-config` at `/etc/ucm`. Before, `/etc/ucm` was left on an anonymous volume, so `docker compose down` then `up` lost `master.key` and with it every encrypted private key. If your compose file has no `/etc/ucm` volume, copy `master.key` out of the running container before switching: see [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md).
+
 **Settings that are not environment variables.** SMTP, ACME, session timeout and certificate defaults are set in the web interface and stored in the database. Variables such as `UCM_SMTP_*`, `UCM_ACME_*` or `UCM_SESSION_TIMEOUT` were never read and were removed from the examples in v2.236.
 
 **Changing the HTTPS port.** With `UCM_HTTPS_PORT`, UCM listens on that port inside the container: publish the same port (`"443:443"`) and point any health check at it. Since v2.236 the image's own health check follows `UCM_HTTPS_PORT`.
