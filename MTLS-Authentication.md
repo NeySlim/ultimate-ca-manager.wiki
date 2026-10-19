@@ -1,7 +1,7 @@
 # mTLS Authentication
 
 **Version:** 2.242  
-**Status:** ✅ Production Ready
+**Status:** Experimental (the mTLS settings block carries an Experimental badge in the UI)
 
 ---
 
@@ -9,8 +9,8 @@
 
 **Mutual TLS (mTLS)** enables certificate-based authentication in UCM. When a user presents a client certificate during the TLS handshake, UCM can automatically log them in — zero interaction required.
 
-UCM supports three certificate sources:
-- **Native mode** — Gunicorn handles mTLS directly (default)
+mTLS is **off by default**. Once enabled, it supports three certificate sources:
+- **Native mode** — Gunicorn handles mTLS directly
 - **Nginx reverse proxy** — Certificate passed via `X-SSL-Client-*` headers
 - **Apache reverse proxy** — Certificate passed via `X-SSL-Client-*` headers
 
@@ -184,6 +184,8 @@ UCM_TRUSTED_PROXIES=10.42.0.0/16        # ingress controller pod range
 # Default (unset): loopback only (127.0.0.1, ::1)
 ```
 
+Never set `UCM_TRUSTED_PROXIES=*`: it trusts every peer, so any client can send forged `X-SSL-Client-*` headers that UCM then treats as verified by a proxy.
+
 **2. Enable `X-Forwarded-*` handling** so UCM sees the original client IP/protocol behind the proxy:
 
 ```bash
@@ -206,11 +208,13 @@ The same gate applies to EST (`/.well-known/est/*`) and SCEP (`/scep/*`) when us
 
 ### Via Web UI
 
-1. Navigate to **Settings → Security → mTLS**
-2. **Enable mTLS** toggle
-3. **Mode**: `OPTIONAL` (request cert, don't require) or `REQUIRED` (cert mandatory)
-4. **Trusted CA**: Select from existing Certificate Authorities in UCM
-5. Click **Save** — UCM restarts automatically to apply TLS changes
+Requires `admin:system`.
+
+1. Navigate to **Settings → Security → mTLS Authentication**
+2. Turn on **Enable client certificate authentication**
+3. **Trusted Certificate Authority**: select a CA managed by UCM
+4. Optionally turn on **Require client certificate (no password fallback)**. UCM refuses this while no active admin has an enrolled certificate.
+5. Click **Save Changes**. On DEB/RPM installs UCM restarts to apply the TLS change; in Docker, restart the container yourself.
 
 ### Verification Modes
 
@@ -219,6 +223,13 @@ The same gate applies to EST (`/.well-known/est/*`) and SCEP (`/scep/*`) when us
 | **Disabled** | 0 (CERT_NONE) | mTLS off. Password/WebAuthn/SSO only |
 | **Optional** | 1 (CERT_OPTIONAL) | Request cert but allow connections without one. Valid cert = auto-login, no cert = show login page |
 | **Required** | 2 (CERT_REQUIRED) | TLS handshake fails without a valid client cert. All users must have enrolled certificates |
+
+> **Warning: Required mode applies to the whole HTTPS listener (8443), not only to logins.** ACME, SCEP, EST, OCSP and API-key clients that connect to 8443 without a client certificate from the trusted CA are refused at the TLS handshake. If you lock yourself out, set the flag back from a shell on the UCM host and restart UCM, for example on SQLite:
+> ```bash
+> sqlite3 /opt/ucm/data/ucm.db "UPDATE system_config SET value='false' WHERE key='mtls_required';"
+> sudo systemctl restart ucm
+> ```
+> On PostgreSQL, run the same `UPDATE` with `psql`.
 
 ### Database Configuration Keys
 
@@ -234,7 +245,7 @@ The same gate applies to EST (`/.well-known/est/*`) and SCEP (`/scep/*`) when us
 
 ### User Self-Enrollment
 
-1. Navigate to **Account → Security → mTLS Certificates**
+1. Navigate to **My Account → Client Certificates (mTLS)**
 2. Choose one of:
    - **Upload existing certificate** — paste or upload a PEM certificate
    - **Generate new certificate** — issue a new cert from a CA managed by UCM
@@ -281,7 +292,7 @@ The `auth_certificates` table stores:
 | Method | Endpoint | Permission | Description |
 |--------|----------|------------|-------------|
 | `GET` | `/api/v2/mtls/certificates` | authenticated | List own enrolled mTLS certificates |
-| `POST` | `/api/v2/mtls/certificates` | authenticated | Generate new mTLS certificate + auto-enroll |
+| `POST` | `/api/v2/mtls/certificates` | `write:user_certificates` (admin, operator) | Generate new mTLS certificate + auto-enroll |
 | `DELETE` | `/api/v2/mtls/certificates/<id>` | authenticated | Revoke and delete enrolled certificate |
 | `GET` | `/api/v2/mtls/certificates/<id>/download` | authenticated | Export as PEM or PKCS#12 |
 | `POST` | `/api/v2/mtls/enroll` | authenticated | Enroll the certificate currently in the TLS session |
@@ -322,10 +333,12 @@ The `auth_certificates` table stores:
 ### Check mTLS Configuration
 
 ```bash
-# Get current mTLS settings (requires session cookie)
-curl -sk --cookie "session=<cookie>" \
+# Get current mTLS settings (needs read:settings)
+curl -s -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com:8443/api/v2/mtls/settings
 ```
+
+The examples below use an API key. With a session cookie instead, every POST, PUT and DELETE must also send `X-CSRF-Token` (the `csrf_token` returned at login).
 
 ### Test Certificate Presentation
 
@@ -366,10 +379,10 @@ curl -sk --cert client.pem --key client.key \
 
 ```bash
 # Import a PEM certificate for the current user
-curl -sk -b cookies.txt \
+curl -s -H "X-API-Key: $UCM_API_KEY" \
   -X POST -H "Content-Type: application/json" \
   -d '{
-    "certificate": "-----BEGIN CERTIFICATE-----\nMIID...base64...\n-----END CERTIFICATE-----",
+    "pem": "-----BEGIN CERTIFICATE-----\nMIID...base64...\n-----END CERTIFICATE-----",
     "name": "My Workstation Cert"
   }' \
   https://ucm.example.com:8443/api/v2/mtls/enroll-import
@@ -378,28 +391,31 @@ curl -sk -b cookies.txt \
 ### List Enrolled Certificates
 
 ```bash
-curl -sk -b cookies.txt \
+curl -s -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com:8443/api/v2/mtls/certificates | jq '.data'
 ```
 
 ### Export Certificate as PKCS#12
 
 ```bash
-# PKCS#12 export requires 8+ character password
-curl -sk -b cookies.txt \
-  "https://ucm.example.com:8443/api/v2/mtls/certificates/5/download?format=pkcs12&password=MySecurePass123" \
+# PKCS#12 export requires POST with a JSON body (8+ character password);
+# a password in the query string is refused
+curl -s -H "X-API-Key: $UCM_API_KEY" \
+  -X POST -H "Content-Type: application/json" \
+  -d '{"format": "pkcs12", "password": "MySecurePass123"}' \
+  https://ucm.example.com:8443/api/v2/mtls/certificates/5/download \
   -o client.p12
 ```
 
 ### Admin: Manage Another User's Certificates
 
 ```bash
-# List user ID 3's mTLS certificates
-curl -sk -b cookies.txt \
+# List user ID 3's mTLS certificates (needs admin:users)
+curl -s -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com:8443/api/v2/users/3/mtls/certificates
 
 # Generate a new mTLS certificate for user ID 3
-curl -sk -b cookies.txt \
+curl -s -H "X-API-Key: $UCM_API_KEY" \
   -X POST -H "Content-Type: application/json" \
   -d '{"mode": "generate"}' \
   https://ucm.example.com:8443/api/v2/users/3/mtls/certificates
@@ -411,7 +427,7 @@ curl -sk -b cookies.txt \
 
 ### Obtaining a Client Certificate
 
-1. **From UCM** — Generate via Account → Security → mTLS Certificates, or have an admin generate one via Users page
+1. **From UCM**: generate via My Account → Client Certificates (mTLS), or have an admin generate one via the Users page
 2. **External CA** — Issue a cert with **Extended Key Usage: Client Authentication** (`1.3.6.1.5.5.7.3.2`), then import the PEM into UCM
 
 ### Browser Installation
@@ -496,7 +512,7 @@ server {
 </VirtualHost>
 ```
 
-> **Note:** When using a reverse proxy, set UCM mTLS mode to **Disabled** in the web UI — the proxy handles TLS verification. UCM will read the headers automatically.
+> **Note:** Behind a reverse proxy, keep **Enable client certificate authentication** on in UCM: when it is off, UCM ignores the forwarded `X-SSL-Client-*` headers entirely. The proxy performs the TLS verification; UCM trusts the headers only from addresses listed in `UCM_TRUSTED_PROXIES`.
 
 ---
 
@@ -578,7 +594,7 @@ mTLS: client CA names will be sent in CertificateRequest
 ### "Certificate not enrolled" in Logs
 
 The user's certificate was presented and parsed successfully, but no matching record exists in `auth_certificates`. The user needs to enroll their certificate first:
-- Self-service: Account → Security → mTLS Certificates → Import
+- Self-service: My Account → Client Certificates (mTLS) → Import
 - Admin: Users → [user] → mTLS Certificates → Import/Generate
 
 ### Testing with openssl s_client
