@@ -590,24 +590,33 @@ docker-compose up -d
 
 ### Issue: Host migration fails
 
-**Solution**:
+**Recommended**: move UCM with an encrypted backup, not by copying files.
+
+1. On the old host, create a backup in **Settings → Backup & Restore** and download the `.ucmbkp` file
+2. On the new host, install the same UCM version (or a newer one) and restore the archive from **Settings → Backup & Restore**
+
+The archive carries the private keys and the integration secrets and re-encrypts them with the new server's keys. See [Backup & Restore](Backup-Restore).
+
+**Copying the Docker volumes instead** works only if both keys move with them:
+
 ```bash
-# On old server
-docker-compose down
-tar czf ucm-backup.tar.gz data/ postgres-data/ .env docker-compose.yml
+# On the old host: stop the container, then archive BOTH volumes
+docker stop ucm
+docker run --rm -v ucm-data:/data -v ucm-config:/config -v "$PWD":/backup \
+  alpine tar czf /backup/ucm-volumes.tar.gz -C / data config
 
-# Transfer
-scp ucm-backup.tar.gz user@new-server:/opt/
+# On the new host: recreate the volumes from the archive
+docker volume create ucm-data
+docker volume create ucm-config
+docker run --rm -v ucm-data:/data -v ucm-config:/config -v "$PWD":/backup \
+  alpine tar xzf /backup/ucm-volumes.tar.gz -C /
 
-# On new server
-cd /opt
-tar xzf ucm-backup.tar.gz
-docker-compose up -d
-
-# Verify
-docker-compose ps
-docker-compose logs
+# Start the same image tag with the same environment and volumes
 ```
+
+- The `ucm-config` volume (`/etc/ucm`) holds `master.key`. Without it the CA and certificate private keys are unrecoverable.
+- Integration secrets (DNS provider, LDAP, SMTP, SSO, webhook, EAB and HSM credentials) are encrypted with `UCM_DB_ENCRYPTION_KEY` when it is set: give the new container the same value. When it is not set, the key is derived from the machine id the container sees (`/etc/machine-id` or `/var/lib/dbus/machine-id`), or else from `/opt/ucm/data/.machine-key` in the data volume. If the new host yields a different one, those secrets read back empty and must be entered again.
+- With PostgreSQL, the database is not in these volumes: move it with `pg_dump`/`pg_restore`, or use the encrypted backup.
 
 ---
 

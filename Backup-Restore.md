@@ -67,25 +67,36 @@ curl -O https://your-ucm-server:8443/api/v2/system/backup/ucm_backup_20260722_02
 
 ### Full Filesystem Snapshot (optional)
 
-The encrypted backup covers everything stored in the database. If you also want a raw snapshot of the data directory:
+The encrypted backup covers everything stored in the database. If you also want a raw snapshot of the data directory, stop the service first so the SQLite database is copied in a consistent state:
 
 ```bash
+sudo systemctl stop ucm
 sudo tar czf /var/backups/ucm-backup-$(date +%Y%m%d).tar.gz \
   /opt/ucm/data/ /etc/ucm/
+sudo systemctl start ucm
 ```
 
-> `/etc/ucm` holds `master.key`, which encrypts the private keys at rest — a filesystem snapshot without it is useless.
+A snapshot is only usable with the two keys that encrypt what it contains:
+
+- **`/etc/ucm/master.key`** (or `KEY_ENCRYPTION_KEY`) encrypts the CA and certificate private keys. Without it they are unrecoverable.
+- **The database encryption key** encrypts the integration secrets (DNS provider, LDAP, SMTP, SSO, webhook, EAB and HSM credentials). It is `UCM_DB_ENCRYPTION_KEY` when set; otherwise it is derived from the host's machine id (`/etc/machine-id`, or `/var/lib/dbus/machine-id`, or else `/opt/ucm/data/.machine-key`). Restored on a host with another machine id, those secrets read back empty and must be entered again.
+
+A snapshot does not contain a PostgreSQL database; that is covered by the encrypted backup or by your own `pg_dump`. **To move UCM to another host, use the encrypted backup**: it carries the secrets inside the archive and re-encrypts them with the keys of the server that restores it.
 
 ### Docker Backup
 
 ```bash
-# Backup both volumes (data + config with master.key)
+# Stop the container, then back up both volumes (data + config with master.key)
+docker stop ucm
 docker run --rm \
   -v ucm-data:/data \
   -v ucm-config:/config \
   -v $(pwd):/backup \
   alpine tar czf /backup/ucm-backup-$(date +%Y%m%d).tar.gz -C / data config
+docker start ucm
 ```
+
+The same two keys apply: the `ucm-config` volume holds `master.key`, and if you set `UCM_DB_ENCRYPTION_KEY` the container must get the same value back.
 
 ---
 
