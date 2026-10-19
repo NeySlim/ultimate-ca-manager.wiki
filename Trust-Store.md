@@ -3,33 +3,33 @@ Manage trusted root and intermediate CA certificates.
 
 ## Overview
 
-The Trust Store contains certificates that UCM trusts for:
-- Validating certificate chains
-- mTLS client authentication
-- SSL Checker chain verification
-- OCSP response signing validation
+The Trust Store is a catalogue of external CA certificates (roots and intermediates) kept next to the CAs UCM manages. UCM uses it to:
+- Complete the issuer chain and trust anchor shown on a certificate's detail
+- Add missing issuers when it builds the chain of an exported certificate
+
+Nothing else reads it. In particular it is **not** used for mTLS client authentication (that uses the **Trusted Certificate Authority** chosen in the mTLS settings, see [MTLS-Authentication](MTLS-Authentication)), nor by the SSL Checker, the OCSP responder, or LDAP, SMTP and other outgoing connections.
 
 ## Accessing Trust Store
 
-Navigate to **Trust Store** in the sidebar.
+Navigate to **Tools & Data → Trust Store**. Viewing needs `read:truststore` (every built-in role); adding, importing and syncing need `write:truststore` (Admin and Operator).
 
 ## Adding Certificates
 
-### Manual Import
-1. Click **Import Certificate**
-2. Paste certificate in PEM format
-3. Add optional description
-4. Click **Import**
+### Manual Add
+1. Click **Add**
+2. Give it a name and paste the certificate in PEM format
+3. Choose a purpose and add an optional description
+4. Save
 
 ### From File
-1. Click **Import from File**
-2. Select PEM or DER file
-3. Click **Upload**
+1. Click **Import**
+2. Select a PEM or DER file
+3. Confirm the import
 
 ## Trust Store Contents
 
 ### System Roots
-Imported from the operating system CA bundle with **Sync** (up to 1000 certificates; most systems hold about 150).
+Imported from the operating system CA bundle with **Sync** (up to 1000 certificates; most systems hold about 150). Sync reads `/etc/ssl/certs/ca-certificates.crt`; when that file does not exist on the host, Sync fails with a not-found error.
 
 ### Custom Roots
 User-imported root CA certificates.
@@ -38,7 +38,7 @@ User-imported root CA certificates.
 User-imported intermediate certificates.
 
 ### Internal CAs
-CAs managed in UCM are added with **Add from managed CAs**.
+CAs managed in UCM are added with **Add from Managed CAs**.
 
 ## Certificate Details
 
@@ -61,46 +61,47 @@ Select several rows and use **Delete selected**, for instance the system CAs fil
 ### Export
 Download one certificate in PEM format, or the whole store with **Export bundle** (`GET /api/v2/truststore/export?format=pem|p7b&purpose=root_ca|intermediate_ca|system|all`).
 
-## Chain Validation
+## Chain Status
 
-When UCM validates a certificate chain:
-1. Checks if leaf certificate is signed by a trusted CA
-2. Follows issuer chain up to root
-3. Verifies all certificates in chain are trusted
-4. Checks validity dates
-5. Checks revocation status (if CRL/OCSP configured)
+The trust status shown on a certificate is a lookup, not a validation: UCM looks for the issuer by subject name among its managed CAs and the trust store entries. It does not check signatures along the path, and it does not check revocation (CRL or OCSP) of trust store entries.
 
 ## API Access
 
 ```bash
 # List trusted certificates
 curl -X GET "https://ucm:8443/api/v2/truststore" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "X-API-Key: $UCM_API_KEY"
 
-# Add trusted certificate
+# Add trusted certificate (name and certificate_pem are required)
 curl -X POST "https://ucm:8443/api/v2/truststore" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "certificate": "-----BEGIN CERTIFICATE-----\n...",
-    "description": "External Root CA"
+    "name": "External Root CA",
+    "certificate_pem": "-----BEGIN CERTIFICATE-----\n...",
+    "purpose": "root_ca",
+    "description": "Partner root"
   }'
+
+# Import a PEM or DER file
+curl -X POST "https://ucm:8443/api/v2/truststore/import" \
+  -H "X-API-Key: $UCM_API_KEY" \
+  -F "file=@partner-root.der"
 
 # Delete trusted certificate
 curl -X DELETE "https://ucm:8443/api/v2/truststore/{id}" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "X-API-Key: $UCM_API_KEY"
 ```
 
 ## Use Cases
 
-### mTLS Authentication
-Import client CA certificates that should be trusted for mutual TLS authentication.
+### Complete exported chains
+Import the external root or intermediate that issued certificates you manage in UCM (for example a CA imported without its parent), so certificate details and exported chains include it.
 
-### Cross-signing
-Import external CA certificates to validate cross-signed certificate chains.
+### Inventory of trusted roots
+Keep a reviewed list of the external CAs your organization relies on, and export it as a PEM or PKCS#7 bundle for distribution.
 
-### External Services
-Import CA certificates used by external services (LDAP, SMTP, etc.).
+`purpose` is one of `root_ca`, `intermediate_ca`, `system`, `custom`, `code_signing`, `email`. It is a label for filtering and export; it does not change how UCM uses the certificate.
 
 ---
 
