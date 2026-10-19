@@ -20,7 +20,7 @@ The built-in roles are defined in the backend and cannot be edited. The lists be
 - Read and export the full audit log (`read:audit`)
 - Approve requests from other users (`write:approvals`) and request key recovery (`write:key_recovery`)
 - Read-only on templates, policies, SCEP, EST, HSM
-- Cannot export private keys (certificate or CA keys need `read:private_keys`), manage users or templates, or use `admin:system` features (discovery scans, HSM key management, deploy hooks, system logs), unless a custom role grants the permission (see below)
+- Cannot export private keys (certificate or CA keys need `read:private_keys`), manage users or templates, or use `admin:system` features (discovery scans, HSM key management, deploy hooks, system logs). Since 2.243 a custom role can add the private key and template permissions, never user management or `admin:*` (see below)
 
 ### Auditor
 - Read-only on certificates, CAs, CSRs, templates, trust store, CRLs, ACME, SCEP, EST, HSM, SSH, policies, approvals and groups
