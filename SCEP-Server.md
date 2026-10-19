@@ -71,7 +71,7 @@ SCEP automates certificate distribution to devices that can't use interactive en
    - **Issuing CA**: the CA that signs certificates enrolled through the global endpoint
    - **CA Identifier**: `ca_ident` string returned to clients
    - **Auto-approve requests**: issue immediately when the challenge password is valid
-   - **Challenge Password Validity**: how long a generated challenge password is accepted (1 to 168 hours in the UI, up to 720 through the API, default 24). The limit is enforced: once it has passed, initial enrollments are refused with "Challenge password has expired" until the challenge is regenerated. Renewals signed by the current certificate are not affected
+   - **Challenge Password Validity**: how long a generated challenge password is accepted (1 to 720 hours, default 24; before 2.243 the form stopped at 168). The limit is enforced: once it has passed, initial enrollments are refused with "Challenge password has expired" until the challenge is regenerated. Renewals signed by the current certificate are not affected
    - **Return full chain in GetCACert**, **Enforce signingTime clock skew** and **Allowed clock skew (minutes)** (default 10)
 
    Certificates enrolled through the global endpoint are issued with a default validity of 365 days. To control validity (and key usage / extended key usage) per enrollment type, bind a certificate template to a [SCEP profile](#scep-profiles-multiple-endpoints) — the template's policy then governs issuance on that profile's URL.
@@ -467,7 +467,7 @@ sudo journalctl -u ucm -f | grep SCEP
 
 **Microsoft Intune (Windows/Android/iOS)**
 
-Intune issues a per-device challenge that only its own API can validate, so the profile needs Intune validation switched on and an Entra app registration, defined once under SCEP › Intune app registrations (since 2.233) and picked by every profile of that tenant; on upgrade, profiles that shared the same credentials share one registration, a different secret keeps its own. The full walkthrough, from the app registration to the per-platform Intune profile, is in the repository: [docs/integrations/intune-scep.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/intune-scep.md). Two platform details from it: the Windows client appends `/pkiclient.exe` to the URL it is given, so the Windows profile takes the URL without it, and Windows needs UCM v2.232 or later.
+Intune issues a per-device challenge that only its own API can validate, so the profile needs Intune validation switched on and an Entra app registration, defined once under SCEP › Intune app registrations (since 2.233) and picked by every profile of that tenant; on upgrade, profiles that shared the same credentials share one registration, a different secret keeps its own. Since 2.243, changing the tenant or client ID of a registration with a saved secret requires typing the secret again, to save and to test. The full walkthrough, from the app registration to the per-platform Intune profile, is in the repository: [docs/integrations/intune-scep.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/intune-scep.md). Two platform details from it: the Windows client appends `/pkiclient.exe` to the URL it is given, so the Windows profile takes the URL without it, and Windows needs UCM v2.232 or later.
 
 ### Network Equipment
 
