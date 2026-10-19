@@ -7,11 +7,8 @@ This guide covers building Ultimate Certificate Manager v2.200 from source code.
 ### System Requirements
 
 **Operating Systems:**
-- Ubuntu 20.04/22.04/24.04 LTS
-- Debian 11/12
-- Rocky Linux 8/9
-- AlmaLinux 8/9
-- macOS 12+ (development only)
+- Any system with Python 3.12+ and Node.js 20.19+ or 22.12+ (for example Ubuntu 24.04, Debian 13, Fedora 43, RHEL/Rocky/Alma 9 with `python3.12`)
+- The packages built here install on the platforms listed in the [Installation Guide](Installation-Guide)
 
 **Hardware:**
 - CPU: 1+ cores
@@ -34,16 +31,15 @@ sudo apt install -y \
   libffi-dev \
   python3-dev
 
-# Rocky Linux/AlmaLinux
+# Rocky Linux/AlmaLinux 9 (the system python3 is 3.9: use python3.12)
 sudo dnf install -y \
-  python3 \
-  python3-pip \
-  python3-virtualenv \
+  python3.12 \
+  python3.12-pip \
+  python3.12-devel \
   git \
   gcc \
   openssl-devel \
-  libffi-devel \
-  python3-devel
+  libffi-devel
 ```
 
 **Python Version:**

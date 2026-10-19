@@ -127,13 +127,11 @@ ERROR: Unsupported distribution
 # Check distribution
 cat /etc/os-release
 
-# Supported distributions:
-# - Debian 11/12
-# - Ubuntu 20.04/22.04/24.04
-# - RHEL/Rocky/Alma 8/9
-# - Fedora 38+
-# - openSUSE Leap 15+
-# - Arch Linux
+# Packaged distributions:
+# - Debian 13 and Ubuntu 24.04 or later (DEB)
+# - RHEL/Rocky/Alma 9 (el9 RPM)
+# - Fedora 43 (fc43 RPM)
+# Anything else: run the Docker image
 ```
 
 ### Issue: Python 3.12+ not available
@@ -143,17 +141,11 @@ cat /etc/os-release
 ERROR: Python 3.12 or higher is required
 ```
 
-**Ubuntu/Debian solution**:
-```bash
-# Add deadsnakes PPA
-sudo add-apt-repository ppa:deadsnakes/ppa
-sudo apt update
-sudo apt install python3.12 python3.12-venv python3.12-dev
-```
+The DEB depends on the distribution's own `python3 (>= 3.12)`, so a separately installed `python3.12` (for example from a PPA) does not satisfy it. Debian 12, Ubuntu 22.04 and older cannot install the DEB: upgrade to Debian 13 or Ubuntu 24.04, or use the Docker image.
 
-**RHEL/Rocky/Fedora solution**:
+**RHEL/Rocky/Alma 9**: use the el9 RPM (`ucm-el9-<version>-1.el9.noarch.rpm`), which depends on the `python3.12` package from AppStream:
 ```bash
-sudo dnf install python3.12 python3.12-devel
+sudo dnf install python3.12
 ```
 
 ### Issue: Port 8443 already in use

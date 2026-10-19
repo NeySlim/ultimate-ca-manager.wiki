@@ -40,7 +40,7 @@ We are committed to providing a welcoming and inclusive environment for all cont
 
 **Required:**
 - Git
-- Python 3.10+
+- Python 3.12+
 - Node.js 18+ and npm
 - Basic understanding of Flask and React
 - Familiarity with X.509 certificates and PKI concepts
