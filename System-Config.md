@@ -28,7 +28,7 @@ System-wide configuration via Web UI (System Settings).
 - **Rate limiting**: login attempt limits and lockout duration. API rate limits are set with the `RATE_LIMIT_*` environment variables (see [Security](Security#application-hardening)); the **API Rate Limit** field, never saved nor applied, was removed in 2.243
 - **mTLS configuration** — client certificate authentication settings
 - **Encryption at rest** — encrypt stored private keys and sensitive data. Shows the count of unencrypted keys and of key files still on disk; **Encrypt remaining keys** (v2.234) encrypts what is still stored in the clear. Disabling encryption is not offered when the key comes from `KEY_ENCRYPTION_KEY`
-- **HSTS**, CRL clean-up of expired revoked serials, OCSP response validity, key recovery dual control
+- **HSTS**, CRL clean-up of expired revoked serials, OCSP response validity, OCSP responder certificate auto-renewal and its window (since 2.243), key recovery dual control
 
 ### HTTPS
 - TLS certificate and key management
@@ -51,7 +51,7 @@ System-wide configuration via Web UI (System Settings).
 - Administrators only (`admin:system`) since v2.230
 
 ### Audit
-- Audit logging on/off and the events to log
+- The audit log always records every event. The "Enable audit logging" switch and the "Events to log" checkboxes, which changed nothing, were removed in 2.243; forward a subset with the remote syslog categories
 - **Log retention**: nothing is purged until an administrator sets a retention (v2.238)
 - **Remote syslog**: host, port, UDP / TCP / TLS, line or octet framing (selectable since v2.237), categories, test button. See [Audit Logs](Audit-Logs)
 
