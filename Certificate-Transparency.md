@@ -24,7 +24,7 @@ UCM can submit the certificates it issues to CT logs, and embed the resulting SC
 | **Embed SCTs at issuance (pre-certificate flow)** | Submits a pre-certificate before issuance and embeds the SCT list (OID `1.3.6.1.4.1.11129.2.4.2`) in the final certificate |
 | **Require SCTs (fail issuance if no log responds)** | With embedding on, refuses to issue when no log returns an SCT |
 
-> **Warning:** **Require SCTs** applies to every issuance path (web, ACME, EST and the others). If the CT logs are unreachable or refuse your chain, **all** issuance fails until the setting is turned off.
+> **Warning:** while CT is enabled, **Require SCTs** applies to every issuance path (web, ACME, EST and the others). If the CT logs are unreachable or refuse your chain, **all** issuance fails until the setting is turned off.
 
 UCM produces RFC 6962 pre-certificates and talks to RFC 6962 logs only.
 
