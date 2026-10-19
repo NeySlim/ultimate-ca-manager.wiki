@@ -15,7 +15,7 @@ Both channels coexist — you can route the same event to email *and* a webhook.
 
 ## Email (SMTP)
 
-UCM supports both classic password-based SMTP and OAuth2 (currently Microsoft 365 / Exchange Online).
+UCM supports both classic password-based SMTP and OAuth2 (presets for Google, Microsoft, Microsoft 365, and a custom provider).
 
 ### SMTP with password
 
@@ -51,6 +51,8 @@ A webhook is just an HTTP POST to a URL you control. UCM sends a JSON payload de
 
 Settings → Webhooks → **Add Webhook**
 
+Creating and editing webhooks needs `write:settings`, which the built-in Operator role holds as well as Admin.
+
 | Field | Notes |
 |---|---|
 | Name | Display label |
@@ -67,8 +69,8 @@ Settings → Webhooks → **Add Webhook**
 | `certificate.issued` | A new cert is signed |
 | `certificate.revoked` | A cert is revoked (any reason) |
 | `certificate.renewed` | A cert is renewed |
-| `certificate.expiring` | An expiry-alert threshold is crossed |
-| `certificate.expired` | A cert has expired |
+| `certificate.expiring` | Daily, for every non-revoked certificate expiring within 30 days (independent of the e-mail thresholds, see below) |
+| `certificate.expired` | Daily, for certificates that expired in the last 24 hours |
 | `certificate.imported` | A cert is imported |
 | `certificate.deleted` | A cert is deleted |
 | `ca.created` / `ca.updated` / `ca.deleted` | CA lifecycle |
@@ -82,19 +84,29 @@ Settings → Webhooks → **Add Webhook**
 
 ### Payload format
 
+Every delivery is a `POST` with `Content-Type: application/json`, `User-Agent: UCM-Webhook/2.0` and an `X-UCM-Event: <event>` header. The body is an envelope whose `data` depends on the event:
+
 ```json
 {
   "event": "certificate.expiring",
-  "timestamp": "2025-04-24T15:30:00Z",
+  "timestamp": "2026-04-24T15:30:00.123456",
   "data": {
-    "certificate_id": 42,
-    "common_name": "api.example.com",
-    "expires_at": "2025-05-08T00:00:00Z",
-    "days_remaining": 14,
-    "ca": "Internal Issuing CA"
+    "certificate": {
+      "id": 42,
+      "serial_number": "...",
+      "common_name": "api.example.com",
+      "subject": "CN=api.example.com",
+      "valid_to": "2026-05-08T00:00:00Z",
+      "days_until_expiry": 14,
+      "issuer_ca_id": "...",
+      "revoked": false
+    },
+    "days_left": 14
   }
 }
 ```
+
+Certificate events carry the certificate under `data.certificate` (`certificate.revoked` adds `data.reason`); CA events carry it under `data.ca`. `timestamp` is UTC without an offset suffix. For the other certificate events `data.certificate` is the full certificate object returned by the REST API.
 
 ### Signature verification
 
@@ -104,7 +116,13 @@ When a secret is set, UCM signs each request:
 X-UCM-Signature: sha256=<hex>
 ```
 
-Where `<hex>` is `HMAC-SHA256(secret, raw_request_body)`. Always verify it server-side before trusting the payload.
+Where `<hex>` is `HMAC-SHA256(secret, raw_request_body)`. Always verify it server-side before trusting the payload, for example in Python:
+
+```python
+import hmac, hashlib
+expected = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+ok = hmac.compare_digest(expected, request_headers["X-UCM-Signature"])
+```
 
 ### LAN / on-prem targets
 
@@ -143,7 +161,7 @@ Settings → Email
 | Include revoked certificates | Off |
 | Skip certificates issued over ACME | Off (v2.238+): their ACME clients renew them |
 | Recipients (email) | Additional recipients besides certificate contacts |
-| Webhook event | `certificate.expiring` is emitted at every threshold crossing |
+| Webhook event | Not tied to these thresholds: `certificate.expiring` is emitted every day for each certificate within 30 days of expiry, so receivers should de-duplicate |
 
 The scheduled check runs **daily**. Since v2.220 every selected threshold is stored and fires **once per validity period** (and again after a renewal); before, only the largest threshold was kept and a reminder went out every day inside it. API: `GET`/`PUT /api/v2/system/alerts/expiry` (`alert_days`, `include_revoked`, `exclude_acme`).
 
