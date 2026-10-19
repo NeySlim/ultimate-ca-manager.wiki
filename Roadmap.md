@@ -18,6 +18,10 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
 - **European compliance profiles**: ANSSI, BSI and EUCC (ECCG ACM) profiles
   that restrict algorithms and key sizes per CA, with RSA-PSS signatures,
   RSA-3072 by default for new CAs and Brainpool curves.
+- **Cross-signed CA certificates**: attach one or more cross-signed
+  certificates to an existing CA and serve the cross-signed chain during a root
+  rollover, in exports, deployments, ACME (alternate chains), EST, SCEP and AIA,
+  requested in [#400](https://github.com/NeySlim/ultimate-ca-manager/issues/400).
 
 ## Recently shipped
 
