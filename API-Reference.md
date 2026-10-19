@@ -132,6 +132,21 @@ curl -sk -b cookies.txt \
      https://localhost:8443/api/v2/cas
 ```
 
+**CSRF token.** With a session cookie, every `POST`, `PUT`, `PATCH` and `DELETE` must also carry the `csrf_token` returned by the login response in an `X-CSRF-Token` header, or the server answers `403 CSRF validation failed`. The token is valid for 24 hours. Requests authenticated with `X-API-Key` are exempt, which is why API keys are the simpler choice for scripts.
+
+```bash
+# Login, keep the cookie and the CSRF token
+CSRF=$(curl -sk -X POST https://localhost:8443/api/v2/auth/login/password \
+     -H "Content-Type: application/json" \
+     -c cookies.txt \
+     -d '{"username":"admin","password":"your_password"}' | jq -r '.data.csrf_token')
+
+# State-changing request with the session cookie
+curl -sk -X POST https://localhost:8443/api/v2/crl/1/regenerate \
+     -b cookies.txt \
+     -H "X-CSRF-Token: $CSRF"
+```
+
 ### Using API Keys
 
 For automation, create an API key in Account → API Keys and pass it as `X-API-Key: ucm_ak_...` header. No login or session management is required.
@@ -1716,11 +1731,12 @@ import requests
 session = requests.Session()
 session.verify = False  # Only for dev/test
 
-# Login
-session.post(
+# Login, then send the CSRF token on every state-changing request
+login = session.post(
     'https://localhost:8443/api/v2/auth/login/password',
     json={'username': 'admin', 'password': 'your_password'}
-)
+).json()
+session.headers['X-CSRF-Token'] = login['data']['csrf_token']
 
 # List CAs (session cookie sent automatically)
 cas = session.get(
@@ -1757,11 +1773,11 @@ api_response = requests.get(
 
 BASE_URL="https://localhost:8443/api/v2"
 
-# Login and save session cookie
-curl -sk -X POST "$BASE_URL/auth/login/password" \
+# Login, save the session cookie and keep the CSRF token
+CSRF=$(curl -sk -X POST "$BASE_URL/auth/login/password" \
   -H "Content-Type: application/json" \
   -c cookies.txt \
-  -d '{"username":"admin","password":"your_password"}'
+  -d '{"username":"admin","password":"your_password"}' | jq -r '.data.csrf_token')
 
 # List certificates with expiring status
 curl -sk -b cookies.txt "$BASE_URL/certificates?status=expiring" \
@@ -1770,6 +1786,7 @@ curl -sk -b cookies.txt "$BASE_URL/certificates?status=expiring" \
 # Revoke certificate
 curl -sk -X POST "$BASE_URL/certificates/123/revoke" \
   -b cookies.txt \
+  -H "X-CSRF-Token: $CSRF" \
   -H "Content-Type: application/json" \
   -d '{"reason":"key_compromise"}' \
   | jq '.'
@@ -1790,17 +1807,18 @@ curl -sk "$BASE_URL/certificates" \
 
 async function main() {
   // Login (session cookie set automatically in browser)
-  await fetch('https://localhost:8443/api/v2/auth/login/password', {
+  const login = await fetch('https://localhost:8443/api/v2/auth/login/password', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     credentials: 'include',
     body: JSON.stringify({username: 'admin', password: 'your_password'})
   });
+  const csrfToken = (await login.json()).data.csrf_token;
 
-  // Create certificate (session cookie sent automatically)
+  // Create certificate (session cookie sent automatically, CSRF token required)
   const response = await fetch('https://localhost:8443/api/v2/certificates', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
     credentials: 'include',
     body: JSON.stringify({
       ca_id: 2,
