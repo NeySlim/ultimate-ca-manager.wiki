@@ -136,6 +136,8 @@ Transport-level HTTP authentication per RFC 4559, exactly like IIS Windows Integ
 | Health Check Interval | Seconds between real binds to each DC (default 120). An unreachable DC is skipped at enrollment time; the verdict shows on the settings row and against each DC, expires, and never rules out every DC |
 | Test Connection | Verifies connectivity and credentials before saving |
 
+Since 2.243 the saved bind password stays with the saved domain controllers, port, TLS settings and bind DN: changing one of them requires typing the password again, both to save and to test. Before, a test with the password left blank sent the saved password to the server typed in the request.
+
 > **Upgrade note (v2.233):** an enabled connector saved without a bind password stops answering lookups until credentials are entered in the settings dialog, and an API client must send both when it enables one.
 
 ### Why it exists: subject derivation for empty CSRs
