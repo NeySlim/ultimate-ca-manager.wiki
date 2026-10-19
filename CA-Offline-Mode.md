@@ -13,7 +13,9 @@ Offline mode is the recommended posture for **Root CAs** between intermediate-CA
 - ❌ Issue Intermediate CAs
 - ❌ Sign new CRLs
 
-The CA certificate (public part) remains fully usable for chain validation, OCSP lookup against existing CRLs, and trust-store distribution.
+The CA certificate (public part) remains fully usable for chain validation and trust-store distribution, and existing CRLs keep being served. OCSP for an offline CA only answers through a delegated OCSP responder whose own key stays online; without one, OCSP requests for that CA are refused.
+
+Taking a CA offline and restoring it requires `write:cas` (Admin and Operator by default). A CA that is already offline, revoked or still pending (`409`), or whose key is HSM-backed or not stored in UCM (`400`), cannot be taken offline.
 
 ---
 
@@ -31,7 +33,15 @@ The private key is re-wrapped with a password you provide and kept in the UCM da
 
 The private key is encrypted with your password, returned as a downloadable PKCS#8 PEM file, and **deleted from the UCM database** (`ca.prv` set to `NULL`). Restore = re-upload the file + password.
 
-**Use when**: you want true cold storage. Move the file to a hardware token, an air-gapped USB drive, a safe, etc. UCM no longer has the key in any form.
+**Use when**: you want true cold storage. Move the file to a hardware token, an air-gapped USB drive, a safe, etc.
+
+Only the live database row loses the key. Backups, database dumps, PostgreSQL WAL archives and replicas made before the operation still contain it (under the master key). For a true cold root, delete or re-create those copies once the exported file is verified.
+
+The database change is committed **before** the file is returned. If the download is lost (closed tab, proxy timeout), the key is gone from UCM too. Take a backup just before the operation, and check the downloaded file before you discard that backup:
+
+```bash
+openssl pkey -in <ca-name>-offline.key -noout && echo "key OK"   # prompts for the offline password
+```
 
 ---
 
@@ -57,7 +67,7 @@ The password is **never stored**. If you lose it:
 4. Enter and confirm the offline password
 5. Choose a mode:
    - **Keep in UCM** (password-protected)
-   - **Download file** (file-exported) — your browser downloads `<ca-name>.key.pem` immediately; this is the **only copy**
+   - **Download file** (file-exported): your browser downloads `<ca-name>-offline.key` immediately; this is the **only copy** UCM hands out (see the warning above about older backups and lost downloads)
 6. The CA list now shows an **Offline** badge in place of the regular status
 
 ---
@@ -67,7 +77,7 @@ The password is **never stored**. If you lose it:
 1. Open the offline CA's detail panel
 2. Click **Restore**
 3. Enter the offline password
-4. If the CA was exported to file, also select the previously downloaded `.key.pem` file
+4. If the CA was exported to file, also select the previously downloaded `-offline.key` file
 5. The CA returns to its previous status (Active, Expired, etc.) and resumes signing
 
 ---
@@ -82,7 +92,7 @@ The password is **never stored**. If you lose it:
 | Generate new CRL | ✅ | ❌ |
 | Upload an externally-generated CRL (since v2.215) | ❌ | ✅ |
 | Serve existing CRL via CDP | ✅ | ✅ |
-| OCSP responses (signed by issuer/responder) | ✅ | ✅ if responder cert is online |
+| OCSP responses | ✅ (CA key or delegated responder) | ✅ only through a delegated responder |
 | Export CA certificate (public) | ✅ | ✅ |
 | View / list / search | ✅ | ✅ |
 | Delete | ⚠️ | ⚠️ |
@@ -126,7 +136,7 @@ If you take a Root CA offline, its already-issued Intermediate CAs continue to o
 - The offline password is validated server-side against the same policy as user passwords.
 - Password-protected mode wraps the key with `BestAvailableEncryption(password)` (PKCS#8) and then applies the UCM master-key wrap on top — two layers of encryption at rest.
 - File-exported mode produces a single-layer PKCS#8 PEM (password-encrypted). The master key is **not** part of the export — the file is portable to any PKCS#8-aware tool (`openssl pkcs8`, HSM import utilities, etc.).
-- Audit log entries record: `ca.offline.password_protected`, `ca.offline.file_exported`, `ca.restore.password_protected`, `ca.restore.file_exported`.
+- Audit log entries record `ca_offline` (taking offline) and `ca_restored` (restore), with the mode in the details (`mode=password_protected` or `mode=file_exported`).
 - The legacy free-text "offline reason" prompt has been removed — the mode itself is the audit record.
 
 ---
