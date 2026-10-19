@@ -49,9 +49,11 @@ A policy's **Rules** bind every request in the policy's scope, whether or not it
 | **Max SANs** | A request carrying more DNS names than this (CN included when it is added as a SAN) is refused |
 | **DNS Pattern** | Scoping only: the policy applies to requests whose CN or DNS SANs match the pattern |
 
-Max Validity and Max SANs apply on the issue form, Sign CSR, bulk signing, renewals and approved requests (since v2.228); a refused request names the policy and the rule, and a validity shortened by a policy or by the CA's own expiry is reported with what was asked and what decided (v2.231), to the requester and the approver alike (v2.236). Since v2.240 the allowed key types and allowed signature hashes also bind every other issuance: CSR signing, ACME, SCEP, EST, WSTEP, CA creation, renewals, mTLS, and TSA and OCSP responder certificates. The issue and CA forms only offer the key types and hashes the policies allow.
+Max Validity and Max SANs apply on the issue form, Sign CSR, bulk signing, renewals and approved requests (since v2.228), and since 2.243 on ACME, SCEP, EST and WSTEP requests too; a refused request names the policy and the rule, and a validity shortened by a policy or by the CA's own expiry is reported with what was asked and what decided (v2.231), to the requester and the approver alike (v2.236). Since v2.240 the allowed key types and allowed signature hashes also bind every other issuance: CSR signing, ACME, SCEP, EST, WSTEP, CA creation, renewals, mTLS, and TSA and OCSP responder certificates. The issue and CA forms only offer the key types and hashes the policies allow.
 
 > **Upgrade note (v2.240):** an active policy with allowed key types or hashes now also refuses ACME, SCEP, EST and WSTEP requests outside them, and CAs created outside them. Review active policies before upgrading.
+
+> **Upgrade note (2.243):** ACME, SCEP, EST and WSTEP now also cap the validity and refuse a request with too many DNS names. A policy saved from the Policies page carries a 50-name maximum by default, so an ACME order with more names fails at finalize (`badCSR`): raise it on active policies that cover larger requests.
 
 ### Operations (since 2.243)
 
