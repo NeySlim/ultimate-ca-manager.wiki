@@ -2,7 +2,7 @@
 
 This page describes the security controls UCM provides and how to harden an installation.
 
-UCM signs users in with a password, an mTLS client certificate, WebAuthn/FIDO2, LDAP, OAuth2/OIDC or SAML. TOTP is a second factor after a password, and API keys (`X-API-Key` header) serve automation. Browser authentication is session-based: UCM does not use JWT tokens.
+UCM signs users in with a password, an mTLS client certificate, WebAuthn/FIDO2, LDAP, OAuth2/OIDC or SAML. TOTP, or since 2.243 a registered security key, is the second factor after a password, and API keys (`X-API-Key` header, or `Authorization: Bearer` since 2.243) serve automation. Browser authentication is session-based: UCM does not use JWT tokens.
 
 ## Authentication Methods
 
@@ -42,6 +42,7 @@ UCM signs users in with a password, an mTLS client certificate, WebAuthn/FIDO2, 
 - Hardware-backed credentials
 - Biometric support
 - Multiple keys per user
+- Since 2.243, also a second factor after a password, in place of a TOTP code, and accepted for enforced 2FA
 
 See: [WebAuthn Support](WebAuthn-Support.md)
 
@@ -113,10 +114,12 @@ See: [mTLS Authentication](MTLS-Authentication.md)
 ### SAML Authentication
 
 **Features:**
-- SP-initiated SSO
+- SP-initiated SSO; IdP-initiated logins only on providers where they are allowed (since 2.243, off by default on new providers)
 - Compatible with ADFS, Okta, OneLogin, Shibboleth, etc.
 - Attribute-to-role mapping
-- Signed assertions and encrypted responses
+- A signed response or assertion is required (SHA-256 or stronger)
+- Strict validation since 2.243: issuer, audience, Destination and Recipient, validity window (five minutes of clock skew), InResponseTo of the login started in the same browser, and each assertion accepted once (replays refused)
+- Optional signing of authentication requests (since 2.243), see [SSO Authentication](SSO-Authentication#saml-20)
 - **Audit logging**: All SAML authentication events (success and failure) are recorded in the audit log
 
 ### API Keys
@@ -125,11 +128,16 @@ See: [mTLS Authentication](MTLS-Authentication.md)
 - Secure random generation with `ucm_ak_` prefix
 - Scoped to specific permissions
 - Configurable expiration
-- Sent via `X-API-Key` header
+- Sent in the `X-API-Key` header or, since 2.243, as `Authorization: Bearer <key>`, with the same scopes and no CSRF token
+- Since 2.243 a key that fails is refused (`401`), even when the request also carries a session cookie
 
 ```bash
 # Authenticate with API key
 curl -H "X-API-Key: ucm_ak_abc123..." \
+  https://ca.example.com/api/v2/certificates
+
+# Same key as a bearer token (since 2.243)
+curl -H "Authorization: Bearer ucm_ak_abc123..." \
   https://ca.example.com/api/v2/certificates
 ```
 
@@ -146,7 +154,7 @@ UCM uses a permission-based RBAC model. Permissions follow the format **`action:
 - **Viewer**: Read-only access (7 permissions)
 
 **Custom Roles:**
-Administrators can define custom roles in Administration → Access Control, but in 2.242 their permissions are not applied when a request is authorized (see [User-Management](User-Management#custom-roles)). Grant extra permissions through [User-Groups](User-Groups).
+Administrators define custom roles in Administration → Access Control and assign one to a user next to the built-in role. Since 2.243 the role is applied: the user's effective permissions are the union of the built-in role, the custom role (inherited roles included) and the user's groups. Permissions kept for administrators (`*` and wildcards, `admin:*`, account management, SSO, deployments, AD connector and HSM provider changes, system events, audit deletion) cannot be granted by a custom role. In 2.242 and earlier, assigned custom roles granted nothing. See [User-Management](User-Management#custom-roles).
 
 **Permission Matrix:**
 
@@ -161,19 +169,20 @@ Administrators can define custom roles in Administration → Access Control, but
 | General settings, SMTP, webhooks (`write:settings`) | ✅ | ✅ | ❌ | ❌ |
 | System administration: backups, restore, syslog (`admin:system`) | ✅ | ❌ | ❌ | ❌ |
 | Security-sensitive settings (`admin:settings`, since v2.207) | ✅ | ❌ | ❌ | ❌ |
-| Export CA private keys (`read:private_keys`) | ✅ | ❌ | ❌ | ❌ |
+| Export CA private keys or take a CA offline to a file (`write:cas` + `read:private_keys`, since 2.243) | ✅ | ❌ | ❌ | ❌ |
 
 **Permission Examples:**
 ```
 read:certificates    — view certificates, CAs, CRLs
 write:certificates   — create/edit certificates
 delete:certificates  — delete/revoke certificates
-read:private_keys    — export certificate private keys directly (admin-only, since v2.204)
+read:private_keys    — export certificate and CA private keys directly (admin role, or a custom role)
 admin:settings       — modify system configuration
 ```
 
 **Notes:**
-- **Direct private-key export is admin-only (since v2.204).** Exporting a certificate's private key (`include_key`, or the `pkcs12`/`pfx`/`key`/`jks` formats) requires the `read:private_keys` scope, which only the admin wildcard — or an explicitly admin-scoped API key — carries. Roles without it (including the built-in operator) must go through the approval-gated [Key Recovery](Key-Recovery) flow; that is what makes the four-eyes separation effective.
+- **Direct private-key export requires `read:private_keys` (since v2.204).** Exporting a certificate's private key (`include_key`, or the `pkcs12`/`pfx`/`key`/`jks` formats) requires the `read:private_keys` scope. Among the built-in roles only Admin holds it; groups cannot grant it, and since 2.243 a custom role can. Roles without it (including the built-in operator) must go through the approval-gated [Key Recovery](Key-Recovery) flow; that is what makes the four-eyes separation effective.
+- **CA private keys follow the same rule since 2.243.** Exporting a CA's key, or taking a CA offline with its key exported to a file, requires `read:private_keys` on top of `write:cas`. Before 2.243 `write:cas` alone was enough, so an Operator could export any CA key.
 - **Security-sensitive settings require `admin:settings` (since v2.207).** Session timeout/lifetime, login-attempt lockout, HSTS, public/base-URL, password-policy and related keys can no longer be changed with `write:settings` alone. The Settings UI locks those fields for operators instead of failing the whole card save.
 - Since v2.201, [user groups](User-Groups) can also grant permissions: a user's effective permissions are their role's unioned with those of their groups (never `admin:*` or `*` — groups cannot grant administrator).
 
@@ -211,7 +220,7 @@ curl -b cookies.txt \
 - Rate limiting with configurable limits per endpoint. **Important:** by default (`RATE_LIMIT_TRUST_LAN=1`, since v2.155), requests from private (RFC1918), loopback, and link-local addresses **bypass rate limiting entirely**. On a LAN-only deployment, rate limiting therefore does not protect against local brute-force attempts — set `RATE_LIMIT_TRUST_LAN=0` to enforce limits for LAN clients. Account lockout remains active in all cases.
 - Generic error messages to prevent username enumeration
 - All login attempts (success/failure) recorded in audit log
-- **TOTP 2FA brute-force protection**: Maximum 5 verification attempts, then 15-minute lockout
+- **2FA brute-force protection**: Maximum 5 verification attempts, then 15-minute lockout. Since 2.243 failures with a TOTP code, a recovery code or a security key count toward the same lockout
 - **WebAuthn brute-force protection**: Maximum 5 authentication attempts, then 15-minute lockout
 - **User enumeration prevention**: All credential lookup failures return identical generic error messages regardless of whether the user exists
 
@@ -442,6 +451,10 @@ cryptsetup open /dev/sdb ucm-data
 mkfs.ext4 /dev/mapper/ucm-data
 ```
 
+### Saved Integration Secrets
+
+Since 2.243 a saved secret stays with the target it was saved for. Saving the SMTP, webhook, DNS provider, SSO (OAuth2 and LDAP), Microsoft CA, AD connector, HSM provider or Intune settings with a new server, URL, port, TLS setting, tenant or account while leaving the secret blank or masked is refused (`400`, "Re-enter the secret to change the target"): type the secret again, as the forms ask. Testing the AD connector, a Microsoft CA admin channel or an Intune app registration with the secret left blank uses the saved secret against the saved target only, and a Microsoft CA connection password is no longer reused for a WinRM host other than the CA's own. Moving the SMTP server, port, security or account also drops the saved secret the chosen authentication method does not use and the OAuth refresh token, so OAuth needs a new consent.
+
 ### Backup Security
 
 **Backup Encryption:**
@@ -473,6 +486,7 @@ See: [Backup & Restore](Backup-Restore.md)
 **Certificate Operations:**
 - Certificate issuance
 - Certificate revocation
+- Private key exports of certificates and CAs, with the format and whether the file was password-protected (`private_key_exported`, since 2.243)
 - CRL generation
 - OCSP queries
 
@@ -517,9 +531,11 @@ Anomalies are displayed in the Security settings tab and logged to the audit log
 
 ### Audit Log Integrity
 
-Audit logs use a SHA-256 hash chain: each entry's hash includes the previous entry's hash, so an edited or removed entry breaks the chain. The chain is not keyed, so someone with write access to the database can rebuild it; forward the trail to a write-once syslog collector for tamper resistance.
+Each audit entry is chained to the previous one. Since 2.243, with a master key (`/etc/ucm/master.key` or `KEY_ENCRYPTION_KEY`), entries are sealed with HMAC-SHA256 under a key derived from it (HKDF-SHA256): without that key, an entry sealed under it cannot be edited, inserted, relabelled or removed from the middle or the start of the log without the check reporting it. Without a master key, entries are sealed with SHA-256, which anyone able to write the database can recompute, and the check reports the log as not protected. Before 2.243 the chain was always plain SHA-256.
 
-**Verify integrity** from the Audit Logs page toolbar using the "Verify Integrity" button.
+**Verify Integrity** on the Audit Logs page (`GET /api/v2/audit/verify`) reports the log as intact, broken at entry N, or not protected. Changing the master key, restoring a database and the `audit-chain.keys` file to back up with `master.key` are described in [Audit Logs](Audit-Logs#integrity-verification).
+
+Removing the most recent entries cannot be detected from the database alone: forward the trail to a syslog collector that you operate separately.
 
 ## Security Hardening
 
@@ -551,7 +567,7 @@ sudo chmod 600 /etc/ucm/master.key /etc/ucm/ucm.env
 
 ### Application Hardening
 
-**Account lockout:** 5 failed attempts lock the account for 900 seconds by default (`max_login_attempts` and `lockout_duration` in Settings → Security). The lockout is stored in the database and applies whatever the source IP.
+**Account lockout:** 5 failed attempts lock the account for 900 seconds by default (`max_login_attempts` and `lockout_duration` in Settings → Security). The lockout is stored in the database and applies whatever the source IP. Since 2.243, locking an account after failed password or LDAP logins sends the `security_alert` e-mail to that notification's recipients (`GET`/`PATCH /api/v2/settings/notifications`), at most once per lockout and within the alert's cooldown for that account (1 hour by default).
 
 **Rate limiting** is per client IP, in two layers, both tuned through environment variables in `/etc/ucm/ucm.env`:
 - A global limit of 200 requests per minute and 2,000 per hour, with stricter limits on the login routes (for example 5 per minute for password login)
