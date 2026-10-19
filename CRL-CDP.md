@@ -124,27 +124,13 @@ Starting with v2.107, UCM **automatically enables CDP** when creating a new CA �
 
 ### Manual CDP Configuration
 
-If CDP was not auto-enabled (e.g., no protocol base URL was configured at creation time), enable it manually:
+If CDP was not auto-enabled (e.g., no protocol base URL was configured at creation time), enable it on the **CRL & OCSP** page (sidebar **Protocols → CRL & OCSP**):
 
-### Step 1: Navigate to CA Details
-1. Go to **CAs** page
-2. Click on the CA you want to configure
-3. Scroll to **"CRL Distribution Points"** section
+1. Find the CA in the table. The toggles are disabled for CAs without a private key
+2. Switch on its **Auto-Regen** toggle. This enables CDP for the CA: UCM generates and refreshes its CRL, and, when the CA has no HTTP CDP URL yet, adds `{protocol base URL}/cdp/{ca_refid}.crl` (it refuses with an error while neither FQDN nor Protocol Base URL is set in Settings)
+3. Select the CA to open its detail panel: the **Distribution Points** section lists the CDP URLs embedded in new certificates, and **Add URL** adds another one
 
-### Step 2: Enable CDP
-1. Toggle **"Enable CDP"** to ON
-2. The CDP URL template field appears
-
-### Step 3: Configure CDP URL Template
-
-Enter the template URL where CRLs will be published:
-```
-http://your-server:8080/cdp/{ca_refid}.crl
-```
-
-**Template Variables**:
-- `{ca_refid}` - Automatically replaced with the CA's refid (UUID)
-- Example: `{ca_refid}` = `550e8400-e29b-41d4-a716-446655440000` → URL becomes `http://your-server:8080/cdp/550e8400-e29b-41d4-a716-446655440000.crl`
+`{ca_refid}` is the CA's refid (UUID), for example `http://your-server:8080/cdp/550e8400-e29b-41d4-a716-446655440000.crl`.
 
 > **Why refid instead of numeric ID?** Using UUIDs (refid) prevents CA enumeration — sequential numeric IDs would allow an attacker to guess and probe for other CAs. Legacy numeric ID URLs (e.g., `/cdp/5.crl`) are still supported for backward compatibility.
 
@@ -156,10 +142,7 @@ http://primary-server:8080/cdp/{ca_refid}.crl
 http://backup-server/cdp/{ca_refid}.crl
 ```
 
-### Step 4: Save Configuration
-1. Click **"Save Configuration"**
-2. CDP is now enabled for this CA
-3. All future certificates will include CDP extension
+Certificates issued after the change include the CDP extension; existing certificates keep theirs.
 
 ---
 
@@ -208,21 +191,16 @@ CRLs are **automatically generated** when:
 
 ### Manual Generation
 
-#### Method 1: From CRL Management Page
-1. Go to **CRL Management** (sidebar)
-2. Find the CA in the table
-3. Click **"Generate CRL"** button
+#### Method 1: From the CRL & OCSP Page
+1. Go to **Protocols → CRL & OCSP**
+2. Select the CA in the table
+3. Click **"Regenerate CRL"** in its detail panel
 4. CRL is regenerated immediately
 
-#### Method 2: From CA Details Page
-1. Go to CA Details
-2. Scroll to CDP section
-3. Click **"Generate CRL"** button
-
-#### Method 3: Via API
+#### Method 2: Via API
 ```bash
 curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/regenerate \
-  -H "Cookie: session=YOUR_SESSION_COOKIE"
+  -H "X-API-Key: $UCM_API_KEY"     # requires write:crl
 ```
 
 ---
@@ -248,21 +226,23 @@ The publish interval must not exceed the validity (the API rejects it) — the m
 
 ### Via API
 ```bash
-# Read current schedule
+# Read current schedule (returns crl_validity_days, crl_publish_interval_hours, crl_digest)
 GET /api/v2/crl/{ca_id}/config            # read:crl
 
-# Set validity 2 days, publish every 24h, sign with SHA-384
+# Set validity 2 days, publish every 24h, sign with SHA-384 (write:crl)
 curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/config \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"validity_days": 2, "publish_interval_hours": 24, "digest": "sha384"}'
 
 # Offline root CA: sign a 5-year CRL before taking the CA offline (since v2.206)
 curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/config \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"validity_days": 1825}'
 ```
 
-`validity_days` outside 1–1825 is rejected with `400`.
+`validity_days` outside 1 to 1825, or `publish_interval_hours` outside 1 to 8760 or above the validity, is rejected with `400`.
 
 ---
 
@@ -272,26 +252,19 @@ A CA's complete CRL can be pushed over SSH/SFTP to a deploy target every time it
 
 ## 📊 CRL Management Page
 
-Access: **Sidebar → CRL Management**
-
-### Features
+There is no separate CRL management page: CRLs are managed on **Sidebar → Protocols → CRL & OCSP**.
 
 **Table Columns**:
-- **CA Name** - Certificate Authority name
-- **CDP Status** - Enabled/Disabled badge
-- **CRL Status** - Up-to-date/Expiring Soon/Stale/Never Generated
-- **Revoked Certificates** - Count of revoked certs
-- **Last Update** - When CRL was last generated
-- **Actions** - Download PEM, Download DER, Generate
+- **CA Name** (with "No CRL" when none has been generated yet)
+- **Auto-Regen** - CDP and automatic CRL regeneration for the CA
+- **Delta CRL** - delta CRL generation (needs Auto-Regen)
+- **OCSP** - OCSP responder for the CA
+- **CA Issuers** - AIA CA Issuers URL in new certificates
+- **CPS**
+- **Revoked** - Count of revoked certificates
+- **Updates** - last and next CRL update
 
-**Status Badges**:
-- 🟢 **Up-to-date** - CRL is fresh, valid until Next Update
-- 🟡 **Expiring Soon** - Less than 24 hours until Next Update
-- 🔴 **Stale** - Next Update time has passed
-- ⚪ **Never Generated** - No CRL created yet
-
-**Bulk Actions**:
-- **Refresh All** - Regenerate CRLs for all CAs with CDP enabled
+The toggles are disabled for CAs without a private key. Selecting a CA opens its detail panel: **Regenerate CRL**, **Download**, schedule, distribution point URLs, OCSP configuration and delegated responder.
 
 ---
 
@@ -303,8 +276,8 @@ Access: **Sidebar → CRL Management**
 - Public access for revocation checking
 
 **Access**:
-1. Go to CA Details page
-2. Click **"View CRL Info"** in CDP section
+1. Go to **Protocols → CRL & OCSP**
+2. Select the CA: the detail panel shows the CRL and a **Download** button
 
 ---
 
@@ -343,7 +316,7 @@ The typical case: a subordinate CA certificate is superseded or compromised, and
 ```bash
 # Multipart file (PEM or DER)
 curl -X POST https://your-server:8443/api/v2/cas/{ca_id}/crl \
-  -H "X-CSRF-Token: ..." \
+  -H "X-API-Key: $UCM_API_KEY" \
   -F "file=@root.crl"
 
 # Or from the UI: CA detail view → Revocation list (CRL) → Upload CRL
@@ -405,7 +378,6 @@ Revoked Certificates:
 **CRL Extensions** (apply to entire CRL):
 - **CRL Number** - Sequential version number (auto-increment)
 - **Authority Key Identifier** - Links CRL to issuing CA
-- **Issuing Distribution Point** (optional) - Scope of this CRL
 
 **Entry Extensions** (per revoked certificate):
 - **Revocation Reason** - Why certificate was revoked
@@ -436,9 +408,9 @@ Delta CRLs contain only the revocations that occurred since the last full (base)
 ### Enabling Delta CRL
 
 #### From the CRL/OCSP Page
-1. Navigate to **CRL/OCSP** in the sidebar
+1. Navigate to **Protocols → CRL & OCSP** in the sidebar
 2. Find the CA in the table
-3. **CDP must be enabled first** (the Delta CRL toggle is disabled otherwise)
+3. **Auto-Regen (CDP) must be enabled first** (the Delta CRL toggle is disabled otherwise)
 4. Toggle the **"Delta CRL"** column ON
 5. Click the CA row to open the detail panel
 6. Configure the **interval** (1h to 168h) — how often delta CRLs are auto-generated
@@ -447,7 +419,7 @@ Delta CRLs contain only the revocations that occurred since the last full (base)
 ```bash
 # Enable delta CRL with 4-hour interval
 curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/delta-config \
-  -H "Cookie: session=YOUR_SESSION_COOKIE" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"enabled": true, "interval": 4}'
 ```
@@ -556,8 +528,8 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 - ✅ Scheduled regeneration for predictable updates
 
 ### Monitoring
-1. ✅ Check CRL status regularly (CRL Management page)
-2. ✅ Monitor for "Stale" CRLs
+1. ✅ Check CRL status regularly (Updates column of the CRL & OCSP page)
+2. ✅ Monitor for CRLs past their next update
 3. ✅ Verify public endpoints are accessible
 4. ✅ Set up alerts for CRL generation failures
 
@@ -565,13 +537,13 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ## 🔍 Troubleshooting
 
-### CRL Shows "Never Generated"
-- ✅ Click "Generate CRL" manually
-- ✅ Verify CDP is enabled
+### CA Shows "No CRL"
+- ✅ Select the CA and click "Regenerate CRL"
+- ✅ Verify Auto-Regen is enabled for the CA
 - ✅ Check logs: `journalctl -u ucm -n 100`
 
-### CRL Shows "Stale"
-- ✅ Click "Generate CRL" to force regeneration
+### CRL Past Its Next Update
+- ✅ Select the CA and click "Regenerate CRL" to force regeneration
 - ✅ Check if auto-generation is working (revoke test cert)
 - ✅ Verify database connectivity
 

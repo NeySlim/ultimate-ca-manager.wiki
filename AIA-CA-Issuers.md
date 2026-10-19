@@ -31,21 +31,22 @@ Both OCSP and CA Issuers are part of the same AIA extension (OID 1.3.6.1.5.5.7.1
 
 ### Via UI
 
-1. Navigate to **CRL/OCSP** page in the sidebar
-2. Select a CA from the table
-3. In the detail panel, find the **AIA CA Issuers** section
-4. Toggle **Enable AIA CA Issuers** to ON
-5. The URL is auto-generated — copy it with the clipboard button
-6. All **new** certificates issued by this CA will include the AIA CA Issuers extension
+1. Navigate to **Protocols → CRL & OCSP** in the sidebar
+2. Find the CA in the table
+3. Switch on its **CA Issuers** toggle (disabled for CAs without a private key)
+4. Select the CA: the **AIA CA Issuers** section of the detail panel shows the status and the generated URL, with a copy button
+5. All **new** certificates issued by this CA will include the AIA CA Issuers extension
 
 ### Via API
 
 ```bash
 # Check current status
-curl -s https://your-server:8443/api/v2/cas/{ca_id} | jq '.data.aia_ca_issuers_enabled'
+curl -s -H "X-API-Key: $UCM_API_KEY" \
+  https://your-server:8443/api/v2/cas/{ca_id} | jq '.data.aia_ca_issuers_enabled'
 
-# Enable
+# Enable (requires write:cas)
 curl -X PATCH https://your-server:8443/api/v2/cas/{ca_id} \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"aia_ca_issuers_enabled": true}'
 ```
@@ -169,11 +170,11 @@ openssl verify -CAfile root-ca.pem -untrusted issuer.cer cert.pem
 
 - ✅ AIA CA Issuers must be enabled **before** certificate issuance
 - ✅ Existing certificates don't get AIA extension (reissue required)
-- ✅ Verify in CA detail panel: CRL/OCSP → AIA CA Issuers → Enabled
+- ✅ Verify in the CA detail panel: CRL & OCSP → AIA CA Issuers → Enabled
 
 ### Downloaded CA Certificate Is Invalid
 
-- ✅ Verify the CA has a certificate (`crt` field is not null)
+- ✅ Verify the CA has a certificate: a CA still awaiting its certificate answers 404
 - ✅ Check endpoint returns correct content type: `application/pkix-cert`
 - ✅ Try PEM format if DER doesn't work: `/ca/{refid}.pem`
 
