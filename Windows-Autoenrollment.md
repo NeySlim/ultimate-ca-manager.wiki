@@ -60,7 +60,7 @@ The tab starts with a **Setup Checklist** tracking what is configured versus wha
 | Enabled | Serve MS-WSTEP issuance/renewal | Off |
 | Certificate Authority | CA that signs enrolled certificates | — |
 | Username / Password | Credential for the UsernamePassword binding | — |
-| Validity (days) | Default validity of issued certificates | 365 |
+| Validity (days) | Validity of issued certificates when the request matches no template; since 2.243 a matched template's validity wins | 365 |
 
 **Kerberos / SPNEGO:**
 
