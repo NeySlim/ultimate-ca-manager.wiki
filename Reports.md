@@ -25,7 +25,7 @@ The Reports feature provides comprehensive reporting and analytics for your PKI 
 - **Download an executive PDF** with charts, risk assessment, and recommendations
 - **Schedule automated reports** with email delivery on a daily, weekly, or monthly basis
 
-Access Reports from the sidebar: **Reports** (requires `read:audit` permission).
+Access Reports from the sidebar: **Governance → Reports**. The page is listed for holders of `read:audit`, but generating or downloading a report also needs `export:audit`, which no built-in role except Admin holds (see [Permissions](#permissions)).
 
 ---
 
@@ -42,12 +42,11 @@ The Reports page uses a modern list-based layout with:
 
 ## Available Report Types
 
-UCM provides 6 schedulable report types:
+UCM provides 5 report types, plus the [Executive PDF](#executive-pdf-report). All six can be scheduled:
 
 | Report Type | Description | Formats |
 |------------|-------------|---------|
 | **Expiring Certificates** | Certificates expiring within a configurable window (default 30 days) | CSV, JSON |
-| **Revoked Certificates** | All revoked certificates with revocation date and reason | CSV, JSON |
 | **CA Hierarchy** | Certificate Authority structure, chain depth, and per-CA statistics | CSV, JSON |
 | **Audit Summary** | Security events, user activity, and login summary | CSV, JSON |
 | **Compliance Status** | Policy compliance overview and violation summary | CSV, JSON |
@@ -92,11 +91,11 @@ The PDF includes matplotlib-generated charts:
 
 1. Navigate to **Reports**
 2. Click the **Executive PDF** button
-3. The PDF downloads as `ucm-executive-report.pdf`
+3. The PDF downloads as `ucm-executive-report-<date>.pdf` (`ucm-executive-report.pdf` when fetched through the API)
 
 Or via API:
 ```bash
-curl -sk -b cookies.txt \
+curl -H "X-API-Key: $UCM_API_KEY" \
   https://your-server:8443/api/v2/reports/executive-pdf \
   -o ucm-executive-report.pdf
 ```
@@ -119,7 +118,7 @@ Each report type can be independently scheduled with:
 | **Day of Week** | Day for weekly reports | `0`–`6` (0=Sunday, 1=Monday, ..., 6=Saturday) |
 | **Day of Month** | Day for monthly reports | `1`–`28` |
 | **Recipients** | Email addresses for delivery | Up to 50 email addresses per report |
-| **Format** | Output format | `csv`, `json` (or `pdf` for executive report) |
+| **Format** | Stored output format | `csv`, `json` (or `pdf` for executive report). Reports sent by email are currently always attached as CSV, except the executive PDF. |
 
 ### Setting Up a Schedule
 
@@ -188,10 +187,10 @@ Before relying on scheduled reports, verify your SMTP configuration:
 
 Or via API:
 ```bash
-curl -sk -X POST https://your-server:8443/api/v2/reports/send-test \
-  -b cookies.txt \
+curl -X POST https://your-server:8443/api/v2/reports/send-test \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"report_type": "expiring_certificates", "recipients": ["admin@example.com"], "format": "csv"}'
+  -d '{"report_type": "expiring_certificates", "recipient": "admin@example.com"}'
 ```
 
 ---
@@ -220,9 +219,11 @@ Generate a report on-demand.
 ```json
 {
   "report_type": "expiring_certificates",
-  "format": "csv"
+  "params": {"format": "csv", "days": 30}
 }
 ```
+
+`report_type` is one of `certificate_inventory`, `expiring_certificates`, `ca_hierarchy`, `audit_summary`, `compliance_status`. Without `params.format` the content is JSON.
 
 **Permission:** `read:audit`, `export:audit`
 
@@ -236,13 +237,14 @@ Download a report as CSV or JSON.
 
 **Query Parameters:**
 - `format`: `csv` or `json` (default: `csv`)
+- `days`: window for the expiring report, 1 to 3650 (default: 30)
 
 **Permission:** `read:audit`, `export:audit`
 
 **Example:**
 ```bash
-curl -sk -b cookies.txt \
-  "https://your-server:8443/api/v2/reports/download/expiring_certificates?format=csv" \
+curl -H "X-API-Key: $UCM_API_KEY" \
+  "https://your-server:8443/api/v2/reports/download/expiring_certificates?format=csv&days=30" \
   -o expiring-certs.csv
 ```
 
@@ -338,10 +340,11 @@ Send a test report email to verify SMTP configuration.
 ```json
 {
   "report_type": "expiring_certificates",
-  "recipients": ["admin@example.com"],
-  "format": "csv"
+  "recipient": "admin@example.com"
 }
 ```
+
+`report_type` may also be `executive_pdf`. The test report is attached as CSV (PDF for `executive_pdf`).
 
 **Permission:** `write:settings`
 
@@ -359,10 +362,12 @@ Send a test report email to verify SMTP configuration.
 | Send test report | `write:settings` |
 
 **Roles:**
-- **Admin** — Full access to all report features
-- **Operator** — Can generate and download reports
-- **Auditor** — Can generate and download reports
-- **Viewer** — Can view report types (read-only)
+- **Admin**: full access to all report features.
+- **Operator**: sees the page, the report types and the schedules (`read:audit`), and can change schedules and send a test report (`write:settings`). Cannot generate or download a report: it lacks `export:audit`.
+- **Auditor**: sees the page, the report types and the schedules. Cannot generate or download a report.
+- **Viewer**: no access (no `read:audit`).
+
+Groups cannot grant `export:audit` either, so in practice only administrators generate and download reports.
 
 ---
 

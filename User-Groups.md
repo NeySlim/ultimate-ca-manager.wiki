@@ -16,7 +16,7 @@ Groups allow you to:
 
 ## Accessing Groups
 
-Navigate to **Users** > **Groups** tab.
+Navigate to **Administration → Users**, **Groups** tab. Creating, editing and deleting groups and their members is reserved to the admin role.
 
 ## Creating Groups
 
@@ -59,7 +59,8 @@ Since v2.201, group membership **adds permissions on top of the user's role**: w
 
 - **Permission picker (since v2.204)** — the group create/edit form includes a permission picker. It is limited to the *grantable* set: only `action:resource` scopes that some built-in role actually holds, and **never** `admin:*` scopes or the `*` wildcard — group membership can never be a path to administrator.
 - **Group detail panel** — clicking a group shows its members and the list of permissions it grants.
-- For an administrator (`*`), groups add nothing — they already have every permission.
+- For an administrator (`*`), groups add nothing, since they already have every permission.
+- The grantable set still contains sensitive permissions, for example `write:cas`, `write:settings` (SMTP, webhooks), `read:audit` (read and export the whole audit log), `write:approvals` and `write:key_recovery`. Adding a viewer to a group that grants them gives that viewer operator-level power. Review group permissions and membership changes like role changes.
 - Permissions that reach the database by another route (e.g. a restored backup) are filtered against the grantable set at evaluation time as well, so a group can never confer more than it is allowed to.
 
 ## API Access

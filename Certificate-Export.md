@@ -19,41 +19,43 @@ UCM supports multiple export formats via the unified ExportModal and API.
 
 **Root CA in chains (since v2.230).** PEM, PKCS#7, PKCS#12/PFX and JKS exports carry the intermediate certificates but omit the self-signed Root CA unless **Include Root CA** is ticked (API: `include_root: true`). The option applies to account and user-certificate exports too; deployment full chains have their own per-binding setting (see [Deploy Hooks](Deploy-Hooks)). The issuer chain is rebuilt from key identifiers and verified signatures, so homonymous CAs and rollover certificates cannot produce a wrong chain.
 
-**Export passwords (since v2.230).** Every export route requires a password of 8 to 256 characters; the rule is published at `GET /api/v2/export/password-policy`. The downloaded file name is sanitised from the certificate name.
+**Export passwords (since v2.230).** Every export that encrypts a bundle (PKCS#12, PFX, JKS, or a password-protected key) requires a password of 8 to 256 characters; the rule is published at `GET /api/v2/export/password-policy`. The downloaded file name is sanitised from the certificate name.
 
 **RBAC**: Since v2.204, exporting a certificate's **private key** (the `include_key` option, or any key-carrying format: `pkcs12`/`pfx`/`key`/`jks`) requires the **admin-only `read:private_keys` scope**. `write:certificates` alone — which the built-in operator role holds — no longer grants direct key export. Roles without `read:private_keys` must go through the approval-gated [Key Recovery](Key-Recovery) flow instead; certificate-only exports (PEM, DER, PKCS#7, chain) are unaffected.
 
-> **Upgrade note (v2.204):** operators can no longer export certificate private keys directly. Where direct export is required, grant `read:private_keys` to a custom role or use an admin account / admin-scoped API key — otherwise route the request through Key Recovery. This closes the bypass that made the four-eyes Key Recovery approval pointless. CA private-key export was already restricted (`write:cas`) and is unchanged.
+> **Upgrade note (v2.204):** operators can no longer export certificate private keys directly. Where direct export is required, grant `read:private_keys` to a custom role or use an admin account / admin-scoped API key — otherwise route the request through Key Recovery. This closes the bypass that made the four-eyes Key Recovery approval pointless.
+
+**CA private keys** follow the same rule: exporting a CA's key (`include_key`, or the `pkcs12`/`pfx`/`key`/`jks` formats on `/api/v2/cas/<id>/export`) requires `read:private_keys`, which only the admin role holds by default. An operator can export a CA certificate and its chain, not its key.
 
 ### API Export
 
-All exports use session cookies or API keys for authentication.
+All exports accept an API key (`X-API-Key` header) or a browser session. The examples use an API key; with a session cookie, POST requests also need the `X-CSRF-Token` header returned at login.
 
 **PEM Format:**
 ```bash
 # Certificate only
-curl -b "session=..." \
-  https://ucm.example.com/api/v2/certificates/123/export?format=pem
+curl -H "X-API-Key: $UCM_API_KEY" \
+  "https://ucm.example.com/api/v2/certificates/123/export?format=pem"
 
-# With private key
-curl -b "session=..." \
-  https://ucm.example.com/api/v2/certificates/123/export?format=pem&include_key=true
+# With private key (unencrypted PEM, requires read:private_keys)
+curl -H "X-API-Key: $UCM_API_KEY" \
+  "https://ucm.example.com/api/v2/certificates/123/export?format=pem&include_key=true"
 
 # With chain (intermediates; add include_root=true for the Root CA)
-curl -b "session=..." \
+curl -H "X-API-Key: $UCM_API_KEY" \
   "https://ucm.example.com/api/v2/certificates/123/export?format=pem&include_chain=true&include_root=true"
 ```
 
 **DER Format:**
 ```bash
-curl -b "session=..." \
-  https://ucm.example.com/api/v2/certificates/123/export?format=der
+curl -H "X-API-Key: $UCM_API_KEY" \
+  "https://ucm.example.com/api/v2/certificates/123/export?format=der"
 ```
 
 **PKCS#12 (.p12/.pfx):**
 ```bash
 curl -X POST \
-  -b "session=..." \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"format": "pkcs12", "password": "your-password"}' \
   https://ucm.example.com/api/v2/certificates/123/export
@@ -63,7 +65,7 @@ curl -X POST \
 
 ```bash
 curl -X POST \
-  -b "session=..." \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"format": "pkcs12", "password": "your-password", "legacy": true}' \
   https://ucm.example.com/api/v2/certificates/123/export
@@ -73,27 +75,27 @@ curl -X POST \
 ```bash
 # Certificate + key (password required — must be sent via POST body, never the query string)
 curl -X POST \
-  -b "session=..." \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"format": "jks", "password": "your-password"}' \
   https://ucm.example.com/api/v2/certificates/123/export
 
 # With full CA chain
 curl -X POST \
-  -b "session=..." \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"format": "jks", "password": "your-password", "include_chain": true}' \
   https://ucm.example.com/api/v2/certificates/123/export
 ```
 
-> Key-carrying formats (`pkcs12`/`pfx`/`key`/`jks`) and passwords are rejected on GET requests (`400`) — always POST with a JSON body so the password never appears in URLs or access logs. All of these formats also require the `read:private_keys` scope (v2.204).
+> The `pkcs12`/`pfx`/`jks` formats and passwords are rejected on GET requests (`400`) — always POST with a JSON body so the password never appears in URLs or access logs. All of these formats also require the `read:private_keys` scope (v2.204).
 
 ## Exportable Resources
 
 | Resource | Formats | Notes |
 |----------|---------|-------|
 | Certificates | PEM, DER, PKCS#12, PKCS#7, Chain PEM, JKS | Private key requires `read:private_keys` (admin-only, since v2.204) |
-| CAs | PEM, DER, Chain PEM, JKS | CA certificates and chains (key export requires `write:cas`) |
+| CAs | PEM, DER, PKCS#7, PKCS#12, PFX, JKS, key | Certificate and chain for `read:cas`; any key-carrying export requires `read:private_keys` (admin-only). Bulk CA export is PEM or PKCS#7 only |
 | Trust Store | PEM, Bundle PEM | Trusted root certificates |
 
 ## JKS (Java KeyStore)

@@ -8,50 +8,50 @@ Manage UCM users, roles, and permissions.
 
 ## User Roles
 
-### Administrator
-- Full system access
-- Create/delete users
-- Manage all CAs and certificates
-- System configuration
+The built-in roles are defined in the backend and cannot be edited. The lists below are what each role is actually granted; review them before handing out the Operator role.
 
-### Operator  
-- Create certificates
-- Revoke certificates
-- View all resources
-- Cannot modify system settings
+### Administrator
+- Every permission (`*`), including user management, `admin:system`, security-sensitive settings and private key export (`read:private_keys`)
+
+### Operator
+- Issue, renew and revoke certificates; manage CSRs and user client certificates
+- Create and modify CAs (`write:cas`), CRLs (`write:crl`), the trust store, SSH CAs and certificates, ACME
+- Read and change settings (`read:settings`, `write:settings`): general settings that are not security-sensitive, SMTP and e-mail templates, webhooks, notifications, report schedules, and the service restart
+- Read and export the full audit log (`read:audit`)
+- Approve requests from other users (`write:approvals`) and request key recovery (`write:key_recovery`)
+- Read-only on templates, policies, SCEP, EST, HSM
+- Cannot export private keys (certificate or CA keys need `read:private_keys`), manage users or templates, or use `admin:system` features (discovery scans, HSM key management, deploy hooks, system logs)
 
 ### Auditor
-- Read-only access with audit log visibility
-- View certificates, CAs, CRLs
-- Access audit logs and reports
+- Read-only on certificates, CAs, CSRs, templates, trust store, CRLs, ACME, SCEP, EST, HSM, SSH, policies, approvals and groups
+- Reads and exports the audit log (`read:audit`)
+- Sees the Reports page but cannot generate reports: that needs `export:audit`, which no built-in role except Admin holds (see [Reports](Reports))
 
 ### Viewer
-- Read-only access
-- View certificates, CAs, CRLs
-- Cannot create or modify
+- Read-only on certificates, user certificates, CAs, CSRs, templates, trust store and SSH
+- No access to CRLs, protocols, audit log or reports
+- Cannot create or modify anything
 
-### Custom
-- Custom role with granular RBAC permissions
-- Assigned specific `action:resource` permissions
+### Custom roles
+- Defined by an admin in **Administration → Access Control** with granular `action:resource` permissions, and attached to a user next to a built-in role
+- In 2.242 the API authorizes a request on the built-in role plus the user's group permissions only: the permissions listed in a custom role are not applied. To grant extra permissions, use [User-Groups](User-Groups)
 
 ## Creating Users
 
 1. **Navigate to Users**
-   - Admin → User Management
+   - Administration → Users (admin only)
 
 2. **Add User**
    - Click "Create User"
    - Enter:
      - Username
      - Email
-     - Password
-     - Role (admin / operator / auditor / viewer / custom)
-   - ☑ Active status
-   - ☑ Require password change on first login
+     - Name (optional)
+     - Password (must meet the password policy: 8 characters minimum, with an uppercase letter, a digit and a special character by default)
+     - Role (admin / operator / auditor / viewer), and optionally a custom role
 
 3. **Save**
-   - User receives email (if configured)
-   - Can login immediately
+   - The account is active and can log in immediately. No e-mail is sent.
 
 ## Multi-Factor Authentication
 
@@ -60,7 +60,7 @@ Users can enable:
 - **WebAuthn / Passkeys** - Security keys and passkeys ([WebAuthn-Support](WebAuthn-Support))
 - **mTLS** - Client certificates ([MTLS-Authentication](MTLS-Authentication))
 
-Configure in User Settings → Security.
+Configure in **My Account**.
 
 ## User Properties
 
@@ -111,45 +111,46 @@ Admin endpoints for user management: `/api/v2/users/*`
 
 ```bash
 # List users
-curl -X GET "https://ucm:8443/api/v2/users" -H "Cookie: session=..."
+curl -X GET "https://ucm:8443/api/v2/users" -H "X-API-Key: $UCM_API_KEY"
 
 # Create user
-curl -X POST "https://ucm:8443/api/v2/users" -H "Cookie: session=..." \
+curl -X POST "https://ucm:8443/api/v2/users" -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"username":"newuser","email":"user@example.com","role":"operator","password":"..."}'
 
 # Get user
-curl -X GET "https://ucm:8443/api/v2/users/{id}" -H "Cookie: session=..."
+curl -X GET "https://ucm:8443/api/v2/users/{id}" -H "X-API-Key: $UCM_API_KEY"
 
 # Update user
-curl -X PUT "https://ucm:8443/api/v2/users/{id}" -H "Cookie: session=..." \
+curl -X PUT "https://ucm:8443/api/v2/users/{id}" -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" -d '{"role":"viewer","active":false}'
 
 # Delete user
-curl -X DELETE "https://ucm:8443/api/v2/users/{id}" -H "Cookie: session=..."
+curl -X DELETE "https://ucm:8443/api/v2/users/{id}" -H "X-API-Key: $UCM_API_KEY"
 ```
+
+These routes require the admin role, not only the `write:users` permission: a key that belongs to a non-admin gets `403`. With a browser session cookie instead of an API key, every POST, PUT, PATCH and DELETE also needs the `X-CSRF-Token` header returned at login.
 
 See [API-Reference](API-Reference) for details.
 
 ## Bulk import (CSV)
 
-`POST /api/v2/users/import` accepts a CSV body of users to create in one shot.
+`POST /api/v2/users/import` takes a CSV file (multipart form field `file`, file name ending in `.csv`) of users to create in one shot. Admin role only.
 
 **Caps (since v2.142):**
 
 | Limit | Value | Response on overflow |
 |-------|-------|----------------------|
 | Body size | **5 MB** | `413 Payload Too Large` |
-| Row count | **10 000 rows** | `413 Payload Too Large` |
+| Row count | **10 000 rows** | Import stops at row 10 000; the response lists the error |
 
-The error message names the cap that was hit. Split larger imports into multiple chunks (recommended: ≤ 5 000 rows per request to leave headroom for retries).
+Split larger imports into multiple files.
 
 ```bash
 # Upload a CSV
 curl -X POST "https://ucm:8443/api/v2/users/import" \
-  -H "Cookie: session=..." \
-  -H "Content-Type: text/csv" \
-  --data-binary @users.csv
+  -H "X-API-Key: $UCM_API_KEY" \
+  -F "file=@users.csv"
 ```
 
-CSV format: `username,email,full_name,role,password` (header row required). A row with an unknown role is refused, as on the single-user route, instead of being created with the least privileged role (since v2.230).
+CSV format: `username,email,full_name,role,password` (header row required). Each password must meet the password policy; rows that fail are skipped and reported. A row with an unknown role is refused, as on the single-user route, instead of being created with the least privileged role (since v2.230).
