@@ -47,7 +47,7 @@ The built-in roles are defined in the backend and cannot be edited. The lists be
      - Username
      - Email
      - Name (optional)
-     - Password (must meet the password policy: 8 characters minimum, with an uppercase letter, a digit and a special character by default)
+     - Password (must meet the password policy: 8 characters minimum, with an uppercase letter, a lowercase letter, a digit and a special character by default)
      - Role (admin / operator / auditor / viewer), and optionally a custom role
 
 3. **Save**
