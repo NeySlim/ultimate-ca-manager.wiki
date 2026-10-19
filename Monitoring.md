@@ -1,6 +1,6 @@
 # Monitoring
 
-Ultimate Certificate Manager v2.50 provides comprehensive monitoring capabilities through its dashboard, API endpoints, and real-time WebSocket events.
+Ultimate Certificate Manager can be monitored through its dashboard, health endpoints, an opt-in Prometheus endpoint, logs and real-time WebSocket events.
 
 ## Dashboard Monitoring
 
@@ -38,27 +38,27 @@ Visual indicators:
 **Built-in Health Endpoints:**
 ```bash
 # General health check
-curl https://ca.example.com/health
+curl https://ca.example.com:8443/health
 
 # Readiness probe (dependencies ready)
-curl https://ca.example.com/health/ready
+curl https://ca.example.com:8443/health/ready
 
 # Liveness probe (process alive)
-curl https://ca.example.com/health/live
+curl https://ca.example.com:8443/health/live
 
 # Also available at API prefix:
 # /api/v2/health, /api/v2/health/ready, /api/v2/health/live
 ```
 
-Response:
-```json
-{
-  "status": "healthy",
-  "database": "connected",
-  "ca_available": true,
-  "version": "2.242"
-}
-```
+Responses (no authentication required):
+
+| Endpoint | Body | HTTP status |
+|----------|------|-------------|
+| `/health` | `{"status": "ok", "service": "ucm", "version": "...", "started_at": ..., "websocket": true, "fips_active": false}`, plus `"safe_mode": true` when the master key is missing | always `200` while the process answers |
+| `/health/ready` | `{"status": "ready" or "not_ready", "checks": {"database": {...}, "filesystem": {...}}}` (and `redis` when configured) | `200` when ready, `503` otherwise |
+| `/health/live` | `{"status": "alive", "service": "ucm"}` | `200` |
+
+Use `/health/ready` for monitoring: `/health` does not test the database.
 
 ### WebSocket Real-Time Events
 
@@ -144,14 +144,9 @@ returns `application/zip`).
 
 ### Database Monitoring
 
-**Check Database Status:**
-```bash
-cd /opt/ucm
-source venv/bin/activate
-flask db current
-```
+**Check Database Status:** `/health/ready` reports database connectivity. UCM applies its schema migrations with its own runner at startup (not `flask db`); the current migration number is in `system.txt` of the diagnostic bundle above.
 
-**Database Size:**
+**Database Size (SQLite):**
 ```bash
 du -h /opt/ucm/data/ucm.db
 ```
@@ -247,12 +242,9 @@ du -sh /opt/ucm/data/
 
 ### Response Times
 
-**API Performance:**
 ```bash
-# Time certificate operation
-time curl -X POST https://ca.example.com/api/certificates \
-  -H "X-API-Key: $UCM_API_KEY" \
-  -d '{"cn":"test.example.com"}'
+# Time a request without side effects
+curl -s -o /dev/null -w '%{time_total}\n' https://ca.example.com:8443/health/ready
 ```
 
 ## OCSP Responder Monitoring
@@ -285,8 +277,9 @@ grep "OCSP" /var/log/ucm/ucm.log | tail -20
 
 ```bash
 # Send test notification
-curl -X POST https://ca.example.com/api/v2/settings/email/test \
+curl -X POST https://ca.example.com:8443/api/v2/settings/email/test \
   -H "X-API-Key: $UCM_API_KEY" \
+  -H "Content-Type: application/json" \
   -d '{"email":"admin@example.com"}'
 ```
 
@@ -302,9 +295,11 @@ grep "Email sent" /var/log/ucm/ucm.log | tail -10
 
 ### Failed Authentication Attempts
 
+Failed logins are recorded in the audit log with the action `login_failure` (**Audit Logs**, or forward the audit trail to syslog). The application log only records lockouts:
+
 ```bash
-# Monitor failed logins
-grep "Failed login" /var/log/ucm/ucm.log
+# Accounts locked after too many failures
+grep "Account locked" /var/log/ucm/ucm.log
 
 # WebAuthn attempts
 grep "WebAuthn" /var/log/ucm/ucm.log
@@ -324,33 +319,20 @@ grep "CRL" /var/log/ucm/ucm.log
 
 ### Prometheus/Grafana
 
-UCM can be monitored with Prometheus:
-
-**Metrics Endpoint:**
-```bash
-curl https://ca.example.com/metrics
-```
-
-**Example Prometheus Config:**
-```yaml
-scrape_configs:
-  - job_name: 'ucm'
-    static_configs:
-      - targets: ['ca.example.com:443']
-    scheme: https
-```
+See **Prometheus Metrics** above: the endpoint is disabled until a token is generated, and every scrape must send it as a bearer token.
 
 ### Nagios/Icinga
 
 **Health Check Plugin:**
 ```bash
 #!/bin/bash
-response=$(curl -s https://ca.example.com/health)
-if echo "$response" | grep -q '"status": "healthy"'; then
-  echo "OK - UCM is healthy"
+# /health/ready answers 200 when ready and 503 when the database or filesystem check fails
+code=$(curl -s -o /dev/null -w '%{http_code}' https://ca.example.com:8443/health/ready)
+if [ "$code" = "200" ]; then
+  echo "OK - UCM is ready"
   exit 0
 else
-  echo "CRITICAL - UCM is unhealthy"
+  echo "CRITICAL - UCM readiness returned HTTP $code"
   exit 2
 fi
 ```
@@ -367,20 +349,11 @@ Services to monitor:
 
 ### Email Alerts
 
-Configure in System Config:
-- Certificate expiration warnings (30, 14, 7, 1 days by default)
-- CA certificate expiration
-- System errors
-- Failed authentication attempts
+Certificate expiry alerts are configured under **Settings → Email** (thresholds 30, 14, 7 and 1 days by default). E-mail notifications also exist for issued and revoked certificates and new CAs. UCM has no e-mail alert for system errors; use the health endpoints and the metrics for that.
 
 ### Webhook Integration
 
-Send alerts to external systems:
-```python
-# Example webhook config
-WEBHOOK_URL = "https://hooks.slack.com/services/YOUR/WEBHOOK"
-WEBHOOK_EVENTS = ["certificate.expiring", "certificate.revoked"]
-```
+Webhooks are configured under **Settings → Webhooks**; see [Notifications](Notifications) for the events and the payload.
 
 ## Backup Monitoring
 
@@ -396,10 +369,7 @@ ls -lt /opt/ucm/data/backups/ | head -2
 
 ### Test Backup Integrity
 
-```bash
-# Extract and verify
-tar -tzf /opt/ucm/data/backups/ucm-backup-*.tar.gz
-```
+Backups are encrypted archives named `ucm_backup_<timestamp>_<id>.ucmbkp`; they cannot be listed with `tar`. The only meaningful test is to restore one on a test instance (see [Backup & Restore](Backup-Restore)).
 
 ## Troubleshooting Common Issues
 
