@@ -47,7 +47,7 @@ https://<your-server>:8443/api/v2
 Content-Type: application/json
 ```
 
-Authentication is handled via **session cookies** (set automatically on login) or **API keys** (`X-API-Key` header).
+Authentication is handled via **session cookies** (set automatically on login) or **API keys** (`X-API-Key` header, or `Authorization: Bearer <key>` since 2.243). A key that fails is refused (`401`) even when a session cookie is present (since 2.243).
 
 ---
 
@@ -94,7 +94,9 @@ Authenticate using a client certificate presented during the TLS handshake.
 
 **Endpoint**: `POST /api/v2/auth/login/2fa`
 
-Complete TOTP two-factor authentication after initial password login.
+Complete two-factor authentication after the password login with a TOTP code or a recovery code (`{"code": "123456"}`).
+
+When the password login answers `"requires_2fa": true`, its `methods` list names the second factors the account has: `totp` and/or, since 2.243, `webauthn` (a registered security key). A key answers with `POST /api/v2/auth/login/2fa/webauthn/options`, then `POST /api/v2/auth/login/2fa/webauthn/verify` with `{"response": {...}}` from `navigator.credentials.get()`, one attempt per challenge. Failures with either factor count toward the same 2FA lockout. See [WebAuthn Support](WebAuthn-Support#second-factor-after-a-password).
 
 ### Verify Session
 
@@ -132,7 +134,7 @@ curl -sk -b cookies.txt \
      https://localhost:8443/api/v2/cas
 ```
 
-**CSRF token.** With a session cookie, every `POST`, `PUT`, `PATCH` and `DELETE` must also carry the `csrf_token` returned by the login response in an `X-CSRF-Token` header, or the server answers `403 CSRF validation failed`. The token is valid for 24 hours. Requests authenticated with `X-API-Key` are exempt, which is why API keys are the simpler choice for scripts.
+**CSRF token.** With a session cookie, every `POST`, `PUT`, `PATCH` and `DELETE` must also carry the `csrf_token` returned by the login response in an `X-CSRF-Token` header, or the server answers `403 CSRF validation failed`. The token is valid for 24 hours. Requests authenticated with an API key (`X-API-Key`, or `Authorization: Bearer` since 2.243) are exempt, which is why API keys are the simpler choice for scripts.
 
 ```bash
 # Login, keep the cookie and the CSRF token
@@ -280,7 +282,7 @@ Without `page` or `per_page`, every CA is returned in one response.
 
 **Endpoint**: `GET` or `POST /api/v2/cas/{id}/export`
 
-**Permission**: `read:cas` for the certificate; exporting the CA **private key** (`include_key`, `pkcs12`, `pfx`, `key`) also needs `read:private_keys`, which only Admin holds among the built-in roles. A CA whose key is in an HSM cannot export it (409).
+**Permission**: `read:cas` for the certificate; exporting the CA **private key** (`include_key`, `pkcs12`, `pfx`, `key`, `jks`) also needs `write:cas` and, since 2.243, `read:private_keys`, which only Admin holds among the built-in roles (a custom role can grant it). Before 2.243 `write:cas` was enough. Each key export is recorded in the audit log (`private_key_exported`, since 2.243). A CA whose key is in an HSM cannot export it (409).
 
 **Parameters** (query string for `GET`, JSON body for `POST`):
 ```
@@ -328,6 +330,8 @@ curl -sk -X POST -H "X-API-Key: $UCM_API_KEY" -H "Content-Type: application/json
   "message": "CA revoked successfully"
 }
 ```
+
+Since 2.243, when a revocation policy requires approval (policies of the parent CA and of the CA itself), the CA is not revoked yet: the answer carries `approval_required: true`, the `approval_id`, `request_type: "ca_revocation"`, `policy_name` and `status: "pending_approval"`. The approval revokes with the stored reason and invalidity date. See [Approval Workflows](Approval-Workflows#revocation-since-2243).
 
 ### Update a CA
 
@@ -596,7 +600,7 @@ When an approval policy applies (requesters other than Admin), nothing is issued
 
 **Endpoint**: `GET` or `POST /api/v2/certificates/{id}/export`
 
-**Permission**: `read:certificates` — exporting the **private key** (`include_key=true`, or a `pkcs12`/`pfx`/`key`/`jks` format) additionally requires the admin-only `read:private_keys` scope (since v2.204); roles without it must use the approval-gated [Key Recovery](Key-Recovery) flow
+**Permission**: `read:certificates`; exporting the **private key** (`include_key=true`, or a `pkcs12`/`pfx`/`key`/`jks` format) additionally requires the `read:private_keys` scope (since v2.204), held by the admin role or, since 2.243, granted by a custom role; roles without it must use the approval-gated [Key Recovery](Key-Recovery) flow. Since 2.243 each key export is recorded in the audit log (`private_key_exported`)
 
 **Parameters** (query string for `GET`, JSON body for `POST`):
 ```
@@ -642,6 +646,8 @@ Since v2.214 renewal is **in-place**: the response carries the **same `id` and `
 ```
 
 `reason` takes the same RFC 5280 names as [CA revocation](#revoke-a-ca); `invalidity_date` is optional.
+
+Since 2.243, when a revocation policy requires approval for the caller, the certificate is not revoked yet: the answer carries `approval_required: true`, the `approval_id`, `request_type: "revocation"`, `policy_name` and `status: "pending_approval"`. The same applies to `POST /api/v2/user-certificates/{id}/revoke`. Administrators bypass the queue.
 
 ### Remove Certificate Hold
 
@@ -712,6 +718,8 @@ Upload a private key file for an existing certificate.
   "reason": "superseded"
 }
 ```
+
+Since 2.243, certificates whose revocation a policy holds for approval are listed under `pending_approval` (`id`, `approval_id`, `policy_name`) instead of being revoked.
 
 ### Bulk Renew Certificates
 
@@ -1125,12 +1133,13 @@ Returns all available report types.
     "expiring_certificates": {"name": "Expiring Certificates", "description": "Certificates expiring within specified days"},
     "ca_hierarchy": {"name": "CA Hierarchy", "description": "Certificate Authority structure and statistics"},
     "audit_summary": {"name": "Audit Summary", "description": "Security events and user activity summary"},
-    "compliance_status": {"name": "Compliance Status", "description": "Policy compliance and violation summary"}
+    "compliance_status": {"name": "Compliance Status", "description": "Policy compliance and violation summary"},
+    "revoked_certificates": {"name": "Revoked Certificates", "description": "Certificates revoked within the period, with date and reason"}
   }
 }
 ```
 
-These five types are the only ones; `executive_pdf` is also accepted by the schedule. Generating and downloading reports needs `export:audit` in addition to `read:audit`, and among the built-in roles only Admin holds `export:audit`.
+`revoked_certificates` is new in 2.243. The schedule also accepts `pdf_<template>` keys (`pdf_executive`, `pdf_certificate_inventory`, `pdf_compliance`, `pdf_ca_overview`, `pdf_security_audit`) and the older `executive_pdf`. Generating and downloading reports needs `export:audit` in addition to `read:audit`; among the built-in roles only Admin holds `export:audit`, and since 2.243 a custom role can grant it. See [Reports](Reports).
 
 ### Generate Report
 
@@ -1141,10 +1150,12 @@ These five types are the only ones; `executive_pdf` is also accepted by the sche
 **Request**:
 ```json
 {
-  "report_type": "expiring_certificates",
-  "format": "csv"
+  "report_type": "revoked_certificates",
+  "params": {"format": "csv", "days": 30, "reason": "keyCompromise"}
 }
 ```
+
+`params.days` is the look-ahead of `expiring_certificates` (default 30) and the look-back of `revoked_certificates` (default 30) and `audit_summary` (default 7); `params.reason` keeps one revocation reason (`revoked_certificates` only). Without `params.format` the content is JSON.
 
 ### Download Report
 
@@ -1840,7 +1851,7 @@ targets — no extra collection or Galaxy dependency required.
 ```yaml
 # vars.yml
 ucm_url: https://ca.example.com:8443
-ucm_api_key: ucm_ak_your_api_key_here   # read:private_keys scope (admin-only) if you need the private key
+ucm_api_key: ucm_ak_your_api_key_here   # read:private_keys scope if you need the private key
 ```
 
 ```yaml
@@ -1896,9 +1907,11 @@ Notes:
 - **PKCS#12 export requires a password.** Always send it as a JSON body in a
   `POST` request — never in the query string (the API rejects it for security,
   see the API docs for endpoint `POST /certificates/<id>/export`).
-- **Private-key exports require the admin-only `read:private_keys` permission**
-  on the API key's user (since v2.204 — `write:certificates` is no longer
-  sufficient; roles without it must use the approval-gated Key Recovery flow).
+- **Private-key exports require the `read:private_keys` permission**
+  on the API key's user (since v2.204, `write:certificates` is no longer
+  sufficient). Among the built-in roles only Admin holds it; since 2.243 a
+  custom role can grant it. Roles without it must use the approval-gated Key
+  Recovery flow.
   Cert/chain-only exports work with `read:certificates`.
 - Wrap the `uri` calls in a `delegate_to: localhost` block so the UCM host is
   contacted from the controller, not from every managed node.
