@@ -95,9 +95,9 @@ Resolvers used to check `_acme-challenge` TXT records, for the client, the proxy
 
 ### ACME on Internal / Private IPs (v2.139+)
 HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `.lan` / `.local` / `.corp` targets — UCM's primary deployment model:
-- Gated by SystemConfig `acme.allow_private_ips` (default: **true**)
+- Controlled by **Allow private and internal addresses** under **ACME → Local ACME → Challenge targets** (default: on; since 2.243, before which it could only be changed in the database)
 - Cloud metadata IPs (`169.254.169.254`, `fd00:ec2::254`, etc.) are blocked unconditionally regardless of this setting
-- Disable to force public-only validation
+- Turn it off to force public-only validation
 
 ### Challenge Types Supported
 
@@ -175,10 +175,10 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 
 | Tab | Description |
 |-----|-------------|
-| **Let's Encrypt** | Client configuration: external CA accounts (environment, custom directory URL, EAB), key type, account algorithm, ACME Proxy section |
+| **Let's Encrypt** | Client configuration: external CA accounts (environment, custom directory URL, EAB), key type, account algorithm, **Auto-Renewal** and **Days before expiry** (both applied since 2.243), ACME Proxy section |
 | **Let's Encrypt orders** | Orders placed by the client (and proxy orders, for tracking) |
 | **DNS Providers** | Configure DNS providers (Cloudflare, Route53, Azure, GCP, Tencent Cloud DNSPod, OVH, inwx, BookMyName, and more — plus a Custom Command escape hatch since v2.205) for DNS-01 challenges |
-| **Domains** | Map domains to DNS providers for automated validation |
+| **Domains** | Map domains to DNS providers for automated validation. **Allow Wildcard Certificates** (per domain, on by default): since 2.243, when off, the ACME server and the ACME proxy refuse `*.` identifiers for that domain (`rejectedIdentifier`); before, the switch had no effect |
 
 Since 2.243, editing a DNS provider so that its saved credentials would reach another server or account (any other credential field, such as an endpoint, account or key ID) requires typing the secret again; saving with it left blank is refused.
 
@@ -259,9 +259,11 @@ ACME Proxy lets internal clients request certificates from a **public CA** (Let'
 #### Configuration
 
 1. Navigate to **ACME** → **Let's Encrypt** tab → **ACME Proxy** section
-2. Enable the **ACME Proxy** toggle
-3. Select an **Upstream CA account** from External CA Accounts (since v2.185 the upstream — directory URL, credentials, EAB — lives on the CA account, not in separate proxy settings)
+2. Select the **Upstream CA account** among the External CA Accounts: it serves the default proxy path. The upstream (directory URL, credentials, EAB) lives on the CA account (since v2.185)
+3. To give a CA account its own path, turn on **Expose via ACME proxy** on that account (see [Per-CA proxy endpoints](#per-ca-proxy-endpoints-v2185))
 4. Click **Test Connection**, then register the upstream account if needed (a contact email is recommended; registration also works without one where the CA allows it)
+
+To stop a proxy endpoint, turn off **Expose via ACME proxy** on its CA account, or clear the account selected for the default path. The global "Enable ACME proxy" switch, which never stopped the proxy, was removed in 2.243.
 
 #### Proxy Directory URL
 
@@ -833,10 +835,11 @@ POST   /api/v2/acme/client/proxy/unregister  # Unregister proxy account
   "eab_kid": "key-id-from-ca",
   "eab_hmac_key_set": true,
   "renewal_enabled": true,
-  "renewal_days": 30,
-  "proxy_enabled": false
+  "renewal_days": 30
 }
 ```
+
+`renewal_enabled` is the **Auto-Renewal** switch of the Let's Encrypt tab; since 2.243 turning it off stops scheduled renewals. `renewal_days` (**Days before expiry**, 1 to 60, default 30) applies since 2.243 when the CA gives no ARI window. `proxy_eab_kid` and `proxy_eab_hmac_key` write the CA account selected for the proxy, and are refused when none is selected (since 2.243).
 
 #### ACME Accounts
 ```
