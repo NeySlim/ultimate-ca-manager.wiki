@@ -41,7 +41,7 @@ Reference manifests live in
 
 UCM is on-prem PKI by design. Internal domains (`*.lan`, `*.local`,
 `*.corp`) and RFC1918 IPs are valid HTTP-01 / TLS-ALPN-01 targets by
-default (`acme.allow_private_ips`, default true, has no UI control).
+default (**Allow private and internal addresses** under ACME → Local ACME → Challenge targets, on by default; since 2.243).
 Cloud metadata addresses are always refused, and an EAB credential can
 restrict the domains its account may order (`allowed_domains`).
 
@@ -307,7 +307,11 @@ Verified scenarios:
 - Mixed internal domains (`api.dev.lan`, `admin.staging.local`).
 
 UCM does **not** require the DNS names to share a common suffix and
-does not enforce a SAN count cap.
+enforces no SAN count cap of its own. Since 2.243 an issuance policy with
+**Max SANs** applies to ACME orders like to any other request: a policy
+saved from the Policies page carries a 50-name maximum by default, and an
+order with more names then fails at finalize (`badCSR`). A wildcard
+requires **Allow Wildcard Certificates** on the domain (on by default).
 
 ---
 
