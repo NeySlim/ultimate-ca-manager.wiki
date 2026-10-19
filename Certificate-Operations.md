@@ -310,7 +310,7 @@ The list also has a sortable **Created** column (the date the entry was added to
 ## 📊 Certificate Management Best Practices
 
 ### Certificate Lifetime
-- **Web Servers**: 1-2 years (365-730 days) Recommended
+- **Web Servers**: 1 year or less (365 days), renewed automatically. Publicly trusted TLS certificates are capped at 200 days since 15 March 2026 (CA/Browser Forum ballot SC-081, 100 days from March 2027 and 47 days from March 2029); a private CA is not bound by that cap
 - **VPN Servers**: 1-3 years
 - **User Certificates**: 1 year
 - **Code Signing**: 3 years

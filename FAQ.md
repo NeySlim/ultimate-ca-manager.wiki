@@ -72,16 +72,18 @@
 
 ### What validity period for my certificates?
 
-**Browser limits (2026)**:
-- Maximum: **398 days** (13 months)
-- Recommended: **90-180 days** (auto-renewal)
+**Publicly trusted TLS certificates** (CA/Browser Forum ballot SC-081):
+- Issued since 15 March 2026: **200 days** maximum
+- From 15 March 2027: 100 days; from 15 March 2029: 47 days
+
+These limits bind public CAs. A certificate from a private CA such as UCM is not subject to them: choose the lifetime yourself, preferably 1 year or less with automatic renewal (ACME, EST, SCEP).
 
 **CA certificates**:
 - Root CA: 20-30 years
 - Intermediate CA: 5-10 years
 
 **Other certificates**:
-- Web servers: 90-398 days
+- Web servers (private CA): 90-365 days, renewed automatically
 - Clients: 1-3 years
 - Code signing: 1-3 years
 - IoT: 1-5 years (depending on use case)

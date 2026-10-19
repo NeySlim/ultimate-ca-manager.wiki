@@ -231,7 +231,8 @@ CAs are not revoked in UCM — the available lifecycle operations are:
    Key Type: RSA 2048 bits (standard)
             or ECDSA P-256 (modern, faster)
    Hash Algorithm: SHA-256 (standard)
-   Validity: 395 days (13 months, browser max)
+   Validity: 365 days or less (a private CA is not bound by the
+             200-day CA/Browser Forum limit for public TLS certificates)
    ```
 
 6. **Subject Alternative Names (SANs)**
@@ -595,7 +596,7 @@ Database optimization: Weekly
    - www.example.com
    - example.com
 6. Key: RSA 2048, SHA-256
-7. Validity: 395 days
+7. Validity: 365 days
 8. Issue → Export PKCS#12
 9. Install on web server
 ```
