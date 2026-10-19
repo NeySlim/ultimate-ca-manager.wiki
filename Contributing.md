@@ -65,7 +65,7 @@ git clone https://github.com/YOUR_USERNAME/ultimate-ca-manager.git
 cd ultimate-ca-manager
 
 # Add upstream remote
-git remote add upstream https://github.com/fabriziosalmi/ultimate-ca-manager.git
+git remote add upstream https://github.com/NeySlim/ultimate-ca-manager.git
 
 # Verify remotes
 git remote -v
@@ -86,7 +86,7 @@ venv\Scripts\activate  # Windows
 
 ```bash
 # Backend dependencies
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 
 # Frontend dependencies
 cd frontend
@@ -97,10 +97,11 @@ cd ..
 ### 3. Initialize Database
 
 ```bash
-# Database initializes automatically on first startup
-# Migrations in backend/migrations/ run automatically
-# Data stored at /opt/ucm/data/ucm.db
+# The app refuses to start without SECRET_KEY: put one in .env at the repository root
+echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > .env
 ```
+
+The SQLite database is created on first startup and migrations in `backend/migrations/` run automatically. Without `DATA_DIR`, a source checkout keeps its data in `data/` at the repository root (`data/ucm.db`), never in `/opt/ucm/data`.
 
 ### 4. Run Development Server
 
@@ -108,13 +109,12 @@ cd ..
 # Build frontend
 cd frontend && npm run build && cd ..
 
-# Run backend
+# Run backend (HTTPS on 8443, self-signed certificate generated in data/ on first start)
 cd backend
-gunicorn --bind 0.0.0.0:8443 \
-  --certfile /opt/ucm/ssl/server.crt \
-  --keyfile /opt/ucm/ssl/server.key \
-  --reload \
-  "app:create_app()"
+python app.py
+
+# Optional: Vite dev server with hot reload on http://localhost:5173, proxied to the backend
+cd frontend && npm run dev
 ```
 
 **Access:** https://localhost:8443 or https://your-server-fqdn:8443
@@ -122,15 +122,13 @@ gunicorn --bind 0.0.0.0:8443 \
 ### 5. Install Pre-commit Hooks
 
 ```bash
-pre-commit install
+ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
 ```
 
-**Pre-commit config (`.pre-commit-config.yaml`):**
-
-Pre-commit hooks validate:
-- **i18n sync** — all 9 locale files must stay in sync
-- **Frontend tests** — ~450 Vitest tests must pass (`cd frontend && npm test`)
-- **Backend tests** — ~1364 pytest tests must pass (`cd backend && pytest`)
+The hook (`scripts/pre-commit`) checks:
+- **i18n sync**: all 9 locale files must stay in sync
+- **Frontend tests**: the Vitest suite must pass (`cd frontend && npm test`)
+- **Backend tests**: the pytest suite must pass (`cd backend && python3 -m pytest tests/ -q`)
 
 ## How to Contribute
 
@@ -250,8 +248,8 @@ from flask import Flask
 from cryptography import x509
 
 # Local imports
-from app.models import Certificate
-from app.utils import validators
+from models import Certificate
+from utils.eku_validation import validate_oid
 
 # Constants
 DEFAULT_KEY_SIZE = 4096
@@ -331,106 +329,29 @@ logger.error(f"Failed to revoke certificate {serial}: {error}")
 
 ### Test Structure
 
-```
-tests/
-├── conftest.py              # Pytest fixtures
-├── unit/                    # Unit tests
-│   ├── test_models.py
-│   ├── test_ca_engine.py
-│   └── test_crypto.py
-├── integration/             # Integration tests
-│   ├── test_api.py
-│   ├── test_acme.py
-│   └── test_scep.py
-└── functional/              # End-to-end tests
-    └── test_workflows.py
-```
+Backend tests are flat files in `backend/tests/` (`test_<area>.py`); the shared fixtures live in `backend/tests/conftest.py`. Frontend tests sit next to the code in `__tests__/` directories under `frontend/src/`.
 
 ### Writing Tests
 
-**Unit Test Example:**
-```python
-import pytest
-from app.ca.engine import CAEngine
-
-class TestCAEngine:
-    def test_create_certificate(self, ca_engine):
-        """Test certificate creation."""
-        cert = ca_engine.create_certificate(
-            common_name="test.example.com",
-            validity_days=365
-        )
-        
-        assert cert is not None
-        assert cert.common_name == "test.example.com"
-        assert cert.is_valid()
-    
-    def test_create_certificate_invalid_cn(self, ca_engine):
-        """Test certificate creation with invalid CN."""
-        with pytest.raises(ValueError):
-            ca_engine.create_certificate(
-                common_name="",
-                validity_days=365
-            )
-```
-
-**Integration Test Example:**
-```python
-def test_api_create_certificate(client, auth_token):
-    """Test certificate creation via API."""
-    response = client.post(
-        '/api/certificates',
-        headers={'Authorization': f'Bearer {auth_token}'},
-        json={
-            'common_name': 'api-test.example.com',
-            'type': 'server',
-            'validity_days': 365
-        }
-    )
-    
-    assert response.status_code == 201
-    data = response.get_json()
-    assert 'certificate' in data
-    assert data['common_name'] == 'api-test.example.com'
-```
-
-### Test Fixtures (conftest.py)
+Use the fixtures from `conftest.py` rather than building an app yourself: `app`, `client` (anonymous), `auth_client` (logged in as the bootstrap admin), `viewer_client`, and the factories `create_ca`, `create_cert`, `create_user`.
 
 ```python
-import pytest
-from app import create_app
-from app.models import db
-
-@pytest.fixture
-def app():
-    """Create application for testing."""
-    app = create_app('testing')
-    with app.app_context():
-        db.create_all()
-        yield app
-        db.session.remove()
-        db.drop_all()
-
-@pytest.fixture
-def client(app):
-    """Create test client."""
-    return app.test_client()
-
-@pytest.fixture
-def ca_engine(app):
-    """Create CA engine instance."""
-    from app.ca.engine import CAEngine
-    return CAEngine()
+def test_create_root_ca(auth_client, create_ca):
+    ca = create_ca(cn='Example Test Root')
+    response = auth_client.get(f"/api/v2/cas/{ca['id']}")
+    assert response.status_code == 200
 ```
+
+A bug fix comes with a test that fails without the fix. Migrations must work on SQLite and PostgreSQL.
 
 ### Running Tests
 
 ```bash
-# Frontend tests (Vitest, ~450 tests)
+# Frontend tests (Vitest)
 cd frontend && npm test
 
-# Backend tests (pytest, ~1364 tests)
-cd backend && pytest
+# Backend tests (pytest)
+cd backend && python3 -m pytest tests/ -q
 
 # Backend with coverage
 cd backend && pytest --cov=. --cov-report=term-missing
@@ -438,15 +359,7 @@ cd backend && pytest --cov=. --cov-report=term-missing
 
 ### Test Coverage
 
-**Minimum Requirements:**
-- Overall coverage: 80%
-- New code coverage: 90%
-- Critical paths: 100%
-
-**Check Coverage:**
-```bash
-pytest --cov=app --cov-report=term-missing
-```
+No coverage threshold is enforced. What is required: a bug fix comes with a test that fails without the fix.
 
 ## Pull Request Process
 
@@ -458,7 +371,7 @@ pytest --cov=app --cov-report=term-missing
 - [ ] Tests pass locally
 - [ ] Documentation updated
 - [ ] Commits are clear and descriptive
-- [ ] Branch is up-to-date with main
+- [ ] Branch is up-to-date with dev
 
 ### PR Title Format
 

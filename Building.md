@@ -133,18 +133,14 @@ The frontend is built with Vite and outputs to `frontend/dist/`.
 
 The database (SQLite) is automatically initialized on first startup. Migrations in `backend/migrations/` run automatically.
 
-```bash
-# Data directory
-mkdir -p /opt/ucm/data
-
-# Database will be created at /opt/ucm/data/ucm.db
-```
+The data directory is `DATA_DIR`: `/opt/ucm/data` under the DEB, the RPM and the Docker image, `data/` at the repository root for a source checkout that sets nothing. The database is `ucm.db` in that directory.
 
 ### 5. Start UCM
 
-UCM uses Gunicorn as the application server, driven by the bundled `backend/gunicorn_config.py` (binds `0.0.0.0:8443`, single gevent WebSocket worker, TLS cert/key from `/opt/ucm/data/https_cert.pem` / `https_key.pem` or the `HTTPS_CERT_PATH` / `HTTPS_KEY_PATH` environment variables):
+UCM uses Gunicorn as the application server, driven by the bundled `backend/gunicorn_config.py` (binds `0.0.0.0:8443`, single gevent WebSocket worker, TLS cert/key from `$DATA_DIR/https_cert.pem` / `https_key.pem`, `DATA_DIR` defaulting to `/opt/ucm/data` here, or the `HTTPS_CERT_PATH` / `HTTPS_KEY_PATH` environment variables). `SECRET_KEY` must be set (in `/etc/ucm/ucm.env` or `.env` at the repository root):
 
 ```bash
+export DATA_DIR=/opt/ucm/data
 cd backend
 gunicorn -c gunicorn_config.py wsgi:app
 ```
@@ -160,9 +156,9 @@ source venv/bin/activate
 # Build frontend
 cd frontend && npm install && npm run build && cd ..
 
-# Run with Gunicorn (HTTPS on port 8443)
+# Run the development server (HTTPS on port 8443, data in data/ at the repository root)
 cd backend
-gunicorn -c gunicorn_config.py --reload wsgi:app
+python app.py
 ```
 
 **Access Application:**
@@ -205,155 +201,36 @@ HTTPS_PORT=8443
 
 UCM uses session-based authentication (not JWT). Configuration is managed via `/etc/ucm/ucm.env`.
 
-### 3. Create Installation Package
+### 3. Install
 
-**Directory Structure:**
-```bash
-mkdir -p /opt/ucm
-cp -r * /opt/ucm/
-cd /opt/ucm
+For a production host, build and install the DEB or RPM package (below) rather than copying files by hand. The package creates the `ucm` user, the virtual environment in `/opt/ucm/venv`, `/etc/ucm/ucm.env` with generated secrets, and the hardened systemd unit (`packaging/debian/ucm.service` or `packaging/rpm/ucm.service`, installed in `/lib/systemd/system` or `/usr/lib/systemd/system`).
 
-# Set permissions
-chmod 755 /opt/ucm
-chmod -R 644 /opt/ucm/*
-chmod 755 /opt/ucm/venv/bin/*
-```
-
-### 4. Create Systemd Service
-
-**Create `/etc/systemd/system/ucm.service`:**
-```ini
-[Unit]
-Description=Ultimate Certificate Manager
-After=network.target
-
-[Service]
-Type=simple
-User=ucm
-Group=ucm
-WorkingDirectory=/opt/ucm/backend
-EnvironmentFile=-/etc/ucm/ucm.env
-ExecStart=/opt/ucm/venv/bin/gunicorn -c gunicorn_config.py wsgi:app
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-```
-
-> **Note:** the worker count is fixed to `workers = 1` in `gunicorn_config.py` — a single gevent worker is required for WebSocket broadcast across browser tabs. Do not override it with `--workers`. Access/error logs go to `/var/log/ucm/` by default (configurable via `ACCESS_LOG` / `ERROR_LOG`).
-
-**Enable and Start:**
-```bash
-# Create ucm user
-sudo useradd -r -s /bin/false ucm
-sudo chown -R ucm:ucm /opt/ucm
-
-# Enable service
-sudo systemctl daemon-reload
-sudo systemctl enable ucm
-sudo systemctl start ucm
-
-# Check status
-sudo systemctl status ucm
-```
+> **Note:** the worker count is fixed to `workers = 1` in `gunicorn_config.py`: a single gevent worker is required for WebSocket broadcast across browser tabs. Do not override it with `--workers`.
 
 ## Building Packages
 
 ### Debian/Ubuntu Package
 
-**Install Build Tools:**
+`packaging/scripts/build-deb.sh` reads the version from `VERSION`, generates the changelog and runs `dpkg-buildpackage` on `packaging/debian`, the same packaging the release pipeline uses. The frontend must be built first.
+
 ```bash
-sudo apt install -y devscripts debhelper dh-python
+sudo apt install -y dpkg-dev debhelper dh-python
+(cd frontend && npm ci && npm run build)
+./packaging/scripts/build-deb.sh
+
+# Package is created in the parent directory
+ls -l ../ucm_*_all.deb
 ```
 
-**Build Package:**
+### RPM Package (Fedora, RHEL/Rocky/Alma 9)
+
+`packaging/scripts/build-rpm.sh` builds from `packaging/rpm/ucm.spec` (version from `VERSION`, or as first argument). Built on Fedora it gives the `fc43` package; built on an EL9 host it gives the `el9` package, which depends on `python3.12`.
+
 ```bash
-# Prepare build environment
-cd ultimate-ca-manager
-dpkg-buildpackage -us -uc
+sudo dnf install -y rpm-build
+(cd frontend && npm ci && npm run build)
+./packaging/scripts/build-rpm.sh
 
-# Package will be created in parent directory
-ls -l ../ucm_*.deb
-```
-
-**Manual Build:**
-```bash
-# Create package structure
-mkdir -p ucm_2.200/DEBIAN
-mkdir -p ucm_2.200/opt/ucm
-mkdir -p ucm_2.200/etc/systemd/system
-
-# Copy files
-cp -r * ucm_2.200/opt/ucm/
-cp packaging/debian/ucm.service ucm_2.200/etc/systemd/system/
-
-# Create control file
-cat > ucm_2.200/DEBIAN/control << 'EOF'
-Package: ucm
-Version: 2.200
-Architecture: all
-Maintainer: Your Name <you@example.com>
-Depends: python3 (>= 3.12), python3-pip, python3-venv
-Description: Ultimate Certificate Manager - Enterprise Certificate Authority
- Complete CA management solution with ACME, SCEP, WebAuthn, and more.
-EOF
-
-# Create postinst script
-cat > ucm_2.200/DEBIAN/postinst << 'EOF'
-#!/bin/bash
-set -e
-
-# Create user
-useradd -r -s /bin/false ucm || true
-
-# Setup venv
-cd /opt/ucm
-python3 -m venv venv
-source venv/bin/activate
-pip install --upgrade pip
-pip install -r backend/requirements.txt
-
-# Set permissions
-chown -R ucm:ucm /opt/ucm
-
-# Enable service
-systemctl daemon-reload
-systemctl enable ucm
-
-echo "UCM installed. Run 'sudo systemctl start ucm' to start."
-EOF
-
-chmod 755 ucm_2.200/DEBIAN/postinst
-
-# Build package
-dpkg-deb --build ucm_2.200
-
-# Install
-sudo dpkg -i ucm_2.200.deb
-```
-
-### RPM Package (Red Hat/Rocky/Alma)
-
-**Install Build Tools:**
-```bash
-sudo dnf install -y rpm-build rpmdevtools
-```
-
-**Create RPM Structure:**
-```bash
-# Setup build environment
-rpmdev-setuptree
-
-# Copy files
-cp ultimate-ca-manager-2.200.tar.gz ~/rpmbuild/SOURCES/
-cp packaging/rpm/ucm.spec ~/rpmbuild/SPECS/
-
-# Build
-cd ~/rpmbuild
-rpmbuild -ba SPECS/ucm.spec
-
-# Package location
 ls -l ~/rpmbuild/RPMS/noarch/ucm-*.rpm
 ```
 
@@ -400,18 +277,15 @@ pytest
 ### Pre-commit Hooks
 
 Pre-commit hooks automatically run before each commit:
-- **i18n sync** — validates all 9 locale files are in sync
-- **Frontend tests** — runs Vitest test suite (~500 tests)
-- **Backend tests** — runs pytest test suite (~2800 tests)
+- **i18n sync**: validates all 9 locale files are in sync
+- **Frontend tests**: runs the Vitest suite
+- **Backend tests**: runs the pytest suite
 
 ### Verify Installation
 
 ```bash
-# Check health (HTTPS, port 8443)
+# Check health and version (HTTPS, port 8443)
 curl -k https://localhost:8443/api/v2/health
-
-# Check version
-curl -k https://localhost:8443/api/v2/version
 ```
 
 ## Build Troubleshooting
@@ -445,12 +319,8 @@ sudo dnf install -y python3-devel openssl-devel
 
 **Permission Errors:**
 ```bash
-# Fix ownership
-sudo chown -R ucm:ucm /opt/ucm
-
-# Fix permissions
-chmod 700 /opt/ucm/instance
-chmod 600 /opt/ucm/instance/*.key
+# Fix ownership of the data directory
+sudo chown -R ucm:ucm /opt/ucm/data
 ```
 
 ## Build Optimization
@@ -471,64 +341,17 @@ pip install --no-cache-dir -r backend/requirements.txt
 
 ```bash
 # Compile Python files
-python3 -m compileall app/
+python3 -m compileall backend/
 
 # Use optimized mode
-python3 -O -m compileall app/
+python3 -O -m compileall backend/
 ```
 
 ## Continuous Integration
 
 ### GitHub Actions
 
-**`.github/workflows/build.yml`:**
-```yaml
-name: Build UCM
-
-on:
-  push:
-    tags:
-      - 'v*'
-
-jobs:
-  build-deb:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      
-      - name: Setup Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.12'
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: '18'
-      
-      - name: Install backend dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
-      
-      - name: Install frontend dependencies
-        run: cd frontend && npm install
-      
-      - name: Run backend tests
-        run: cd backend && pytest
-      
-      - name: Run frontend tests
-        run: cd frontend && npm test
-      
-      - name: Build package
-        run: dpkg-buildpackage -us -uc
-      
-      - name: Upload artifact
-        uses: actions/upload-artifact@v3
-        with:
-          name: debian-package
-          path: ../ucm_*.deb
-```
+The project's own pipelines are in `.github/workflows/`: `tests.yml` runs the backend and frontend suites, `build-release.yml` builds the DEB, the two RPMs (Fedora 43 and AlmaLinux 9 containers) and the multi-arch Docker images on a release tag. Use them as the reference for a CI of your own.
 
 ## See Also
 
