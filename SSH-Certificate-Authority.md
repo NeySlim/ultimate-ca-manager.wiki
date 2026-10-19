@@ -19,7 +19,7 @@ Navigate to **SSH → SSH CAs** and click **Create SSH CA**.
 |-------|-------------|
 | **Name** | Descriptive name (e.g., "Production Host CA") |
 | **Description** | Optional notes |
-| **Key Type** | `ed25519` (recommended), `rsa` (2048/4096), or `ecdsa` (256/384/521) |
+| **Key Type** | `ed25519` (recommended), `rsa` (always 4096 bits; the size selector, which was ignored, is gone since 2.243), or `ecdsa` (256/384/521) |
 | **Default TTL** | Default certificate lifetime — accepts seconds or duration suffixes, e.g. `24h`, `7d`, `365d` (see below) |
 | **Max TTL** | Upper bound on any certificate lifetime signed by this CA |
 
@@ -208,7 +208,7 @@ Notes:
 |------|------|-------|---------------|----------------|
 | ED25519 | 256-bit | Fastest | OpenSSH 6.5+ | ✅ Recommended |
 | ECDSA | 256/384/521 | Fast | OpenSSH 5.7+ | Good alternative |
-| RSA | 2048/4096 | Slower | Universal | Legacy compatibility |
+| RSA | 4096 | Slower | Universal | Legacy compatibility |
 
 ## Differences from X.509
 
