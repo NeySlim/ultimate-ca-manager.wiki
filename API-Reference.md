@@ -346,8 +346,7 @@ Since 2.243, when a revocation policy requires approval (policies of the parent 
   "ocsp_enabled": true,
   "ocsp_url": "http://ocsp.example.com",
   "cdp_enabled": true,
-  "cdp_url": "http://pki.example.com/crl/1.crl",
-  "is_active": true
+  "cdp_url": "http://pki.example.com/crl/1.crl"
 }
 ```
 
@@ -1291,11 +1290,10 @@ curl -sk -b cookies.txt \
   "success": true,
   "data": {
     "enabled": true,
-    "url": "/scep/pkiclient.exe",
     "ca_id": 1,
-    "ca_ident": "ucm-ca",
     "auto_approve": false,
     "challenge_validity": 24,
+    "challenge_validity_range": [1, 720],
     "enforce_signing_time": false,
     "time_skew_minutes": 10,
     "getcacert_chain": false
@@ -1316,7 +1314,6 @@ curl -sk -b cookies.txt \
 {
   "enabled": true,
   "ca_id": 1,
-  "ca_ident": "ucm-ca",
   "auto_approve": false,
   "challenge_validity": 24
 }
