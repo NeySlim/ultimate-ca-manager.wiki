@@ -15,7 +15,7 @@ Offline mode is the recommended posture for **Root CAs** between intermediate-CA
 
 The CA certificate (public part) remains fully usable for chain validation and trust-store distribution, and existing CRLs keep being served. OCSP for an offline CA only answers through a delegated OCSP responder whose own key stays online; without one, OCSP requests for that CA are refused.
 
-Taking a CA offline and restoring it requires `write:cas` (Admin and Operator by default). A CA that is already offline, revoked or still pending (`409`), or whose key is HSM-backed or not stored in UCM (`400`), cannot be taken offline.
+Taking a CA offline and restoring it requires `write:cas` (Admin and Operator by default). Since 2.243 the file-exported mode, which hands the key to the caller, also requires `read:private_keys`, as a CA key export does: administrators hold it, and a custom role can grant it. A CA that is already offline, revoked or still pending (`409`), or whose key is HSM-backed or not stored in UCM (`400`), cannot be taken offline.
 
 ---
 
