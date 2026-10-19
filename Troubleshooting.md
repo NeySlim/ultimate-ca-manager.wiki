@@ -197,36 +197,39 @@ sudo systemctl restart ucm
 
 ### Issue: Forgotten password
 
-**Solution for admin**:
+If another administrator can log in, reset the password from **Users & Groups**. If the only admin account is lost, reset it from the host, as the `ucm` user, with the service environment loaded:
+
 ```bash
-cd /opt/ucm/backend
-sudo -u ucm /opt/ucm/venv/bin/python3 -c "
+cd /opt/ucm/backend && sudo -u ucm bash -c 'set -a; . /etc/ucm/ucm.env; set +a; /opt/ucm/venv/bin/python3 -c "
 from app import create_app
 from models import db, User
 app = create_app()
 with app.app_context():
-    user = User.query.filter_by(username='admin').first()
-    user.set_password('newpassword')
+    user = User.query.filter_by(username=\"admin\").first()
+    user.set_password(\"CHANGE-ME-now-1\")
+    user.failed_logins = 0
+    user.locked_until = None
     db.session.commit()
-    print('Password reset for', user.username)
-"
+    print(\"Password reset for\", user.username)
+"'
 ```
 
-> Use `set_password()` rather than writing `password_hash` directly — it applies
-> the hashing scheme the application expects (PBKDF2-HMAC-SHA256). A hash produced any other
-> way will not authenticate.
+Loading `/etc/ucm/ucm.env` first gives the script the same database, `SECRET_KEY` and OpenSSL settings as the service. Use `set_password()` rather than writing `password_hash` directly: a hash produced any other way will not authenticate. Change the temporary password after logging in.
 
 ### Issue: "Account locked"
 
-**Cause**: Too many failed login attempts (5 by default)
+**Cause**: Too many failed login attempts (5 by default, then locked for 15 minutes; both are set in **Settings → General**). The lock is stored in the database, so restarting UCM does not clear it.
 
 **Solution**:
+- Wait for the lockout period to end; the next login after that resets the counter.
+- Or have another administrator unlock the account through the API:
+
 ```bash
-# Check /var/log/ucm/ucm.log for lockout messages
-# Account unlocks automatically after the lockout period
-# Or restart UCM to clear in-memory lockout state
-sudo systemctl restart ucm
+curl -X POST -H "X-API-Key: $UCM_API_KEY" \
+  https://ucm.example.com:8443/api/v2/users/<user_id>/unlock
 ```
+
+The log records the event as `Account locked for <username> after <n> failed attempts` in `/var/log/ucm/ucm.log`. The forgotten-password procedure above also clears the lock.
 
 ---
 
@@ -476,7 +479,7 @@ migration from the UI. See [Database Backend](Database-Backend).
 
 ### Issue: "database is locked"
 
-**Cause**: SQLite + multiple workers + concurrent writes
+**Cause**: SQLite accepts one writer at a time. A long write, or another process holding the database file (an open `sqlite3` shell, a copy or backup tool), makes other writes wait and then fail.
 
 **Immediate solution**:
 ```bash
@@ -496,20 +499,22 @@ sqlite3.DatabaseError: database disk image is malformed
 
 **Recovery**:
 ```bash
-# Backup first!
-cp /opt/ucm/data/ucm.db /tmp/ucm.db.backup
+# Stop the service, then copy the database AND its journal if one exists
+sudo systemctl stop ucm
+sudo cp -a /opt/ucm/data/ucm.db /opt/ucm/data/ucm.db.backup
+[ -f /opt/ucm/data/ucm.db-journal ] && sudo cp -a /opt/ucm/data/ucm.db-journal /opt/ucm/data/ucm.db-journal.backup
 
-# Attempt repair
-cd /opt/ucm/instance
-sqlite3 ucm.db "PRAGMA integrity_check;"
+# Attempt repair, as the ucm user so the files keep their owner
+cd /opt/ucm/data
+sudo -u ucm sqlite3 ucm.db "PRAGMA integrity_check;"
 
 # If errors:
-sqlite3 ucm.db ".recover" | sqlite3 ucm_recovered.db
-mv ucm.db ucm.db.corrupted
-mv ucm_recovered.db ucm.db
+sudo -u ucm sh -c 'sqlite3 ucm.db ".recover" | sqlite3 ucm_recovered.db'
+sudo -u ucm mv ucm.db ucm.db.corrupted
+[ -f ucm.db-journal ] && sudo -u ucm mv ucm.db-journal ucm.db.corrupted-journal
+sudo -u ucm mv ucm_recovered.db ucm.db
 
-# Restart
-sudo systemctl restart ucm
+sudo systemctl start ucm
 ```
 
 **If recovery fails**:

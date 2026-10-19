@@ -273,10 +273,10 @@ sudo ss -tlnp | grep 8443
 
 ### Database locked
 ```bash
-sudo systemctl stop ucm
-sudo rm -f /opt/ucm/data/ucm.db-journal
-sudo systemctl start ucm
+sudo systemctl restart ucm
 ```
+
+Never delete `/opt/ucm/data/ucm.db-journal`: it holds the rollback data of an interrupted write, which SQLite replays the next time the database opens. Removing it can leave the database corrupted. See [Troubleshooting](Troubleshooting) for the causes and the PostgreSQL option.
 
 ### Check venv
 ```bash
