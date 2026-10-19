@@ -760,7 +760,7 @@ pip install --upgrade -r requirements.txt
 - [ ] Configure firewall rules
 - [ ] Enable WebAuthn/FIDO2
 - [ ] Set up mTLS (if required)
-- [ ] Configure audit logging
+- [ ] Set an audit retention and a remote syslog target
 - [ ] Encrypt backups
 - [ ] Restrict file permissions
 - [ ] Enable rate limiting
