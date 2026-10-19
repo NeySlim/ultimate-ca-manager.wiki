@@ -1,6 +1,6 @@
 # Approval Workflows
 
-UCM includes an approval workflow system that requires designated approvers to review and approve certificate operations before they are executed. This adds a governance layer to your PKI, ensuring that certificate issuance, renewal, and revocation follow organizational policies.
+UCM includes an approval workflow system that requires designated approvers to review and approve certificate operations before they are executed. This adds a governance layer to certificate issuance in your PKI: the issue form, Sign CSR, bulk signing and renewals. Revocation is never held for approval, and certificates requested through ACME, SCEP, EST or WSTEP do not enter this approval queue (SCEP has its own manual approval of requests, see [SCEP-Server](SCEP-Server)).
 
 ## Overview
 
@@ -24,7 +24,7 @@ Navigate to **Governance → Policies** to manage approval policies.
 |---------|-------------|
 | **Name** | Policy name for identification |
 | **Description** | Explanation of what the policy covers |
-| **Type** | Issuance, renewal or revocation |
+| **Type** | Only **Issuance** policies are evaluated; they also cover CSR signing and renewals. The Renewal and Revocation types can be selected but have no effect |
 | **Target CA** | All CAs, or one Certificate Authority |
 | **Template** | Optionally restrict to one certificate template (API field `template_id`) |
 | **Priority** | Lower number = evaluated first |
@@ -55,19 +55,23 @@ Max Validity and Max SANs apply on the issue form, Sign CSR, bulk signing, renew
 
 1. Go to **Governance → Policies**
 2. Click **Create Policy**
-3. Fill in the name, description, and select applicable actions
-4. Choose which CAs the policy covers
-5. Optionally restrict to specific templates
+3. Fill in the name and description, and leave the type on **Issuance**
+4. Choose the **Target CA** (all CAs, or one CA) and the priority
+5. Set the rules, and the approval settings (approval group, minimum approvers) if requests in scope must be approved
 6. Click **Create**
+
+A policy can be restricted to one template through the API (`template_id`); the form does not offer it.
 
 ### Policy Scope
 
 Policies can be scoped to:
 
-- **All CAs** — applies globally
-- **Specific CAs** — only certificates issued by selected CAs
-- **Template-based** — only certificates using specific templates
-- **Action-based** — only certain operations (issue, revoke, etc.)
+- **All CAs**: applies globally
+- **One CA**: only certificates issued by that CA
+- **One template** (API only): only certificates using that template
+- **DNS pattern**: only requests whose CN or DNS SANs match the pattern
+
+There is no per-operation scope: an active Issuance policy covers issuance, CSR signing and renewal alike.
 
 ## Approval Requests
 
@@ -92,9 +96,9 @@ Navigate to **Governance → Approvals** to view and manage pending requests.
 
 ### Approval Permissions
 
-- Users with `write:approvals` permission can approve/deny requests
-- The requester **cannot** approve their own request (enforced by the system)
-- Admins can approve any request
+- Users with `write:approvals` permission can approve/deny requests (Admin and Operator by default)
+- When the policy names an **Approval group**, only members of that group can vote; admins are exempt from the group restriction
+- Nobody, admin included, can approve their own request (enforced by the system)
 
 ### Race-safe quorum (since v2.142)
 
@@ -142,8 +146,9 @@ Approval workflows integrate with UCM's Role-Based Access Control:
 
 | Role | Can Request | Can Approve |
 |------|-------------|-------------|
-| **Admin** | ✅ | ✅ (any request) |
-| **Operator** | ✅ | ✅ (if has `write:approvals`) |
+| **Admin** | ✅ (bypasses the queue) | ✅ (any request except their own) |
+| **Operator** | ✅ | ✅ (holds `write:approvals`; approval group applies; not their own request) |
+| **Auditor** | ❌ | ❌ (`read:approvals` only) |
 | **Viewer** | ❌ | ❌ |
 
 ## Audit Trail
@@ -154,7 +159,7 @@ All approval actions are logged in the audit system:
 - Approval/denial (who, decision, comments)
 - Execution result (success/failure)
 
-View approval history in **Admin → Audit Logs** with the "approvals" category filter.
+View approval history in **Administration → Audit Logs** with the "approvals" category filter.
 
 ## API Endpoints
 
