@@ -21,19 +21,19 @@ UCM supports **passwordless login** using WebAuthn/FIDO2 security keys and biome
 
 ## Features
 
-### ✅ Passwordless Login
+### Passwordless Login
 - No password typed at login
 - Phishing-resistant (credential bound to domain)
 - User verification (PIN or biometric) is only `preferred`: with an authenticator that does not enforce a PIN, possession of the key alone is enough to log in
 - Works across devices
 
-### 🔐 Multi-Factor Support
+### Multi-Factor Support
 - WebAuthn is a **login method on its own**: a successful security-key login opens a full session, without a password
 - It is not offered as a second factor after a password: the only second factor after a password login is **TOTP** (authenticator app), set up in **My Account**
 - Multiple credentials per user
 - Backup (recovery) codes belong to TOTP, not to WebAuthn: they are generated when TOTP is enabled, stored hashed and usable once each
 
-### 🔑 Supported Authenticators
+### Supported Authenticators
 - **USB Security Keys**: YubiKey, Titan, SoloKey
 - **NFC Keys**: Tap-to-login on mobile
 - **Biometrics**: Touch ID, Face ID, Windows Hello
@@ -145,7 +145,7 @@ Register multiple keys:
 
 ## Supported Browsers
 
-### ✅ Full Support
+### Full Support
 - **Chrome/Edge**: 67+ (Windows, macOS, Linux, Android)
 - **Firefox**: 60+ (Windows, macOS, Linux)
 - **Safari**: 13+ (macOS, iOS)
@@ -279,7 +279,7 @@ macOS/iOS biometric:
 
 ## Security Best Practices
 
-### ✅ Do
+### Do
 
 - **Register backup key** - Store securely offsite
 - **Use PIN protection** - If key supports it
@@ -287,7 +287,7 @@ macOS/iOS biometric:
 - **Revoke lost keys immediately**
 - **Use biometric** - For convenience
 
-### ❌ Don't
+### Don't
 
 - **Share security keys** - Each user should have own
 - **Leave key inserted** - Remove after use

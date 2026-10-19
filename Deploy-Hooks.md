@@ -151,7 +151,7 @@ Deliveries and their errors are visible on the certificate's Deployment section 
 
 ---
 
-## 📚 Related Pages
+## Related Pages
 
 - [Certificate Operations](Certificate-Operations)
 - [System Configuration](System-Config)

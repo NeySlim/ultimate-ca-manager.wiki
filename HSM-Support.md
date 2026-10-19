@@ -181,7 +181,7 @@ When creating a Certificate Authority, you can store the CA private key inside t
 
 Once the CA is HSM-backed, every certificate it issues, every CRL it generates and every OCSP response it produces is signed by the HSM. The private key never leaves the HSM and **cannot be exported** — PKCS#12 / JKS / raw-key export endpoints return HTTP 409.
 
-Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](CA-Management#-hsm-backed-cas).
+Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](CA-Management#hsm-backed-cas).
 
 ### Key Operations
 

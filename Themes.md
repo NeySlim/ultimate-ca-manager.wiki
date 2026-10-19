@@ -6,7 +6,7 @@ UCM features 3 color schemes with light and dark mode support (6 variants total)
 
 ---
 
-## 🎨 Available Themes
+## Available Themes
 
 ### Gray (Default)
 - **Light**: Clean professional palette with neutral tones
@@ -35,7 +35,7 @@ UCM features 3 color schemes with light and dark mode support (6 variants total)
 
 ---
 
-## 🔄 Changing Themes
+## Changing Themes
 
 ### Method 1: From Header (Logged In)
 
@@ -77,7 +77,7 @@ UCM features 3 color schemes with light and dark mode support (6 variants total)
 
 ---
 
-## 🌓 Light vs Dark Mode
+## Light vs Dark Mode
 
 ### Automatic Detection
 UCM can detect your OS/browser preference:
@@ -100,7 +100,7 @@ const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
 ---
 
-## 🎨 Theme Features
+## Theme Features
 
 ### Custom CSS Variables
 
@@ -161,7 +161,7 @@ All UI components respect theme colors:
 
 ---
 
-## 🛠️ Customizing Themes (Advanced)
+## Customizing Themes (Advanced)
 
 Themes are implemented via CSS variables in the React frontend. Each theme defines variables for colors, backgrounds, borders, and shadows. The theme engine uses `color-mix()` for opacity-aware theme colors.
 
@@ -169,7 +169,7 @@ Theme definitions live in the frontend's `ThemeContext` (`frontend/src/contexts/
 
 ---
 
-## 📊 Theme Comparison
+## Theme Comparison
 
 | Theme | Primary Color | Use Case | Mood |
 |-------|--------------|----------|------|
@@ -179,7 +179,7 @@ Theme definitions live in the frontend's `ThemeContext` (`frontend/src/contexts/
 
 ---
 
-## 🔍 Troubleshooting
+## Troubleshooting
 
 ### Theme Not Changing
 1. ✅ Clear browser cache: `Ctrl+Shift+Delete`
@@ -209,7 +209,7 @@ Theme definitions live in the frontend's `ThemeContext` (`frontend/src/contexts/
 
 ---
 
-## 📱 Mobile Theming
+## Mobile Theming
 
 All themes are fully responsive:
 - ✅ Touch-friendly theme selector
@@ -225,7 +225,7 @@ All themes are fully responsive:
 
 ---
 
-## ♿ Accessibility
+## Accessibility
 
 ### WCAG AA Compliance
 
@@ -256,7 +256,7 @@ For users with visual impairments:
 
 ---
 
-## 📚 Related Pages
+## Related Pages
 
 - [User Settings](User-Settings)
 - [Dashboard Overview](Dashboard)

@@ -38,7 +38,7 @@ Release notes for older versions, kept on one page. Current and recent releases 
 
 ### v2.214
 Cumulative highlights of the 2.209 → 2.214 releases:
-- **Externally-signed CAs (v2.214)** — a new CA creation mode for the offline-root / online-issuing-CA pattern: UCM generates the key pair (local or HSM) and a CA-type CSR, the external root signs it, and uploading the certificate activates the CA after strict checks (public key must match the stored private key, CA constraints enforced, automatic chain linking). Renewal re-issues a CSR from the same key. See [CA Management](CA-Management#-externally-signed-cas-csr-mode).
+- **Externally-signed CAs (v2.214)** — a new CA creation mode for the offline-root / online-issuing-CA pattern: UCM generates the key pair (local or HSM) and a CA-type CSR, the external root signs it, and uploading the certificate activates the CA after strict checks (public key must match the stored private key, CA constraints enforced, automatic chain linking). Renewal re-issues a CSR from the same key. See [CA Management](CA-Management#externally-signed-cas-csr-mode).
 - **Certificate lifecycle correctness (v2.214)** — renewal is now **in-place** (`id`/`refid`/`created_at` stable, `renewed_at`/`renewed_times` history, superseded serials published on CRL/OCSP until their original expiry); revocations are persisted independently of certificate records and **survive deletion**; a **valid, non-revoked certificate can no longer be deleted** — revoke first (409 otherwise). Contributed by @gb-123-git & PMGA Tech LLP.
 - **ACME proxy hardening (v2.213)** — `new-order` requires a kid (RFC 8555 §6.2) with orders bound to RFC 7638 thumbprints, positive owner matching on every proxied resource, exact upstream authorization matching, fail-closed challenge resolution, and upstream directory/nonce caching. ⚠️ Pending pre-2.213 jwk-signed proxy orders must be re-created (see the upgrade note in the CHANGELOG).
 - **Operations** — discovery scans are bounded and restart-safe (v2.213); certificate/CSR bulk-action lists paginate, search and filter server-side (v2.213); API keys gained a proper revoke/delete lifecycle with "Last used" (v2.212); certificates have a mutable **display name** independent from the CN (v2.211).
@@ -280,13 +280,13 @@ A per-certificate **Lint** action checks a certificate against X.509 standards a
 - **Severities:** `fatal` / `error` / `warning` / `notice` / `info`.
 - **Engine:** [pkilint](https://github.com/digicert/pkilint) (pure-Python, optional dependency) plus [zlint](https://github.com/zmap/zlint) when its binary is present. Degrades gracefully when no linter is installed.
 
-See [Certificate Operations → Conformance Linting](Certificate-Operations#-conformance-linting-v2170).
+See [Certificate Operations → Conformance Linting](Certificate-Operations#conformance-linting-v2170).
 
 #### ACME Renewal Information (ARI, RFC 9773)
 
 The local ACME server now advertises a **`renewalInfo`** resource so clients learn the ideal moment to renew each certificate and spread renewals over time. Revoked certificates return a window in the past so compliant clients renew immediately. The endpoint is an unauthenticated `GET /acme/renewalInfo/<certID>`.
 
-See [ACME Support → Renewal Information](ACME-Support#-renewal-information-ari-rfc-9773-v2170).
+See [ACME Support → Renewal Information](ACME-Support#renewal-information-ari-rfc-9773-v2170).
 
 #### Prometheus Metrics
 
@@ -455,7 +455,7 @@ docker run -d -p 8443:8443 ghcr.io/neyslim/ultimate-ca-manager:2.159
 - **API Documentation**: Updated with new pinning endpoints
 - **CA Management**: Documented Manage Pins button in floating window
 
-### 🐳 Docker
+### Docker
 
 Official Docker image available:
 - `ghcr.io/neyslim/ultimate-ca-manager:2.159`
@@ -1762,7 +1762,7 @@ GET /api/v2/auth/methods
 
 ---
 
-### 🐛 Bug Fixes
+### Bug Fixes
 
 #### CA Creation Fix (#18)
 - Fixed a crash when creating a Certificate Authority on fresh Docker installations
@@ -1775,7 +1775,7 @@ GET /api/v2/auth/methods
 
 ---
 
-### 🐳 Docker Improvements (#17)
+### Docker Improvements (#17)
 
 #### Unified Data Path
 - All Docker data now stored in `/opt/ucm/data` — **same path as DEB/RPM installations**
@@ -1796,14 +1796,14 @@ GET /api/v2/auth/methods
 
 ---
 
-### 🔧 Auto-Update Fix
+### Auto-Update Fix
 
 - Fixed `No module named 'services.audit'` error when using the built-in update feature
 - The audit logging import was referencing a non-existent module
 
 ---
 
-### 📝 Documentation
+### Documentation
 
 - Updated all installation guides with correct Docker volume paths
 - Updated docker-compose examples
@@ -1811,7 +1811,7 @@ GET /api/v2/auth/methods
 
 ---
 
-### 📦 Installation
+### Installation
 
 #### Docker
 ```bash
@@ -1832,7 +1832,7 @@ sudo dnf install ./ucm-2.0.3-1.fc43.noarch.rpm
 
 ---
 
-### ⬆️ Upgrade
+### Upgrade
 
 #### From v2.0.0
 Simply install the new package — it's a drop-in replacement.
@@ -1860,7 +1860,7 @@ This is a major release with a completely redesigned frontend and significant ba
 
 ---
 
-### 🎨 Complete UI Redesign
+### Complete UI Redesign
 
 #### New Frontend Stack
 - **React 18** with Vite for fast builds
@@ -1891,7 +1891,7 @@ This is a major release with a completely redesigned frontend and significant ba
 
 ---
 
-### 🔐 Security Enhancements (v2.0.0-beta2)
+### Security Enhancements (v2.0.0-beta2)
 
 - **Password Show/Hide Toggle** - All password fields now have visibility toggle
 - **Password Strength Indicator** - Visual strength meter with 5 levels
@@ -1901,7 +1901,7 @@ This is a major release with a completely redesigned frontend and significant ba
 
 ---
 
-### 🔧 Backend Improvements
+### Backend Improvements
 
 - **API v2** - RESTful JSON API under `/api/v2/`
 - **Unified Paths** - Same structure for DEB/RPM/Docker (`/opt/ucm/`)
@@ -1912,7 +1912,7 @@ This is a major release with a completely redesigned frontend and significant ba
 
 ---
 
-### 📦 Installation
+### Installation
 
 #### Docker (Recommended)
 ```bash
@@ -1943,7 +1943,7 @@ sudo dnf install ./ucm-2.0.0-1.fc43.noarch.rpm
 
 ---
 
-### ⬆️ Upgrading from v1.8.x
+### Upgrading from v1.8.x
 
 Data is automatically migrated when upgrading. A backup is created in `/opt/ucm/data/backups/`.
 
@@ -1954,7 +1954,7 @@ Data is automatically migrated when upgrading. A backup is created in `/opt/ucm/
 
 ---
 
-### 🔐 Default Credentials
+### Default Credentials
 
 - **Username:** `admin`
 - **Password:** Check `/etc/ucm/ucm.env` after install
@@ -1969,7 +1969,7 @@ Data is automatically migrated when upgrading. A backup is created in `/opt/ucm/
 
 > ⚠️ **Beta Release** - This is a major release with significant changes. Please report any issues on [GitHub](https://github.com/NeySlim/ultimate-ca-manager/issues).
 
-### 🎨 Complete UI Redesign
+### Complete UI Redesign
 
 UCM v2.0.0 features a completely redesigned user interface built with modern technologies:
 
@@ -1979,7 +1979,7 @@ UCM v2.0.0 features a completely redesigned user interface built with modern tec
 - **Split-View Layout** with sidebar, explorer panel, and detail views
 - **Responsive Design** that works on mobile, tablet, and desktop
 
-### ✨ New Features
+### New Features
 
 #### 12 Theme Variants
 - 6 color themes: Gray, Blue Ocean, Purple Night, Green Forest, Orange Sunset, Cyber Pink
@@ -2037,7 +2037,7 @@ UCM v2.0.0 features a completely redesigned user interface built with modern tec
 - Challenge status monitoring
 - Certificate issuance history
 
-### 📦 Installation
+### Installation
 
 #### Debian/Ubuntu
 ```bash
@@ -2057,7 +2057,7 @@ sudo dnf install ./ucm-2.0.0.beta1-1.fc43.noarch.rpm
 docker run -d --name ucm -p 8443:8443 ghcr.io/neyslim/ultimate-ca-manager:2.0.0-beta1
 ```
 
-### ⬆️ Upgrading from v1.8.x
+### Upgrading from v1.8.x
 
 Upgrades are **automatic**! When you install the new package:
 
@@ -2073,7 +2073,7 @@ Upgrades are **automatic**! When you install the new package:
 - ✅ Audit logs
 - ✅ System configuration
 
-### 🔧 Path Changes
+### Path Changes
 
 v2.0.0 harmonizes installation paths across DEB and RPM:
 
@@ -2084,19 +2084,19 @@ v2.0.0 harmonizes installation paths across DEB and RPM:
 | Config | `/etc/ucm/config.json` | `/etc/ucm/ucm.env` |
 | Logs | `/var/log/ucm/` | `/var/log/ucm/` |
 
-### 🐛 Known Issues
+### Known Issues
 
 - Docker image not yet published to GHCR (coming soon)
 - Some theme transitions may flicker on slow devices
 
-### 📚 Documentation
+### Documentation
 
 - [Installation Guide](Installation-Guide)
 - [Quick Start](Quick-Start)
 - [API Documentation](API-Documentation)
 - [Screenshots Gallery](https://github.com/NeySlim/ultimate-ca-manager/blob/dev/v2.0.0/docs/SCREENSHOTS.md)
 
-### 🙏 Feedback
+### Feedback
 
 This is a beta release. We appreciate your feedback!
 
@@ -2113,7 +2113,7 @@ This is a beta release. We appreciate your feedback!
 
 ---
 
-### 🐛 Critical Bug Fix
+### Critical Bug Fix
 
 #### Nginx Dependency Made Optional
 
@@ -2129,7 +2129,7 @@ This is a beta release. We appreciate your feedback!
 
 ---
 
-### 📦 Installation
+### Installation
 
 #### Debian/Ubuntu
 
@@ -2147,7 +2147,7 @@ docker pull ghcr.io/neyslim/ultimate-ca-manager:1.8.2
 docker pull ghcr.io/neyslim/ultimate-ca-manager:latest
 ```
 
-#### RPM (⚠️ UNTESTED)
+#### RPM ( UNTESTED)
 
 ```bash
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v1.8.2/ucm-1.8.2-1.el9.noarch.rpm
@@ -2156,7 +2156,7 @@ sudo dnf install ucm-1.8.2-1.el9.noarch.rpm
 
 ---
 
-### 🚀 Deployment Options
+### Deployment Options
 
 UCM is flexible - choose what works for you:
 
@@ -2203,7 +2203,7 @@ docker run -d \
 
 ---
 
-### 🔄 Migration from v1.8.3 / v1.8.1
+### Migration from v1.8.3 / v1.8.1
 
 #### Remove Old Version
 
@@ -2224,35 +2224,35 @@ sudo systemctl restart ucm
 
 ---
 
-### 📋 Features (Unchanged from v1.8.3-beta)
+### Features (Unchanged from v1.8.3-beta)
 
 All features from v1.8.3-beta are preserved:
 
-#### 🔐 Complete PKI Infrastructure
+#### Complete PKI Infrastructure
 - Full CA management (Root, Intermediate, Sub-CA)
 - Certificate lifecycle (create, sign, revoke, renew, export)
 - CRL & CDP (Certificate Revocation Lists)
 - OCSP Responder (RFC 6960)
 
-#### 📡 Industry Protocols
+#### Industry Protocols
 - **ACME** (RFC 8555) - Let's Encrypt compatible
 - **SCEP** (RFC 8894) - Device auto-enrollment
 - **OCSP** - Real-time certificate status
 - **CRL/CDP** - Revocation list distribution
 
-#### 🔒 Advanced Security
+#### Advanced Security
 - **mTLS Authentication** - Client certificate auth
 - **WebAuthn/FIDO2** - Hardware security keys (YubiKey, etc.)
 - **JWT Sessions** - Secure token-based auth
 - **Export Authentication** - All exports require JWT tokens
 
-#### 🎨 Modern Interface
+#### Modern Interface
 - **8 Themes** - Light & dark variants (Sentinel, Amber, Blossom, Nebula)
 - **Visual Theme Previews** - 2×4 grid with live previews
 - **HTMX-Powered** - No page reloads
 - **Responsive Design** - Desktop, tablet, mobile
 
-#### 🔌 REST API
+#### REST API
 - Complete JWT-authenticated API
 - Certificate operations
 - CA management
@@ -2260,7 +2260,7 @@ All features from v1.8.3-beta are preserved:
 
 ---
 
-### 📊 Changes from v1.8.1
+### Changes from v1.8.1
 
 #### Fixed
 - `.github/workflows/build-deb.yml` - Removed nginx from hard dependencies
@@ -2275,7 +2275,7 @@ All v1.8.3-beta features preserved and working.
 
 ---
 
-### 🧪 Verification
+### Verification
 
 Test that nginx is NOT required:
 
@@ -2294,7 +2294,7 @@ sudo dpkg -i ucm_1.8.2_all.deb
 
 ---
 
-### 📝 Documentation Updates
+### Documentation Updates
 
 - README.md - Updated to v1.8.2
 - UPGRADE.md - Updated upgrade instructions
@@ -2303,7 +2303,7 @@ sudo dpkg -i ucm_1.8.2_all.deb
 
 ---
 
-### 🔗 Links
+### Links
 
 - **GitHub Release:** https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v1.8.2
 - **Docker Image:** ghcr.io/neyslim/ultimate-ca-manager:1.8.2
@@ -2313,7 +2313,7 @@ sudo dpkg -i ucm_1.8.2_all.deb
 
 ---
 
-### 💡 Support
+### Support
 
 - **Issues:** https://github.com/NeySlim/ultimate-ca-manager/issues
 - **Wiki:** https://github.com/NeySlim/ultimate-ca-manager/wiki
@@ -2334,13 +2334,13 @@ sudo dpkg -i ucm_1.8.2_all.deb
 
 ---
 
-### 🎯 Overview
+### Overview
 
 Version 1.8.3-beta enhances certificate and CA export functionality, improves HTTPS certificate management display, and introduces visual theme preview cards. This beta release focuses on improving security, user experience, and cross-platform compatibility.
 
 ---
 
-### ✨ What's New
+### What's New
 
 #### Enhanced Certificate & CA Export
 
@@ -2414,7 +2414,7 @@ min-width: 0; /* prevents grid blowout */
 
 ---
 
-### 🔧 Technical Improvements
+### Technical Improvements
 
 #### Docker & Native Installation Compatibility
 
@@ -2452,7 +2452,7 @@ if (typeof window.exportWithToken === 'undefined') {
 
 ---
 
-### 🐛 Bug Fixes
+### Bug Fixes
 
 #### Certificate Export Issues
 - ❌ **Before:** 500 errors due to missing `Certificate` import
@@ -2480,7 +2480,7 @@ if (typeof window.exportWithToken === 'undefined') {
 
 ---
 
-### 📝 Files Modified
+### Files Modified
 
 #### Backend
 - `backend/api/cert.py` - Added `Certificate` import
@@ -2494,7 +2494,7 @@ if (typeof window.exportWithToken === 'undefined') {
 
 ---
 
-### 📊 Git Commits (v1.8.3-beta)
+### Git Commits (v1.8.3-beta)
 
 ```
 77d2f42 - fix: replace hardcoded /opt/ucm paths with dynamic config paths
@@ -2510,7 +2510,7 @@ da1dfbf - fix: simplify and globalize export functions
 
 ---
 
-### 🚀 Deployment
+### Deployment
 
 #### Native Installation (/opt/ucm)
 ```bash
@@ -2537,7 +2537,7 @@ docker restart ucm
 
 ---
 
-### 🎨 Theme Compatibility
+### Theme Compatibility
 
 All changes fully compatible with UCM's 8 themes:
 
@@ -2555,7 +2555,7 @@ Theme preview cards showcase:
 
 ---
 
-### 🔒 Security Improvements
+### Security Improvements
 
 #### JWT Authentication
 - All export endpoints now properly secured
@@ -2569,7 +2569,7 @@ Theme preview cards showcase:
 
 ---
 
-### 🐛 Known Issues
+### Known Issues
 
 #### Beta Limitations
 - Theme preview cards require minimum 800px viewport width
@@ -2583,7 +2583,7 @@ Theme preview cards showcase:
 
 ---
 
-### 🔮 Planned for v1.8.3 Stable
+### Planned for v1.8.3 Stable
 
 - [ ] Mobile theme selector optimization
 - [ ] Additional export format options (DER, PKCS12)
@@ -2593,7 +2593,7 @@ Theme preview cards showcase:
 
 ---
 
-### 📖 Documentation Updates
+### Documentation Updates
 
 - Created Release-Notes-v1.8.3-beta.md
 - Updated README.md version references
@@ -2602,13 +2602,13 @@ Theme preview cards showcase:
 
 ---
 
-### 🙏 Acknowledgments
+### Acknowledgments
 
 This release addresses real-world deployment challenges with Docker compatibility and improves the overall user experience with better visual feedback and accurate certificate information.
 
 ---
 
-### 📦 Download
+### Download
 
 - **GitHub Tag:** [v1.8.3-beta](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v1.8.3-beta)
 - **Docker Image:** `docker pull neyslim/ultimate-ca-manager:1.8.3-beta`
@@ -2616,7 +2616,7 @@ This release addresses real-world deployment challenges with Docker compatibilit
 
 ---
 
-### 📞 Support
+### Support
 
 - **GitHub Issues:** [Report bugs or request features](https://github.com/NeySlim/ultimate-ca-manager/issues)
 - **Wiki:** [Comprehensive documentation](https://github.com/NeySlim/ultimate-ca-manager/wiki)
@@ -2636,13 +2636,13 @@ This release addresses real-world deployment challenges with Docker compatibilit
 
 ---
 
-### 🎯 Overview
+### Overview
 
 Version 1.7.0 enhances the user interface with collapsible sidebar submenus, optimized navigation, and improved organization of user account settings. This release focuses on improving the user experience with smoother navigation and better space utilization.
 
 ---
 
-### ✨ What's New
+### What's New
 
 #### Collapsible Sidebar Submenus
 
@@ -2700,7 +2700,7 @@ User-specific settings are now grouped together at the bottom of the sidebar:
 
 ---
 
-### 🔧 Technical Improvements
+### Technical Improvements
 
 #### JavaScript Architecture
 
@@ -2728,7 +2728,7 @@ User-specific settings are now grouped together at the bottom of the sidebar:
 
 ---
 
-### 🎨 Theme Compatibility
+### Theme Compatibility
 
 All changes fully compatible with UCM's 8 themes:
 
@@ -2739,7 +2739,7 @@ All changes fully compatible with UCM's 8 themes:
 
 ---
 
-### 📊 Performance Impact
+### Performance Impact
 
 - **Bundle Size:** +6.5KB (sidebar-toggle.js)
 - **CSS Size:** +150 lines in components.css
@@ -2748,7 +2748,7 @@ All changes fully compatible with UCM's 8 themes:
 
 ---
 
-### 🚫 Known Limitations
+### Known Limitations
 
 #### Sidebar Collapse Feature (Disabled)
 
@@ -2762,7 +2762,7 @@ During development, we explored a full sidebar collapse feature (icon-only mode 
 
 ---
 
-### 📝 Migration Notes
+### Migration Notes
 
 #### For Existing Users
 
@@ -2782,7 +2782,7 @@ If you've customized the sidebar:
 
 ---
 
-### 🐛 Bug Fixes
+### Bug Fixes
 
 - Fixed submenu icon opacity transitions
 - Improved sidebar flexbox layout
@@ -2790,7 +2790,7 @@ If you've customized the sidebar:
 
 ---
 
-### 📖 Documentation Updates
+### Documentation Updates
 
 - Updated README.md to v1.7.0
 - Added comprehensive CHANGELOG entry
@@ -2798,7 +2798,7 @@ If you've customized the sidebar:
 
 ---
 
-### 🔮 Future Considerations
+### Future Considerations
 
 #### Potential Future Features
 
@@ -2810,13 +2810,13 @@ If you've customized the sidebar:
 
 ---
 
-### 🙏 Acknowledgments
+### Acknowledgments
 
 This release represents continuous improvement in user experience design. Special thanks to all users who provided feedback on navigation and layout.
 
 ---
 
-### 📦 Download
+### Download
 
 - **GitHub Release:** [v1.7.0](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v1.7.0)
 - **Docker Image:** `docker pull neyslim/ultimate-ca-manager:1.7.0`
@@ -2824,7 +2824,7 @@ This release represents continuous improvement in user experience design. Specia
 
 ---
 
-### 📞 Support
+### Support
 
 - **GitHub Issues:** [Report bugs or request features](https://github.com/NeySlim/ultimate-ca-manager/issues)
 - **Wiki:** [Comprehensive documentation](https://github.com/NeySlim/ultimate-ca-manager/wiki)
@@ -2844,13 +2844,13 @@ This release represents continuous improvement in user experience design. Specia
 
 ---
 
-### 🎯 Overview
+### Overview
 
 Version 1.6.2 is a critical bugfix release addressing JavaScript errors in the OPNsense import functionality and improving the import statistics display.
 
 ---
 
-### 🐛 Critical Bugfixes
+### Critical Bugfixes
 
 #### Fixed
 
@@ -2870,14 +2870,14 @@ Fixed toast message showing "0 CA 0 Cert" after successful import:
 
 ---
 
-### 🔧 Changed
+### Changed
 
 - Simplified OPNsense import authentication to API Key only (removed username/password option)
 - Improved toast notification system with consistent styling across all themes
 
 ---
 
-### 📦 Download
+### Download
 
 - **GitHub Release:** [v1.6.2](https://github.com/NeySlim/ultimate-ca-manager/releases/tag/v1.6.2)
 - **Docker Image:** `docker pull neyslim/ultimate-ca-manager:1.6.2`
@@ -2896,40 +2896,40 @@ Fixed toast message showing "0 CA 0 Cert" after successful import:
 
 ---
 
-### 🎉 Major Release: Custom CSS Migration & Enhanced UX
+### Major Release: Custom CSS Migration & Enhanced UX
 
 This release represents a significant architectural improvement, removing all Tailwind CSS dependencies and implementing a fully custom CSS system with theme variables.
 
 ---
 
-### 🚀 What's New
+### What's New
 
-#### 🎨 Complete UI Overhaul
+#### Complete UI Overhaul
 - **Removed Tailwind CSS** - Eliminated all ~827 Tailwind class occurrences across the codebase
 - **Custom CSS Variables** - Full theme control with CSS custom properties
 - **8 Professional Themes** - All themes now feature consistent styling and behavior
 - **Custom Scrollbars** - Theme-aware scrollbars for both light and dark modes
 - **No External CSS Dependencies** - Faster load times and complete UI control
 
-#### 🔒 Modal System Improvements
+#### Modal System Improvements
 - **Body Scroll Lock** - Page scrolling is now properly disabled when modals are open
 - **Proper Z-Index Management** - Modals now correctly appear above sidebar (z-index: 1000)
 - **Global Modal Utilities** - New `modal-utils.js` provides consistent modal behavior
 - **HTMX Integration Fixed** - Sidebar navigation links now properly trigger modals
 - **Better Focus Management** - Improved accessibility and keyboard navigation
 
-#### 📄 CRL Information Pages
+#### CRL Information Pages
 - **Public CRL Info** - Standalone page at `/cdp/{refid}/info` (no authentication required)
 - **Integrated CRL View** - In-app page at `/crl/info/{refid}` (requires authentication)
 - **Complete CRL Details** - Shows CRL number, issue/next update dates, revocation count
 - **Direct Download Links** - Quick access to CRL files in PEM and DER formats
 
-#### 🌐 CDP (Certificate Distribution Point) Support
+#### CDP (Certificate Distribution Point) Support
 - **Enhanced CDP Routes** - Improved certificate distribution point functionality
 - **OCSP Integration** - Better integration between CRL and OCSP services
 - **Public Access** - CDP endpoints available without authentication for certificate validation
 
-#### 🐛 Bug Fixes
+#### Bug Fixes
 - ✅ Fixed JavaScript variable conflicts (`pkcs12ExportId`, `IconSystem`, `SessionManager`)
 - ✅ Fixed HTMX modal triggers from sidebar navigation
 - ✅ Fixed theme flash on initial page load
@@ -2940,7 +2940,7 @@ This release represents a significant architectural improvement, removing all Ta
 
 ---
 
-### 📦 Installation
+### Installation
 
 #### Debian/Ubuntu
 
@@ -2970,7 +2970,7 @@ sudo ./install.sh
 
 ---
 
-### 🔄 Upgrading from Previous Versions
+### Upgrading from Previous Versions
 
 #### From 1.5.x or earlier
 
@@ -2997,7 +2997,7 @@ sudo systemctl status ucm
 
 ---
 
-### 📋 Technical Changes
+### Technical Changes
 
 #### Frontend Architecture
 - **Migrated from Tailwind CSS** to custom CSS system
@@ -3034,7 +3034,7 @@ sudo systemctl status ucm
 
 ---
 
-### 🎨 Theme System
+### Theme System
 
 All 8 themes have been enhanced with:
 - Consistent color schemes and contrast ratios
@@ -3051,7 +3051,7 @@ All 8 themes have been enhanced with:
 
 ---
 
-### 📚 Documentation Updates
+### Documentation Updates
 
 - ✅ Updated installation guide for DEB and RPM packages
 - ✅ Added CRL/CDP documentation
@@ -3061,7 +3061,7 @@ All 8 themes have been enhanced with:
 
 ---
 
-### 🔐 Security Improvements
+### Security Improvements
 
 - Enhanced input validation on CRL info endpoints
 - Improved access control for public vs. authenticated endpoints
@@ -3070,7 +3070,7 @@ All 8 themes have been enhanced with:
 
 ---
 
-### 🚀 Performance Improvements
+### Performance Improvements
 
 - **Faster Page Loads** - Removed ~200KB of Tailwind CSS
 - **Reduced HTTP Requests** - Consolidated CSS files
@@ -3079,7 +3079,7 @@ All 8 themes have been enhanced with:
 
 ---
 
-### 📊 Statistics
+### Statistics
 
 | Metric | Before | After | Change |
 |--------|--------|-------|--------|
@@ -3090,19 +3090,19 @@ All 8 themes have been enhanced with:
 
 ---
 
-### 🐛 Known Issues
+### Known Issues
 
 None at this time. Please report any issues on our [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues) page.
 
 ---
 
-### 🙏 Acknowledgments
+### Acknowledgments
 
 Special thanks to all contributors and testers who helped identify issues and improve UCM!
 
 ---
 
-### 📝 Checksums
+### Checksums
 
 Download the release and verify integrity:
 
@@ -3128,7 +3128,7 @@ Checksums are also available as separate files in the release assets.
 
 ---
 
-### 🔗 Links
+### Links
 
 - **[Full Changelog](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**
 - **[Installation Guide](Installation-Guide)**
@@ -3139,7 +3139,7 @@ Checksums are also available as separate files in the release assets.
 
 ---
 
-### 📅 What's Next?
+### What's Next?
 
 Looking ahead to version 1.7.0:
 - Enhanced SCEP features

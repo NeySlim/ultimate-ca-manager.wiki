@@ -26,24 +26,24 @@
 
 ## Features
 
-### ✅ RFC 7030 Compliant
+### RFC 7030 Compliant
 - `/cacerts`: CA certificate retrieval (returns complete CA hierarchy)
 - `/simpleenroll`: Certificate enrollment (returns the issued certificate; the CA chain only when enabled, see [below](#ca-chain-in-enrollment-responses))
 - `/simplereenroll`: Certificate re-enrollment / renewal (same response as `/simpleenroll`)
 - `/csrattrs`: CSR attributes discovery
 - `/serverkeygen`: Server-side key generation (returns the private key and the issued certificate)
 
-### 🔐 Authentication
+### Authentication
 - **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
 - **HTTP Basic Auth** — Username/password fallback over HTTPS
 
 > **Since v2.142 — proxy-injected mTLS is gated.** EST mTLS client certificates passed via `X-SSL-Client-*` (or equivalent) headers are only honoured when the request originates from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated IP addresses or, since v2.224, CIDR networks; defaults to loopback). Direct hits without TLS termination by UCM no longer accept proxy-injected client cert headers. Direct deployments (UCM terminates TLS itself) are unaffected.
 
-### 🛡️ Per-request enable check (since v2.142)
+### Per-request enable check (since v2.142)
 
 Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeygen`, `/csrattrs`) enforces the `est_enabled` flag on each request. If EST is disabled, the endpoint returns `503 EST disabled` instead of falling through to the SPA — clients now get a deterministic protocol-level error instead of an HTML page. The `/serverkeygen` request body is also size-capped and stricter about content negotiation.
 
-### 📊 Monitoring
+### Monitoring
 - Enrollment statistics in the EST Endpoints tab
 - Audit log integration for all EST operations
 - Dashboard system status includes EST state

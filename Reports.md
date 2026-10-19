@@ -1,10 +1,10 @@
-# 📊 Reports & Analytics
+# Reports & Analytics
 
 Complete documentation for the UCM Reports feature, including on-demand report generation, executive PDF reports, and the report scheduler.
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 
 1. [Overview](#overview)
 2. [Reports Page](#reports-page)

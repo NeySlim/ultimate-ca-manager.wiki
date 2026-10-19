@@ -3,7 +3,7 @@ Getting started with Ultimate Certificate Manager after installation.
 
 ---
 
-## 🎯 Initial Configuration
+## Initial Configuration
 
 ### 1. First Login
 
@@ -108,7 +108,7 @@ After issuance:
 
 ---
 
-## 📚 Next Steps
+## Next Steps
 
 ### Enable Protocol Services
 
@@ -131,7 +131,7 @@ After issuance:
 
 ---
 
-## 🔐 Security Best Practices
+## Security Best Practices
 
 1. **Offline Root CA**: Consider keeping root CA offline in production
 2. **Strong Passwords**: Use unique, complex passwords
@@ -143,7 +143,7 @@ After issuance:
 
 ---
 
-## 📊 Quick Reference
+## Quick Reference
 
 | Task | Location |
 |------|----------|
@@ -159,7 +159,7 @@ After issuance:
 
 ---
 
-## 🐛 Common Issues
+## Common Issues
 
 ### Can't Access Web Interface
 
@@ -188,7 +188,7 @@ sudo journalctl -u ucm -n 50
 
 ---
 
-## 💡 Tips & Tricks
+## Tips & Tricks
 
 - Use **keyboard shortcuts** for quick navigation
 - **Favorite CAs** for quick access

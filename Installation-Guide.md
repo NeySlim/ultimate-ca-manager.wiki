@@ -3,7 +3,7 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 
 ---
 
-## 📋 System Requirements
+## System Requirements
 
 ### Minimum Requirements
 - **OS**: Debian 13, Ubuntu 24.04 or later, RHEL/Rocky/Alma 9 (el9 RPM), Fedora 43 (fc43 RPM); any Linux host with Docker (amd64, arm64)
@@ -22,9 +22,9 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 
 ---
 
-## 🚀 Installation Methods
+## Installation Methods
 
-### Method 1: DEB Package (Debian/Ubuntu) ✅ Recommended
+### Method 1: DEB Package (Debian/Ubuntu) Recommended
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
@@ -45,7 +45,7 @@ Access at: `https://YOUR_SERVER:8443`
 
 ---
 
-### Method 2: RPM Package (RHEL/Rocky/Fedora) ✅ Tested
+### Method 2: RPM Package (RHEL/Rocky/Fedora) Tested
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
@@ -65,7 +65,7 @@ Access at: `https://YOUR_SERVER:8443`
 
 ---
 
-### Method 3: Docker 🐳
+### Method 3: Docker
 
 ```bash
 # Pull image
@@ -116,7 +116,7 @@ services:
 
 ---
 
-## 🔐 Default Credentials
+## Default Credentials
 
 After installation, login with:
 - **Username**: `admin`
@@ -126,7 +126,7 @@ After installation, login with:
 
 ---
 
-## 🔒 Filesystem permissions (since v2.142)
+## Filesystem permissions (since v2.142)
 
 UCM enforces strict permissions on its **session directory** at boot. If the directory has any group or world bits set on a non-empty session store, the application **refuses to start** with an error like:
 
@@ -148,7 +148,7 @@ The same care is recommended for any directory holding TLS keys or secrets (`/et
 
 ---
 
-## 📁 File Locations
+## File Locations
 
 | Component | Path |
 |-----------|------|
@@ -163,7 +163,7 @@ The same care is recommended for any directory holding TLS keys or secrets (`/et
 
 ---
 
-## 📊 Service Management
+## Service Management
 
 ```bash
 # Start
@@ -187,7 +187,7 @@ sudo systemctl enable ucm
 
 ---
 
-## ⬆️ Upgrading from Previous Versions
+## Upgrading from Previous Versions
 
 Take an encrypted backup from **Settings → Backup** before every upgrade: schema migrations only run forward, and the backup is the way back. Installing the new package then does the rest:
 1. Keeps a copy of `/etc/ucm/ucm.env` (DEB: under `/var/lib/ucm/backups/`)
@@ -217,7 +217,7 @@ sudo dnf install ./ucm-el9-${UCM_VERSION}-1.el9.noarch.rpm
 
 ---
 
-## 🔧 Post-Installation
+## Post-Installation
 
 ### 1. Change Admin Password
 The first login with `admin` / `changeme123` asks for a new password before anything else. To change it later, open **My Account** from the user menu.
@@ -254,7 +254,7 @@ sudo firewall-cmd --reload
 
 ---
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 ### Service won't start
 ```bash
@@ -287,7 +287,7 @@ Never delete `/opt/ucm/data/ucm.db-journal`: it holds the rollback data of an in
 
 ---
 
-## 🗑️ Uninstallation
+## Uninstallation
 
 **Debian/Ubuntu:**
 ```bash
@@ -310,7 +310,7 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 
 ---
 
-## 📚 Next Steps
+## Next Steps
 
 - [Quick Start](Quick-Start) - First steps with UCM
 - [CA Management](CA-Management) - Create your first CA

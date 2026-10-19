@@ -1,10 +1,10 @@
-# 🔧 Troubleshooting
+# Troubleshooting
 
 Troubleshooting guide to resolve common issues.
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 
 1. [Quick Diagnostics](#quick-diagnostics)
 2. [Installation](#installation)
@@ -18,7 +18,7 @@ Troubleshooting guide to resolve common issues.
 
 ---
 
-## 🔍 Quick Diagnostics
+## Quick Diagnostics
 
 ### Exporting logs (support bundle)
 
@@ -113,7 +113,7 @@ sudo systemctl restart ucm
 
 ---
 
-## 🔨 Installation
+## Installation
 
 ### Issue: Installer fails
 
@@ -170,7 +170,7 @@ sudo systemctl restart ucm
 
 ---
 
-## 🔐 Login and Authentication
+## Login and Authentication
 
 ### Issue: "Certificate not trusted" in browser
 
@@ -233,7 +233,7 @@ The log records the event as `Account locked for <username> after <n> failed att
 
 ---
 
-## 🔐 mTLS Issues
+## mTLS Issues
 
 ### Issue: mTLS authentication not working
 
@@ -357,7 +357,7 @@ openssl pkcs12 -in cert.pfx -out cert.pem -nodes
 
 ---
 
-## 🔄 SCEP
+## SCEP
 
 ### Issue: iOS refuses SCEP profile
 
@@ -430,7 +430,7 @@ tail -f /var/log/ucm/ucm.log
 
 ---
 
-## ⚡ Performance
+## Performance
 
 ### Issue: UCM slow / timeout
 
@@ -480,7 +480,7 @@ migration from the UI. See [Database Backend](Database-Backend).
 
 ---
 
-## 💾 Database
+## Database
 
 ### Issue: "database is locked"
 
@@ -536,7 +536,7 @@ sudo systemctl restart ucm
 
 ---
 
-## 🐳 Docker
+## Docker
 
 ### Issue: Container won't start
 
@@ -621,7 +621,7 @@ docker run --rm -v ucm-data:/data -v ucm-config:/config -v "$PWD":/backup \
 
 ---
 
-## 🔍 General Debugging
+## General Debugging
 
 ### Enable debug mode
 
@@ -660,7 +660,7 @@ systemctl cat ucm
 
 ---
 
-## 📞 Getting Help
+## Getting Help
 
 If the problem persists:
 

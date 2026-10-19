@@ -7,13 +7,13 @@
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> What changed recently: see the [latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest) and [What's New](#-whats-new) below.
+> What changed recently: see the [latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest) and [What's New](#whats-new) below.
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
 ---
 
-## 📸 Screenshots
+## Screenshots
 
 ### Dashboard
 ![Dashboard](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/dashboard-dark.png)
@@ -34,9 +34,9 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-### 🔐 Complete PKI Infrastructure
+### Complete PKI Infrastructure
 - **Full CA Management** - Create, import, manage Certificate Authorities with hierarchy support
 - **Certificate Lifecycle** - Generate, sign, revoke, renew, export certificates
 - **CSR Management** - Create, import, sign Certificate Signing Requests
@@ -57,14 +57,14 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Approval Workflows** - Policy-based certificate issuance with approval enforcement (v2.77)
 - **Conformance Linting** - per-certificate checks against RFC 5280 and CA/Browser Forum Baseline Requirements via pkilint/zlint, informative-only (v2.170)
 
-### 🔑 SSH Certificate Authority (v2.127)
+### SSH Certificate Authority (v2.127)
 - **SSH CA Management** - Create and manage SSH Certificate Authorities (Ed25519, RSA, ECDSA)
 - **Certificate Signing** - Sign user and host SSH certificates with principals, validity, extensions
 - **Import Support** - Import existing SSH CAs and certificates
 - **Setup Scripts** - curl-friendly one-command server trust setup
 - **Dashboard Widget** - SSH certificate stats on dashboard
 
-### 🔍 Certificate Discovery
+### Certificate Discovery
 - **Network Scanning** - Find TLS certificates on hosts, IPs, and CIDR subnets
 - **Quick Scan** - Instant scan without saving a profile
 - **Scan Profiles** - Reusable scan configurations with scheduling
@@ -73,14 +73,14 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Export** - CSV and JSON export of discovered certificates
 - **SSRF Protection** - Outgoing connections to user-supplied URLs (webhooks, SSO, ACME, imports) refuse cloud metadata endpoints and loopback; private networks stay reachable, and discovery scans of private and loopback addresses are allowed by design
 
-### 🧰 Certificate Toolbox
+### Certificate Toolbox
 - **SSL Checker** - Verify SSL certificates on any hostname (TLS version, cipher suite, expiry)
 - **CSR Decoder** - Parse and display CSR contents
 - **Certificate Decoder** - Analyze certificate details including PKCS7 bundles and PKCS12 files (v2.111)
 - **Key Matcher** - Verify certificate and private key match
 - **SSL Converter** - Convert between PEM, DER, PKCS#12, PKCS#7 formats
 
-### 📊 Reports & Analytics
+### Reports & Analytics
 - **Executive PDF Report** - Multi-section PDF with cover page, risk assessment, compliance, charts (fpdf2/matplotlib)
 - **Report Scheduler** - 6 report types with daily/weekly/monthly scheduling and email delivery
 - **On-Demand Reports** - Generate and download CSV/JSON reports for certificates, CAs, compliance, audit
@@ -89,7 +89,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Scheduler View** - admin view of background tasks with status and run-now (v2.170)
 - **Webhook Delivery History** - per-endpoint delivery log with retry and a durable async queue (v2.170)
 
-### 📡 Industry Standard Protocols
+### Industry Standard Protocols
 - **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
 - **Microsoft Intune SCEP** - Per-device challenge validation for Intune-managed devices, Windows included (v2.209, Windows v2.232)
 - **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, auto-supersede on renewal (v2.92, v2.110), Renewal Information (ARI, RFC 9773) (v2.170)
@@ -100,7 +100,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **OCSP** - Online Certificate Status Protocol responder
 - **CRL/CDP** - Certificate Revocation List distribution points
 
-### 🔒 Advanced Security
+### Advanced Security
 - **SSO** - LDAP, OAuth2 (Azure/Google/GitHub), SAML single sign-on with role mapping
 - **WebAuthn/FIDO2** - Hardware security key support (YubiKey, Passkeys)
 - **mTLS Authentication** - Mutual TLS certificate-based authentication
@@ -113,13 +113,13 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **CSP Headers** - Content Security Policy, X-Frame-Options (v2.109)
 - **Account Lockout** - Configurable lockout on failed login attempts (v2.109)
 
-### 👥 User & Group Management
+### User & Group Management
 - **RBAC** - 4 system roles (Admin, Operator, Auditor, Viewer) plus custom roles with granular permissions
 - **User Groups** - Groups grant additional permissions on top of a user's role (effective permissions = role ∪ groups)
 - **API Keys** - Generate keys for automation and integrations
 - **Session History** - Track all login sessions
 
-### 🎨 Modern Interface
+### Modern Interface
 - **6 Theme Variants** - 3 color themes × Light/Dark modes
 - **Auto Dark Mode** - Follow system preference
 - **Command Palette** - Ctrl+K global search with quick actions
@@ -132,7 +132,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-## 📚 Table of Contents
+## Table of Contents
 
 ### Getting Started
 - [Installation Guide](Installation-Guide)
@@ -205,7 +205,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-## 🚀 Quick Links
+## Quick Links
 
 ### Installation
 - **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.242`
@@ -222,7 +222,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-## 📖 What's New
+## What's New
 
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
@@ -231,7 +231,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-## 📊 System Information
+## System Information
 
 | Property | Value |
 |----------|-------|
@@ -245,7 +245,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-## 🎯 Additional Resources
+## Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - Recent versions, with packages and images
 - **[Recently shipped](Roadmap#recently-shipped)** - One line per recent version, with links to the documentation
@@ -254,7 +254,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-## 💡 Need Help?
+## Need Help?
 
 - **Issues**: [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/NeySlim/ultimate-ca-manager/discussions)

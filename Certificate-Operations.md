@@ -4,7 +4,7 @@ Complete guide to certificate lifecycle management in UCM.
 
 ---
 
-## 📜 Creating Certificates
+## Creating Certificates
 
 ### Method 1: Manual Certificate Creation
 
@@ -85,7 +85,7 @@ To install the key elsewhere before the certificate comes back, **Download Priva
 
 ---
 
-## 📋 Viewing Certificate Details
+## Viewing Certificate Details
 
 ### Access Certificate Details
 1. Go to **Certificates** page
@@ -123,7 +123,7 @@ To install the key elsewhere before the certificate comes back, **Download Priva
 
 ---
 
-## 🔎 Conformance Linting (v2.170+)
+## Conformance Linting (v2.170+)
 
 The **Lint** action on a certificate's detail panel runs it through standards linters and shows structured findings. It is **informative only** — it never blocks issuance.
 
@@ -139,7 +139,7 @@ The **Lint** action on a certificate's detail panel runs it through standards li
 
 ---
 
-## 📤 Exporting Certificates
+## Exporting Certificates
 
 ### Export Formats
 
@@ -216,7 +216,7 @@ ca /path/to/ca.crt
 
 ---
 
-## 🔄 Renewing Certificates
+## Renewing Certificates
 
 ### In-place renewal (since v2.214)
 
@@ -247,7 +247,7 @@ When a device re-enrols through SCEP, EST or ACME, the previous record is kept a
 
 ---
 
-## 🗑️ Revoking Certificates
+## Revoking Certificates
 
 ### When to Revoke
 - ✅ Private key compromised
@@ -307,7 +307,7 @@ The list also has a sortable **Created** column (the date the entry was added to
 
 ---
 
-## 📊 Certificate Management Best Practices
+## Certificate Management Best Practices
 
 ### Certificate Lifetime
 - **Web Servers**: 1 year or less (365 days), renewed automatically. Publicly trusted TLS certificates are capped at 200 days since 15 March 2026 (CA/Browser Forum ballot SC-081, 100 days from March 2027 and 47 days from March 2029); a private CA is not bound by that cap
@@ -348,7 +348,7 @@ SANs:
 
 ---
 
-## 🔍 Troubleshooting
+## Troubleshooting
 
 ### Certificate Not Trusted
 - ✅ Import Root CA into client trust store
@@ -374,7 +374,7 @@ SANs:
 
 ---
 
-## 📚 Related Pages
+## Related Pages
 
 - [CA Management](CA-Management)
 - [Certificate Export](Certificate-Export)
@@ -383,7 +383,7 @@ SANs:
 
 ---
 
-## ✅ Approval Workflows
+## Approval Workflows
 
 Policies can require approval before certificate issuance. When a certificate request matches an active policy, the request is held in a pending state until the required number of approvals is met.
 

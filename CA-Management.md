@@ -15,7 +15,7 @@ UCM supports the following CA operations:
 
 ---
 
-## 🔐 Creating a New CA
+## Creating a New CA
 
 ### Step 1: Navigate to CA Management
 
@@ -60,11 +60,11 @@ Since v2.240 the form offers only the key types and hashes the active [issuance 
 #### CA Type
 - **Root CA** - Self-signed, top of the trust chain
 - **Intermediate CA** - Signed by another CA (select parent CA)
-- **Signed by external CA (CSR)** (since v2.214) - UCM generates the key pair and a CA-type CSR; an external CA (typically an offline root) signs it. See [Externally-signed CAs](#-externally-signed-cas-csr-mode) below.
+- **Signed by external CA (CSR)** (since v2.214) - UCM generates the key pair and a CA-type CSR; an external CA (typically an offline root) signs it. See [Externally-signed CAs](#externally-signed-cas-csr-mode) below.
 
 #### Key Storage
 - **Local** (default) - Private key generated and stored encrypted in the UCM database
-- **HSM** - Private key generated and stored in an HSM provider (OpenBao/Vault, AWS CloudHSM, Azure Key Vault, GCP KMS, PKCS#11). See [HSM-backed CAs](#-hsm-backed-cas) below.
+- **HSM** - Private key generated and stored in an HSM provider (OpenBao/Vault, AWS CloudHSM, Azure Key Vault, GCP KMS, PKCS#11). See [HSM-backed CAs](#hsm-backed-cas) below.
 
 #### Named protocol URLs (Advanced, since v2.195)
 - **Use CA name in protocol URLs** (opt-in) - the CA gets an immutable unique slug derived from its name, used instead of the random refid in CDP/AIA URL paths (`/cdp/my-issuing-ca.crl`). Easier to configure manually in relying products; both slug and refid forms always resolve. The slug cannot be changed after creation and reveals the CA name in URLs. API: `namedUrls: true` on `POST /api/v2/cas`.
@@ -83,7 +83,7 @@ Since v2.228 name constraints are checked against every Common Name of a subject
 
 ---
 
-## 🔐 HSM-backed CAs
+## HSM-backed CAs
 
 UCM can keep a CA's private key inside an HSM provider so it never touches the UCM filesystem. The HSM signs every certificate, CRL and OCSP response on demand.
 
@@ -119,7 +119,7 @@ A sub-CA can itself be HSM-backed (independent key) or local. The parent CA's si
 
 ---
 
-## 📝 Externally-signed CAs (CSR mode)
+## Externally-signed CAs (CSR mode)
 
 Since v2.214, UCM supports the canonical **offline-root / online-issuing-CA** pattern: the issuing CA's key pair lives in UCM (local or HSM), but its certificate is signed by an external CA — typically an offline root kept off the network. The private key never leaves UCM.
 
@@ -146,7 +146,7 @@ The subject of the signed certificate is authoritative: if the external CA rewro
 ### Renewal (same key)
 Use **Renew via CSR** on the active CA: UCM re-issues a CSR **from the same key** (the SKI stays stable, so issued certificates keep chaining correctly), you have it signed externally again, then upload the new certificate through the same **Upload certificate** action. Validity extends in place.
 
-> Revocation of the CA's previous certificate is the external root's responsibility — the superseded serial belongs on the *parent's* CRL, not UCM's. To help with that, UCM shows the superseded certificate's serial and expiry right after the renewal upload (and records it in the audit log): revoke that serial at the external root if the old certificate should no longer be trusted. Since v2.215, if the external root is imported into UCM (certificate only), the root CRL generated next to the offline key can be [uploaded and served from UCM's CDP](CRL-CDP#-externally-signed-crls-for-offline--key-less-cas-since-v2215) — relying parties get that revocation without the root key ever going online.
+> Revocation of the CA's previous certificate is the external root's responsibility — the superseded serial belongs on the *parent's* CRL, not UCM's. To help with that, UCM shows the superseded certificate's serial and expiry right after the renewal upload (and records it in the audit log): revoke that serial at the external root if the old certificate should no longer be trusted. Since v2.215, if the external root is imported into UCM (certificate only), the root CRL generated next to the offline key can be [uploaded and served from UCM's CDP](CRL-CDP#externally-signed-crls-for-offline--key-less-cas-since-v2215) — relying parties get that revocation without the root key ever going online.
 
 ### API
 ```
@@ -159,7 +159,7 @@ POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an 
 
 ---
 
-## 📋 Viewing CA Details
+## Viewing CA Details
 
 ### Access CA Details
 1. Go to **CAs** page
@@ -190,7 +190,7 @@ POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an 
 
 ---
 
-## 🔄 CRL Distribution Points (CDP)
+## CRL Distribution Points (CDP)
 
 ### Enable CDP for a CA
 
@@ -216,7 +216,7 @@ The URLs are embedded in certificates issued afterwards. See [CRL & CDP](CRL-CDP
 
 ---
 
-## 📤 Exporting a CA
+## Exporting a CA
 
 ### Export CA Certificate
 
@@ -234,7 +234,7 @@ The URLs are embedded in certificates issued afterwards. See [CRL & CDP](CRL-CDP
 
 ---
 
-## 🗑️ Retiring a CA
+## Retiring a CA
 
 ### Revoke it (intermediate CAs, since v2.226)
 An intermediate CA whose key is compromised or that is decommissioned is revoked from its parent, like a certificate:
@@ -253,7 +253,7 @@ Revocation is permanent, as for certificates. API: `POST /api/v2/cas/<id>/revoke
 
 The revocation record belongs to the parent CA and outlives the sub-CA's row: a revoked CA that is deleted and imported again (certificate and key) comes back revoked, and the parent's OCSP responder and every signing path trust that record. If the parent cannot regenerate its CRL when you revoke (parent taken offline, key-less parent) or has CDP disabled, the revocation is still recorded and the response says so: the CRL currently served does not list the serial until the parent can sign again, so regenerate it then. A dedicated [TSA signer](TSA-Timestamp-Authority) issued under a revoked CA is refused too.
 
-> ⚠️ A **root CA cannot be revoked** from UCM (self-signed: relying parties remove it from their trust stores). An intermediate **signed by an external root** is revoked at that root; the root's CRL can then be [served from UCM](CRL-CDP#-externally-signed-crls-for-offline--key-less-cas-since-v2215).
+> ⚠️ A **root CA cannot be revoked** from UCM (self-signed: relying parties remove it from their trust stores). An intermediate **signed by an external root** is revoked at that root; the root's CRL can then be [served from UCM](CRL-CDP#externally-signed-crls-for-offline--key-less-cas-since-v2215).
 
 ### Take it Offline
 1. Go to CA Details page
@@ -272,7 +272,7 @@ A CA is refused with 409 while it still has certificates or is still named by a 
 
 ---
 
-## 📊 CA Management Best Practices
+## CA Management Best Practices
 
 ### Root CA Security
 1. ✅ Store Root CA offline when possible — see [CA Offline Mode](CA-Offline-Mode)
@@ -301,7 +301,7 @@ A CA is refused with 409 while it still has certificates or is still named by a 
 
 ---
 
-## 🔍 Troubleshooting
+## Troubleshooting
 
 ### CA Creation Fails
 - Check disk space in `/opt/ucm/data/`
@@ -321,7 +321,7 @@ A CA is refused with 409 while it still has certificates or is still named by a 
 
 ---
 
-## 📚 Related Pages
+## Related Pages
 
 - [Certificate Operations](Certificate-Operations)
 - [CRL & CDP Distribution](CRL-CDP)

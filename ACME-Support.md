@@ -20,7 +20,7 @@ UCM also includes an integrated **ACME client** with support for any RFC 8555-co
 
 ## Features
 
-### ✅ Complete ACME v2 Implementation
+### Complete ACME v2 Implementation
 - **Account Management** - Create, update, deactivate accounts
 - **Order Processing** - Handle certificate requests
 - **Challenge Validation** - HTTP-01, DNS-01, TLS-ALPN-01 and DNS-PERSIST-01
@@ -29,7 +29,7 @@ UCM also includes an integrated **ACME client** with support for any RFC 8555-co
 - **Renewal Support** - Seamless certificate renewal
 - **Multi-CA Support** - Per-domain CA selection
 
-### 🔑 Key Type Support
+### Key Type Support
 - **RSA-2048** - Standard, widely compatible
 - **RSA-4096** - Higher security
 - **ECDSA P-256** - Modern, efficient (recommended)
@@ -37,7 +37,7 @@ UCM also includes an integrated **ACME client** with support for any RFC 8555-co
 
 The key type set in the client settings applies to new orders (v2.240); an unknown type fails at finalize instead of falling back to RSA-2048. Certificates obtained by the ACME client have their private key encrypted at rest like every other key when private key encryption is enabled (v2.234; older ones are encrypted with **Encrypt remaining keys** under Settings → Security).
 
-### 🔐 Account Key Algorithms
+### Account Key Algorithms
 - **ES256** - ECDSA P-256 (recommended, default)
 - **ES384** - ECDSA P-384
 - **RS256** - RSA 2048
@@ -46,7 +46,7 @@ Creating an account refuses a key type the installation does not support, and an
 
 > **Account keys encrypted at rest (since v2.142).** ACME account private keys stored in the UCM database are encrypted with the master key. Stolen DB snapshots no longer expose ACME account credentials. Existing accounts are migrated transparently on first read.
 
-### 🌐 Custom ACME Server Support
+### Custom ACME Server Support
 Connect to any RFC 8555-compliant CA:
 
 | CA Provider | Directory URL |
@@ -56,7 +56,7 @@ Connect to any RFC 8555-compliant CA:
 | **HARICA** | `https://acme-v02.harica.gr/acme/<token>/directory` |
 | **Google Trust** | `https://dv.acme-v02.api.pki.goog/directory` |
 
-### 🔗 External Account Binding (EAB)
+### External Account Binding (EAB)
 Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4), UCM supports EAB on **both sides**:
 
 **As a client** — UCM connects to a CA that requires EAB:
@@ -85,7 +85,7 @@ Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3
 - Enforced on **new-order and new-authz**, on both the built-in ACME server and the ACME proxy — non-matching identifiers are refused with `rejectedIdentifier`
 - Restrictions are only meaningful when EAB is **required** (`acme_eab_required`) — otherwise clients can simply register without a credential
 
-### 🌐 Custom DNS Resolvers (DNS-01, v2.139+)
+### Custom DNS Resolvers (DNS-01, v2.139+)
 Resolvers used to check `_acme-challenge` TXT records, for the client, the proxy and the ACME server (SystemConfig `acme.dns01_nameservers`, comma-separated):
 - Useful for split-horizon DNS where the public view caches stale records
 - Useful when the authoritative server is internal and not reachable from public resolvers
@@ -93,13 +93,13 @@ Resolvers used to check `_acme-challenge` TXT records, for the client, the proxy
 - Entries accept `host:port` (since v2.205) for resolvers not listening on port 53, e.g. a loopback-only BIND or a dnsmasq instance on an alternate port; since v2.239 each entry keeps its own port and `[ipv6]:port` is accepted
 - **Resolver mode (v2.239)**, under ACME → Let's Encrypt → *DNS-01 resolvers* (`acme.dns01_resolver_mode`): **Automatic** (listed resolvers, then the zone's authoritative servers, then 9.9.9.9 / 8.8.8.8 / 1.1.1.1, then the system resolver), **System resolver only**, or **Listed resolvers only**. The restricted modes never contact public resolvers, for networks that block them; the public-endpoints preflight skips its public DNS check too
 
-### 🏠 ACME on Internal / Private IPs (v2.139+)
+### ACME on Internal / Private IPs (v2.139+)
 HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `.lan` / `.local` / `.corp` targets — UCM's primary deployment model:
 - Gated by SystemConfig `acme.allow_private_ips` (default: **true**)
 - Cloud metadata IPs (`169.254.169.254`, `fd00:ec2::254`, etc.) are blocked unconditionally regardless of this setting
 - Disable to force public-only validation
 
-### 🔐 Challenge Types Supported
+### Challenge Types Supported
 
 #### HTTP-01 Challenge
 - Place a file at `http://domain/.well-known/acme-challenge/`
@@ -124,7 +124,7 @@ HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `
 - Optional `persistUntil=<unix-timestamp>` stops new validation attempts after that time
 - **Opt-in, off by default** (ACME → Local ACME tab): the record grants issuance capability to the ACME account key for as long as it exists; delete the TXT record to revoke it
 
-### 🔢 IP Address Certificates (RFC 8738)
+### IP Address Certificates (RFC 8738)
 
 **RFC:** [RFC 8738](https://datatracker.ietf.org/doc/html/rfc8738)
 
@@ -148,7 +148,7 @@ Use the `ip` identifier type in the order:
 - **Mixed orders:** DNS names and IP addresses can be combined in a single order.
 - **Internal IPs:** RFC1918 and loopback addresses validate out of the box; cloud-metadata IPs remain blocked.
 
-### 🔁 Renewal Information (ARI, RFC 9773, v2.170+)
+### Renewal Information (ARI, RFC 9773, v2.170+)
 
 The local ACME server advertises a **`renewalInfo`** resource in its directory, letting clients learn the ideal moment to renew each certificate and spread renewals over time.
 

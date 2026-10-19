@@ -21,19 +21,19 @@ OCSP is a faster alternative to CRL:
 
 ## Features
 
-### ✅ RFC 6960 Compliant
+### RFC 6960 Compliant
 - OCSP request/response handling
 - Certificate status: good, revoked, unknown
 - Revocation reason codes
 - Nonce support (replay protection)
 
-### 🔐 Security
+### Security
 - OCSP responses signed by CA
 - Nonce echo (client-side replay detection)
 - SHA-256 signatures (Ed25519/Ed448 keys sign without a digest, and an HSM provider may impose its own); there is no signing algorithm setting
 - **POST Content-Type validation** — `application/ocsp-request` required per RFC 6960 §4.2.2; invalid content types receive a `malformedRequest` response
 
-### 🔄 Delegated OCSP Responder (v2.109)
+### Delegated OCSP Responder (v2.109)
 - Assign a dedicated OCSP signing certificate per CA instead of using the CA key directly
 - Delegated responder must have the `id-kp-OCSPSigning` Extended Key Usage (EKU) **and the `id-pkix-ocsp-nocheck` extension** (RFC 6960 §4.2.2.2.1), so clients do not try to check the responder certificate's own revocation status
 - Since v2.227 a certificate issued with the OCSP signing EKU carries `id-pkix-ocsp-nocheck` automatically, on every issuance path. A certificate issued earlier does not: renew it (the renewal adds the extension) or reissue it, otherwise the responder refuses it and the CA keeps signing the responses itself
@@ -62,7 +62,7 @@ POST http://your-server:8080/ocsp
 POST https://your-server:8443/ocsp
 ```
 
-See [CRL & CDP — HTTP Protocol Server](CRL-CDP#-http-protocol-server) for configuration details (port, firewall, Docker).
+See [CRL & CDP — HTTP Protocol Server](CRL-CDP#http-protocol-server) for configuration details (port, firewall, Docker).
 
 ---
 
@@ -88,7 +88,7 @@ See [CRL & CDP — HTTP Protocol Server](CRL-CDP#-http-protocol-server) for conf
 http://your-ucm-server:8080/ocsp
 ```
 
-The OCSP responder accepts POST requests at `/ocsp` and GET requests at `/ocsp/<base64 request>` or `/ocsp?<base64 request>`. The plain HTTP port 8080 is the default of the HTTP protocol server and can be changed or disabled (see [CRL & CDP](CRL-CDP#-http-protocol-server)).
+The OCSP responder accepts POST requests at `/ocsp` and GET requests at `/ocsp/<base64 request>` or `/ocsp?<base64 request>`. The plain HTTP port 8080 is the default of the HTTP protocol server and can be changed or disabled (see [CRL & CDP](CRL-CDP#http-protocol-server)).
 
 **Important:** OCSP typically uses HTTP (not HTTPS) for performance and to avoid circular dependencies.
 

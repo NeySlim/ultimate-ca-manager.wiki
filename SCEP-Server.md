@@ -22,14 +22,14 @@ SCEP automates certificate distribution to devices that can't use interactive en
 
 ## Features
 
-### ✅ Full SCEP Implementation
+### Full SCEP Implementation
 - **GetCACert** - Retrieve CA certificate
 - **GetCACaps** - Query server capabilities
 - **PKIOperation** - Certificate enrollment
 - **Auto-Approval** - Optional automated enrollment
 - **Manual Approval** - Admin review before issuance
 
-### 🔐 Supported Operations
+### Supported Operations
 - Initial enrollment (new devices)
 - Certificate renewal
 - Challenge-based authentication
@@ -41,7 +41,7 @@ SCEP automates certificate distribution to devices that can't use interactive en
 - With SCEP switched off or not configured, every operation answers **503** with the reason (capabilities are no longer advertised), and an unknown profile answers **404**
 - A renewal must keep the certificate's Subject Alternative Names and be signed by a certificate this CA issued and still holds, neither revoked nor expired (since v2.228)
 
-### 🛡️ Security hardening (since v2.142)
+### Security hardening (since v2.142)
 
 - **RFC 8894 P0/P1/P2 hardening** — stricter PKCS#7 parsing, transaction-ID validation, signed/encrypted response envelope checks. iOS / macOS enrollment regressions (#102) are fixed.
 - **KU / EKU whitelist on CSR copy** — when SCEP issues a certificate from an incoming CSR, only a whitelisted set of Key Usage and Extended Key Usage bits is propagated:

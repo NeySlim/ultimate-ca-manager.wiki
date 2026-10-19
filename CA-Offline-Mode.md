@@ -119,7 +119,7 @@ For a file-exported offline CA the key lives outside UCM — revocations are dec
 2. Generate the CRL in the air-gapped environment (`openssl ca -gencrl`)
 3. Upload it from the **CA detail view → Revocation list (CRL)** (PEM or DER) — the key never goes online
 
-UCM validates the upload before serving it (signature against the CA certificate, issuer match, CRL-number/thisUpdate monotonicity) and serves it at the CA's existing CDP URL; OCSP answers `revoked` for the serials it lists. See [CRL & CDP](CRL-CDP#-externally-signed-crls-for-offline--key-less-cas-since-v2215) for details. The same mechanism covers certificate-only CA imports (an external root whose key UCM never had).
+UCM validates the upload before serving it (signature against the CA certificate, issuer match, CRL-number/thisUpdate monotonicity) and serves it at the CA's existing CDP URL; OCSP answers `revoked` for the serials it lists. See [CRL & CDP](CRL-CDP#externally-signed-crls-for-offline--key-less-cas-since-v2215) for details. The same mechanism covers certificate-only CA imports (an external root whose key UCM never had).
 
 ---
 

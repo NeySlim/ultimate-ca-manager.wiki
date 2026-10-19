@@ -1,9 +1,9 @@
-# 🚀 Quick Start
+# Quick Start
 Quick start guide to get operational in 10 minutes.
 
 ---
 
-## ⏱️ Quick Installation (5 minutes)
+## Quick Installation (5 minutes)
 
 ### Option 1: Debian/Ubuntu (Recommended)
 
@@ -58,7 +58,7 @@ docker run -d --name ucm -p 8443:8443 -p 8080:8080 \
 
 ---
 
-## 🔐 First Login (2 minutes)
+## First Login (2 minutes)
 
 1. **Open browser**
    ```
@@ -80,7 +80,7 @@ docker run -d --name ucm -p 8443:8443 -p 8080:8080 \
 
 ---
 
-## 🏛️ Create Your PKI (3 minutes)
+## Create Your PKI (3 minutes)
 
 ### Step 1: Create a Root CA
 
@@ -117,7 +117,7 @@ Click "Create CA"
 
 ---
 
-## 📜 Issue Your First Certificate
+## Issue Your First Certificate
 
 ### Server Certificate
 
@@ -153,7 +153,7 @@ Click "Issue Certificate"
 
 ---
 
-## 🔄 Configure SCEP (Optional)
+## Configure SCEP (Optional)
 
 For automatic enrollment (iOS, Android, etc.)
 
@@ -176,7 +176,7 @@ To serve several device types with their own CA, template (validity, key usages)
 
 ---
 
-## 📊 Check Dashboard
+## Check Dashboard
 
 Return to Dashboard to see:
 
@@ -187,7 +187,7 @@ Return to Dashboard to see:
 
 ---
 
-## 🎯 Next Steps
+## Next Steps
 
 Now that your PKI is operational:
 
@@ -199,7 +199,7 @@ Now that your PKI is operational:
 
 ---
 
-## 🆘 Need Help?
+## Need Help?
 
 - **[Troubleshooting](Troubleshooting)** - Common problems
 - **[FAQ](FAQ)** - Frequently asked questions
@@ -207,7 +207,7 @@ Now that your PKI is operational:
 
 ---
 
-## ✅ Quick Start Checklist
+## Quick Start Checklist
 
 - [ ] UCM installed and accessible
 - [ ] Admin password changed

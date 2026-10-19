@@ -7,7 +7,7 @@ Complete guide to Certificate Revocation Lists (CRL), Delta CRLs, Distribution P
 
 ---
 
-## 📋 What are CRLs?
+## What are CRLs?
 
 **Certificate Revocation List (CRL)** is a signed list of revoked certificates published by a Certificate Authority.
 
@@ -32,7 +32,7 @@ UCM implements RFC 5280-compliant CRLs with:
 
 ---
 
-## 🌐 HTTP Protocol Server
+## HTTP Protocol Server
 
 UCM includes a dedicated **HTTP-only protocol server** for serving CDP and OCSP endpoints on a separate port.
 
@@ -114,7 +114,7 @@ sudo firewall-cmd --reload
 
 ---
 
-## 🔐 Enabling CDP for a CA
+## Enabling CDP for a CA
 
 ### Automatic CDP
 
@@ -150,7 +150,7 @@ Certificates issued after the change include the CDP extension; existing certifi
 
 When an intermediate CA is [revoked from its parent](CA-Management#revoke-it-intermediate-cas-since-v2226), its serial is added to the parent's persistent revocation list and the parent's CRL is regenerated at once; the entry stays on the CRL until the sub-CA certificate's original expiry, even after the sub-CA is deleted from UCM.
 
-## 📤 CRL Distribution Endpoints
+## CRL Distribution Endpoints
 
 UCM provides **public CRL endpoints** per CA (no authentication required). These are served on both the main HTTPS server (port 8443) and the HTTP protocol server (port 8080).
 
@@ -180,7 +180,7 @@ GET http://your-server:8080/cdp/{ca_refid}-delta.crl
 
 ---
 
-## 🔄 CRL Generation
+## CRL Generation
 
 ### Automatic Generation
 
@@ -206,7 +206,7 @@ curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/regenerate \
 ---
 
 
-## 🗓️ CRL Schedule — validity vs publish cadence (since v2.195)
+## CRL Schedule — validity vs publish cadence (since v2.195)
 
 The CRL **validity** (`nextUpdate` window) and the **publish cadence** are decoupled per CA. Publishing more often than the validity window gives relying parties a **grace period**: if one publication is missed, the previous CRL is still valid.
 
@@ -246,11 +246,11 @@ curl -X POST https://your-server:8443/api/v2/crl/{ca_id}/config \
 
 ---
 
-## 🚚 Pushing CRLs to other hosts (since v2.233)
+## Pushing CRLs to other hosts (since v2.233)
 
 A CA's complete CRL can be pushed over SSH/SFTP to a deploy target every time it changes, for services that read a local CRL file (FreeRADIUS, nginx, HAProxy...). On the CRL & OCSP page, select the CA and use **CRL Deployment → Attach target**: destination path, PEM or DER, optional parent CRLs (PEM bundle) and an optional reload command. See [Deploy Hooks](Deploy-Hooks#deploying-crls-v2233).
 
-## 📊 CRL Management Page
+## CRL Management Page
 
 There is no separate CRL management page: CRLs are managed on **Sidebar → Protocols → CRL & OCSP**.
 
@@ -268,7 +268,7 @@ The toggles are disabled for CAs without a private key. Selecting a CA opens its
 
 ---
 
-## 🔍 Viewing CRL Information
+## Viewing CRL Information
 
 ### CRL Download
 **URL**: `http://your-server:8080/cdp/{ca_refid}.crl`
@@ -281,12 +281,12 @@ The toggles are disabled for CAs without a private key. Selecting a CA opens its
 
 ---
 
-## 🗄️ Persistent revocation records (since v2.214)
+## Persistent revocation records (since v2.214)
 
 Revocations are stored independently of the certificate records (`revoked_serials` table):
 
 - **Revocations survive deletion** — a revoked certificate that is later deleted keeps appearing on the CRL and answering `revoked` over OCSP until its original `notAfter` passes
-- **Renewals publish the superseded serial** — an [in-place renewal](Certificate-Operations#-renewing-certificates) records the previous serial with reason `superseded`, so relying parties that cached the old certificate see it invalidated
+- **Renewals publish the superseded serial** — an [in-place renewal](Certificate-Operations#renewing-certificates) records the previous serial with reason `superseded`, so relying parties that cached the old certificate see it invalidated
 - Records expire naturally: once the original certificate's validity window has passed, the serial no longer needs a CRL entry
 
 Two admin-only housekeeping toggles (Settings → Security, both **off by default** so records are kept as historical/renewal-chain data):
@@ -295,13 +295,13 @@ Two admin-only housekeeping toggles (Settings → Security, both **off by defaul
 
 ---
 
-## 📥 Externally-signed CRLs for offline / key-less CAs (since v2.215)
+## Externally-signed CRLs for offline / key-less CAs (since v2.215)
 
 UCM can hold a CA it cannot sign for:
 
 - an **offline CA** whose key was file-exported and wiped (or is password-protected)
 - a **certificate-only import** — an external root imported without its key
-- the **parent of an externally-signed CA** ([CSR mode](CA-Management#-externally-signed-cas-csr-mode)), kept off the network
+- the **parent of an externally-signed CA** ([CSR mode](CA-Management#externally-signed-cas-csr-mode)), kept off the network
 
 Such a CA cannot publish its own CRL — but a CRL generated **next to the offline key** can be uploaded and served in its place.
 
@@ -346,7 +346,7 @@ A stale CRL keeps being served rather than dropped (better stale than nothing, R
 
 ---
 
-## 📜 CRL Contents
+## CRL Contents
 
 ### What's in a CRL?
 
@@ -392,7 +392,7 @@ Revoked Certificates:
 
 ---
 
-## 🔄 Delta CRL Support (RFC 5280 §5.2.4)
+## Delta CRL Support (RFC 5280 §5.2.4)
 
 Delta CRLs contain only the revocations that occurred since the last full (base) CRL was generated. This significantly reduces the download size for clients that already have a recent base CRL.
 
@@ -464,7 +464,7 @@ openssl crl -in delta.crl -inform DER -text -noout
 
 ---
 
-## 🛠️ Testing CRL Distribution
+## Testing CRL Distribution
 
 ### Test 1: Download CRL
 ```bash
@@ -504,7 +504,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ---
 
-## 📊 Best Practices
+## Best Practices
 
 ### CRL Lifetime
 - **Next Update**: 7 days (UCM default, configurable per CA since v2.195)
@@ -535,7 +535,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ---
 
-## 🔍 Troubleshooting
+## Troubleshooting
 
 ### CA Shows "No CRL"
 - ✅ Select the CA and click "Regenerate CRL"
@@ -565,7 +565,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 
 ---
 
-## 📚 Related Pages
+## Related Pages
 
 - [CA Management](CA-Management)
 - [Certificate Operations](Certificate-Operations)

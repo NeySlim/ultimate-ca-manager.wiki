@@ -1,10 +1,10 @@
-# 📖 UCM User Manual
+# UCM User Manual
 
 Complete guide for using Ultimate Certificate Manager.
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 
 1. [Login and Interface](#login-and-interface)
 2. [Dashboard](#dashboard)
@@ -18,7 +18,7 @@ Complete guide for using Ultimate Certificate Manager.
 
 ---
 
-## 🔐 Login and Interface
+## Login and Interface
 
 ### First Login
 
@@ -53,7 +53,7 @@ UCM ships 3 color themes (Gray, Purple Night, Orange Sunset), each with a light 
 
 ---
 
-## 📊 Dashboard
+## Dashboard
 
 The dashboard displays an overview of your PKI.
 
@@ -86,7 +86,7 @@ The dashboard displays an overview of your PKI.
 
 ---
 
-## 🏛️ CA Management
+## CA Management
 
 ### Create a Root CA
 
@@ -194,7 +194,7 @@ The available lifecycle operations are:
 
 ---
 
-## 📜 Certificate Management
+## Certificate Management
 
 ### Issue a New Certificate
 
@@ -380,7 +380,7 @@ Validity: Expiring in 30/60/90 days
 
 ---
 
-## 📊 Reports
+## Reports
 
 UCM provides comprehensive reporting and analytics for your PKI infrastructure. For full details, see the dedicated **[Reports & Analytics](Reports)** page.
 
@@ -409,7 +409,7 @@ UCM provides comprehensive reporting and analytics for your PKI infrastructure. 
 
 ---
 
-## 🔄 SCEP Server
+## SCEP Server
 
 SCEP (Simple Certificate Enrollment Protocol, RFC 8894) enables automatic certificate enrollment for devices (MDM, network equipment, VPN clients).
 
@@ -438,7 +438,7 @@ For the full protocol details, client examples and security hardening notes, see
 
 ---
 
-## 👥 User Management
+## User Management
 
 UCM uses an RBAC (Role-Based Access Control) system.
 
@@ -522,7 +522,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
 
 ---
 
-## ⚙️ System Settings
+## System Settings
 
 ### General Configuration
 
@@ -577,7 +577,7 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 
 ---
 
-## 🎯 Common Operations
+## Common Operations
 
 ### Use Case 1: Web Server Certificate
 
@@ -671,7 +671,7 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 
 ---
 
-## 📋 Production Deployment Checklist
+## Production Deployment Checklist
 
 ### Before Deployment
 
@@ -699,7 +699,7 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 
 ---
 
-## 🆘 Help and Support
+## Help and Support
 
 - **Documentation**: [GitHub Wiki](https://github.com/NeySlim/ultimate-ca-manager/wiki)
 - **Issues**: [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)

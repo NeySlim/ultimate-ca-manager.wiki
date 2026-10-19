@@ -107,7 +107,7 @@ http://your-server:8080/ca/{ca_refid}.cer    ← Recommended
 https://your-server:8443/ca/{ca_refid}.cer   ← Also works
 ```
 
-See [CRL & CDP — HTTP Protocol Server](CRL-CDP#-http-protocol-server) for configuration details.
+See [CRL & CDP — HTTP Protocol Server](CRL-CDP#http-protocol-server) for configuration details.
 
 ---
 
@@ -180,7 +180,7 @@ openssl verify -CAfile root-ca.pem -untrusted issuer.cer cert.pem
 
 ---
 
-## 📚 Related Pages
+## Related Pages
 
 - [CRL & CDP](CRL-CDP)
 - [OCSP Responder](OCSP-Responder)

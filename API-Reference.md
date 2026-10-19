@@ -1,10 +1,10 @@
-# 🔌 REST API Reference
+# REST API Reference
 
 Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: the complete, version-exact specification is served by each instance at `/api/docs` (Swagger UI) and `/api/docs/apispec.json`.
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 
 1. [Introduction](#introduction)
 2. [Authentication](#authentication)
@@ -25,7 +25,7 @@ Guide to the most used routes of the Ultimate Certificate Manager REST API. It d
 
 ---
 
-## 🎯 Introduction
+## Introduction
 
 ### Base URL
 
@@ -51,7 +51,7 @@ Authentication is handled via **session cookies** (set automatically on login) o
 
 ---
 
-## 🔐 Authentication
+## Authentication
 
 UCM uses session-based authentication. On successful login, the server sets an HTTP-only session cookie that authenticates subsequent requests. For automation, API keys are also supported.
 
@@ -158,7 +158,7 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 ---
 
-## 🏛️ CA Endpoints
+## CA Endpoints
 
 ### List CAs
 
@@ -367,7 +367,7 @@ Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM con
 
 ### External-CSR CAs (since v2.214)
 
-CAs created with `"type": "external"` on `POST /api/v2/cas` hold their key pair in UCM but are signed by an external CA. See [CA Management](CA-Management#-externally-signed-cas-csr-mode).
+CAs created with `"type": "external"` on `POST /api/v2/cas` hold their key pair in UCM but are signed by an external CA. See [CA Management](CA-Management#externally-signed-cas-csr-mode).
 
 **Download the CSR**: `GET /api/v2/cas/{id}/csr` — permission `read:cas`, returns the PEM CSR (404 when no CSR is outstanding).
 
@@ -379,7 +379,7 @@ CAs created with `"type": "external"` on `POST /api/v2/cas` hold their key pair 
 
 **Endpoint**: `POST /api/v2/cas/{id}/crl` — permission `write:crl`. Multipart `file` (PEM or DER) or JSON `{"pem_content": "..."}`.
 
-Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or offline CA); CAs UCM holds a usable key for keep generating their own CRLs (409). The CRL must be a complete (non-delta) CRL whose signature verifies against the CA certificate and whose issuer matches the CA subject (400 otherwise), and it must be newer than the currently served one — CRL number and `thisUpdate` must not regress (409). The accepted CRL is served at the CA's existing CDP path and consulted by OCSP for that issuer. See [CRL & CDP](CRL-CDP#-externally-signed-crls-for-offline--key-less-cas-since-v2215).
+Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or offline CA); CAs UCM holds a usable key for keep generating their own CRLs (409). The CRL must be a complete (non-delta) CRL whose signature verifies against the CA certificate and whose issuer matches the CA subject (400 otherwise), and it must be newer than the currently served one — CRL number and `thisUpdate` must not regress (409). The accepted CRL is served at the CA's existing CDP path and consulted by OCSP for that issuer. See [CRL & CDP](CRL-CDP#externally-signed-crls-for-offline--key-less-cas-since-v2215).
 
 ### Export All CAs
 
@@ -431,7 +431,7 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 
 ---
 
-## 📜 Certificate Endpoints
+## Certificate Endpoints
 
 ### List Certificates
 
@@ -757,7 +757,7 @@ Upload a private key file for an existing certificate.
 
 ---
 
-## 📈 Dashboard & Stats Endpoints
+## Dashboard & Stats Endpoints
 
 ### Dashboard Statistics
 
@@ -844,7 +844,7 @@ Upload a private key file for an existing certificate.
 
 ---
 
-## 🔒 CRL & OCSP Endpoints
+## CRL & OCSP Endpoints
 
 ### List CRLs
 
@@ -938,7 +938,7 @@ Returns the latest base CRL per CA with delta CRL info.
 
 ---
 
-## 🚀 Deploy Hooks Endpoints (since v2.215)
+## Deploy Hooks Endpoints (since v2.215)
 
 Push certificates and CRLs to remote hosts over SSH/SFTP, with a fixed reload command per binding — see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource — `read:deploy` for reads, `write:deploy` for create/update/test/deploy/retry, `delete:deploy` for the DELETE routes; API keys can be scoped to them.
 
@@ -976,7 +976,7 @@ Automatic deliveries are queued on `certificate.issued` / `certificate.renewed` 
 
 ---
 
-## 🔗 AIA CA Issuers Endpoints
+## AIA CA Issuers Endpoints
 
 Public endpoints for downloading CA certificates (RFC 5280 §4.2.2.1). No authentication required.
 
@@ -1003,7 +1003,7 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 ---
 
-## 🔍 Discovery Endpoints
+## Discovery Endpoints
 
 ### List Discovered Certificates
 
@@ -1106,7 +1106,7 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 ---
 
-## 📊 Reports Endpoints
+## Reports Endpoints
 
 ### List Report Types
 
@@ -1266,7 +1266,7 @@ curl -sk -b cookies.txt \
 
 ---
 
-## 🔄 SCEP Endpoints
+## SCEP Endpoints
 
 ### Get SCEP Configuration
 
@@ -1409,7 +1409,7 @@ Generates a fresh challenge and returns it **once** in the response (`data.chall
 
 ---
 
-## 🔑 SSH Endpoints
+## SSH Endpoints
 
 SSH CAs and certificates are managed separately from X.509. Permissions use the `ssh` resource (`read:ssh`, `write:ssh`, `delete:ssh`).
 
@@ -1602,7 +1602,7 @@ Revoked certificates appear in the CA's KRL — re-download it on servers that e
 
 ---
 
-## 👥 Group Endpoints
+## Group Endpoints
 
 User groups can carry **permissions**: a member's effective permissions are their role's unioned with those of their groups (enforced since v2.201; UI permission picker since v2.204).
 
@@ -1639,7 +1639,7 @@ Returns the sorted list of permissions a group may grant (since v2.204) — deri
 
 ---
 
-## 🪟 AD Connector Endpoints
+## AD Connector Endpoints
 
 The AD Connector (since v2.207) stores the single LDAP(S) connection UCM uses to query Active Directory for Windows autoenrollment — subject derivation for empty CSRs and per-template AD group ACLs. It is deliberately separate from SSO's own LDAP providers. See [Windows Autoenrollment](Windows-Autoenrollment).
 
@@ -1659,7 +1659,7 @@ The bind password is stored encrypted and is write-only: reads return `"***"` wh
 
 ---
 
-## ❌ Error Codes
+## Error Codes
 
 | Code | Message | Description |
 |------|---------|-------------|
@@ -1707,7 +1707,7 @@ Authentication, permission and unrouted-path errors use this same shape.
 
 ---
 
-## 💡 Examples
+## Examples
 
 ### Python
 
@@ -1905,7 +1905,7 @@ Notes:
 
 ---
 
-## 🔗 Resources
+## Resources
 
 - **OpenAPI Spec**: served by each instance at `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, versioned with the release (since v2.230; the outdated `docs/openapi.yaml` was removed from the repository)
 - **Rate Limiting**: standard tier 600 req/min per IP, auth endpoints 30 req/min; private/LAN addresses are exempt by default (all configurable via `RATE_LIMIT_*` environment variables)

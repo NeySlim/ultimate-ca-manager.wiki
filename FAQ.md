@@ -1,8 +1,8 @@
-# ❓ FAQ - Frequently Asked Questions
+# FAQ - Frequently Asked Questions
 
 ---
 
-## 🔐 Security and PKI
+## Security and PKI
 
 ### What's the difference between Root CA and Intermediate CA?
 
@@ -95,7 +95,7 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 
 ---
 
-## 🔄 SCEP
+## SCEP
 
 ### SCEP vs manual enrollment, when to use what?
 
@@ -164,7 +164,7 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 
 ---
 
-## 💾 Database
+## Database
 
 ### SQLite or PostgreSQL?
 
@@ -238,7 +238,7 @@ server is gone. See [Backup & Restore](Backup-Restore).
 
 ---
 
-## 🌐 Deployment
+## Deployment
 
 ### Which port to use: 8443 or 443?
 
@@ -441,7 +441,7 @@ map $http_upgrade $connection_upgrade {
 
 ---
 
-## 🔧 Operations
+## Operations
 
 ### How to revoke a certificate urgently?
 
@@ -471,7 +471,7 @@ curl -X POST -H "X-API-Key: $UCM_API_KEY" \
 
 **Options**:
 
-1. **Delta CRL** — enable it per CA on the CRL/OCSP page (CDP must be enabled first); clients with a recent base CRL then only download the small delta from `/cdp/{ca_refid}-delta.crl`. See [CRL & CDP — Delta CRL Support](CRL-CDP#-delta-crl-support-rfc-5280-524)
+1. **Delta CRL** — enable it per CA on the CRL/OCSP page (CDP must be enabled first); clients with a recent base CRL then only download the small delta from `/cdp/{ca_refid}-delta.crl`. See [CRL & CDP — Delta CRL Support](CRL-CDP#delta-crl-support-rfc-5280-524)
 
 2. **Purge old revocations**
    ```
@@ -525,7 +525,7 @@ openssl crl -in crl.der -inform DER -text -noout
 
 ---
 
-## 📱 Compatibility
+## Compatibility
 
 ### Which systems support SCEP?
 
@@ -567,7 +567,7 @@ openssl crl -in crl.der -inform DER -text -noout
 
 ---
 
-## 🆘 Support
+## Support
 
 ### How do I export the logs?
 
