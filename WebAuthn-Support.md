@@ -8,7 +8,7 @@
 
 ## Overview
 
-UCM supports **passwordless authentication** using WebAuthn/FIDO2 security keys and biometrics. Login with YubiKey, Touch ID, Windows Hello, or fingerprint sensors.
+UCM supports **passwordless login** using WebAuthn/FIDO2 security keys and biometrics. Login with YubiKey, Touch ID, Windows Hello, or fingerprint sensors.
 
 ### What is WebAuthn?
 
@@ -22,15 +22,16 @@ UCM supports **passwordless authentication** using WebAuthn/FIDO2 security keys 
 ## Features
 
 ### ✅ Passwordless Login
-- No passwords to remember or steal
+- No password typed at login
 - Phishing-resistant (credential bound to domain)
+- User verification (PIN or biometric) is only `preferred`: with an authenticator that does not enforce a PIN, possession of the key alone is enough to log in
 - Works across devices
 
 ### 🔐 Multi-Factor Support
-- Use as primary authentication
-- Or combine with password (2FA)
+- WebAuthn is a **login method on its own**: a successful security-key login opens a full session, without a password
+- It is not offered as a second factor after a password: the only second factor after a password login is **TOTP** (authenticator app), set up in **My Account**
 - Multiple credentials per user
-- **Backup codes are hashed at rest** (since v2.142; PBKDF2-HMAC-SHA256 since v2.240, existing scrypt hashes keep working outside FIPS mode): only the plaintext set returned at generation time is usable. Stolen DB snapshots cannot replay 2FA codes. Code consumption is atomic (`UPDATE ... WHERE hash = ? AND used_at IS NULL`) so concurrent uses of the same code cannot both succeed.
+- Backup (recovery) codes belong to TOTP, not to WebAuthn: they are generated when TOTP is enabled, stored hashed and usable once each
 
 ### 🔑 Supported Authenticators
 - **USB Security Keys**: YubiKey, Titan, SoloKey
@@ -46,7 +47,7 @@ UCM supports **passwordless authentication** using WebAuthn/FIDO2 security keys 
 
 1. **Navigate to My Account**
    - Click your username → "My Account"
-   - Go to "Security" tab
+   - Find the "Security Keys (WebAuthn/FIDO2)" section
 
 2. **Register Security Key**
    - Click "Add Security Key"
@@ -56,7 +57,7 @@ UCM supports **passwordless authentication** using WebAuthn/FIDO2 security keys 
 
 3. **Test Login**
    - Logout
-   - On login page, click "Use Security Key"
+   - On login page, click "Use security key instead"
    - Insert/touch key when prompted
 
 ---
@@ -299,7 +300,7 @@ macOS/iOS biometric:
 
 ### Enforce Two-Factor Authentication
 
-Administrators can require a second factor for all users via the `enforce_2fa` setting (Settings → General). Users without a configured second factor are prompted to enroll one at login.
+Administrators can require a second factor via **Settings → Security → Enforce Two-Factor Authentication** (`enforce_2fa`, for local accounts; SSO providers have their own toggle). A user who logs in with a password and has no TOTP configured must enroll **TOTP** before getting a session. Logging in with WebAuthn or mTLS satisfies the requirement, and an admin can exempt individual users.
 
 ### User Verification
 
