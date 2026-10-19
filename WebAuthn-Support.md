@@ -66,7 +66,7 @@ Since 2.243:
 
 - With TOTP enabled, or with 2FA enforced by an administrator, a password login can be completed with a registered key instead of a code: choose **Use a security key** at the second step
 - Without enforcement, turn on **Security key as second factor** in **My Account** once a key is registered: every password login then asks for one of your keys. Keys used only for passwordless login change nothing until you do. Turning it off asks for your password (local accounts)
-- The last second factor cannot be removed while one is required: TOTP cannot be disabled, and the last enabled key cannot be removed or disabled, when that would leave neither. An administrator who resets a user's 2FA (`POST /api/v2/users/{id}/reset-2fa`) clears TOTP and turns the key second factor off; registered keys stay, and only their owner can remove them
+- The last second factor cannot be removed while one is required: TOTP cannot be disabled, and the last enabled key cannot be removed or disabled, when that would leave neither. An administrator who resets a user's 2FA (`POST /api/v2/users/{id}/reset-2fa`) clears TOTP and turns the key second factor off; registered keys stay. See [Lost keys](#lost-keys-since-2243) to remove one
 - A key that became the second factor stays one when an administrator later lifts enforcement
 - Failures with a code or a key count toward the same 2FA lockout
 
@@ -142,6 +142,10 @@ My Account → Security shows:
 3. Credential immediately revoked
 
 **⚠️ Warning:** Removing all credentials requires password login!
+
+### Lost keys (since 2.243)
+
+A lost key still signs in without a password until it is disabled or removed. In a user's details (**Administration → Users**), an administrator sees that user's security keys and can disable, enable or remove one (`write:users`). Removing or disabling the last second factor of an account whose 2FA is required asks for a second confirmation; the user then enrols a factor again at the next login, as after a 2FA reset. Each change is recorded in the audit log (`webauthn_admin_delete`, `webauthn_admin_disable`, `webauthn_admin_enable`) with the administrator, the account and the key.
 
 ### Multiple Credentials
 
@@ -347,6 +351,14 @@ GET    /api/v2/webauthn/credentials                    # List user credentials
 DELETE /api/v2/webauthn/credentials/<credential_id>    # Remove credential
 POST   /api/v2/webauthn/credentials/<credential_id>/toggle  # Enable/disable credential
 ```
+
+These routes reach only the caller's own keys. Another user's keys (since 2.243, `write:users`):
+```
+GET    /api/v2/users/<user_id>/webauthn                     # List the user's keys
+PATCH  /api/v2/users/<user_id>/webauthn/<credential_id>     # {"enabled": false}
+DELETE /api/v2/users/<user_id>/webauthn/<credential_id>
+```
+Removing or disabling the last second factor of an account whose 2FA is required answers `409` (`reason: last_second_factor`); repeat with `?confirm=last_factor` to go ahead.
 
 ### Implementation Details
 
