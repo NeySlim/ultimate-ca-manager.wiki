@@ -1,6 +1,6 @@
 # 🔌 REST API Reference
 
-Complete documentation for the Ultimate Certificate Manager REST API.
+Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: the complete, version-exact specification is served by each instance at `/api/docs` (Swagger UI) and `/api/docs/apispec.json`.
 
 ---
 
@@ -168,36 +168,42 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 **Query Parameters**:
 ```
-?search=example          # Search by name or subject
-?type=root               # root, intermediate
+?search=example          # Substring of the CA name
 ?page=1
 &per_page=20             # default: 20, max: 100
 ```
 
-**Response**:
+Without `page` or `per_page`, every CA is returned in one response.
+
+**Response** (abridged; each item is the same CA object as `GET /api/v2/cas/{id}`):
 ```json
 {
   "success": true,
   "data": [
     {
       "id": 1,
+      "refid": "...",
+      "name": "My Root CA",
       "common_name": "My Root CA",
-      "serial_number": "1A2B3C4D5E6F",
+      "serial": "1A2B3C4D5E6F",
       "type": "root",
-      "status": "active",
-      "key_type": "RSA",
-      "key_size": 4096,
-      "not_before": "2026-01-01T00:00:00Z",
-      "not_after": "2046-01-01T00:00:00Z",
-      "issued_certs": 45,
+      "is_root": true,
+      "parent_id": null,
+      "status": "Active",
+      "key_type": "RSA 4096",
+      "hash_algorithm": "SHA-384WITHRSAENCRYPTION",
+      "valid_from": "2026-01-01T00:00:00Z",
+      "valid_to": "2046-01-01T00:00:00Z",
+      "has_private_key": true,
+      "certs": 45,
       "created_at": "2026-01-01T00:00:00Z"
     }
   ],
-  "pagination": {
+  "meta": {
+    "total": 3,
     "page": 1,
     "per_page": 20,
-    "total": 3,
-    "pages": 1
+    "total_pages": 1
   }
 }
 ```
@@ -208,33 +214,37 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 **Permission**: `read:cas`
 
-**Response**:
+**Response** (abridged):
 ```json
 {
   "success": true,
   "data": {
     "id": 1,
+    "refid": "...",
+    "name": "My Root CA",
     "common_name": "My Root CA",
     "organization": "Example Inc.",
     "country": "FR",
-    "serial_number": "1A2B3C4D5E6F",
+    "serial": "1A2B3C4D5E6F",
     "type": "root",
-    "parent_ca_id": null,
-    "status": "active",
-    "key_type": "RSA",
-    "key_size": 4096,
-    "hash_algorithm": "SHA384",
-    "not_before": "2026-01-01T00:00:00Z",
-    "not_after": "2046-01-01T00:00:00Z",
-    "subject_dn": "CN=My Root CA,O=Example Inc.,C=FR",
-    "issuer_dn": "CN=My Root CA,O=Example Inc.,C=FR",
-    "certificate_pem": "-----BEGIN CERTIFICATE-----\n...",
-    "crl_url": "http://pki.example.com/crl/1.crl",
-    "ocsp_url": "http://ocsp.example.com",
-    "issued_certificates": 45,
-    "revoked_certificates": 2,
-    "created_at": "2026-01-01T00:00:00Z",
-    "updated_at": "2026-01-01T00:00:00Z"
+    "is_root": true,
+    "parent_id": null,
+    "status": "Active",
+    "key_type": "RSA 4096",
+    "hash_algorithm": "SHA-384WITHRSAENCRYPTION",
+    "valid_from": "2026-01-01T00:00:00Z",
+    "valid_to": "2046-01-01T00:00:00Z",
+    "subject": "CN=My Root CA,O=Example Inc.,C=FR",
+    "issuer": "CN=My Root CA,O=Example Inc.,C=FR",
+    "pem": "-----BEGIN CERTIFICATE-----\n...",
+    "cdp_enabled": true,
+    "cdp_url": "http://pki.example.com:8080/cdp/...",
+    "ocsp_enabled": true,
+    "ocsp_url": "http://pki.example.com:8080/ocsp",
+    "has_private_key": true,
+    "offline": false,
+    "uses_hsm": false,
+    "created_at": "2026-01-01T00:00:00Z"
   }
 }
 ```
@@ -264,64 +274,52 @@ curl -sk https://localhost:8443/api/v2/cas \
 
 `keyAlgo` is `RSA`, `ECDSA` or `EC` (case-insensitive) with an optional `keySize`, or a full label such as `RSA-4096` or `EC-P384`. Anything else is refused with a 400 (v2.240; earlier versions silently fell back to RSA-2048).
 
-**Response**:
-```json
-{
-  "success": true,
-  "message": "CA created successfully",
-  "data": {
-    "id": 2,
-    "serial_number": "7F8E9D0C1B2A",
-    "certificate_pem": "-----BEGIN CERTIFICATE-----\n..."
-  }
-}
-```
+**Response**: `201` with the new CA object (same shape as `GET /api/v2/cas/{id}`) in `data`.
 
 ### Export a CA
 
-**Endpoint**: `GET /api/v2/cas/{id}/export`
+**Endpoint**: `GET` or `POST /api/v2/cas/{id}/export`
 
-**Permission**: `read:cas`
+**Permission**: `read:cas` for the certificate; exporting the CA **private key** (`include_key`, `pkcs12`, `pfx`, `key`) also needs `read:private_keys`, which only Admin holds among the built-in roles. A CA whose key is in an HSM cannot export it (409).
 
-**Query Parameters**:
+**Parameters** (query string for `GET`, JSON body for `POST`):
 ```
-?format=pem            # pem, der, pkcs12
-&include_key=false     # true/false (admin only)
-&include_chain=true    # true/false
-&password=xxx          # required if include_key=true
+format=pem            # pem, der, pkcs7 (p7b), pkcs12, pfx, key
+include_key=false     # true/false
+include_chain=false   # true/false
+password=...          # protects pkcs12/pfx, or encrypts the PEM key
 ```
 
-**Response**:
-```json
-{
-  "success": true,
-  "data": {
-    "format": "pem",
-    "certificate": "-----BEGIN CERTIFICATE-----\n...",
-    "chain": "-----BEGIN CERTIFICATE-----\n...",
-    "filename": "my-issuing-ca.pem"
-  }
-}
+A password, a key-bearing format or `include_key=true` is refused on `GET` (400): send those requests as `POST` with a JSON body.
+
+**Response**: the file itself (`Content-Disposition: attachment`), not JSON: `.crt` / `.pem` for PEM, `.der`, `.p7b`, `.p12`, `.key`.
+
+```bash
+# CA certificate with its chain
+curl -sk -H "X-API-Key: $UCM_API_KEY" \
+  "https://localhost:8443/api/v2/cas/2/export?format=pem&include_chain=true" -o ca-chain.pem
+
+# CA as PKCS#12 with its key (POST, password in the body)
+curl -sk -X POST -H "X-API-Key: $UCM_API_KEY" -H "Content-Type: application/json" \
+  -d '{"format":"pkcs12","include_key":true,"password":"a-strong-password"}' \
+  https://localhost:8443/api/v2/cas/2/export -o ca.p12
 ```
 
 ### Revoke a CA
 
 **Endpoint**: `POST /api/v2/cas/{id}/revoke`
 
+**Permission**: `write:cas`
+
 **Request**:
 ```json
 {
-  "reason": "key_compromise"
+  "reason": "cACompromise",
+  "invalidity_date": "2026-01-15T00:00:00Z"
 }
 ```
 
-**Reasons**:
-- `unspecified`
-- `key_compromise`
-- `ca_compromise`
-- `affiliation_changed`
-- `superseded`
-- `cessation_of_operation`
+**Reasons** (RFC 5280 names, matched case-insensitively): `unspecified`, `keyCompromise`, `cACompromise`, `affiliationChanged`, `superseded`, `cessationOfOperation`, `certificateHold`, `privilegeWithdrawn`, `aACompromise`. The snake_case spellings (`key_compromise`, `ca_compromise`...) are accepted as aliases. `invalidity_date` is optional. `GET /api/v2/revocation-reasons` returns the list.
 
 **Response**:
 ```json
@@ -429,6 +427,8 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 }
 ```
 
+`format` is `pem` or `pkcs7` (`p7b`).
+
 ---
 
 ## 📜 Certificate Endpoints
@@ -467,8 +467,8 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
       "caref": "f7e8d9c0-b1a2-...",
       "issuer": "CN=My Issuing CA,O=Example Inc.,C=FR",
       "key_algo": "RSA",
-      "not_before": "2026-01-01T00:00:00Z",
-      "not_after": "2027-01-01T00:00:00Z",
+      "valid_from": "2026-01-01T00:00:00Z",
+      "valid_to": "2027-01-01T00:00:00Z",
       "days_remaining": 365,
       "san_dns": ["www.example.com", "example.com"],
       "san_ip": [],
@@ -477,11 +477,10 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
       "created_at": "2026-01-01T00:00:00Z"
     }
   ],
-  "pagination": {
-    "page": 1,
-    "per_page": 20,
+  "meta": {
     "total": 150,
-    "pages": 8
+    "page": 1,
+    "per_page": 20
   }
 }
 ```
@@ -511,19 +510,15 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
     "key_size": 2048,
     "has_private_key": true,
     "signature_algorithm": "SHA256withRSA",
-    "not_before": "2026-01-01T00:00:00Z",
-    "not_after": "2027-01-01T00:00:00Z",
+    "valid_from": "2026-01-01T00:00:00Z",
+    "valid_to": "2027-01-01T00:00:00Z",
     "days_remaining": 365,
-    "subject_dn": "CN=www.example.com,O=Example Inc.,C=FR",
-    "issuer_dn": "CN=My Issuing CA,O=Example Inc.,C=FR",
+    "subject": "CN=www.example.com,O=Example Inc.,C=FR",
+    "issuer": "CN=My Issuing CA,O=Example Inc.,C=FR",
     "san_dns": ["www.example.com", "example.com"],
     "san_ip": [],
     "san_email": [],
     "san_uri": [],
-    "extensions": {
-      "key_usage": ["digitalSignature", "keyEncipherment"],
-      "extended_key_usage": ["serverAuth"]
-    },
     "template_id": 3,
     "template_name": "Web Server (TLS/SSL)",
     "template_overrides": ["validity_days"],
@@ -562,16 +557,18 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 }
 ```
 
-**Response**:
+**Response**: `201` with the new certificate object (same shape as `GET /api/v2/certificates/{id}`) in `data`. The private key is **not** returned: it stays in UCM, and is retrieved through the export endpoint (which needs `read:private_keys`).
+
+When an approval policy applies (requesters other than Admin), nothing is issued yet and the answer is `200` with:
 ```json
 {
   "success": true,
-  "message": "Certificate issued successfully",
+  "message": "Certificate request submitted for approval",
   "data": {
-    "id": 124,
-    "serial_number": "9A8B7C6D5E4F",
-    "certificate_pem": "-----BEGIN CERTIFICATE-----\n...",
-    "private_key_pem": "-----BEGIN PRIVATE KEY-----\n..."
+    "approval_required": true,
+    "approval_id": 17,
+    "policy_name": "Production servers",
+    "status": "pending_approval"
   }
 }
 ```
@@ -591,34 +588,26 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 }
 ```
 
-**Response**:
-```json
-{
-  "success": true,
-  "message": "CSR signed successfully",
-  "data": {
-    "id": 125,
-    "serial_number": "3E4F5A6B7C8D",
-    "certificate_pem": "-----BEGIN CERTIFICATE-----\n..."
-  }
-}
-```
+**Response**: the signed certificate object in `data` (message `CSR signed successfully`), or an approval-pending answer as for issuance.
 
 > **Sub-CA constraints (since v2.204):** when `cert_type` is `intermediate_ca`, the resulting sub-CA's `pathLenConstraint` is clamped below the parent CA's, per RFC 5280 §4.2.1.9 — a parent with `pathLen` 0 refuses to issue a sub-CA outright. The same clamp applies to sub-CAs created via `POST /api/v2/cas`.
 
 ### Export a Certificate
 
-**Endpoint**: `GET /api/v2/certificates/{id}/export`
+**Endpoint**: `GET` or `POST /api/v2/certificates/{id}/export`
 
 **Permission**: `read:certificates` — exporting the **private key** (`include_key=true`, or a `pkcs12`/`pfx`/`key`/`jks` format) additionally requires the admin-only `read:private_keys` scope (since v2.204); roles without it must use the approval-gated [Key Recovery](Key-Recovery) flow
 
-**Query Parameters**:
+**Parameters** (query string for `GET`, JSON body for `POST`):
 ```
-?format=pkcs12         # pem, der, pkcs12
-&include_key=true      # true/false
-&include_chain=true    # true/false
-&password=xxx          # required for pkcs12
+format=pem             # pem, der, pkcs7 (p7b), pkcs12, pfx, jks
+include_key=false      # true/false
+include_chain=false    # true/false
+include_root=false     # true/false
+password=...           # required for pkcs12, pfx and jks (8 to 256 characters)
 ```
+
+A `password`, or a `pkcs12` / `pfx` / `jks` format, is refused on `GET` (400): send those as `POST` with a JSON body. The response is the file itself.
 
 ### Delete a Certificate
 
@@ -647,9 +636,12 @@ Since v2.214 renewal is **in-place**: the response carries the **same `id` and `
 **Request**:
 ```json
 {
-  "reason": "key_compromise"
+  "reason": "keyCompromise",
+  "invalidity_date": "2026-01-15T00:00:00Z"
 }
 ```
+
+`reason` takes the same RFC 5280 names as [CA revocation](#revoke-a-ca); `invalidity_date` is optional.
 
 ### Remove Certificate Hold
 
@@ -701,11 +693,11 @@ Upload a private key file for an existing certificate.
 
 ### Bulk Export Certificates
 
-**Endpoint**: `GET /api/v2/certificates/export`
+**Endpoint**: `GET` or `POST /api/v2/certificates/export`
 
 **Permission**: `read:certificates`
 
-**Query Parameters**: `?format=pem` (pem, csv), `&include_chain=true`
+**Parameters**: `format=pem` (`pem` or `pkcs7` / `p7b`), `include_chain=true`. Certificates only, no private keys.
 
 ### Bulk Revoke Certificates
 
@@ -761,6 +753,8 @@ Upload a private key file for an existing certificate.
 }
 ```
 
+`format` is `pem` or `pkcs7` (`p7b`).
+
 ---
 
 ## 📈 Dashboard & Stats Endpoints
@@ -778,18 +772,25 @@ Upload a private key file for an existing certificate.
   "data": {
     "total_cas": 3,
     "total_certificates": 150,
-    "expiring_certificates": 10,
-    "revoked_certificates": 5,
-    "valid_certificates": 120
+    "valid": 120,
+    "expiring_soon": 10,
+    "expired": 15,
+    "revoked": 5,
+    "pending_csrs": 2,
+    "acme_renewals": 4,
+    "ssh_cas": 1,
+    "ssh_certificates": 12,
+    "ssh_user_certs": 8,
+    "ssh_host_certs": 4
   }
 }
 ```
 
-### Overview Statistics (Public)
+### Overview Statistics
 
 **Endpoint**: `GET /api/v2/stats/overview`
 
-**Permission**: None (public, used on login page)
+**Permission**: any authenticated user (session or API key); no specific permission
 
 **Response**:
 ```json
@@ -835,11 +836,11 @@ Upload a private key file for an existing certificate.
 
 **Query Parameters**: `?days=7` (1–90)
 
-### System Status (Public)
+### System Status
 
 **Endpoint**: `GET /api/v2/dashboard/system-status`
 
-**Permission**: None (public, used on login page)
+**Permission**: any authenticated user (session or API key); no specific permission
 
 ---
 
@@ -1119,40 +1120,17 @@ Returns all available report types.
 ```json
 {
   "success": true,
-  "data": [
-    {
-      "type": "expiring_certificates",
-      "description": "Certificates expiring within specified days",
-      "formats": ["csv", "json"]
-    },
-    {
-      "type": "revoked_certificates",
-      "description": "All revoked certificates with revocation details",
-      "formats": ["csv", "json"]
-    },
-    {
-      "type": "ca_hierarchy",
-      "description": "CA structure and per-CA statistics",
-      "formats": ["csv", "json"]
-    },
-    {
-      "type": "audit_summary",
-      "description": "Security events and user activity summary",
-      "formats": ["csv", "json"]
-    },
-    {
-      "type": "compliance_status",
-      "description": "Policy compliance and violation summary",
-      "formats": ["csv", "json"]
-    },
-    {
-      "type": "certificate_inventory",
-      "description": "Complete certificate list with status and metadata",
-      "formats": ["csv", "json"]
-    }
-  ]
+  "data": {
+    "certificate_inventory": {"name": "Certificate Inventory", "description": "Complete list of all certificates with status"},
+    "expiring_certificates": {"name": "Expiring Certificates", "description": "Certificates expiring within specified days"},
+    "ca_hierarchy": {"name": "CA Hierarchy", "description": "Certificate Authority structure and statistics"},
+    "audit_summary": {"name": "Audit Summary", "description": "Security events and user activity summary"},
+    "compliance_status": {"name": "Compliance Status", "description": "Policy compliance and violation summary"}
+  }
 }
 ```
+
+These five types are the only ones; `executive_pdf` is also accepted by the schedule. Generating and downloading reports needs `export:audit` in addition to `read:audit`, and among the built-in roles only Admin holds `export:audit`.
 
 ### Generate Report
 
@@ -1223,7 +1201,7 @@ curl -sk -b cookies.txt \
       "recipients": ["admin@example.com"],
       "format": "csv"
     },
-    "revoked_certificates": {
+    "audit_summary": {
       "enabled": false,
       "frequency": "weekly",
       "time": "08:00",
@@ -1302,14 +1280,19 @@ curl -sk -b cookies.txt \
   "success": true,
   "data": {
     "enabled": true,
-    "url": "https://pki.example.com:8443/scep",
+    "url": "/scep/pkiclient.exe",
     "ca_id": 1,
-    "ca_ident": "scep-ca",
+    "ca_ident": "ucm-ca",
     "auto_approve": false,
-    "challenge_validity": 3600
+    "challenge_validity": 24,
+    "enforce_signing_time": false,
+    "time_skew_minutes": 10,
+    "getcacert_chain": false
   }
 }
 ```
+
+`challenge_validity` is in **hours** (1 to 720, default 24); `time_skew_minutes` is 1 to 1440. Per-profile SCEP URLs are `/scep/<profile>/pkiclient.exe` (see [SCEP Server](SCEP-Server)).
 
 ### Update SCEP Configuration
 
@@ -1321,11 +1304,10 @@ curl -sk -b cookies.txt \
 ```json
 {
   "enabled": true,
-  "url": "https://pki.example.com:8443/scep",
   "ca_id": 1,
-  "ca_ident": "scep-ca",
+  "ca_ident": "ucm-ca",
   "auto_approve": false,
-  "challenge_validity": 3600
+  "challenge_validity": 24
 }
 ```
 
@@ -1488,11 +1470,16 @@ Returns the CA public key in OpenSSH format (plain text attachment) — the valu
 
 **Query Parameters**: `?type=user|host` (defaults to the CA's type), `?hostname=...` (host scripts), `?platform=windows` for a PowerShell variant.
 
-Returns a ready-to-run shell script that installs the CA trust on a server:
+Returns a shell script that installs the CA trust on a server. The same script is also served without authentication at `GET /ssh/setup/{ca_refid}` (same `type`, `hostname` and `platform` parameters), which is the command the SSH CA panel copies.
+
+The script runs as root and edits the SSH configuration, so download it over a verified TLS connection, read it, then run it:
 
 ```bash
-curl -sk -H "X-API-Key: ucm_ak_..." \
-  "https://pki.example.com:8443/api/v2/ssh/cas/1/setup-script" | sudo bash
+# --cacert: the UCM CA that issued the server certificate (never -k for a root script)
+curl -sSf --cacert ucm-ca.pem -o ucm-ssh-setup.sh \
+  "https://pki.example.com:8443/ssh/setup/<ca_refid>"
+less ucm-ssh-setup.sh
+sudo bash ucm-ssh-setup.sh
 ```
 
 ### Download KRL
@@ -1781,14 +1768,14 @@ CSRF=$(curl -sk -X POST "$BASE_URL/auth/login/password" \
 
 # List certificates with expiring status
 curl -sk -b cookies.txt "$BASE_URL/certificates?status=expiring" \
-  | jq '.data[] | {cn: .cn, expiry: .not_after}'
+  | jq '.data[] | {cn: .cn, expiry: .valid_to}'
 
 # Revoke certificate
 curl -sk -X POST "$BASE_URL/certificates/123/revoke" \
   -b cookies.txt \
   -H "X-CSRF-Token: $CSRF" \
   -H "Content-Type: application/json" \
-  -d '{"reason":"key_compromise"}' \
+  -d '{"reason":"keyCompromise"}' \
   | jq '.'
 
 # Alternative: Using API key (no login/cookies needed)
