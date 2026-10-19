@@ -312,6 +312,8 @@ server {
 
 > ⚠️ **Fail-closed verification (since v2.204).** When EST runs behind a TLS-terminating reverse proxy, UCM requires an **explicit verification-success header**: the forwarded client certificate is only honoured when `X-SSL-Client-Verify` (or the `SSL_CLIENT_VERIFY` WSGI variable) is `SUCCESS`. A missing or non-`SUCCESS` value is **not** treated as verified — the certificate is refused and the client falls back to HTTP Basic authentication. Proxies that forward the certificate but not the verify result therefore stop authenticating clients via mTLS after upgrading to v2.204: add the `X-SSL-Client-Verify` header shown above.
 >
+> Since 2.243 the forwarded certificate may be raw PEM, URL-encoded PEM (`$ssl_client_escaped_cert`), PEM folded on spaces (Apache) or bare base64 DER. Before 2.243 the URL-encoded form shown above could not be read.
+>
 > The proxy's IP (or its network as a CIDR, since v2.224) must also be listed in `UCM_TRUSTED_PROXIES` (see the gate above) — client-cert headers from any other peer are ignored and logged as a spoof attempt.
 
 ### Gunicorn (Direct)
