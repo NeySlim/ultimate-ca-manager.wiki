@@ -128,8 +128,8 @@ See: [mTLS Authentication](MTLS-Authentication.md)
 - Secure random generation with `ucm_ak_` prefix
 - Scoped to specific permissions
 - Configurable expiration
-- Sent in the `X-API-Key` header or, since 2.243, as `Authorization: Bearer <key>`, with the same scopes and no CSRF token
-- Since 2.243 a key that fails is refused (`401`), even when the request also carries a session cookie
+- Sent in the `X-API-Key` header or, since 2.243, as `Authorization: Bearer ucm_ak_...`, with the same scopes and no CSRF token. A bearer token counts as an API key only when it starts with `ucm_ak_`; any other bearer token (an IdP token relayed by an authenticating proxy, for instance) is ignored and the session applies.
+- Since 2.243 a key that fails, in `X-API-Key` or as a `ucm_ak_` bearer token, is refused (`401`), even when the request also carries a session cookie
 
 ```bash
 # Authenticate with API key
