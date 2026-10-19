@@ -79,6 +79,7 @@ Common action types (non-exhaustive):
 | `mfa_enable` / `mfa_disable` | TOTP 2FA enabled/disabled |
 | `mfa_webauthn_enable` / `mfa_webauthn_disable` | Security key turned on/off as second factor (since 2.243) |
 | `webauthn_register` / `webauthn_delete` | WebAuthn credential added/removed |
+| `webauthn_admin_delete` / `webauthn_admin_disable` / `webauthn_admin_enable` | Another user's security key removed, disabled or enabled by an administrator (since 2.243) |
 | `apikey_create` / `apikey_delete` | API key created/deleted |
 | `ca_created` | CA created |
 | `ca_updated` | CA modified |
