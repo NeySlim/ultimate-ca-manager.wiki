@@ -180,15 +180,17 @@ The dashboard displays an overview of your PKI.
    Confirm Password: ********
    ```
 
-### Take a CA Offline or Delete It
+### Take a CA Offline, Revoke or Delete It
 
-CAs are not revoked in UCM — the available lifecycle operations are:
+The available lifecycle operations are:
 
 1. **Take Offline** - Protects the CA private key with a password (kept in UCM or exported to a file) and blocks all signing operations until restored. See [CA Offline Mode](CA-Offline-Mode).
 
 2. **Restore** - Brings an offline CA back online with the offline password (and key file if it was exported).
 
-3. **Delete** - Permanently removes the CA and its private key.
+3. **Revoke** - Revokes an intermediate CA: its parent's CRL and OCSP then report it as revoked. See [CA Management](CA-Management).
+
+4. **Delete** - Permanently removes the CA and its private key.
 
 ---
 
@@ -307,7 +309,7 @@ CAs are not revoked in UCM — the available lifecycle operations are:
 
 1. **List → Select certificate → Revoke**
 
-2. **Revocation reason** (via the API `reason` field)
+2. **Revocation reason** (chosen in the revoke dialog, or the API `reason` field)
    ```
    - unspecified (default)
    - keyCompromise ⚠️
@@ -547,35 +549,31 @@ Next CRL Update: 7 days
 OCSP Responder: ✅ Enabled
 OCSP URL: http://pki.example.com:8080/ocsp
 OCSP Signing Certificate: Auto-generated
-Response Validity: 7 days
+Response Validity: 24 hours (Settings → Security, 1 to 168)
 ```
 
 ### Session and Security
 
+**Menu → Settings → Security** (defaults shown)
+
 ```
-Session Timeout: 30 minutes
+Session timeout (inactivity): 8 hours
+Session maximum lifetime: 24 hours
 Max Login Attempts: 5
 Lockout Duration: 15 minutes
-Force HTTPS: ✅ Enabled
-HSTS: ✅ Enabled
+HSTS: Enabled
 ```
 
 ### Backup and Maintenance
 
-**Automatic backup**
+**Automatic backup** (Settings → Backup, off by default)
 ```
-Backup Interval: Daily
-Backup Time: 02:00 AM
-Retention: 7 days
-Backup Path: /opt/ucm/data/backups
+Frequency: daily, weekly or monthly (an interval since the last run, not a clock time)
+Backup password: required
+Retention: 30 days by default
 ```
 
-**Maintenance**
-```
-Auto-cleanup expired certificates: ✅ 90 days after expiration
-Auto-cleanup revoked certificates: ❌ Keep
-Database optimization: Weekly
-```
+Expired and revoked certificates are never deleted automatically. See [Backup & Restore](Backup-Restore).
 
 ---
 

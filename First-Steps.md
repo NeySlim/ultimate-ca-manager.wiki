@@ -151,7 +151,7 @@ After issuance:
 | Issue Certificate | Certificates → Create Certificate |
 | Revoke Certificate | Certificates → [Certificate] → Revoke |
 | View CRL | CRL & OCSP |
-| SCEP URL | SCEP → Information |
+| SCEP URL | Protocols → SCEP → Info |
 | OCSP URL | CRL & OCSP |
 | Change Password | My Account (user menu) |
 | Add User | Administration → Users |
@@ -182,7 +182,7 @@ sudo journalctl -u ucm -n 50
 
 ### SCEP Not Working
 
-- Verify SCEP is enabled in settings
+- Verify SCEP is enabled in Protocols → SCEP → Config
 - Check SCEP URL is accessible
 - Review SCEP server logs
 
