@@ -239,7 +239,7 @@ An SSO (LDAP / OAuth2 / SAML) login whose email already belonged to an existing 
 
 The one-account-per-email guarantee is preserved. New admin actions `link-sso` / `unlink-sso` (audited, `write:users`).
 
-See [SSO Authentication → Account linking](SSO-Authentication#email-already-in-use--account-linking-since-v2172).
+See [SSO Authentication → Account linking](SSO-Authentication#identity-matching--shared-emails-since-v2173).
 
 #### Key-recovery dual control is now configurable (#137)
 
@@ -306,7 +306,7 @@ See [Notifications → Delivery, retries and logs](Notifications#delivery-retrie
 
 #### Scheduled Backups
 
-Built-in automatic, encrypted database backups on a configurable cadence (daily / weekly / monthly) with retention, run from the background scheduler. See [Backup & Restore → Built-in Scheduled Backups](Backup-Restore#built-in-scheduled-backups-recommended-v2170).
+Built-in automatic, encrypted database backups on a configurable cadence (daily / weekly / monthly) with retention, run from the background scheduler. See [Backup & Restore → Built-in Scheduled Backups](Backup-Restore#automated-backups).
 
 ### Improvements
 
@@ -451,7 +451,7 @@ docker run -d -p 8443:8443 ghcr.io/neyslim/ultimate-ca-manager:2.159
 
 ### Documentation Updates
 
-- **Certificate Templates**: Added section on [Template Pinning](Certificate-Templates#template-pinning)
+- **Certificate Templates**: Added section on [Template Pinning](Certificate-Templates#template-pinning-v2159)
 - **API Documentation**: Updated with new pinning endpoints
 - **CA Management**: Documented Manage Pins button in floating window
 
@@ -784,7 +784,7 @@ For the previous release see [Release Notes v2.143](#v2143) and the [full CHANGE
 
 #### Added
 
-- **`utils/key_codec.py`** — `load_pem_bytes(prv, *, context)` / `store_pem_bytes(pem)` helpers consolidate the previously duplicated `base64.b64decode(decrypt_private_key(model.prv))` pattern across **26 sites** in `api/v2/*` and `services/*`. Errors now surface a caller-supplied context (`"CA 42"`, `"certificate 17"`) instead of an opaque `binascii.Error` when a stored `.prv` is malformed or was encrypted with a different `KEY_ENCRYPTION_KEY`. See [Developer Patterns → key_codec](Developer-Patterns#keycodec--load_pem_bytes--store_pem_bytes).
+- **`utils/key_codec.py`** — `load_pem_bytes(prv, *, context)` / `store_pem_bytes(pem)` helpers consolidate the previously duplicated `base64.b64decode(decrypt_private_key(model.prv))` pattern across **26 sites** in `api/v2/*` and `services/*`. Errors now surface a caller-supplied context (`"CA 42"`, `"certificate 17"`) instead of an opaque `binascii.Error` when a stored `.prv` is malformed or was encrypted with a different `KEY_ENCRYPTION_KEY`. See [Developer Patterns → key_codec](Developer-Patterns#pem-key-loadstore--utilskey_codec).
 - **`utils/db_transaction.commit_or_rollback()`** — boolean-returning service-layer counterpart to `safe_commit()` (Flask-response-returning). Replaces 10 bare `db.session.commit()` calls in `auth/unified.py`, `services/mtls_auth_service.py`, `services/webauthn_service.py` that previously could leak partial transactions on integrity errors.
 - **`security/encryption.encrypt_text()` / `decrypt_text()`** — text-oriented helpers (PEM, JSON blobs, plain strings) sharing the same wire format as `encrypt_string()` but with an unambiguous input contract. The mixed `encrypt()` (expects base64) vs `encrypt_string()` (expects text) split caused #105.
 - **Generic release tooling** — `scripts/smoke_release.py` (auth/CDP/OCSP/EST/health probe), `scripts/release_publish.sh` (tag + GitHub release publish), `scripts/wiki_release_notes.py` (changelog → wiki page generator). Lab-specific hostnames removed; everything is parameterised via `--target LABEL=URL` or `UCM_BASE` env var.

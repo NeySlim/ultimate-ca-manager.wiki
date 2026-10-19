@@ -571,7 +571,7 @@ openssl x509 -in certificate.pem -text -noout | grep -A3 "CRL Distribution"
 - [Certificate Operations](Certificate-Operations)
 - [OCSP Responder](OCSP-Responder)
 - [AIA CA Issuers](AIA-CA-Issuers)
-- [API Reference - CRL Endpoints](API-Reference#crl-endpoints)
+- [API Reference - CRL Endpoints](API-Reference#crl--ocsp-endpoints)
 
 ---
 

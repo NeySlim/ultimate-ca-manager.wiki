@@ -9,12 +9,13 @@ Troubleshooting guide to resolve common issues.
 1. [Quick Diagnostics](#quick-diagnostics)
 2. [Installation](#installation)
 3. [Login and Authentication](#login-and-authentication)
-4. [Certificates](#certificates)
-5. [mTLS Issues](#mtls-issues)
-6. [SCEP](#scep)
-7. [Performance](#performance)
-8. [Database](#database)
-9. [Docker](#docker)
+4. [mTLS Issues](#mtls-issues)
+5. [SCEP](#scep)
+6. [Performance](#performance)
+7. [Database](#database)
+8. [Docker](#docker)
+9. [General Debugging](#general-debugging)
+10. [Getting Help](#getting-help)
 
 ---
 
