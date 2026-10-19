@@ -32,11 +32,11 @@ UCM issues and manages **code-signing certificates** — for Windows Authenticod
 osslsigncode sign \
   -pkcs12 codesign.p12 -pass '<p12-password>' \
   -n "My App" -i https://example.com \
-  -ts http://your-ucm-host:8080/tsa \
+  -ts https://your-ucm-host:8443/tsa \
   -in app.exe -out app-signed.exe
 ```
 
-`-ts` points at UCM's RFC 3161 timestamp authority so the signature stays valid after the certificate expires.
+`-ts` points at UCM's RFC 3161 timestamp authority so the signature stays valid after the certificate expires. `/tsa` is served over HTTPS only (port 8443), so the signing host must trust the CA that issued UCM's HTTPS certificate.
 
 ### Java — JAR (`jarsigner`)
 
@@ -45,8 +45,8 @@ osslsigncode sign \
 ```bash
 jarsigner -keystore codesign.p12 -storetype PKCS12 \
   -storepass '<p12-password>' \
-  -tsa http://your-ucm-host:8080/tsa \
-  app.jar 1   # 1 = the key alias inside the .p12
+  -tsa https://your-ucm-host:8443/tsa \
+  app.jar "<alias>"   # the certificate name; `keytool -list -keystore codesign.p12` shows it
 # verify
 jarsigner -verify -verbose -certs app.jar
 ```
@@ -57,7 +57,7 @@ Import the PKCS#12 into the login keychain, then sign:
 
 ```bash
 security import codesign.p12 -k ~/Library/Keychains/login.keychain-db -P '<p12-password>'
-codesign --sign "<common-name>" --timestamp app.bundle
+codesign --sign "<common-name>" --timestamp=https://your-ucm-host:8443/tsa app.bundle
 codesign --verify --verbose app.bundle
 ```
 
@@ -65,7 +65,7 @@ codesign --verify --verbose app.bundle
 
 ## 3. Timestamping (TSA)
 
-All three flows above use UCM's own **RFC 3161 Time-Stamp Authority** (`/tsa` on the HTTP protocol port). Timestamping is what keeps a signature valid after the signing certificate expires. See [TSA — Timestamp Authority](TSA-Timestamp-Authority).
+The examples above use UCM's own **RFC 3161 Time-Stamp Authority** at `https://<host>:8443/tsa`. The plain HTTP protocol port (8080) does not serve `/tsa`. A bare `codesign --timestamp` uses Apple's timestamp service, not UCM's. Timestamping is what keeps a signature valid after the signing certificate expires. See [TSA — Timestamp Authority](TSA-Timestamp-Authority).
 
 ## Scope
 

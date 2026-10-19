@@ -11,7 +11,7 @@ UCM includes a built-in Time Stamp Authority (TSA) implementing [RFC 3161](https
 
 ## Configuration
 
-Navigate to **Protocols → TSA** in the UCM web interface.
+Navigate to **Protocols → TSA** in the UCM web interface. The page requires `read:settings`; changing the configuration requires `write:settings`, and the one-click signer issuance below requires both `write:settings` and `write:certificates`.
 
 ### Settings
 
@@ -20,7 +20,7 @@ Navigate to **Protocols → TSA** in the UCM web interface.
 | **Enable TSA** | Toggle the TSA endpoint on/off |
 | **Signing CA** | The CA whose private key signs timestamp tokens |
 | **Signing certificate** (since v2.217) | What signs the tokens: the CA certificate (historical default) or a **dedicated end-entity certificate** picked from issued certificates. Only certificates whose private key UCM holds and that carry the `timeStamping` EKU are offered |
-| **Policy OID** | Object Identifier included in every timestamp response (e.g., `1.2.3.4.1`) |
+| **Policy OID** | Object Identifier included in every timestamp response. The default `1.2.3.4.1` is a placeholder: replace it with an OID under your organization's own arc. A request that names a policy gets that policy in its token |
 | **Require dedicated timestamping certificate** | Opt-in (since v2.204, off by default): refuse to sign timestamps with a CA certificate — a dedicated end-entity signer with a critical, exclusive `timeStamping` EKU (RFC 3161 §2.3) is then mandatory |
 
 ### Dedicated signing certificate (since v2.217)
@@ -58,9 +58,9 @@ The System Health widget has a **TSA** badge (disabled, signing with the CA cert
 
 | Property | Value |
 |----------|-------|
-| **URL** | `https://<server>:<port>/tsa` |
+| **URL** | `https://<server>:8443/tsa` (HTTPS only: the plain HTTP protocol port 8080 does not serve `/tsa`) |
 | **Method** | POST |
-| **Content-Type** | `application/timestamp-query` |
+| **Content-Type** | `application/timestamp-query` (`application/octet-stream` is also accepted); request body up to 64 KiB |
 | **Response Type** | `application/timestamp-reply` |
 | **Authentication** | None (public endpoint) |
 
@@ -97,7 +97,9 @@ signtool sign /fd SHA256 /tr https://your-server:8443/tsa ^
   /td SHA256 /f cert.pfx app.exe
 ```
 
-### PDF Timestamping
+### Detached Timestamp of Any File (e.g. a PDF)
+
+This produces a separate `.tsr` token over the file's hash; it does not embed a timestamp inside the PDF.
 
 ```bash
 openssl ts -query -data document.pdf -sha256 -cert \
@@ -115,8 +117,8 @@ The TSA endpoint accepts an ASN.1 DER-encoded `TimeStampReq` (RFC 3161 §2.4.1) 
 - **Supported hash algorithms**: SHA-256, SHA-384, SHA-512 (SHA-1 requests are rejected)
 - **Nonce**: Optional — included in response if present in request
 - **Certificate inclusion**: Signing certificate is included in the response when `certReq` is set
-- **Serial numbers**: Monotonically increasing per-response
-- **Accuracy**: System clock precision
+- **Serial numbers**: Random and unique per response (not sequential)
+- **Accuracy**: No accuracy field is included; the token time is the server clock, so keep it synchronized (NTP)
 
 ## API Endpoints
 
@@ -149,7 +151,7 @@ Update TSA configuration.
 {
   "enabled": true,
   "ca_refid": "tsa-ca",
-  "policy_oid": "1.2.3.4.1",
+  "policy_oid": "1.3.6.1.4.1.<your-PEN>.1",
   "require_dedicated_cert": true
 }
 ```
@@ -178,7 +180,7 @@ Returns timestamp request statistics.
 - Timestamp responses are **signed** — clients verify the signature
 - Prefer a **dedicated timestamping certificate** over signing with the CA certificate itself, and enforce it with the `require_dedicated_cert` setting (since v2.204): a public endpoint signing arbitrary caller-supplied hashes with a CA private key is an anonymous signing oracle
 - The TSA only receives a **hash** — it never sees the original document
-- Consider rate limiting if exposed to the internet
+- `/tsa` falls under UCM's per-IP rate limiter (standard tier, 600 requests per minute by default, `RATE_LIMIT_STANDARD_RPM`; private and loopback addresses are exempt unless `RATE_LIMIT_TRUST_LAN=false`). If it is exposed to the internet, consider a stricter limit at the reverse proxy
 - Use SHA-256 or stronger; SHA-1 requests are rejected
 
 ## See Also
