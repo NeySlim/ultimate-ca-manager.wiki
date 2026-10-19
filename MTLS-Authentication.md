@@ -512,6 +512,8 @@ server {
 </VirtualHost>
 ```
 
+**Certificate header encodings (since 2.243).** `X-SSL-Client-Cert` is read as raw PEM, URL-encoded PEM (nginx `$ssl_client_escaped_cert`) or PEM folded on spaces (Apache `%{SSL_CLIENT_CERT}s`), still only from trusted proxies. Before 2.243 the URL-encoded form shown above could not be read.
+
 > **Note:** Behind a reverse proxy, keep **Enable client certificate authentication** on in UCM: when it is off, UCM ignores the forwarded `X-SSL-Client-*` headers entirely. The proxy performs the TLS verification; UCM trusts the headers only from addresses listed in `UCM_TRUSTED_PROXIES`.
 
 ---
