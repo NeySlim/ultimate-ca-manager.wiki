@@ -41,7 +41,7 @@ See [WebAuthn-Support](WebAuthn-Support) for details.
 See [MTLS-Authentication](MTLS-Authentication) for details.
 
 ## API Keys
-- Generate new API key (sent as `X-API-Key`, or `Authorization: Bearer` since 2.243)
+- Generate new API key (sent as `X-API-Key`, or `Authorization: Bearer ucm_ak_...` since 2.243)
 - View active keys
 - Revoke keys
 - Set expiration
