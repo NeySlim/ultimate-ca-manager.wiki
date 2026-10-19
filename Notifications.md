@@ -29,6 +29,8 @@ UCM supports both classic password-based SMTP and OAuth2 (presets for Google, Mi
 
 Use **Test Connection** in the SMTP card to send a probe email before saving. The test recipient defaults to the signed-in user's email and stays filled in after a save (v2.238).
 
+**Changing the server (since 2.243).** A saved password goes only to the server it was saved for: saving a new host, port, encryption or username with the password left blank is refused until it is typed again. The same holds for the OAuth2 client secret and its tenant, client ID, endpoints and provider. A move also drops the saved secret the chosen method does not use and the OAuth2 refresh token, so OAuth2 needs a new **Connect**.
+
 ### SMTP with OAuth2 (Microsoft 365)
 
 For Exchange Online tenants that disabled Basic Auth, configure OAuth2 instead:
@@ -61,6 +63,8 @@ Creating and editing webhooks needs `write:settings`, which the built-in Operato
 | Events | Subscribe to one or more event types (see table below) |
 | Headers | Optional extra HTTP headers (e.g. `Authorization: Bearer …`) |
 | Enabled | Turn delivery on/off without deleting the webhook |
+
+Since 2.243, changing the URL of a webhook that has a saved authentication token or custom headers requires typing the token or the headers again; the HMAC secret only signs the payload and is kept.
 
 ### Subscribed event types
 
