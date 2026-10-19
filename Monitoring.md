@@ -210,7 +210,7 @@ Monitor certificate issuance:
 grep "ACME" /var/log/ucm/ucm.log
 
 # ACME statistics
-curl -H "Authorization: Bearer $TOKEN" \
+curl -H "X-API-Key: $UCM_API_KEY" \
   https://ca.example.com/api/v2/acme/stats
 ```
 
@@ -222,7 +222,7 @@ Track device enrollments:
 grep "SCEP" /var/log/ucm/ucm.log
 
 # SCEP statistics
-curl -H "Authorization: Bearer $TOKEN" \
+curl -H "X-API-Key: $UCM_API_KEY" \
   https://ca.example.com/api/v2/scep/stats
 ```
 
@@ -251,7 +251,7 @@ du -sh /opt/ucm/data/
 ```bash
 # Time certificate operation
 time curl -X POST https://ca.example.com/api/certificates \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -d '{"cn":"test.example.com"}'
 ```
 
@@ -286,7 +286,7 @@ grep "OCSP" /var/log/ucm/ucm.log | tail -20
 ```bash
 # Send test notification
 curl -X POST https://ca.example.com/api/v2/settings/email/test \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -d '{"email":"admin@example.com"}'
 ```
 
@@ -430,7 +430,7 @@ sudo systemctl restart ucm
 grep -i "sign\|issue" /var/log/ucm/error.log | tail -20
 
 # Check CA status (Active / Offline / Expired) in the UI or via API
-curl -H "Authorization: Bearer $TOKEN" https://ca.example.com/api/v2/cas
+curl -H "X-API-Key: $UCM_API_KEY" https://ca.example.com/api/v2/cas
 ```
 
 ## Best Practices

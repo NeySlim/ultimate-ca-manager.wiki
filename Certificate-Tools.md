@@ -25,7 +25,7 @@ Analyze certificates from any remote server.
 ### API
 ```bash
 curl -X POST "https://ucm:8443/api/v2/tools/check-ssl" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"host": "example.com", "port": 443}'
 ```
@@ -51,7 +51,7 @@ Parse and display CSR (Certificate Signing Request) contents.
 ### API
 ```bash
 curl -X POST "https://ucm:8443/api/v2/tools/decode-csr" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"csr": "-----BEGIN CERTIFICATE REQUEST-----\n..."}'
 ```
@@ -89,7 +89,7 @@ Parse and display certificate contents. Supports PEM, DER, PKCS7 (.p7b/.p7c), an
 ### API
 ```bash
 curl -X POST "https://ucm:8443/api/v2/tools/decode-cert" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"certificate": "-----BEGIN CERTIFICATE-----\n..."}'
 ```
@@ -116,7 +116,7 @@ Compares the public key embedded in the certificate with the public key derived 
 ### API
 ```bash
 curl -X POST "https://ucm:8443/api/v2/tools/match-keys" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "certificate": "-----BEGIN CERTIFICATE-----\n...",
@@ -159,7 +159,7 @@ Convert certificates and keys between formats.
 ### API
 ```bash
 curl -X POST "https://ucm:8443/api/v2/tools/convert" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "input": "-----BEGIN CERTIFICATE-----\n...",

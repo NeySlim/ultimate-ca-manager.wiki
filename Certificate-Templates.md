@@ -121,15 +121,15 @@ When issuing a certificate from a CA with pinned templates:
 ```bash
 # Pin a template to a CA
 curl -X POST "https://ucm:8443/api/v2/cas/{ca_id}/templates/{template_id}/pin" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "X-API-Key: $UCM_API_KEY"
 
 # Unpin a template from a CA
 curl -X DELETE "https://ucm:8443/api/v2/cas/{ca_id}/templates/{template_id}/pin" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "X-API-Key: $UCM_API_KEY"
 
 # List pinned templates for a CA
 curl -X GET "https://ucm:8443/api/v2/cas/{ca_id}/templates" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "X-API-Key: $UCM_API_KEY"
 ```
 
 ## API Access
@@ -137,11 +137,11 @@ curl -X GET "https://ucm:8443/api/v2/cas/{ca_id}/templates" \
 ```bash
 # List templates
 curl -X GET "https://ucm:8443/api/v2/templates" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "X-API-Key: $UCM_API_KEY"
 
 # Create template
 curl -X POST "https://ucm:8443/api/v2/templates" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "My Template",

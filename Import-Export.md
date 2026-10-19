@@ -83,27 +83,27 @@ See: [Backup & Restore](Backup-Restore)
 ```bash
 # Step 1: Analyze content (nothing is imported yet)
 curl -X POST "https://ucm:8443/api/v2/import/analyze" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"content": "-----BEGIN CERTIFICATE-----\n...", "password": "optional"}'
 
 # Step 2: Execute the import
 curl -X POST "https://ucm:8443/api/v2/import/execute" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"content": "-----BEGIN CERTIFICATE-----\n...", "options": {"skip_duplicates": true}}'
 
 # Export certificate
 curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "X-API-Key: $UCM_API_KEY"
 
 # Export with chain
 curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem&include_chain=true" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "X-API-Key: $UCM_API_KEY"
 
 # Bulk export (all certificates, PEM or P7B)
 curl -X GET "https://ucm:8443/api/v2/certificates/export?format=pem" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "X-API-Key: $UCM_API_KEY"
 ```
 
 ---
