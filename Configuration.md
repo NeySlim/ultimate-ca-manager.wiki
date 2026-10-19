@@ -59,7 +59,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `RATE_LIMIT_TRUST_LAN` | `true` | Private (RFC 1918), loopback and link-local client addresses bypass rate limiting. Set `false` to limit them too |
 | `RATE_LIMIT_WHITELIST` | `127.0.0.1,::1` | Comma-separated client IPs exempt from rate limiting |
 | `KEY_ENCRYPTION_KEY` | *(not set)* | Fernet key that encrypts CA and certificate private keys, used only when `/etc/ucm/master.key` does not exist. Losing it makes those keys unrecoverable |
-| `UCM_DB_ENCRYPTION_KEY` | *(not set)* | Fernet key that encrypts integration secrets (DNS provider, LDAP, SMTP, SSO, webhook, EAB and HSM credentials). Unset, the key is derived from the machine id (`/etc/machine-id`, or `/opt/ucm/data/.machine-key` when there is none), so the secrets cannot be read on another host. Set it before the first start: changing it later makes the stored secrets unreadable. Generate one with `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
+| `UCM_DB_ENCRYPTION_KEY` | *(not set)* | Fernet key that encrypts integration secrets (DNS provider, LDAP, SMTP, SSO, webhook, EAB and HSM credentials). Unset, the key is derived from the machine id (`/etc/machine-id`, or `/opt/ucm/data/.machine-key` when there is none; an empty machine-id file is skipped since 2.243), so the secrets cannot be read on another host. Set it before the first start: changing it later makes the stored secrets unreadable. Generate one with `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
 | `UCM_HSTS_ENABLED` | `true` | `0`/`false` stops sending the HSTS header. When set, it overrides the setting in the web interface, which then shows as locked |
 | `UCM_HSTS_MAX_AGE` | `31536000` | HSTS `max-age` in seconds; overrides the web interface setting |
 | `UCM_HSTS_INCLUDE_SUBDOMAINS` | `true` | Adds `includeSubDomains` to the HSTS header; overrides the web interface setting |
@@ -121,6 +121,8 @@ SCEP is configured on the SCEP page (sidebar **Protocols → SCEP**) and stored 
 | `UCM_TRUSTED_PROXY_HOPS` | `0` | Number of trusted proxy hops (see Security table above) |
 
 > If users access UCM via a reverse proxy URL (e.g., `https://pki.example.com`), that origin **must** be listed in `CORS_EXTRA_ORIGINS`. Otherwise, WebSocket connections will be blocked by CORS. See [FAQ — UCM behind a reverse proxy](FAQ#ucm-behind-a-reverse-proxy) for full nginx configuration.
+
+> **SAML behind a proxy (since 2.243).** The SAML SP entity ID and ACS URL come from the admin Base URL (Settings → General), else from the `FQDN` setting, and only when neither is set from the address the request arrived with. Set the Base URL to the public URL so that the identity provider always sees the same URLs. See [SSO Authentication](SSO-Authentication#saml-20).
 
 > With the Helm chart (`charts/ucm` in the repository), set `proxy.behindProxy` and `proxy.trustedProxies` (since v2.224) instead of `extraEnv` entries.
 
