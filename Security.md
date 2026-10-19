@@ -1,8 +1,8 @@
 # Security
 
-Ultimate Certificate Manager implements comprehensive security features to protect your Certificate Authority infrastructure.
+This page describes the security controls UCM provides and how to harden an installation.
 
-UCM supports **8 authentication methods**: Password, mTLS auto-login, WebAuthn/FIDO2, TOTP 2FA, LDAP, OAuth2/OIDC, SAML, and API Keys. All authentication is **session-based** — UCM does not use JWT tokens.
+UCM signs users in with a password, an mTLS client certificate, WebAuthn/FIDO2, LDAP, OAuth2/OIDC or SAML. TOTP is a second factor after a password, and API keys (`X-API-Key` header) serve automation. Browser authentication is session-based: UCM does not use JWT tokens.
 
 ## Authentication Methods
 
@@ -32,7 +32,7 @@ UCM supports **8 authentication methods**: Password, mTLS auto-login, WebAuthn/F
 - Any FIDO2-certified device
 
 **Setup:**
-1. Navigate to User Settings → Security
+1. Navigate to My Account → Security
 2. Click "Register Security Key"
 3. Follow browser prompts
 4. Name your key for identification
@@ -55,16 +55,10 @@ mTLS auto-login happens at the TLS handshake level — no passwords transmitted.
 - Automatic user mapping via certificate CN/SAN
 
 **Setup (Native):**
-```bash
-# Generate a client certificate from the UI (Account → Security → mTLS Certificates)
-# or via the API: POST /api/v2/mtls/certificates
+1. In **Settings → Security → mTLS Authentication**, turn on **Enable client certificate authentication** and pick the **Trusted Certificate Authority**. Leave **Require client certificate (no password fallback)** off until an administrator certificate works.
+2. Issue a client certificate from **My Account → Security → Client Certificates (mTLS)**, or with `POST /api/v2/mtls/certificates`.
 
-# Configure Gunicorn
-GUNICORN_CERTFILE=/path/to/server.crt
-GUNICORN_KEYFILE=/path/to/server.key
-GUNICORN_CA_CERTS=/path/to/ca.crt
-GUNICORN_VERIFY_MODE=CERT_REQUIRED
-```
+There are no Gunicorn environment variables for mTLS. The server certificate itself comes from `HTTPS_CERT_PATH` and `HTTPS_KEY_PATH` (default: `https_cert.pem` and `https_key.pem` in the data directory).
 
 **Setup (Nginx Proxy):**
 ```nginx
@@ -73,8 +67,10 @@ server {
     ssl_verify_client on;
     
     location / {
-        proxy_set_header X-Client-Cert $ssl_client_cert;
-        proxy_pass http://ucm-backend;
+        proxy_set_header X-SSL-Client-Cert   $ssl_client_escaped_cert;
+        proxy_set_header X-SSL-Client-Verify $ssl_client_verify;
+        proxy_set_header X-SSL-Client-S-DN   $ssl_client_s_dn;
+        proxy_pass https://127.0.0.1:8443;
     }
 }
 ```
@@ -90,7 +86,7 @@ See: [mTLS Authentication](MTLS-Authentication.md)
 - Recovery codes for emergency access
 
 **Setup:**
-1. Navigate to User Settings → Security
+1. Navigate to My Account → Security
 2. Click "Enable 2FA"
 3. Scan QR code with authenticator app
 4. Enter verification code to confirm
@@ -145,8 +141,8 @@ UCM uses a permission-based RBAC model. Permissions follow the format **`action:
 
 **System Roles (built-in):**
 - **Admin**: Full system access (`['*']` — all permissions)
-- **Operator**: Certificate management (PKI read + write, 38 permissions)
-- **Auditor**: Read access plus audit log viewing
+- **Operator**: Certificate and CA management, plus non-sensitive settings (`write:settings`: SMTP, webhooks) and the audit log (`read:audit`) (38 permissions)
+- **Auditor**: Read-only access to the PKI objects, protocol configuration and the audit log
 - **Viewer**: Read-only access (7 permissions)
 
 **Custom Roles:**
@@ -162,9 +158,10 @@ Administrators can create custom roles with any combination of permissions from 
 | Export certificate private keys (`read:private_keys`, since v2.204) | ✅ | ❌ (use [Key Recovery](Key-Recovery)) | ❌ | ❌ |
 | View audit logs | ✅ | ✅ | ✅ | ❌ |
 | Manage users | ✅ | ❌ | ❌ | ❌ |
-| System config | ✅ | ❌ | ❌ | ❌ |
+| General settings, SMTP, webhooks (`write:settings`) | ✅ | ✅ | ❌ | ❌ |
+| System administration: backups, restore, syslog (`admin:system`) | ✅ | ❌ | ❌ | ❌ |
 | Security-sensitive settings (`admin:settings`, since v2.207) | ✅ | ❌ | ❌ | ❌ |
-| Export CA keys | ✅ | ❌ | ❌ | ❌ |
+| Export CA private keys (`read:private_keys`) | ✅ | ❌ | ❌ | ❌ |
 
 **Permission Examples:**
 ```
@@ -204,7 +201,7 @@ curl -b cookies.txt \
 
 **Session Security:**
 - Sessions stored **server-side** (filesystem or Redis) — not in cookies
-- Configurable session duration (default 24h)
+- Inactivity timeout of 8 hours (`session_timeout`, 28,800 s) and an absolute lifetime of 24 hours (`session_max_lifetime`), both set in Settings → Security
 - Secure cookie flags (HttpOnly, SameSite=Lax, Secure)
 - CSRF protection via `csrf_token` returned in all auth responses
 - Automatic session invalidation on logout
@@ -323,7 +320,7 @@ Extended Key Usages carried in an enrollment CSR are honoured only up to the res
 **ACME Security:**
 - Challenge validation (HTTP-01, DNS-01)
 - Account key verification
-- Rate limiting per account
+- Per-IP rate limiting (see Rate Limiting below)
 
 ## SSO Security
 
@@ -338,20 +335,19 @@ All SSO authentication methods (LDAP, OAuth2/OIDC, SAML) share common security h
 
 ### Network Scanning Security
 
-UCM's certificate discovery scanner includes multiple layers of protection against SSRF and network abuse:
+The certificate discovery scanner exists to probe internal networks, so its target policy is deliberately permissive:
 
-**SSRF Protection:**
-Scan targets are validated against a comprehensive blocklist of dangerous IP ranges:
-- Loopback: `127.0.0.0/8`, `::1`
-- Link-local: `169.254.0.0/16`, `fe80::/10`
-- Multicast: `224.0.0.0/4`, `ff00::/8`
-- Reserved: `240.0.0.0/4`
-- Private ranges when configured (optional)
+**Target ranges:**
+- Allowed on purpose: private ranges (RFC 1918) and loopback (`127.0.0.0/8`, `::1`), so a discovery user can probe services on the UCM host and on the LAN
+- Refused: link-local (`169.254.0.0/16`, `fe80::/10`, which includes cloud metadata), multicast (`224.0.0.0/4`, `ff00::/8`) and reserved (`240.0.0.0/4`) addresses
+- Hostnames are resolved first and the resolved address is checked against the same list
+- Scans and scan profiles require `admin:system`; treat that permission as network access from the UCM host
 
-**DNS Rebinding Protection:**
-- Resolved IP addresses undergo PTR (reverse DNS) lookup
-- The PTR hostname is forward-resolved back to verify the IP matches the original resolution
-- Prevents attackers from using DNS rebinding to redirect scans to internal hosts
+**PTR fallback:**
+- When an IP target rejects a connection without SNI, the scanner retries with the PTR hostname, and only if that name resolves back to the same IP. This keeps the fallback from redirecting a probe; it is not a general DNS-rebinding defence.
+
+**Outbound requests (webhooks, SSO, ACME, CT, Microsoft CA, OPNsense import):**
+- Checked before connecting and at each redirect: cloud-metadata, link-local and loopback addresses are refused. Private (RFC 1918) addresses are accepted where an on-premises target is a normal use.
 
 **Target Validation:**
 - Hostnames and IPs validated via strict regex allowing only safe characters (`a-z`, `0-9`, `.`, `-`, `:`)
@@ -391,34 +387,30 @@ ssl_prefer_server_ciphers on;
 
 **Required Ports:**
 ```bash
-# Web interface
-ufw allow 443/tcp
+# Web interface, API and HTTPS protocols (ACME, SCEP, EST, TSA)
+ufw allow 8443/tcp
 
-# HTTP protocol endpoints (OCSP/CRL/ACME HTTP listener, if enabled — default port 8080)
+# Plain-HTTP protocol listener (CRL, AIA, OCSP, ACME HTTP-01): default port 8080,
+# open it only if clients fetch CDP/AIA/OCSP over HTTP
 ufw allow 8080/tcp
-
-# ACME/SCEP (via HTTPS)
-# No additional ports needed
 ```
 
 **Recommended Restrictions:**
 ```bash
 # Limit to specific networks
-ufw allow from 10.0.0.0/8 to any port 443 proto tcp
-ufw allow from 192.168.0.0/16 to any port 443 proto tcp
+ufw allow from 10.0.0.0/8 to any port 8443 proto tcp
+ufw allow from 192.168.0.0/16 to any port 8443 proto tcp
 ```
 
 ## Session Security
 
 ### Session Management
 
-**Configuration:**
-```python
-SESSION_COOKIE_SECURE = True      # HTTPS only
-SESSION_COOKIE_HTTPONLY = True    # No JavaScript access
-SESSION_COOKIE_SAMESITE = 'Lax'   # CSRF protection
-PERMANENT_SESSION_LIFETIME = timedelta(hours=24)  # 24 hours
-```
+**Defaults:**
+- Session cookie flags: `Secure`, `HttpOnly`, `SameSite=Lax`
+- Inactivity timeout: 8 hours (`session_timeout`, 28,800 s)
+- Absolute lifetime: 24 hours (`session_max_lifetime`, 86,400 s)
+- Both durations are set in **Settings → Security**; they are database settings, not environment variables
 
 **Session Features:**
 - Automatic timeout after inactivity. When the timeout runs out while the server is unreachable, the tab asks again every 30 seconds and locks locally only after 5 minutes without an answer; **Stay logged in** no longer signs the user out (since v2.237)
@@ -505,15 +497,11 @@ journalctl -u ucm
 
 ### Log Monitoring
 
+Security events live in the audit log, not in `ucm.log`. Filter the Audit Logs page (or `GET /api/v2/audit/logs`) on actions such as `login_failure`, and forward the trail to a remote collector with syslog (see [Audit Logs](Audit-Logs)).
+
 ```bash
-# Monitor authentication failures
-grep "Failed login" /var/log/ucm/ucm.log
-
-# Recent certificate operations
-grep "Certificate" /var/log/ucm/ucm.log | tail -20
-
-# Administrative actions
-grep "Admin" /var/log/ucm/ucm.log
+# Account lockouts are also written to the application log
+grep "Account locked for" /var/log/ucm/ucm.log
 ```
 
 ### Anomaly Detection
@@ -529,79 +517,62 @@ Anomalies are displayed in the Security settings tab and logged to the audit log
 
 ### Audit Log Integrity
 
-Audit logs use a cryptographic hash chain (SHA-256). Each entry's hash includes the previous entry's hash, making tampering detectable.
+Audit logs use a SHA-256 hash chain: each entry's hash includes the previous entry's hash, so an edited or removed entry breaks the chain. The chain is not keyed, so someone with write access to the database can rebuild it; forward the trail to a write-once syslog collector for tamper resistance.
 
 **Verify integrity** from the Audit Logs page toolbar using the "Verify Integrity" button.
 
 ## Security Hardening
 
-### v2.142 hardening summary
+### Hardening defaults
 
-A consolidated audit pass landed in v2.142. All changes are operator-transparent except where noted.
-
-| Area | Change | Action required |
-|------|--------|-----------------|
-| **HSM runtime installer** | `POST /api/v2/hsm/dependencies/install` is opt-in (`UCM_ALLOW_RUNTIME_PIP=1`), returns `403` by default | Set env var **or** install `python3-pkcs11` / `PyKCS11` via OS package manager |
-| **Session directory** | Boot refuses to start if perms are not `0o700` | DEB/RPM/Docker handle this; manual installs must `chmod 0700 <session-dir>` |
-| **Reverse-proxy mTLS** (mTLS / EST / SCEP) | Proxy-injected `X-SSL-Client-*` headers only honoured from IPs listed in the `UCM_TRUSTED_PROXIES` environment variable (IPs or CIDR networks since v2.224; default: loopback only) | Set `UCM_TRUSTED_PROXIES` if you terminate TLS on a reverse proxy |
-| **CSV bulk import** (`/api/v2/users/import`) | Capped at 5 MB / 10 000 rows, returns `413` on overflow | Split larger imports |
-| **CRL on-demand** (`/cdp/<ca>.crl`) | Per-CA serialisation lock, returns `503` + `Retry-After: 5` under contention | None — clients honour `Retry-After` |
-| **Webhooks** | DNS revalidated at delivery time (closes DNS-rebinding window) | None |
-| **2FA backup codes** | Hashed at rest (PBKDF2-HMAC-SHA256), atomic single-use consumption | None: re-generate codes if you want fresh ones |
-| **Approval quorum** | Per-request DB lock, recount-in-transaction, idempotent re-submit | None |
-| **ACME account keys** | Encrypted at rest with master key | None — migrated transparently |
-| **Audit IP** | `client_ip()` honours `X-Forwarded-For` only behind a trusted proxy (`UCM_TRUSTED_PROXIES`) | None — same as mTLS row |
-| **SCEP CSR copy** | KU/EKU stripped to whitelist (`digitalSignature`, `keyEncipherment`, `serverAuth`, `clientAuth`) | Use templates/policies for non-default usages |
-| **EST endpoints** | Per-request `est_enabled` check returns `503` instead of HTML when disabled | None |
-| **Database commits** | All `api/v2/*` go through `safe_commit()` (rollback + log on failure) | None |
-
-See the [v2.141 to v2.142 release notes](Release-Notes-Archive#v2141-v2142) for the full changelog.
+| Area | Behaviour | Action required |
+|------|-----------|-----------------|
+| **HSM runtime installer** | `POST /api/v2/hsm/dependencies/install` returns `403` unless `UCM_ALLOW_RUNTIME_PIP=1` | Set the variable, **or** install `python3-pkcs11` / `PyKCS11` with the OS package manager |
+| **Session directory** | UCM refuses to start if the session directory is not mode `0700` | DEB/RPM/Docker handle this; manual installs must `chmod 0700 <session-dir>` |
+| **Reverse-proxy mTLS** (mTLS / EST) | Proxy-injected `X-SSL-Client-*` headers are honoured only from peers listed in `UCM_TRUSTED_PROXIES` (IPs or CIDR networks; default: loopback only) | Set `UCM_TRUSTED_PROXIES` if you terminate TLS on a reverse proxy |
+| **CSV bulk import** (`/api/v2/users/import`) | Capped at 5 MB / 10,000 rows, returns `413` on overflow | Split larger imports |
+| **CRL on demand** (`/cdp/<ca>.crl`) | Per-CA serialisation lock, returns `503` + `Retry-After: 5` under contention | None |
+| **Webhooks** | DNS revalidated at delivery time | None |
+| **2FA backup codes** | Hashed at rest (PBKDF2-HMAC-SHA256), single use | None |
+| **ACME account keys** | Encrypted at rest with the master key | None |
+| **Audit IP** | `X-Forwarded-For` is honoured only behind a trusted proxy | See Reverse Proxy Trust below |
+| **SCEP EKUs** | EKUs copied from a SCEP CSR are limited to serverAuth, clientAuth, emailProtection, codeSigning and ipsecIKE; OCSP signing and time stamping are never granted | Use templates for other usages |
 
 ### System Hardening
 
 **User Isolation:**
-```bash
-# Run as dedicated user
-sudo useradd -r -s /bin/false ucm
-sudo chown -R ucm:ucm /opt/ucm
 
-# Restrict permissions
-chmod 700 /opt/ucm/instance
-chmod 600 /opt/ucm/data/*.key
-```
+The DEB and RPM packages create a dedicated `ucm` user and run the service under a hardened systemd unit: `User=ucm`, `NoNewPrivileges=true`, `ProtectSystem=strict`, with write access limited to the data directories, `/var/log/ucm` and `/etc/ucm`. The service runs `/opt/ucm/venv/bin/gunicorn` from `/opt/ucm/backend`. Keep `/etc/ucm` (which holds `master.key` and `ucm.env`) readable by `ucm` only:
 
-**SELinux/AppArmor:**
 ```bash
-# Example AppArmor profile
-/opt/ucm/bin/gunicorn {
-  /opt/ucm/** r,
-  /opt/ucm/data/** rw,
-  /opt/ucm/logs/** w,
-}
+sudo chmod 700 /etc/ucm
+sudo chmod 600 /etc/ucm/master.key /etc/ucm/ucm.env
 ```
 
 ### Application Hardening
 
-**Rate Limiting:**
-```python
-# Login brute-force protection (built-in)
-MAX_LOGIN_ATTEMPTS = 5          # configurable per auth method
-LOCKOUT_DURATION = 900          # 15 minutes (configurable)
+**Account lockout:** 5 failed attempts lock the account for 900 seconds by default (`max_login_attempts` and `lockout_duration` in Settings → Security). The lockout is stored in the database and applies whatever the source IP.
 
-# API rate limiting (configurable in Settings → Security)
-RATELIMIT_ENABLED = True
-RATELIMIT_DEFAULT = "100/hour"  # configurable per endpoint
+**Rate limiting** is per client IP, in two layers, both tuned through environment variables in `/etc/ucm/ucm.env`:
+- A global limit of 200 requests per minute and 2,000 per hour, with stricter limits on the login routes (for example 5 per minute for password login)
+- Per-path token buckets, in requests per minute (rpm):
 
-# LAN bypass (default): private/loopback/link-local IPs are NOT rate-limited
-RATE_LIMIT_TRUST_LAN = 1        # set to 0 to enforce limits for LAN clients
-```
+| Variable | Default | Applies to |
+|----------|---------|------------|
+| `RATE_LIMIT_AUTH_RPM` / `_BURST` | 30 / 10 | Authentication endpoints |
+| `RATE_LIMIT_HEAVY_RPM` / `_BURST` | 60 / 15 | Issuance, CA creation, CSR signing (half), import, export and backup (fractions) |
+| `RATE_LIMIT_STANDARD_RPM` / `_BURST` | 600 / 100 | Other API routes, `/ca/`, `/tsa` |
+| `RATE_LIMIT_PROTOCOL_RPM` / `_BURST` | 500 / 100 | OCSP and CDP; ACME, SCEP and EST get half |
+| `RATE_LIMIT_WHITELIST` | `127.0.0.1,::1` | Never limited |
+| `RATE_LIMIT_ENABLED` | `true` | Set to `false` to disable rate limiting |
+| `RATE_LIMIT_TRUST_LAN` | `true` | Private, loopback and link-local clients bypass rate limiting |
 
-> ⚠️ **Rate limiting is bypassed by default for all private (RFC1918), loopback, and link-local source addresses** (`RATE_LIMIT_TRUST_LAN`, since v2.155). On LAN-only deployments it does not slow down local brute-force attempts unless you set `RATE_LIMIT_TRUST_LAN=0`. Account lockout (`MAX_LOGIN_ATTEMPTS` / `LOCKOUT_DURATION`) is independent of the source IP and remains active.
+> ⚠️ **Rate limiting is bypassed by default for all private (RFC1918), loopback, and link-local source addresses** (`RATE_LIMIT_TRUST_LAN`, since v2.155). On LAN-only deployments it does not slow down local brute-force attempts unless you set `RATE_LIMIT_TRUST_LAN=0`. Account lockout is independent of the source IP and remains active.
 
 **Input Validation:**
 - All user input sanitized
 - SQL injection prevention (SQLAlchemy ORM)
-- XSS protection (Jinja2 autoescaping)
+- XSS protection: the web interface is a React single-page application, which escapes rendered values, plus a restrictive Content-Security-Policy
 - Path traversal prevention
 
 **API Error Handling:**
@@ -638,7 +609,7 @@ UCM_BEHIND_PROXY=1
 # number of trusted X-Forwarded-* hops (UCM_BEHIND_PROXY=1 ≡ 1 hop)
 UCM_TRUSTED_PROXY_HOPS=1
 
-# Comma-separated list of trusted proxy IPs (exact match, no CIDR) —
+# Comma-separated list of trusted proxy IPs or CIDR networks;
 # only these peers may inject SSL_CLIENT_* / X-SSL-Client-* headers
 UCM_TRUSTED_PROXIES=127.0.0.1,::1
 
@@ -694,33 +665,6 @@ Before v2.207, socket handshakes skipped authentication entirely (any connection
 
 ## Vulnerability Management
 
-### Security Audit (v2.75)
-
-A comprehensive security audit was performed in v2.75, identifying **76 total findings** across the codebase:
-
-| Severity | Found | Fixed |
-|----------|-------|-------|
-| CRITICAL | 3 | 3 |
-| HIGH | 6 | 6 |
-| MEDIUM | 29 | 16 |
-| LOW | 38 | 13 |
-| **Total** | **76** | **38** |
-
-**CRITICAL fixes:**
-- **RSA-512/1024 key size removal** — Weak key sizes removed from all key generation paths. Minimum key size enforced at 2048 bits for RSA.
-- **ACME JWS bypass prevention** — JWS signature validation hardened to prevent authentication bypass in ACME protocol endpoints.
-- **XXE/SSRF protection on XML parsing** — XML parsing across SCEP, SAML, and other XML-handling code paths hardened with `defusedxml` to prevent XML External Entity and Server-Side Request Forgery attacks.
-
-**HIGH fixes:**
-- **EST timing-safe authentication** — HTTP Basic Auth credential comparison changed to constant-time comparison (`hmac.compare_digest`) to prevent timing side-channel attacks.
-- **SCEP decrypt fix** — SCEP envelope decryption corrected to properly validate message integrity.
-- **str(e) leak prevention** — All `except` blocks reviewed to ensure internal error details (stack traces, file paths, SQL errors) are never returned to clients. Generic error messages used via `error_response()` helper.
-
-**MEDIUM fixes (selected):**
-- **RBAC operator permission tightening** — Operator role permissions reduced to minimum required set; removed unnecessary admin-level capabilities.
-- **CSR signature verification on upload** — Uploaded CSRs are now cryptographically verified to ensure the requester possesses the corresponding private key.
-- **Certificate validity clamped to CA expiry** — Certificates can no longer be issued with a validity period extending beyond their issuing CA's expiration date.
-
 ### Security Updates
 
 **Update Strategy:**
@@ -730,15 +674,20 @@ A comprehensive security audit was performed in v2.75, identifying **76 total fi
 4. Verify functionality post-update
 
 **Update Commands:**
+
+UCM has no APT or YUM repository: download the new package from [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/releases) and install it over the old one (see [Installation Guide](Installation-Guide)).
 ```bash
 # Debian/Ubuntu
-sudo apt update && sudo apt upgrade ucm
+sudo apt install ./ucm_<version>_all.deb
 
-# RHEL/Rocky/Alma
-sudo dnf upgrade ucm
+# Fedora
+sudo dnf install ./ucm-<version>-1.fc43.noarch.rpm
+
+# RHEL/Rocky/Alma 9
+sudo dnf install ./ucm-el9-<version>-1.el9.noarch.rpm
 
 # Docker
-docker pull neyslim/ucm:latest
+docker pull neyslim/ultimate-ca-manager:latest
 docker compose up -d
 ```
 
@@ -757,7 +706,7 @@ pip install --upgrade -r requirements.txt
 
 ### Industry Standards
 
-**Compliance:**
+**Implements:**
 - RFC 5280 (X.509 certificates)
 - RFC 6960 (OCSP)
 - RFC 8555 (ACME)
