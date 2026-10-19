@@ -2,7 +2,7 @@
 
 **Version:** 2.242
 
-UCM provides comprehensive audit logging with tamper-proof integrity verification.
+UCM records an audit trail in its database, with a hash chain that makes tampering evident (not impossible).
 
 ## Overview
 
@@ -17,7 +17,7 @@ All significant actions in UCM are logged with:
 
 ## Accessing Audit Logs
 
-Navigate to **Audit Logs** in the sidebar.
+Navigate to **Administration → Audit Logs**. The page and the export need `read:audit`, which the built-in Operator and Auditor roles hold: both can read and export the whole log.
 
 ### Filtering
 
@@ -32,25 +32,29 @@ Click **Export** to download logs in CSV or JSON format.
 
 ## Integrity Verification
 
-UCM uses a hash chain to ensure log integrity:
+UCM chains audit entries with SHA-256 so that edits to stored entries can be detected:
 
-1. Each log entry includes a hash of the previous entry
-2. Any tampering breaks the chain
+1. Each log entry stores a hash of its own fields and of the previous entry's hash
+2. Editing or deleting an entry in the middle of the chain breaks it
 3. Click **Verify Integrity** to check the chain
 
 ```
-Entry N: hash = SHA256(Entry N data + Entry N-1 hash)
+Entry N: hash = SHA256(id|timestamp|username|action|resource_type|resource_id|details|success|hash of entry N-1)
 ```
+
+The hash is not keyed. Anyone with write access to the database can rewrite entries and recompute the chain, or remove the most recent entries, without the check noticing. The chain is **tamper-evident** against accidental or partial edits, not tamper-proof. For an audit trail that an administrator of the UCM host cannot rewrite, forward events to a remote syslog collector that you operate separately and that stores them write-once (see [Remote Syslog Forwarding](#remote-syslog-forwarding)).
 
 If verification fails, the affected entries are highlighted. Since v2.230 every writer seals its entry, and the check reports the entries it cannot attest instead of restarting the chain after an unsealed one.
 
 ## Log Retention
 
 Configure retention in **Settings → Audit → Log Retention (days)**:
-- **0** (default) keeps every entry; nothing is purged until an administrator sets a value
+- **0** (default) keeps every entry; the daily task purges nothing until an administrator sets a value
 - **7 to 1825 days**: older entries are deleted by a daily task
 
-Before v2.238 the field was disabled and the daily purge failed whenever it had something to delete. API: `GET`/`PUT /api/v2/system/audit/retention` (`retention_days`), and `POST /api/v2/system/audit/cleanup` for a manual run; `archive_before_delete`, never implemented, is refused.
+Before v2.238 the field was disabled and the daily purge failed whenever it had something to delete. API: `GET`/`PUT /api/v2/system/audit/retention` (`retention_days`), and `POST /api/v2/system/audit/cleanup` for a manual run (all three need `admin:system`, except the GET, which needs `read:settings`); `archive_before_delete`, never implemented, is refused.
+
+A second purge route exists: `POST /api/v2/audit/cleanup` (`delete:audit`, admin only) takes `retention_days` (clamped to 30 to 3650) and **defaults to 90 days**. A bare call deletes every entry older than 90 days, even when retention is set to 0 (keep forever). Each purge is itself logged as `audit_cleanup`.
 
 ## Action Types
 
@@ -68,10 +72,10 @@ Common action types (non-exhaustive):
 | `ca_created` | CA created |
 | `ca_updated` | CA modified |
 | `ca_deleted` | CA deleted |
-| `certificate_created` | Certificate issued |
+| `certificate_created` / `cert_created` | Certificate issued (API route / service) |
 | `cert_revoked` | Certificate revoked |
 | `certificate_renewed` | Certificate renewed |
-| `certificate_deleted` | Certificate deleted |
+| `cert_deleted` | Certificate deleted |
 | `user_create` | User created |
 | `user_update` | User modified |
 | `user_delete` | User deleted |
@@ -80,7 +84,9 @@ Common action types (non-exhaustive):
 | `system_backup` | Backup created |
 | `system_restore` | Backup restored |
 
-Bulk operations use dedicated actions (e.g. `certificates_bulk_revoked`, `certificates_bulk_deleted`, `users_bulk_deleted`). When building SIEM filters, verify action names against your instance's exported logs.
+Bulk operations use dedicated actions (e.g. `certificates_bulk_revoked`, `certificates_bulk_deleted`, `users_bulk_deleted`). Naming is not uniform across features: protocol and webhook-driven events use dotted names (`certificate.issued`, `certificate.renewed`, `key_recovery.requested`, `acme.order.create`), others use underscores (`ca_offline`, `ca_restored`, `audit_cleanup`). When building SIEM filters, take the names from `GET /api/v2/audit/actions` and from your instance's exported logs.
+
+Certificate and CA exports, including private key exports, are not recorded in the audit log in this version. Key recovery downloads are (`key_recovery.recovered`).
 
 ## Remote Syslog Forwarding
 
@@ -117,7 +123,7 @@ Use the **Test Connection** button to send a test syslog message and verify your
 ### Protocol Notes
 
 - **UDP** — Fire-and-forget, no connection overhead. Use for high-throughput, non-critical logging.
-- **TCP** — Persistent connection with delivery acknowledgment. Use when log delivery must be reliable.
+- **TCP** — Persistent connection; the transport retransmits lost packets, but syslog has no application-level acknowledgment, so messages sent while the collector is down can still be lost.
 - **TCP+TLS** — Encrypted TCP connection. Use when logs transit untrusted networks.
 
 > ⚠️ Syslog forwarding errors are logged locally but never prevent audit events from being recorded in the database.
@@ -127,25 +133,25 @@ Use the **Test Connection** button to send a test syslog message and verify your
 ```bash
 # Get audit logs
 curl -X GET "https://ucm:8443/api/v2/audit/logs" \
-  -H "Cookie: session=..."
+  -H "X-API-Key: $UCM_API_KEY"
 
 # Verify integrity
 curl -X GET "https://ucm:8443/api/v2/audit/verify" \
-  -H "Cookie: session=..."
+  -H "X-API-Key: $UCM_API_KEY"
 
-# Get syslog config
+# Get syslog config (read:settings)
 curl -X GET "https://ucm:8443/api/v2/system/audit/syslog" \
-  -H "Cookie: session=..."
+  -H "X-API-Key: $UCM_API_KEY"
 
-# Update syslog config
+# Update syslog config (admin:system)
 curl -X PUT "https://ucm:8443/api/v2/system/audit/syslog" \
   -H "Content-Type: application/json" \
-  -H "Cookie: session=..." \
+  -H "X-API-Key: $UCM_API_KEY" \
   -d '{"enabled":true,"host":"syslog.example.com","port":6514,"protocol":"tcp","tls":true,"tls_verify":true,"framing":"octet"}'
 
-# Test syslog connection
+# Test syslog connection (admin:system)
 curl -X POST "https://ucm:8443/api/v2/system/audit/syslog/test" \
-  -H "Cookie: session=..."
+  -H "X-API-Key: $UCM_API_KEY"
 ```
 
 ---
