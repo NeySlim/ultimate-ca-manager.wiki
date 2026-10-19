@@ -242,6 +242,7 @@ When a device re-enrols through SCEP, EST or ACME, the previous record is kept a
 - **Short-lived certificates (since v2.236)**: renewal never starts before the last third of a certificate's lifetime, whatever the configured window. A 27-day certificate is renewed with 9 days left instead of on every pass
 - **Run now** (Settings › Auto-renewal) also reports the expiring certificates it left alone and why: not yet in the last third of their lifetime, private key not held by the server, or source not selected (since v2.238)
 - **Sources** (Settings): the scheduler renews certificates whose private key the server holds. The default sources are `manual` (issued from the form or a signed request), `scep`, `acme` and `est` (enrolments with a server-generated key); devices holding their own key renew through their protocol (since v2.228)
+- Under a policy that governs renewal and requires approval, the scheduler queues the renewal instead of performing it (since 2.243)
 - A certificate whose renewal is **queued for approval** is left to that decision, as long as it can come before the certificate expires; a certificate an operator renewed during the batch is not renewed a second time, and one deleted during the batch is skipped (since v2.228)
 - See [SCEP Server Guide](SCEP-Server), [EST Protocol](EST-Protocol)
 
@@ -272,6 +273,8 @@ When a device re-enrols through SCEP, EST or ACME, the previous record is kept a
 4. Confirm revocation
 
 The same reason selector appears in the row action of the Certificates page, in detail windows, in the user portal and in bulk revocation (Operations, one reason for the whole selection). Over the API, send `reason` with the revoke request; an unknown value is rejected with `400` (since v2.223).
+
+Since 2.243, under a policy that governs revocation and requires approval, the revocation of a non-admin is queued instead (*Revocation submitted for approval*), and performed with the chosen reason once approved. See [Approval Workflows](Approval-Workflows#revocation-since-2243).
 
 ### After Revocation
 - ✅ Certificate status → "Revoked"
@@ -385,7 +388,7 @@ SANs:
 
 ## Approval Workflows
 
-Policies can require approval before certificate issuance. When a certificate request matches an active policy, the request is held in a pending state until the required number of approvals is met.
+Policies can require approval before certificate issuance and, since 2.243, before renewals and revocations (see [Approval Workflows](Approval-Workflows#operations-since-2243)). When a certificate request matches an active policy, the request is held in a pending state until the required number of approvals is met.
 
 ### How It Works
 
@@ -413,6 +416,7 @@ Policies can require approval before certificate issuance. When a certificate re
 | `approved` | Approval threshold met; certificate auto-issued |
 | `rejected` | Any reviewer denied the request (rejection is final) |
 | `expired` | Request expired without sufficient approvals (7-day window) |
+| `cancelled` | Since 2.243: the requester performed the action directly, or approved a duplicate of the request |
 
 ### API Endpoints
 
