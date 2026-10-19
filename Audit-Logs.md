@@ -2,7 +2,7 @@
 
 **Version:** 2.242
 
-UCM records an audit trail in its database, with a hash chain that makes tampering evident (not impossible).
+UCM records an audit trail in its database. Entries are chained, and since 2.243 sealed with a key derived from the master key, so that editing, inserting or removing entries is reported by the integrity check.
 
 ## Overview
 
@@ -32,19 +32,29 @@ Click **Export** to download logs in CSV or JSON format.
 
 ## Integrity Verification
 
-UCM chains audit entries with SHA-256 so that edits to stored entries can be detected:
+Each entry is chained to the previous one. With a master key (`/etc/ucm/master.key` or `KEY_ENCRYPTION_KEY`), entries are sealed with HMAC-SHA256 under a key derived from it (HKDF-SHA256), since 2.243. Without that key, an entry sealed under it cannot be edited, inserted, relabelled or removed from the middle or the start of the log without the check reporting it. Without a master key, entries are sealed with SHA-256, which anyone able to write the database can recompute, and the check reports the log as not protected. A retention purge removes the oldest entries only and records, sealed, where the log now starts. Entries sealed by earlier versions still verify.
 
-1. Each log entry stores a hash of its own fields and of the previous entry's hash
-2. Editing or deleting an entry in the middle of the chain breaks it
-3. Click **Verify Integrity** to check the chain
+Before 2.243 the chain was plain SHA-256: anyone with write access to the database could edit an entry and recompute the chain behind it.
 
-```
-Entry N: hash = SHA256(id|timestamp|username|action|resource_type|resource_id|details|success|hash of entry N-1)
-```
+**Verify Integrity** on this page (`GET /api/v2/audit/verify`) reports one of:
 
-The hash is not keyed. Anyone with write access to the database can rewrite entries and recompute the chain, or remove the most recent entries, without the check noticing. The chain is **tamper-evident** against accidental or partial edits, not tamper-proof. For an audit trail that an administrator of the UCM host cannot rewrite, forward events to a remote syslog collector that you operate separately and that stores them write-once (see [Remote Syslog Forwarding](#remote-syslog-forwarding)).
+- **intact**: every entry from the first one sealed by the master key on is sealed or bound by it. When the key was changed, the entries sealed under a previous key are reported as no longer attested
+- **broken** at entry N: the first entry that fails, and how (edited, not following the entry before it, written without the key after it took over, under a key this server has no record of rotating from, entries removed from the start outside a purge, or an entry added before where the log started). Once the key has sealed an entry, an entry written after it without the key is a break
+- **not protected**: no master key, no entry sealed under it yet, or entries under another key that this server has no record of rotating from (after a restore on another host, for instance)
 
-If verification fails, the affected entries are highlighted. Since v2.230 every writer seals its entry, and the check reports the entries it cannot attest instead of restarting the chain after an unsealed one.
+The response fields are described in the [API reference](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md). The checks of where the log starts apply only without `start_id` and `end_id`.
+
+### Master key changes and restores
+
+Changing the master key re-anchors the chain. UCM keeps the ids of the keys it has sealed with in `audit-chain.keys`, beside `master.key` (in the same directory when the key comes from `KEY_ENCRYPTION_KEY`), outside the database. The first entry under a new key records the entries of the previous keys listed there: they are reported as no longer attested, not as verified, until retention removes them. Entries under a key that file does not list are a break. Every entry sealed under the key brings the file up to date, so a missing or older file is rewritten on the next entry.
+
+- Without the file when the first entry under the key is written (a new host, for instance), that entry is the starting point, and entries under other keys leave the log reported as not protected
+- A database restored on a host that has already sealed under another key, or a backup taken before a rotation, is reported as a break: the file there does not list the keys of those entries. To start again, change the master key, after removing `audit-chain.keys` in the first case
+- Going back to an earlier master key is reported as a break: use a new key
+
+**Back up `audit-chain.keys` with `master.key`.**
+
+Removing the most recent entries cannot be detected from the database alone. For an audit trail that an administrator of the UCM host cannot rewrite, forward events to a remote syslog collector that you operate separately and that stores them write-once (see [Remote Syslog Forwarding](#remote-syslog-forwarding)).
 
 ## Log Retention
 
@@ -54,7 +64,7 @@ Configure retention in **Settings → Audit → Log Retention (days)**:
 
 Before v2.238 the field was disabled and the daily purge failed whenever it had something to delete. API: `GET`/`PUT /api/v2/system/audit/retention` (`retention_days`), and `POST /api/v2/system/audit/cleanup` for a manual run (all three need `admin:system`, except the GET, which needs `read:settings`); `archive_before_delete`, never implemented, is refused.
 
-A second purge route exists: `POST /api/v2/audit/cleanup` (`delete:audit`, admin only) takes `retention_days` (clamped to 30 to 3650) and **defaults to 90 days**. A bare call deletes every entry older than 90 days, even when retention is set to 0 (keep forever). Each purge is itself logged as `audit_cleanup`.
+A second purge route exists: `POST /api/v2/audit/cleanup` (`delete:audit`, admin only) takes `retention_days` (clamped to 30 to 3650) and **defaults to 90 days**. A bare call purges entries older than 90 days, even when retention is set to 0 (keep forever). Since 2.243 it removes the oldest entries only, as the scheduled retention does: before, it also deleted an old entry behind a newer one, which broke the chain. Each purge is itself logged, sealed, as `audit_cleanup`.
 
 ## Action Types
 
@@ -67,6 +77,7 @@ Common action types (non-exhaustive):
 | `logout` | User logout |
 | `password_change` | Password changed |
 | `mfa_enable` / `mfa_disable` | TOTP 2FA enabled/disabled |
+| `mfa_webauthn_enable` / `mfa_webauthn_disable` | Security key turned on/off as second factor (since 2.243) |
 | `webauthn_register` / `webauthn_delete` | WebAuthn credential added/removed |
 | `apikey_create` / `apikey_delete` | API key created/deleted |
 | `ca_created` | CA created |
@@ -76,6 +87,7 @@ Common action types (non-exhaustive):
 | `cert_revoked` | Certificate revoked |
 | `certificate_renewed` | Certificate renewed |
 | `cert_deleted` | Certificate deleted |
+| `private_key_exported` | Certificate or CA private key exported, with the format and whether it was password-protected (since 2.243) |
 | `user_create` | User created |
 | `user_update` | User modified |
 | `user_delete` | User deleted |
@@ -86,7 +98,7 @@ Common action types (non-exhaustive):
 
 Bulk operations use dedicated actions (e.g. `certificates_bulk_revoked`, `certificates_bulk_deleted`, `users_bulk_deleted`). Naming is not uniform across features: protocol and webhook-driven events use dotted names (`certificate.issued`, `certificate.renewed`, `key_recovery.requested`, `acme.order.create`), others use underscores (`ca_offline`, `ca_restored`, `audit_cleanup`). When building SIEM filters, take the names from `GET /api/v2/audit/actions` and from your instance's exported logs.
 
-Certificate and CA exports, including private key exports, are not recorded in the audit log in this version. Key recovery downloads are (`key_recovery.recovered`).
+Since 2.243 every certificate and CA private key export (PEM with key, PKCS#12, PFX, JKS or key file) is recorded as `private_key_exported` with the user, the format and whether the file was password-protected; before, exports left no entry. Key recovery downloads are recorded as `key_recovery.recovered`.
 
 ## Remote Syslog Forwarding
 
