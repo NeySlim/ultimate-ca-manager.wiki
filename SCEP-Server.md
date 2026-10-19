@@ -69,7 +69,6 @@ SCEP automates certificate distribution to devices that can't use interactive en
 
 3. **Configure Options**
    - **Issuing CA**: the CA that signs certificates enrolled through the global endpoint
-   - **CA Identifier**: `ca_ident` string returned to clients
    - **Auto-approve requests**: issue immediately when the challenge password is valid
    - **Challenge Password Validity**: how long a generated challenge password is accepted (1 to 720 hours, default 24; before 2.243 the form stopped at 168). The limit is enforced: once it has passed, initial enrollments are refused with "Challenge password has expired" until the challenge is regenerated. Renewals signed by the current certificate are not affected
    - **Return full chain in GetCACert**, **Enforce signingTime clock skew** and **Allowed clock skew (minutes)** (default 10)
