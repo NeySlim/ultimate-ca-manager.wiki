@@ -34,14 +34,17 @@
 **Best practices**:
 ```
 1. Create Root CA in UCM
-2. Export immediately (PKCS#12 with strong password)
-3. Backup to:
-   - Encrypted USB drive → physical safe
-   - HSM (Hardware Security Module)
-   - Encrypted off-site backup
-4. Create Intermediate CA(s)
-5. DELETE Root CA from UCM (or dedicated offline server)
+2. Create Intermediate CA(s) signed by the root
+3. Take a backup of UCM, then take the Root CA offline
+   (CA Offline Mode): its key is protected by a password,
+   or exported to a file and removed from UCM
+4. Keep the exported key and its password apart:
+   encrypted USB drive in a safe, off-site encrypted copy
+5. Restore the root briefly when it must sign
+   (new intermediate, CRL); publish its CRL meanwhile
 ```
+
+Do not delete the Root CA from UCM: offline mode keeps its certificate for chains, CRL publishing and restores. Earlier backups still contain the key, so protect or retire them too. See [CA Offline Mode](CA-Offline-Mode).
 
 **For test/dev environments**:
 - Keeping Root CA online is acceptable
@@ -181,8 +184,8 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 
 **Configuration** (`/etc/ucm/ucm.env`):
 ```bash
-# SQLite (default — no config needed)
-# DATABASE_URL is auto-configured
+# SQLite (default): leave DATABASE_URL unset; the database is
+# <DATA_DIR>/ucm.db (/opt/ucm/data/ucm.db on DEB/RPM)
 
 # PostgreSQL (optional)
 DATABASE_URL=postgresql://user:pass@localhost:5432/ucm
@@ -456,10 +459,10 @@ Immediate effect:
 
 **Via API:**
 ```bash
-curl -X POST -b "session=..." \
-  https://ucm.example.com/api/v2/certificates/{id}/revoke \
+curl -X POST -H "X-API-Key: $UCM_API_KEY" \
+  https://ucm.example.com:8443/api/v2/certificates/{id}/revoke \
   -H "Content-Type: application/json" \
-  -d '{"reason": "key_compromise"}'
+  -d '{"reason": "keyCompromise"}'
 ```
 
 ---
@@ -472,8 +475,8 @@ curl -X POST -b "session=..." \
 
 2. **Purge old revocations**
    ```
-   Settings → CRL → Auto-cleanup
-   Remove revoked certificates expired for >90 days
+   Settings → Security → Auto-delete expired revoked certificates
+   (expired revoked records are dropped at the next CRL generation)
    ```
 
 3. **Reduce CRL lifetime**
@@ -510,13 +513,13 @@ openssl verify -CAfile chain.pem cert.pem
 openssl ocsp \
   -issuer intermediate-ca.pem \
   -cert cert.pem \
-  -url http://ocsp.example.com:8080 \
+  -url http://pki.example.com:8080/ocsp \
   -CAfile root-ca.pem
 ```
 
 **CRL test**:
 ```bash
-curl http://pki.example.com:8080/crl/ca-123.crl -o crl.der
+curl http://pki.example.com:8080/cdp/<ca-refid>.crl -o crl.der
 openssl crl -in crl.der -inform DER -text -noout
 ```
 
@@ -537,7 +540,7 @@ openssl crl -in crl.der -inform DER -text -noout
 - ✅ F5 load balancers
 
 **With third-party apps**:
-- Linux (OpenSCEP, sscep)
+- Linux (sscep)
 - OpenWrt / embedded
 
 ---

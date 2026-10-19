@@ -573,7 +573,7 @@ Backup password: required
 Retention: 30 days by default
 ```
 
-Expired and revoked certificates are never deleted automatically. See [Backup & Restore](Backup-Restore).
+Certificates are not deleted automatically, except expired revoked ones when **Auto-delete expired revoked certificates** is turned on in Settings → Security (off by default). See [Backup & Restore](Backup-Restore).
 
 ---
 
