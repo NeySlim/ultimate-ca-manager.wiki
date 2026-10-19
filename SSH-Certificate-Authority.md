@@ -129,7 +129,7 @@ SSH operations are governed by 3 dedicated permissions:
 | `write:ssh` | Admin, Operator | Create CAs, sign certificates |
 | `delete:ssh` | Admin, Operator | Delete CAs and certificates |
 
-Groups can grant these permissions on top of the built-in role (see [User-Groups](User-Groups)).
+Groups (see [User-Groups](User-Groups)) and, since 2.243, custom roles (see [User-Management](User-Management#custom-roles)) can grant these permissions on top of the built-in role.
 
 ## Dashboard Integration
 
