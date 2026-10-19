@@ -27,11 +27,11 @@
 ## Features
 
 ### ✅ RFC 7030 Compliant
-- `/cacerts` — CA certificate retrieval (returns complete CA hierarchy)
-- `/simpleenroll` — Certificate enrollment (returns the issued certificate; the CA chain only when enabled, see [below](#ca-chain-in-enrollment-responses))
-- `/simplereenroll` — Certificate re-enrollment / renewal (same response as `/simpleenroll`)
-- `/csrattrs` — CSR attributes discovery
-- `/serverkeygen` — Server-side key generation (returns the private key and the issued certificate)
+- `/cacerts`: CA certificate retrieval (returns complete CA hierarchy)
+- `/simpleenroll`: Certificate enrollment (returns the issued certificate; the CA chain only when enabled, see [below](#ca-chain-in-enrollment-responses))
+- `/simplereenroll`: Certificate re-enrollment / renewal (same response as `/simpleenroll`)
+- `/csrattrs`: CSR attributes discovery
+- `/serverkeygen`: Server-side key generation (returns the private key and the issued certificate)
 
 ### 🔐 Authentication
 - **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
@@ -71,7 +71,7 @@ Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeyg
 ### Steps
 
 1. **Enable EST** — Toggle the switch on
-2. **Select Issuing CA** — Choose a CA with a private key
+2. **Select Issuing CA**: Choose a CA with a private key
 3. **Configure Authentication** — Set username and password for Basic Auth
 4. **Set Validity** — Default certificate lifetime in days
 5. **Click Save**
@@ -140,7 +140,7 @@ curl -k --user est-user:est-password \
 
 ### POST /.well-known/est/simplereenroll
 
-Renew an existing certificate. Returns the renewed certificate in a PKCS#7 response, like `/simpleenroll`. **Requires mTLS** — the client must present the certificate being renewed during the TLS handshake.
+Renew an existing certificate. Returns the renewed certificate in a PKCS#7 response, like `/simpleenroll`. **Requires mTLS**: the client must present the certificate being renewed during the TLS handshake.
 
 Since v2.228 the presented certificate must be one this CA issued and still holds, byte for byte, neither revoked (even after deletion) nor expired; a certificate from another CA with the same names is refused. The CSR must keep the certificate's subject and Subject Alternative Names (403 otherwise), the renewed record is archived, and a renewal webhook is sent.
 
@@ -266,9 +266,9 @@ The Dashboard System Status widget shows:
 ### Audit Logs
 
 EST operations are logged with these audit actions:
-- `certificate.issued` — Certificate enrollment (`/simpleenroll`)
-- `certificate_renewed` — Certificate re-enrollment (`/simplereenroll`)
-- `est_serverkeygen_request` / `est_serverkeygen_denied` — Server key generation
+- `certificate.issued`: Certificate enrollment (`/simpleenroll`)
+- `certificate_renewed`: Certificate re-enrollment (`/simplereenroll`)
+- `est_serverkeygen_request` / `est_serverkeygen_denied`: Server key generation
 
 `/cacerts` retrieval is not audited (public, read-only).
 
