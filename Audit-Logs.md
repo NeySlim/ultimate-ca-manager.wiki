@@ -123,7 +123,7 @@ Use the **Test Connection** button to send a test syslog message and verify your
 ### Protocol Notes
 
 - **UDP** — Fire-and-forget, no connection overhead. Use for high-throughput, non-critical logging.
-- **TCP** — Persistent connection; the transport retransmits lost packets, but syslog has no application-level acknowledgment, so messages sent while the collector is down can still be lost.
+- **TCP**: persistent connection; the transport retransmits lost packets, but syslog has no application-level acknowledgment, so messages sent while the collector is down can still be lost.
 - **TCP+TLS** — Encrypted TCP connection. Use when logs transit untrusted networks.
 
 > ⚠️ Syslog forwarding errors are logged locally but never prevent audit events from being recorded in the database.

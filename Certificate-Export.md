@@ -23,7 +23,7 @@ UCM supports multiple export formats via the unified ExportModal and API.
 
 **RBAC**: Since v2.204, exporting a certificate's **private key** (the `include_key` option, or any key-carrying format: `pkcs12`/`pfx`/`key`/`jks`) requires the **admin-only `read:private_keys` scope**. `write:certificates` alone — which the built-in operator role holds — no longer grants direct key export. Roles without `read:private_keys` must go through the approval-gated [Key Recovery](Key-Recovery) flow instead; certificate-only exports (PEM, DER, PKCS#7, chain) are unaffected.
 
-> **Upgrade note (v2.204):** operators can no longer export certificate private keys directly. Where direct export is required, grant `read:private_keys` to a custom role or use an admin account / admin-scoped API key — otherwise route the request through Key Recovery. This closes the bypass that made the four-eyes Key Recovery approval pointless.
+> **Upgrade note (v2.204):** operators can no longer export certificate private keys directly. Where direct export is required, use an admin account or an admin-scoped API key (`read:private_keys` is admin-only and cannot be granted through a group); otherwise route the request through Key Recovery. This closes the bypass that made the four-eyes Key Recovery approval pointless.
 
 **CA private keys** follow the same rule: exporting a CA's key (`include_key`, or the `pkcs12`/`pfx`/`key`/`jks` formats on `/api/v2/cas/<id>/export`) requires `read:private_keys`, which only the admin role holds by default. An operator can export a CA certificate and its chain, not its key.
 
@@ -88,7 +88,7 @@ curl -X POST \
   https://ucm.example.com/api/v2/certificates/123/export
 ```
 
-> The `pkcs12`/`pfx`/`jks` formats and passwords are rejected on GET requests (`400`) — always POST with a JSON body so the password never appears in URLs or access logs. All of these formats also require the `read:private_keys` scope (v2.204).
+> The `pkcs12`/`pfx`/`jks` formats and passwords are rejected on GET requests (`400`): always POST with a JSON body so the password never appears in URLs or access logs. All of these formats also require the `read:private_keys` scope (v2.204).
 
 ## Exportable Resources
 

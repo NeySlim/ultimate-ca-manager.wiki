@@ -1,6 +1,6 @@
 # Key Recovery (Escrow)
 
-UCM stores server-generated private keys **encrypted at rest** (each private key is encrypted with the `master.key`, when private key encryption is enabled). Key recovery lets an authorised operator retrieve an archived private key — for example when an employee leaves and their encrypted data must be recovered — through a **dual-control, fully-audited workflow**. It is the path for roles that cannot export keys themselves. It is a role-based governance flow, not a barrier against administrators: an admin holds `read:private_keys` and can export the same key directly from the certificate (see [Certificate Export](Certificate-Export)), and dual control can be switched off.
+UCM stores server-generated private keys **encrypted at rest** (each private key is encrypted with the `master.key`, when private key encryption is enabled). Key recovery lets an authorised operator retrieve an archived private key (for example when an employee leaves and their encrypted data must be recovered) through a **dual-control, fully-audited workflow**. It is the path for roles that cannot export keys themselves. It is a role-based governance flow, not a barrier against administrators: an admin holds `read:private_keys` and can export the same key directly from the certificate (see [Certificate Export](Certificate-Export)), and dual control can be switched off.
 
 ## Workflow
 
@@ -10,8 +10,8 @@ request  ──►  approve / reject  ──►  recover (download PKCS#12)
 ```
 
 1. **Request** — anyone with `write:key_recovery` opens a request for a certificate that has an archived private key, with a mandatory **reason**. From a certificate's detail window, use **Recover key**.
-2. **Approve / reject** — an admin (`admin:key_recovery`) decides on **Governance → Key Recovery**. By default **dual control** is on: the approver must be a *different* user than the requester (four-eyes). Only the admin role holds `admin:key_recovery`, so with dual control on, a request opened by the only admin account can never be approved.
-3. **Recover** — once approved, the requester (or an admin) downloads the key as a password-protected **PKCS#12** (`.p12`). This can be done **once**: the request is marked `recovered` before the file is sent, so if the download is interrupted a new request and approval are needed.
+2. **Approve / reject**: an admin (`admin:key_recovery`) decides on **Governance → Key Recovery**. By default **dual control** is on: the approver must be a *different* user than the requester (four-eyes). Only the admin role holds `admin:key_recovery`, so with dual control on, a request opened by the only admin account can never be approved.
+3. **Recover**: once approved, the requester (or an admin) downloads the key as a password-protected **PKCS#12** (`.p12`). This can be done **once**: the request is marked `recovered` before the file is sent, so if the download is interrupted a new request and approval are needed.
 
 Every step (`requested`, `approved`, `rejected`, `recovered`, and denied attempts) is written to the [audit log](Audit-Logs) with the actor, certificate and reason.
 
@@ -25,7 +25,7 @@ Every step (`requested`, `approved`, `rejected`, `recovered`, and denied attempt
 
 Built-in roles: **operator** gets `read`/`write`, **admin** gets everything (`*`). So an operator can request and collect, while an admin must approve — separation of duty by role.
 
-> **This flow is the only path for an operator**, not for an admin. Direct private-key export from the certificate export endpoint is gated behind the admin-only `read:private_keys` scope — before v2.204 it only required `write:certificates`, which operators hold, so an operator could simply export a key directly and skip the approval entirely. Closing that bypass is what makes the four-eyes separation effective: roles without `read:private_keys` must go through Key Recovery. See [Certificate Export](Certificate-Export).
+> **This flow is the only path for an operator**, not for an admin. Direct private-key export from the certificate export endpoint is gated behind the admin-only `read:private_keys` scope. Before v2.204 it only required `write:certificates`, which operators hold, so an operator could simply export a key directly and skip the approval entirely. Closing that bypass is what makes the four-eyes separation effective: roles without `read:private_keys` must go through Key Recovery. See [Certificate Export](Certificate-Export).
 
 ## Dual control
 
