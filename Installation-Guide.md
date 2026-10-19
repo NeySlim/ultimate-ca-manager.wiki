@@ -8,7 +8,7 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 ### Minimum Requirements
 - **OS**: Debian 13, Ubuntu 24.04 or later, RHEL/Rocky/Alma 9 (el9 RPM), Fedora 43 (fc43 RPM); any Linux host with Docker (amd64, arm64)
 - **Python**: 3.12+ (the DEB and RPM packages depend on it; Debian 12, Ubuntu 22.04 and older ship an older Python and cannot install them: use Docker there)
-- **Node.js**: 18+ (build only)
+- **Node.js**: 20.19+ or 22.12+ (building from source only)
 - **Platforms**: Linux (Debian/Ubuntu, RHEL/Fedora, Docker)
 - **RAM**: 1 GB minimum, 2 GB recommended
 - **Disk**: 500 MB for application + space for certificates

@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for considering contributing to Ultimate Certificate Manager v2.50! This guide will help you get started.
+Thank you for considering contributing to Ultimate Certificate Manager! This guide will help you get started.
 
 ## Table of Contents
 
@@ -41,7 +41,7 @@ We are committed to providing a welcoming and inclusive environment for all cont
 **Required:**
 - Git
 - Python 3.12+
-- Node.js 18+ and npm
+- Node.js 20.19+ or 22.12+ and npm
 - Basic understanding of Flask and React
 - Familiarity with X.509 certificates and PKI concepts
 

@@ -1,6 +1,6 @@
 # Building from Source
 
-This guide covers building Ultimate Certificate Manager v2.200 from source code.
+This guide covers building Ultimate Certificate Manager from source code.
 
 ## Prerequisites
 
@@ -75,8 +75,8 @@ git --version
 git clone https://github.com/NeySlim/ultimate-ca-manager.git
 cd ultimate-ca-manager
 
-# Or clone specific version
-git clone --branch v2.200 https://github.com/NeySlim/ultimate-ca-manager.git
+# Or clone a specific release (latest: https://github.com/NeySlim/ultimate-ca-manager/releases/latest)
+git clone --branch v2.242 https://github.com/NeySlim/ultimate-ca-manager.git
 cd ultimate-ca-manager
 ```
 
@@ -84,11 +84,11 @@ cd ultimate-ca-manager
 
 ```bash
 # Download release tarball
-wget https://github.com/NeySlim/ultimate-ca-manager/archive/refs/tags/v2.200.tar.gz
+wget https://github.com/NeySlim/ultimate-ca-manager/archive/refs/tags/v2.242.tar.gz
 
 # Extract
-tar -xzf v2.200.tar.gz
-cd ultimate-ca-manager-2.200
+tar -xzf v2.242.tar.gz
+cd ultimate-ca-manager-2.242
 ```
 
 ## Build Process
@@ -366,15 +366,7 @@ The `Dockerfile` copies the prebuilt `frontend/dist/`, so build the frontend fir
 ```bash
 # Build the frontend, then the image
 (cd frontend && npm ci && npm run build)
-docker build -t ucm:2.200 .
-
-# Tag
-docker tag ucm:2.200 ghcr.io/neyslim/ultimate-ca-manager:2.200
-docker tag ucm:2.200 ghcr.io/neyslim/ultimate-ca-manager:latest
-
-# Push (if authenticated)
-docker push ghcr.io/neyslim/ultimate-ca-manager:2.200
-docker push ghcr.io/neyslim/ultimate-ca-manager:latest
+docker build -t ucm:local .
 ```
 
 **Multi-arch Build:**
@@ -385,7 +377,7 @@ docker buildx create --use
 # Build for multiple architectures
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t ghcr.io/neyslim/ultimate-ca-manager:2.200 \
+  -t registry.example.com/ucm:local \
   --push .
 ```
 

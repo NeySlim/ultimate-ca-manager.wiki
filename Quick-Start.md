@@ -9,7 +9,7 @@ Quick start guide to get operational in 10 minutes.
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-UCM_VERSION=2.200
+UCM_VERSION=2.242
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
@@ -24,15 +24,17 @@ sudo systemctl status ucm
 
 **Access**: https://localhost:8443 or https://your-server-fqdn:8443
 
-### Option 2: RHEL/Rocky/Fedora
+### Option 2: Fedora, RHEL/Rocky/Alma 9
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-UCM_VERSION=2.200
+UCM_VERSION=2.242
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
 sudo dnf install ./ucm-${UCM_VERSION}-1.fc43.noarch.rpm
+
+# RHEL, AlmaLinux and Rocky Linux 9: download and install ucm-el9-${UCM_VERSION}-1.el9.noarch.rpm instead
 
 # Check status
 sudo systemctl status ucm
@@ -47,7 +49,7 @@ sudo systemctl status ucm
 docker run -d --name ucm -p 8443:8443 -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  ghcr.io/neyslim/ultimate-ca-manager:2.200
+  ghcr.io/neyslim/ultimate-ca-manager:2.242
 ```
 
 > ⚠️ Both volumes are required: `/etc/ucm` holds `master.key`, which encrypts every private key. Recreating the container without it makes all encrypted keys **unrecoverable**.
@@ -195,7 +197,7 @@ Now that your PKI is operational:
 2. **[Configure CRL/OCSP](CRL-CDP)** - Certificate revocation
 3. **[Create users](User-Management)** - Delegate tasks
 4. **[Configure backups](System-Config#backup)** - Secure your data
-5. **[Deploy to production](Installation-Guide#production-deployment)** - Best practices
+5. **[Deploy to production](Security#security-checklist)** - Best practices
 
 ---
 
