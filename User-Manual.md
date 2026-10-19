@@ -453,7 +453,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
 2. **Operator**
    - Issue certificates
    - Revoke certificates
-   - Export certificates (since v2.204, **without private keys** — key export requires the admin-only `read:private_keys` permission; operators go through the [Key Recovery](Key-Recovery) approval flow)
+   - Export certificates (since v2.204, **without private keys** — key export requires the `read:private_keys` permission, which only Admin holds among the built-in roles; operators go through the [Key Recovery](Key-Recovery) approval flow)
    - Manage CAs, CRLs and protocol resources
 
 3. **Auditor**
