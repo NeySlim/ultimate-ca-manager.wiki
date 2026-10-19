@@ -173,11 +173,11 @@ Administrators define custom roles in Administration → Access Control and assi
 
 **Permission Examples:**
 ```
-read:certificates    — view certificates, CAs, CRLs
-write:certificates   — create/edit certificates
-delete:certificates  — delete/revoke certificates
-read:private_keys    — export certificate and CA private keys directly (admin role, or a custom role)
-admin:settings       — modify system configuration
+read:certificates    : view certificates, CAs, CRLs
+write:certificates   : create/edit certificates
+delete:certificates  : delete/revoke certificates
+read:private_keys    : export certificate and CA private keys directly (admin role, or a custom role)
+admin:settings       : modify system configuration
 ```
 
 **Notes:**
