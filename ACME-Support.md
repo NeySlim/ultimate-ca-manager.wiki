@@ -180,6 +180,8 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 | **DNS Providers** | Configure DNS providers (Cloudflare, Route53, Azure, GCP, Tencent Cloud DNSPod, OVH, inwx, BookMyName, and more — plus a Custom Command escape hatch since v2.205) for DNS-01 challenges |
 | **Domains** | Map domains to DNS providers for automated validation |
 
+Since 2.243, editing a DNS provider so that its saved credentials would reach another server or account (any other credential field, such as an endpoint, account or key ID) requires typing the secret again; saving with it left blank is refused.
+
 #### External CA Accounts (v2.181+)
 
 The client manages **multiple external CA accounts** (Let's Encrypt staging/production, Actalis, ZeroSSL, Google Trust Services, HARICA, custom directory URLs) with per-account EAB credentials, registration status and a default selection. Each certificate request picks its CA; the order is **pinned** to that account so renewals stay on the same authority even if the default changes later. Per-account timing (order poll timeout/interval, HTTP timeout, v2.182) accommodates slow authorities.
