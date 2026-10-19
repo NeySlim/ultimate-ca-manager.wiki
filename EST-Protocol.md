@@ -33,6 +33,8 @@
 - `/csrattrs`: CSR attributes discovery
 - `/serverkeygen`: Server-side key generation (returns the private key and the issued certificate)
 
+Since 2.243 re-enrolment and server key generation also accept a Windows-shaped request (Basic Constraints `CA:FALSE` with a path length).
+
 ### Authentication
 - **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
 - **HTTP Basic Auth** — Username/password fallback over HTTPS
