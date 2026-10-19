@@ -38,7 +38,7 @@ On subsequent logins:
 SSO accounts are identified by the IdP's **stable, immutable identifier**, never by email or username:
 
 - **OIDC** → the `sub` claim
-- **SAML** → the persistent `NameID` (transient NameIDs are ignored)
+- **SAML** → the persistent `NameID` (a transient NameID is never used to recognise the account; see the [NameID format](#saml-20) setting)
 - **LDAP** → `entryUUID` / `objectGUID` (configurable per provider via *Stable ID attribute*; auto-detected, falling back to the DN)
 
 This identifier is bound to the account on first login, so a user is recognised across **username and email changes** in the directory, and the email is never an authentication key (which removes the "account pre-hijacking" risk).
@@ -120,6 +120,8 @@ OAuth2 and SAML require a browser flow.
 
 LDAP is configured and tested on the SSO provider itself: the former `/api/v2/settings/ldap` routes, which nothing read, were removed in v2.236.
 
+Since 2.243 the saved bind password stays with its server: changing the server, port, TLS settings, bind DN or CA bundle requires typing the password again. The same applies to an OAuth2 client secret when the client ID, an endpoint, the issuer, the JWKS URI or the TLS settings change.
+
 ---
 
 ## OAuth2 / OIDC
@@ -155,11 +157,24 @@ Common providers:
 ## SAML 2.0
 
 - **Metadata**: paste IdP metadata URL or upload XML
-- **NameID format**: typically `emailAddress` or `persistent`
 - **Attribute mapping**: configurable claims for username / email / groups
-- **SP values** to register at the IdP: entity ID `https://<ucm-host>:8443/api/v2/sso`, ACS (and SLO) URL `https://<ucm-host>:8443/api/v2/sso/callback/saml`
-- **Signing**: SP-side signing certificate auto-generated; SP metadata exposed via `/api/v2/sso/saml/metadata`
+- **SP values** to register at the IdP: entity ID `https://<ucm-host>:8443/api/v2/sso`, ACS (and SLO) URL `https://<ucm-host>:8443/api/v2/sso/callback/saml`, as published in the SP metadata at `/api/v2/sso/saml/metadata`
+- **SP certificate (metadata)**: the certificate published in the SP metadata, by default the HTTPS certificate, or a certificate held by UCM
 - **Algorithms**: since v2.241, responses and assertions signed or digested with SHA-1 are refused. An identity provider still using SHA-1 (an older ADFS relying party trust, for instance) must switch to SHA-256
+
+### Strict validation (since 2.243)
+
+Before 2.243 a response was accepted on its signature alone, and could be replayed. Since 2.243 UCM checks the signature (on the response or the assertion), the issuer, the audience (the SP entity ID), the Destination and Recipient (the ACS URL), the validity window with five minutes of clock skew, and the InResponseTo of the login started in the same browser. Each assertion is accepted once. A refused POST does not cancel the login in progress, which must complete within ten minutes; a login that expired or was started in another tab or browser asks to start again from the login page.
+
+Before upgrading, check that the IdP clock is within five minutes, and that the SP entity ID, ACS URL and issuer the IdP holds match the SP metadata.
+
+**Where the SP URLs come from.** The entity ID and ACS URL are built from the admin **Base URL** (Settings → General), else from the `FQDN` setting, and only when neither is set from the address the request arrived with; the provider form warns when neither is set. Set the Base URL, especially behind a reverse proxy, and compare the URLs with `/api/v2/sso/saml/metadata`. Serve UCM on a host name of its own: the login is tied to the browser by a cookie, which a sibling site under the same parent domain could set.
+
+### Provider settings (since 2.243)
+
+- **Allow IdP-initiated login**: accepts responses UCM did not request, such as a login started from the IdP portal. Such a response is checked like any other but cannot be tied to a login started in this browser. Providers that existed before 2.243 keep it on; new providers have it off: turn it on only if users start from the IdP portal
+- **Sign authentication requests**: signs each AuthnRequest with the key of the SP certificate, which must be RSA, and the SP metadata then announces signed requests. Register that certificate at the IdP, from the SP metadata, before turning it on. Before 2.243 the option was saved but never applied, so it has been turned off on existing providers, matching what UCM actually sent
+- **NameID format**: unspecified (the IdP default), persistent, email address or transient, asked of the IdP in each request and published in the SP metadata. Persistent gives UCM a stable identifier; a transient NameID is never used to recognise the account. Before 2.243 UCM always asked for unspecified
 
 ---
 
