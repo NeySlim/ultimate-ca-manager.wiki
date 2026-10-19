@@ -169,7 +169,7 @@ The **Lint** action on a certificate's detail panel runs it through standards li
 - Use for: Windows, browsers, email clients
 - Steps:
   1. Click **"Export → PKCS#12"**
-  2. Enter password (at least 8 characters, on every export route since v2.230); tick **Compatibility mode** for older importers (see [Certificate Export](Certificate-Export))
+  2. Enter password (8 to 256 characters; exporting a private key requires `read:private_keys`, held by administrators by default); tick **Compatibility mode** for older importers (see [Certificate Export](Certificate-Export))
   3. Re-enter password
   4. Download `.p12` file
 
@@ -367,7 +367,8 @@ SANs:
 - ✅ Wildcard certificates: `*.example.com` matches `sub.example.com` but NOT `example.com`
 
 ### Export PKCS#12 Fails
-- ✅ Use strong password (min 8 chars, mixed case, numbers, symbols)
+- ✅ Use a password of 8 to 256 characters (length is the only rule; prefer a long passphrase)
+- ✅ Check you hold `read:private_keys` (administrators by default)
 - ✅ Check private key is available
 - ✅ Verify certificate is not revoked
 

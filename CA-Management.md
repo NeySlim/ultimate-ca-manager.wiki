@@ -41,8 +41,10 @@ UCM supports the following CA operations:
   - `ECDSA P-256` - Modern, efficient (recommended)
   - `ECDSA P-384` - Higher security
   - `ECDSA P-521` - Maximum security
+  - Ed25519 and Ed448 are not offered when creating a CA
   
 - **Hash Algorithm**:
+  - `Auto` - Matches the key size
   - `SHA-256` - Standard (recommended)
   - `SHA-384` - Higher security
   - `SHA-512` - Maximum security
@@ -180,11 +182,11 @@ POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an 
   - Revoked Certificates count
   - Active Certificates count
   
-- **CRL/CDP Configuration**:
-  - CDP Enabled status
-  - CDP URL template
-  - Last CRL generation time
-  - CRL status (Up-to-date, Stale, etc.)
+- **Revocation list (CRL)**:
+  - CRL number and revoked entries
+  - Last update and next update
+  - A warning when the served CRL is past its next update
+  - **Upload CRL** (for a CA whose key is not in UCM)
 
 ---
 
@@ -192,16 +194,12 @@ POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an 
 
 ### Enable CDP for a CA
 
-1. Go to CA Details page
-2. Scroll to **"CRL Distribution Points"** section
-3. Toggle **"Enable CDP"** to ON
-4. Configure **CDP URL Template**:
-   ```
-   https://your-server:8443/cdp/{ca_refid}.crl
-   ```
-   - `{ca_refid}` is automatically replaced with CA's reference ID
-   
-5. Click **"Save Configuration"**
+1. Open **Protocols → CRL & OCSP**
+2. Turn on **Auto-Regen** for the CA (requires `write:crl` and a CA whose private key is in UCM)
+3. If the CA has no CDP URL yet, UCM builds one from the FQDN or the **Protocol Base URL** (Settings → General), for example `http://your-server:8080/cdp/{ca_refid}.crl`
+4. Select the CA to review the URLs under **CDP (CRL Distribution Point)**, or **Add URL** for another location
+
+The URLs are embedded in certificates issued afterwards. See [CRL & CDP](CRL-CDP).
 
 ### CDP Features
 - **Public Access** - CRL accessible without authentication
@@ -210,16 +208,11 @@ POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an 
   - `/cdp/{ca_refid}-delta.crl` - Delta CRL (DER)
   
 - **Auto-Generation** - CRL regenerates automatically when certificates are revoked
-- **RFC 5280 Compliant** - Standard-compliant CRL format
+- **RFC 5280 profile** - CRLs follow the RFC 5280 CRL profile
 
 ### View CRL Information
-1. In CA Details, click **"View CRL Info"**
-2. See:
-   - CRL version and status
-   - Last update and next update times
-   - Number of revoked certificates
-   - Issuer information
-   - Download links (PEM/DER)
+- CA Details shows the **Revocation list (CRL)** section: CRL number, revoked entries, last and next update
+- **Protocols → CRL & OCSP** lists every CA with its CRL state and offers **Regenerate CRL**
 
 ---
 
@@ -232,7 +225,7 @@ POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an 
 3. Choose format:
    - **PEM** - Text format, Base64 encoded
    - **DER** - Binary format
-   - **PKCS#12** - Password-protected bundle (certificate + private key)
+   - **PKCS#12** - Password-protected bundle (certificate + private key). Exporting a CA private key requires `read:private_keys`, which only administrators hold by default
 
 ### Export Use Cases
 - **PEM**: Import into browsers, operating systems, applications
@@ -316,13 +309,13 @@ A CA is refused with 409 while it still has certificates or is still named by a 
 - Check logs: `journalctl -u ucm -n 100`
 
 ### CDP URLs Not Working
-- Verify CDP is enabled for the CA
-- Check URL template includes `{ca_refid}`
-- Ensure firewall allows port 8443
-- Test public endpoint: `curl -k https://your-server:8443/cdp/{ca_refid}.crl`
+- Verify **Auto-Regen** is on for the CA in Protocols → CRL & OCSP
+- Check the CDP URL in the CA's detail panel there
+- CRLs are served over plain HTTP on the protocol port (default 8080) and over HTTPS on 8443: open the port your URL uses
+- Test the public endpoint: `curl -o ca.crl http://your-server:8080/cdp/{ca_refid}.crl`
 
-### CRL Status Shows "Stale"
-- Click **"Generate CRL"** to force regeneration
+### CRL Shown as Past Its Next Update
+- Click **"Regenerate CRL"** in Protocols → CRL & OCSP to force regeneration
 - Check last update time
 - Verify auto-generation is working (revoke a test certificate)
 
