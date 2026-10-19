@@ -369,11 +369,11 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 | **Password** | PBKDF2-HMAC-SHA256 salted hash (600,000 iterations) | Account lockout after N failures |
 | **mTLS** | Client certificate auto-login | DN-to-user mapping, Gunicorn-level SSL |
 | **WebAuthn / FIDO2** | Public-key challenge-response | Multiple authenticators per user |
-| **TOTP 2FA** | Time-based one-time password | Optional second factor |
+| **TOTP 2FA** | Time-based one-time password | Optional second factor (a WebAuthn key can be the second factor since 2.243) |
 | **LDAP** | Bind authentication | External directory |
 | **SSO / OAuth2** | Authorization code flow | External IdP |
 | **SAML** | SP-initiated SSO | Enterprise federation |
-| **API Key** | `X-API-Key` header | SHA-256 hash stored, scoped permissions |
+| **API Key** | `X-API-Key` header, or `Authorization: Bearer` since 2.243 | SHA-256 hash stored, scoped permissions |
 
 **Priority**: API Key → Session Cookie → mTLS auto-login.
 
@@ -391,10 +391,12 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 | Role | Scope |
 |------|-------|
 | `admin` | `['*']` — full access |
-| `operator` | 23 permissions — PKI read + write |
-| `auditor` | Read + audit access |
-| `viewer` | 13 permissions — read-only |
-| *(custom)* | Arbitrary permission sets |
+| `operator` | 38 permissions: PKI read + write |
+| `auditor` | 20 permissions: read + audit access |
+| `viewer` | 7 permissions: read-only |
+| *(custom)* | Added to the built-in role since 2.243; cannot grant the permissions kept for administrators |
+
+**Effective permissions**: built-in role ∪ custom role (and the roles it inherits from) ∪ groups.
 
 **Permission format**: `action:resource`
 
@@ -638,7 +640,7 @@ ultimate-ca-manager/
 | **Application** | CSRF token header, per-IP rate limiting, input validation |
 | **Headers** | CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy |
 | **Data** | Fernet (AES-128-CBC + HMAC-SHA256) key encryption at rest, encrypted backups |
-| **Audit** | Hash-chained (tamper-evident) audit log, syslog forwarding, webhook alerts |
+| **Audit** | Hash-chained audit log, sealed with HMAC-SHA256 under a key derived from the master key since 2.243, syslog forwarding, webhook alerts |
 | **Secrets** | No secrets in logs, generic error messages to clients |
 
 ### Key Management
