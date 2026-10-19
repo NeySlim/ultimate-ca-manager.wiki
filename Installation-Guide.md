@@ -106,7 +106,18 @@ services:
     restart: unless-stopped
 ```
 
-**Compose files from the repository.** Since 2.243 the bundled compose files mount the named volume `ucm-config` at `/etc/ucm`. Before, `/etc/ucm` was left on an anonymous volume, so `docker compose down` then `up` lost `master.key` and with it every encrypted private key. If your compose file has no `/etc/ucm` volume, copy `master.key` out of the running container before switching: see [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md).
+**Compose files from the repository.** Since 2.243 the bundled compose files mount the named volume `ucm-config` at `/etc/ucm`. Before, `/etc/ucm` was left on an anonymous volume, so `docker compose down` then `up` lost `master.key` and with it every encrypted private key. If your compose file has no `/etc/ucm` volume, copy the key out before switching, then into the new volume:
+
+```bash
+docker compose cp ucm:/etc/ucm/master.key ./master.key   # old file, container running
+docker compose down && docker compose up -d                # new file
+docker compose cp ./master.key ucm:/etc/ucm/master.key
+docker compose exec -u root ucm chown 1000:1000 /etc/ucm/master.key
+docker compose exec -u root ucm chmod 600 /etc/ucm/master.key
+docker compose restart ucm
+```
+
+With `docker-compose.simple.yml` the service is `ultimate-ca-manager` rather than `ucm`. Without the key UCM starts in safe mode and says so.
 
 **Settings that are not environment variables.** SMTP, ACME, session timeout and certificate defaults are set in the web interface and stored in the database. Variables such as `UCM_SMTP_*`, `UCM_ACME_*` or `UCM_SESSION_TIMEOUT` were never read and were removed from the examples in v2.236.
 
