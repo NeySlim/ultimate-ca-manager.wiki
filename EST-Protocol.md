@@ -14,7 +14,7 @@
 
 | Feature | EST | SCEP |
 |---------|-----|------|
-| Transport | HTTPS (TLS) | HTTP or HTTPS |
+| Transport | HTTPS (TLS) | HTTP or HTTPS (HTTPS only in UCM) |
 | Authentication | mTLS + Basic Auth | Challenge password |
 | Standard | RFC 7030 (2013) | RFC 8894 (2020, but legacy protocol) |
 | Key generation | Server-side option | Client-only |
@@ -28,10 +28,10 @@
 
 ### ✅ RFC 7030 Compliant
 - `/cacerts` — CA certificate retrieval (returns complete CA hierarchy)
-- `/simpleenroll` — Certificate enrollment (returns certificate + full CA chain)
-- `/simplereenroll` — Certificate re-enrollment / renewal (returns certificate + full CA chain)
+- `/simpleenroll` — Certificate enrollment (returns the issued certificate; the CA chain only when enabled, see [below](#ca-chain-in-enrollment-responses))
+- `/simplereenroll` — Certificate re-enrollment / renewal (same response as `/simpleenroll`)
 - `/csrattrs` — CSR attributes discovery
-- `/serverkeygen` — Server-side key generation (returns key + certificate + full CA chain)
+- `/serverkeygen` — Server-side key generation (returns the private key and the issued certificate)
 
 ### 🔐 Authentication
 - **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
@@ -44,7 +44,7 @@
 Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeygen`, `/csrattrs`) enforces the `est_enabled` flag on each request. If EST is disabled, the endpoint returns `503 EST disabled` instead of falling through to the SPA — clients now get a deterministic protocol-level error instead of an HTML page. The `/serverkeygen` request body is also size-capped and stricter about content negotiation.
 
 ### 📊 Monitoring
-- Enrollment statistics in the Information tab
+- Enrollment statistics in the EST Endpoints tab
 - Audit log integration for all EST operations
 - Dashboard system status includes EST state
 
@@ -61,16 +61,17 @@ Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeyg
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Enable EST | Toggle the EST protocol on or off | Off |
-| Signing CA | CA that signs EST-enrolled certificates | — |
-| Username | HTTP Basic Auth username | — |
-| Password | HTTP Basic Auth password | — |
-| Validity Days | Certificate validity period (days) | 365 |
+| Enable EST Server | Toggle the EST protocol on or off | Off |
+| Issuing CA | CA that signs EST-enrolled certificates | (none) |
+| Certificate Validity (days) | Certificate validity period (days) | 365 |
+| Include CA chain in enroll responses | Append the CA chain to enrollment responses, for legacy clients that build their bundle from the enroll response instead of `/cacerts` | Off |
+| Username | HTTP Basic Auth username | (none) |
+| Password | HTTP Basic Auth password | (none) |
 
 ### Steps
 
 1. **Enable EST** — Toggle the switch on
-2. **Select Signing CA** — Choose a CA with a private key
+2. **Select Issuing CA** — Choose a CA with a private key
 3. **Configure Authentication** — Set username and password for Basic Auth
 4. **Set Validity** — Default certificate lifetime in days
 5. **Click Save**
@@ -125,7 +126,7 @@ curl -k https://your-server:8443/.well-known/est/cacerts | \
 
 ### POST /.well-known/est/simpleenroll
 
-Submit a PKCS#10 CSR (base64-encoded) and receive a signed certificate with the full CA chain in a PKCS#7 response (RFC 7030 §4.2.3).
+Submit a PKCS#10 CSR (base64-encoded DER) and receive the signed certificate in a base64 PKCS#7 certs-only response (RFC 7030 §4.2.3). The CA chain is added only when **Include CA chain in enroll responses** is on.
 
 **Requires authentication** (mTLS or Basic Auth).
 
@@ -139,9 +140,9 @@ curl -k --user est-user:est-password \
 
 ### POST /.well-known/est/simplereenroll
 
-Renew an existing certificate. Returns the renewed certificate with the full CA chain in a PKCS#7 response (RFC 7030 §4.2.3). **Requires mTLS** — the client must present the certificate being renewed during the TLS handshake.
+Renew an existing certificate. Returns the renewed certificate in a PKCS#7 response, like `/simpleenroll`. **Requires mTLS** — the client must present the certificate being renewed during the TLS handshake.
 
-Since v2.228 the presented certificate must be one this CA issued and still holds, byte for byte, neither revoked (even after deletion) nor expired; a certificate from another CA with the same names is refused. The CSR must keep the certificate's Subject Alternative Names, the renewed record is archived, and a renewal webhook is sent.
+Since v2.228 the presented certificate must be one this CA issued and still holds, byte for byte, neither revoked (even after deletion) nor expired; a certificate from another CA with the same names is refused. The CSR must keep the certificate's subject and Subject Alternative Names (403 otherwise), the renewed record is archived, and a renewal webhook is sent.
 
 ```bash
 # Re-enroll with mTLS
@@ -157,18 +158,16 @@ Get the CSR attributes (OIDs) recommended by the server. Helps clients construct
 
 ### POST /.well-known/est/serverkeygen
 
-Server generates a key pair and returns both the private key and the certificate with the full CA chain (RFC 7030 §4.2.3). The response is a multipart message containing the PKCS#8 private key and a PKCS#7 certs-only message with the enrolled certificate and issuing CA chain. Useful when the client cannot generate keys locally.
+Server generates a key pair and returns both the private key and the certificate. Useful when the client cannot generate keys locally. The response is a multipart message with two parts:
 
-## Full CA Chain in Enrollment Responses
+- the private key, always **RSA-2048**. A client authenticated with HTTP Basic receives it as PKCS#8 encrypted with **its Basic password** (`application/pkcs8`); a client authenticated with mTLS receives it as CMS EnvelopedData for its RSA client certificate (`application/pkcs7-mime; smime-type=server-generated-key`)
+- a PKCS#7 certs-only message with the issued certificate only
 
-Per RFC 7030 §4.2.3, all enrollment responses (`/simpleenroll`, `/simplereenroll`, `/serverkeygen`) return a PKCS#7 certs-only message that includes the enrolled certificate **and** the complete issuing CA chain (all intermediates up to the root CA).
+The CSR subject must contain a non-empty CN (400 otherwise). The subject and requested extensions of the CSR are kept; its public key is replaced by the generated one.
 
-This allows clients to:
-- Build the full trust path without a separate `/cacerts` call
-- Validate the certificate chain immediately after enrollment
-- Configure TLS servers with the complete chain in a single step
+## CA Chain in Enrollment Responses
 
-The chain is built by traversing the CA hierarchy from the signing CA to the root, using the `CAService.get_certificate_chain()` method.
+As RFC 7030 §4.2.3 specifies, `/simpleenroll` and `/simplereenroll` return only the issued certificate by default; clients get the CA chain from `/cacerts`. Turning on **Include CA chain in enroll responses** in EST → Settings appends the issuing CA chain to those two responses. The `/serverkeygen` certificate part always holds the issued certificate only.
 
 ---
 
@@ -178,9 +177,9 @@ The chain is built by traversing the CA hierarchy from the signing CA to the roo
 
 The client presents a certificate during the TLS handshake:
 
-1. UCM's TLS layer requests a client certificate
-2. The reverse proxy (Gunicorn/Nginx) passes it via `SSL_CLIENT_CERT` environment variable
-3. UCM validates the certificate and authenticates the client
+1. When UCM terminates TLS itself, it requests a client certificate on port 8443 only while client certificate authentication is enabled (Settings → Security, see [mTLS Authentication](MTLS-Authentication)); the certificate is validated against the trusted CA chosen there
+2. Behind a TLS-terminating reverse proxy, the proxy validates the certificate and forwards it in the `X-SSL-Client-Cert` and `X-SSL-Client-Verify` headers (see [Reverse Proxy (Nginx)](#reverse-proxy-nginx))
+3. UCM checks the certificate against the EST CA's records and authenticates the client
 
 **Requirements:**
 - Client must have a valid certificate (typically issued by the same CA or a trusted CA)
@@ -221,7 +220,7 @@ curl -k --user est-user:est-password \
   -H "Content-Type: application/pkcs10" \
   -d "$CSR_B64" \
   https://your-server:8443/.well-known/est/simpleenroll | \
-  base64 -d | openssl x509 -inform DER -out device.pem
+  base64 -d | openssl pkcs7 -inform DER -print_certs -out device.pem
 
 # Step 4: Verify
 openssl verify -CAfile ca.pem device.pem
@@ -229,11 +228,7 @@ openssl verify -CAfile ca.pem device.pem
 
 ### Using est client (libest)
 
-```bash
-estclient -s your-server -p 8443 \
-  --srp-user est-user --srp-password est-password \
-  -o /tmp/certs --enroll
-```
+Use `estclient` with HTTP Basic credentials or a client certificate. Its TLS-SRP options do not apply: UCM does not offer TLS-SRP.
 
 ### Re-enrollment (Certificate Renewal)
 
@@ -243,26 +238,21 @@ curl -k --cert device.pem --key device.key \
   -H "Content-Type: application/pkcs10" \
   -d "$(openssl req -in renew.csr -outform DER | base64 -w 0)" \
   https://your-server:8443/.well-known/est/simplereenroll | \
-  base64 -d | openssl x509 -inform DER -out device-renewed.pem
+  base64 -d | openssl pkcs7 -inform DER -print_certs -out device-renewed.pem
 ```
 
-### Windows (certutil)
+### Windows
 
-```cmd
-certutil -enrollmentServerURL add ^
-  "https://your-server:8443/.well-known/est" ^
-  kerberos
-```
+Windows has no built-in EST client: `certutil -enrollmentServerURL` registers a certificate enrollment web service (WSTEP), not an EST server. For Windows machines, use [Windows Autoenrollment](Windows-Autoenrollment).
 
 ---
 
 ## Information Tab
 
-The Information tab in the UCM interface shows:
+The **EST Endpoints** tab of the EST page shows:
 
-- **Endpoint URLs** — Copy-paste ready URLs for each EST operation
-- **Enrollment Statistics** — Total enrollments, re-enrollments, errors
-- **Recent Activity** — Latest EST operations from audit logs
+- **Endpoint URLs**: copy-paste ready URLs for each EST operation
+- **Statistics**: total, successful and failed enrollments
 
 ---
 
@@ -277,7 +267,7 @@ The Dashboard System Status widget shows:
 
 EST operations are logged with these audit actions:
 - `certificate.issued` — Certificate enrollment (`/simpleenroll`)
-- `certificate.renewed` — Certificate re-enrollment (`/simplereenroll`)
+- `certificate_renewed` — Certificate re-enrollment (`/simplereenroll`)
 - `est_serverkeygen_request` / `est_serverkeygen_denied` — Server key generation
 
 `/cacerts` retrieval is not audited (public, read-only).
@@ -300,7 +290,7 @@ For mTLS to work, the reverse proxy must forward **both** the client certificate
 
 ```nginx
 server {
-    listen 8443 ssl;
+    listen 443 ssl;
     
     ssl_certificate /path/to/server.pem;
     ssl_certificate_key /path/to/server.key;
@@ -310,7 +300,7 @@ server {
     ssl_client_certificate /path/to/ca.pem;
     
     location /.well-known/est/ {
-        proxy_pass http://127.0.0.1:5000;
+        proxy_pass https://127.0.0.1:8443;
         # The full client certificate (PEM), not just the subject DN
         proxy_set_header X-SSL-Client-Cert   $ssl_client_escaped_cert;
         # REQUIRED since v2.204: explicit verification result — without
@@ -326,21 +316,22 @@ server {
 
 ### Gunicorn (Direct)
 
-UCM's built-in Gunicorn server handles TLS directly:
-- Client certificate verification is configured via `--ca-certs`
-- The `SSL_CLIENT_CERT` environment variable is set automatically
+When clients connect to UCM directly, UCM's own TLS listener (port 8443) handles client certificates. It asks for one only while client certificate authentication is enabled in **Settings → Security**, and verifies it against the trusted CA selected there. See [mTLS Authentication](MTLS-Authentication).
 
 ---
 
 ## Troubleshooting
 
-### EST Endpoints Return 404
+### EST Endpoints Return 503 or 404
 
-**Cause:** EST is not enabled or no signing CA configured.
+**Causes:**
+- `503 EST disabled`: EST is switched off
+- `503 EST not configured`: no Issuing CA is selected
+- `404 Unknown EST label`: the path uses a CA label that is not configured
 
 **Fix:**
 1. Navigate to EST → Settings
-2. Enable EST and select a signing CA
+2. Enable EST and select an Issuing CA (or add the label under CA labels)
 3. Save configuration
 
 ### Authentication Failed (401)
@@ -348,7 +339,6 @@ UCM's built-in Gunicorn server handles TLS directly:
 **Causes:**
 - Invalid username/password for Basic Auth
 - Client certificate not trusted (mTLS)
-- Missing `SSL_CLIENT_CERT` environment variable
 - Behind a reverse proxy: missing or non-`SUCCESS` `X-SSL-Client-Verify` header (fail-closed since v2.204)
 - Behind a reverse proxy: proxy IP not listed in `UCM_TRUSTED_PROXIES`
 
@@ -357,7 +347,7 @@ UCM's built-in Gunicorn server handles TLS directly:
 - Check that client cert is issued by a trusted CA
 - Verify the reverse proxy forwards **both** the client certificate and `X-SSL-Client-Verify: $ssl_client_verify` (see [Reverse Proxy (Nginx)](#reverse-proxy-nginx))
 - Add the proxy IP (or CIDR network) to `UCM_TRUSTED_PROXIES`
-- Check the logs: `EST: SSL_CLIENT_VERIFY=... — refusing client cert` means the certificate arrived without a verification-success result; `EST: ignoring SSL_CLIENT_CERT from untrusted peer` means the peer is not a trusted proxy
+- Check the logs: `EST: SSL_CLIENT_VERIFY=..., refusing client cert` means the certificate arrived without a verification-success result; `EST: ignoring SSL_CLIENT_CERT from untrusted peer` means the peer is not a trusted proxy
 
 ### simplereenroll Fails
 
@@ -376,7 +366,7 @@ curl -k --cert client.pem --key client.key \
 
 **Cause:** Wrong signing CA configured.
 
-**Fix:** Go to EST → Settings and verify the Signing CA selection.
+**Fix:** Go to EST → Settings and verify the Issuing CA selection (or the CA mapped to the label the client uses).
 
 ---
 
@@ -413,7 +403,6 @@ Extended Key Usages carried in an enrollment CSR are **capped to the profile of 
 ## Standards Compliance
 
 - ✅ **RFC 7030** — Enrollment over Secure Transport (incl. §3.2.2 CA labels, §4.4 server-side key generation)
-- ✅ **RFC 5272** — CMC (Certificate Management over CMS)
 - ✅ **RFC 2986** — PKCS#10 (Certificate Request Syntax)
 
 ---
