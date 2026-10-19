@@ -1,6 +1,6 @@
 # Architecture
 
-Ultimate Certificate Manager (UCM) v2.50 — a full-featured, self-hosted PKI platform with an integrated ACME, SCEP, EST, and OCSP server, built on Flask + React.
+Ultimate Certificate Manager (UCM) is a self-hosted PKI platform with integrated ACME, SCEP, EST and OCSP servers, built on Flask and React.
 
 ---
 
@@ -64,13 +64,13 @@ UCM is a single-binary deployment (Python backend + compiled React SPA) served o
 | Layer | Technology | Version / Notes |
 |-------|-----------|-----------------|
 | **Web server** | Gunicorn + gevent | Custom `MTLSGeventWebSocketWorker` for mTLS + WebSocket |
-| **Backend** | Flask 2.x | Blueprint architecture, SQLAlchemy models |
+| **Backend** | Flask 3.x | Blueprint architecture, SQLAlchemy models |
 | **Frontend** | React 18.3 + Vite 7.x | Tailwind CSS 3.4, Radix UI primitives |
 | **Database** | SQLite (default) | PostgreSQL via `DATABASE_URL` |
 | **Sessions** | Filesystem | Redis via `REDIS_URL`, reserved for a future HA mode |
 | **WebSocket** | Flask-SocketIO | gevent async, Socket.IO 4.x client |
 | **Crypto** | `cryptography` + `pyOpenSSL` | RSA, ECDSA, Ed25519, PKCS#12 |
-| **i18n** | i18next | 9 languages, 2273+ keys each |
+| **i18n** | i18next | 9 languages |
 | **Packaging** | DEB, RPM, Docker | Multi-arch (amd64/arm64) |
 | **Icons** | Phosphor Icons | `@phosphor-icons/react` |
 | **Charts** | Recharts 3.x | Lazy-loaded on Dashboard |
@@ -229,7 +229,7 @@ Client subscribes per-type; broadcasts via `emit_to_user()` and `broadcast_to_al
 Code splitting: `vendor` (react core), `radix` (UI primitives), `charts` (recharts — lazy).
 Build output: `frontend/dist/` — served as static files by Flask.
 
-### Pages (25 page components)
+### Pages (main page components)
 
 | Page | Route | Permission |
 |------|-------|------------|
@@ -301,7 +301,7 @@ All exported from `services/index.js` barrel.
 
 ### Internationalization
 
-9 languages, 2273+ translation keys each:
+9 languages:
 
 | Code | Language |
 |------|----------|
@@ -341,24 +341,22 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 |-------|---------|
 | `users` | User accounts, password hashes, roles |
 | `groups`, `group_members` | User groups |
-| `custom_roles`, `role_permissions` | Custom RBAC roles |
-| `certificates` | Certificate metadata, PEM, status |
-| `certificate_keys` | Encrypted private keys (AES-256) |
-| `certificate_authorities` | CA hierarchy and config |
-| `certificate_requests` | Pending CSRs |
+| `pro_custom_roles`, `pro_role_permissions` | Custom RBAC roles |
+| `certificates` | Certificates and pending CSRs: metadata, PEM, status, encrypted private key |
+| `certificate_authorities` | CA hierarchy, config and encrypted private key |
 | `certificate_templates` | Issuance templates |
 | `acme_accounts`, `acme_orders`, `acme_authorizations` | ACME state |
-| `acme_client_configs`, `acme_domains` | ACME client management |
+| `acme_client_accounts`, `acme_client_orders`, `acme_domains` | ACME client management |
 | `scep_profiles` | SCEP enrollment profiles |
 | `trusted_certificates` | External trust store |
-| `audit_logs` | Immutable audit trail |
+| `audit_logs` | Hash-chained audit trail |
 | `api_keys` | Hashed API keys |
 | `webauthn_credentials` | FIDO2 credentials |
-| `webhooks`, `webhook_deliveries` | Webhook configuration & history |
+| `webhook_endpoints`, `webhook_deliveries` | Webhook configuration & history |
 | `system_config` | Key-value system settings |
-| `policies`, `approval_requests` | Certificate policies & approvals |
+| `certificate_policies`, `approval_requests` | Certificate policies & approvals |
 | `hsm_keys` | HSM-managed key references |
-| `sso_providers` | SSO/SAML/OAuth2 provider config |
+| `pro_sso_providers` | SSO/SAML/OAuth2 provider config |
 
 ---
 
@@ -383,8 +381,8 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 
 - **Transport**: HTTPS-only, HttpOnly, SameSite=Lax cookies
 - **Storage**: Filesystem (Redis via `REDIS_URL` is reserved for a future HA mode)
-- **Lifetime**: 24 hours (configurable via `PERMANENT_SESSION_LIFETIME`)
-- **CSRF**: Double-submit cookie pattern, token in API responses
+- **Lifetime**: 8 hours of inactivity and 24 hours absolute by default (`session_timeout` and `session_max_lifetime`, set in Settings → Security)
+- **CSRF**: token returned by every login response, sent back in the `X-CSRF-Token` header on state-changing requests (API-key requests are exempt)
 
 ### RBAC
 
@@ -595,11 +593,11 @@ UCM runs as a single instance: its built-in scheduler (CRL refresh, auto-renewal
 └── venv/                      # Python virtual environment
 ```
 
-### Source Layout (`ucm-src/`)
+### Source Layout (`ultimate-ca-manager/`)
 
 ```
-ucm-src/
-├── VERSION                    # Version source of truth (2.50)
+ultimate-ca-manager/
+├── VERSION                    # Version source of truth
 ├── CHANGELOG.md
 ├── backend/                   # ← see installed layout above
 ├── frontend/
@@ -608,18 +606,22 @@ ucm-src/
 │   ├── tailwind.config.js
 │   └── src/
 │       ├── App.jsx            # Router + context providers
-│       ├── pages/             # 25 page components
+│       ├── pages/             # Page components
 │       ├── components/        # Shared UI components
-│       ├── services/          # 31 API service files
+│       ├── services/          # API service files
 │       ├── hooks/             # Custom React hooks
-│       ├── contexts/          # 5 context providers
+│       ├── contexts/          # Context providers
 │       └── i18n/
 │           └── locales/       # 9 language JSON files
 ├── packaging/
-│   ├── deb/                   # Debian package config
+│   ├── debian/                # Debian package config
 │   ├── rpm/                   # RPM spec
-│   └── docker/                # Dockerfile + compose
-└── scripts/                   # Build & release scripts
+│   ├── systemd/, logrotate/, firewall/, sudoers/
+│   └── scripts/               # build-deb.sh, build-rpm.sh
+├── docker/                    # Docker entrypoint and build helpers
+├── Dockerfile, docker-compose*.yml
+├── charts/ucm/                # Helm chart
+└── scripts/                   # Release and maintenance scripts
 ```
 
 ---
@@ -633,29 +635,29 @@ ucm-src/
 | **Transport** | HTTPS-only (TLS 1.2+), HSTS, strong cipher suites |
 | **Authentication** | Multi-factor (password + TOTP/WebAuthn), mTLS, SSO |
 | **Authorization** | RBAC with `action:resource` permissions, API key scoping |
-| **Application** | CSRF (double-submit), rate limiting (200/min), input validation |
+| **Application** | CSRF token header, per-IP rate limiting, input validation |
 | **Headers** | CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy |
-| **Data** | AES-256 key encryption at rest, encrypted backups |
-| **Audit** | Immutable audit log, syslog forwarding, webhook alerts |
+| **Data** | Fernet (AES-128-CBC + HMAC-SHA256) key encryption at rest, encrypted backups |
+| **Audit** | Hash-chained (tamper-evident) audit log, syslog forwarding, webhook alerts |
 | **Secrets** | No secrets in logs, generic error messages to clients |
 
 ### Key Management
 
 ```
 Master encryption key
-  └── /opt/ucm/data/master.key  (mode 0600, ucm:ucm)
+  └── /etc/ucm/master.key  (mode 0600, ucm:ucm), or KEY_ENCRYPTION_KEY
   └── Encrypts:
         ├── CA private keys (stored in DB)
         ├── Certificate private keys
         └── ACME account keys
 
 CA private keys (RSA 2048–4096 / ECDSA P-256/P-384 / Ed25519)
-  └── Encrypted with master key → stored in certificate_keys table
+  └── Encrypted with master key (Fernet) → stored in the CA or certificate row
   └── Loaded to memory only for signing → cleared after use
 
 HSM support (optional)
-  └── PKCS#11 interface for hardware key storage
-  └── Keys never leave the HSM
+  └── PKCS#11, AWS CloudHSM, Azure Key Vault, Google Cloud KMS, OpenBao Transit
+  └── With a hardware HSM, the key never leaves the device
 ```
 
 ---
@@ -669,15 +671,12 @@ Key settings from `config/settings.py` (all overridable via environment variable
 | HTTPS port | `8443` | `HTTPS_PORT` |
 | Database | SQLite | `DATABASE_URL` |
 | Session store | Filesystem | `REDIS_URL` |
-| Session lifetime | 24 hours | `PERMANENT_SESSION_LIFETIME` |
+| Session lifetime | 8 h idle, 24 h absolute | *(Settings → Security, not an env var)* |
 | Gunicorn workers | 1 (fixed) | *(none)* |
-| Rate limiting | 200/min, 2000/hour | `RATE_LIMIT_ENABLED` |
+| Rate limiting | 200/min, 2000/hour per IP, plus per-path buckets | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_*_RPM` (see [Security](Security)) |
 | HTTP → HTTPS redirect | Enabled | `HTTP_REDIRECT` |
-| SCEP enabled | `true` | `SCEP_ENABLED` |
-| SCEP cert lifetime | 365 days | `SCEP_CERT_LIFETIME` |
-| SCEP key size | 2048 | `SCEP_KEY_SIZE` |
 | Data directory | `/opt/ucm/data` | `DATA_DIR` |
-| Log directory | `/var/log/ucm` | `LOG_DIR` |
+| Log directory | `/var/log/ucm` | `UCM_LOG_DIR` (application log file: `UCM_LOG_FILE`) |
 
 ---
 
