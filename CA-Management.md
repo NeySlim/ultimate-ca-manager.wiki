@@ -225,7 +225,7 @@ The URLs are embedded in certificates issued afterwards. See [CRL & CDP](CRL-CDP
 3. Choose format:
    - **PEM** - Text format, Base64 encoded
    - **DER** - Binary format
-   - **PKCS#12** - Password-protected bundle (certificate + private key). Exporting a CA private key requires `read:private_keys`, which only administrators hold by default
+   - **PKCS#12** - Password-protected bundle (certificate + private key). Since 2.243, exporting a CA private key requires `read:private_keys` on top of `write:cas`: administrators hold it, and a custom role can grant it. Before 2.243 `write:cas` alone was enough, Operator included. Each key export is recorded in the audit log (`private_key_exported`)
 
 ### Export Use Cases
 - **PEM**: Import into browsers, operating systems, applications
@@ -251,6 +251,8 @@ What happens next:
 
 Revocation is permanent, as for certificates. API: `POST /api/v2/cas/<id>/revoke` with `{"reason": "keyCompromise", "invalidity_date": "2026-09-01T00:00:00Z"}` (`invalidity_date` optional, `write:cas`).
 
+Since 2.243, a policy that governs revocation and requires approval, on the parent CA or on the CA itself, queues the revocation of a non-admin instead (*CA revocation submitted for approval*); the approval revokes with the chosen reason. See [Approval Workflows](Approval-Workflows#revocation-since-2243).
+
 The revocation record belongs to the parent CA and outlives the sub-CA's row: a revoked CA that is deleted and imported again (certificate and key) comes back revoked, and the parent's OCSP responder and every signing path trust that record. If the parent cannot regenerate its CRL when you revoke (parent taken offline, key-less parent) or has CDP disabled, the revocation is still recorded and the response says so: the CRL currently served does not list the serial until the parent can sign again, so regenerate it then. A dedicated [TSA signer](TSA-Timestamp-Authority) issued under a revoked CA is refused too.
 
 > ⚠️ A **root CA cannot be revoked** from UCM (self-signed: relying parties remove it from their trust stores). An intermediate **signed by an external root** is revoked at that root; the root's CRL can then be [served from UCM](CRL-CDP#externally-signed-crls-for-offline--key-less-cas-since-v2215).
@@ -258,7 +260,7 @@ The revocation record belongs to the parent CA and outlives the sub-CA's row: a 
 ### Take it Offline
 1. Go to CA Details page
 2. Click **"Take Offline"**
-3. The private key is password-protected (kept in UCM or exported to a file) and all signing operations are blocked until restored
+3. The private key is password-protected (kept in UCM or exported to a file) and all signing operations are blocked until restored. Exporting the key to a file requires `read:private_keys` since 2.243
 
 See [CA Offline Mode](CA-Offline-Mode) for details.
 
