@@ -59,7 +59,8 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
    - **Digest** - Hash algorithm (sha256, sha384, sha512)
    - **Key Usage** - Select applicable usages
    - **Extended Key Usage** - Select purposes
-   - **SAN Types** - Allowed SAN types (DNS, IP, Email, URI, UPN)
+   - **SAN Types** - SAN types (DNS, IP, Email, URI, UPN) a request made with the template may carry. None checked: every type is allowed
+   - **Enforce the allowed SAN types** (since 2.243) - When on, the issue form, Sign CSR, ACME profiles, SCEP, WSTEP, renewals and approvals refuse a request carrying another name type, naming it. On for new templates; templates created before 2.243 and the built-in ones accept every type until it is turned on. Before 2.243 the SAN types were never enforced
    - **DN Template** - Default subject fields, including a subject **Email** (v2.234) that Issue Certificate fills in when the template is chosen; on email and combined certificates it also becomes an email SAN
 4. Click **Save**
 
@@ -72,6 +73,8 @@ The list's type column says **System** (built in) or **Custom** (since v2.233). 
 
 ### Edit Template
 Click on a template to view/edit its settings.
+
+Since 2.243 a disabled template is refused by the issue form, CSR signing, approvals and new SCEP and ACME profile bindings, as Windows enrollment already did.
 
 ### Export Templates
 Click **Export** to download all templates as JSON for backup or migration.
