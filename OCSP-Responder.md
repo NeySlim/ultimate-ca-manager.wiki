@@ -43,8 +43,8 @@ OCSP is a faster alternative to CRL:
 - A revoked responder is not used: the CA signs again with its own key. Assigning, removing, revoking a responder, or taking it off a certificate hold, drops the CA's cached responses, so the signing identity changes at once rather than when the cached answers expire (since v2.227)
 - Configure on the **CRL & OCSP** page (sidebar Protocols), Delegated Responder section of the selected CA
 - **Automatic renewal (since v2.204)** — a daily task re-issues delegated responder certificates before they expire (same key pair and extensions, renewed at par) and rebinds the CA's responder configuration to the new certificate, so a short-lived OCSP signing certificate (e.g. the 90-day system template) rotates without manual action:
-  - **Enabled by default**; the database setting `ocsp_responder_auto_renew` (`false`) disables it. It has no control in the UI
-  - Renewal window: database setting `ocsp_responder_renew_days` (default 30 days before expiry, bounded so a certificate never renews with more than a third of its lifetime remaining), also without a UI control
+  - **Enabled by default**; switch it off with **Auto-renew OCSP responder certificates** in **Settings → Security** (since 2.243; before, only the database setting `ocsp_responder_auto_renew` could)
+  - Renewal window: **Renew OCSP responder certificates (days before expiry)** in **Settings → Security** (default 30 days before expiry, bounded so a certificate never renews with more than a third of its lifetime remaining; settable in the UI since 2.243)
 
 ---
 
