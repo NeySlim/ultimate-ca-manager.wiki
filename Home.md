@@ -71,7 +71,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **SNI Probing** - Multi-hostname TLS handshake for maximum coverage
 - **Certificate Inventory** - Track managed/unmanaged/expired/expiring certificates
 - **Export** - CSV and JSON export of discovered certificates
-- **SSRF Protection** - Blocks scanning of internal addresses
+- **SSRF Protection** - Outgoing connections to user-supplied URLs (webhooks, SSO, ACME, imports) refuse cloud metadata endpoints and loopback; private networks stay reachable, and discovery scans of private and loopback addresses are allowed by design
 
 ### 🧰 Certificate Toolbox
 - **SSL Checker** - Verify SSL certificates on any hostname (TLS version, cipher suite, expiry)

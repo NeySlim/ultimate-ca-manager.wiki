@@ -53,7 +53,7 @@ Each stat card is **clickable** — click a card to filter the table to that cat
 ### What Happens During a Scan
 
 1. **Target parsing** — Hostnames, IPs, and CIDR ranges are expanded into individual targets
-2. **SSRF validation** — Internal/loopback addresses are blocked (see [Security](#security-considerations))
+2. **Address validation**: link-local, multicast and reserved addresses are refused; private (RFC 1918) and loopback addresses are allowed on purpose (see [Security](#security-considerations))
 3. **DNS resolution** — Hostnames are resolved; IPs are validated
 4. **TLS handshake** — Connects to each target:port and performs a TLS handshake
 5. **SNI probing** — Tries multiple Server Name Indication hostnames for better coverage (PTR record, target hostname, bare IP fallback)
@@ -206,7 +206,7 @@ When a scan encounters errors, the error type and message are stored with the re
 
 | Error Type | Meaning | Troubleshooting |
 |------------|---------|-----------------|
-| `blocked` | Target IP is in a blocked range (SSRF protection) | Target is a loopback, link-local, or reserved IP — use a routable address |
+| `blocked` | Target IP is in a blocked range | Target is a link-local, multicast or reserved address; use a routable or private address |
 | `dns` | DNS resolution failed for hostname | Check that the hostname resolves correctly; verify DNS server configuration |
 | `refused` | Connection refused on the target port | Service may not be running on that port; check firewall rules |
 | `timeout` | Connection timed out | Host may be unreachable; try increasing the timeout value or check network connectivity |
@@ -327,20 +327,18 @@ Several bulk operations are available from the toolbar:
 
 ### SSRF Protection
 
-Certificate Discovery blocks scanning of internal and reserved IP ranges to prevent Server-Side Request Forgery:
+Discovery exists to scan internal networks, so private ranges (10/8, 172.16/12, 192.168/16) **and loopback** (127/8, `::1`) are deliberately allowed: whoever can run a scan can make the UCM host open TLS connections to any internal address and port it can reach, including services bound to localhost on the UCM host itself. Only these ranges are refused:
 
 **Blocked IPv4 ranges:**
-- `127.0.0.0/8` — Loopback
-- `169.254.0.0/16` — Link-local
-- `224.0.0.0/4` — Multicast
-- `240.0.0.0/4` — Reserved
+- `169.254.0.0/16`: link-local (includes cloud metadata endpoints)
+- `224.0.0.0/4`: multicast
+- `240.0.0.0/4`: reserved
 
 **Blocked IPv6 ranges:**
-- `::1/128` — Loopback
-- `fe80::/10` — Link-local
-- `ff00::/8` — Multicast
+- `fe80::/10`: link-local
+- `ff00::/8`: multicast
 
-Additionally, Python's `ipaddress` module checks are applied: `is_loopback`, `is_link_local`, `is_multicast`, `is_reserved`.
+Hostnames are resolved first and the resulting address is checked against the same list. Running scans is reserved to administrators (`admin:system`, see below).
 
 ### DNS Rebinding Protection
 
@@ -359,7 +357,7 @@ When reverse DNS (PTR) records are used for SNI probing, UCM validates that the 
 | Permission | Required For |
 |------------|-------------|
 | `read:certificates` | View discovered certificates, profiles, history, and stats |
-| `admin:system` | Create/update/delete profiles, trigger scans, bulk operations |
+| `admin:system` | Create/update/delete profiles, trigger scans, bulk operations (admin only: Operators and Viewers see the page but cannot scan) |
 | `delete:certificates` | Delete discovered certificate records |
 
 ### Audit Logging
