@@ -189,8 +189,8 @@ sudo systemctl enable ucm
 
 ## ⬆️ Upgrading from Previous Versions
 
-Upgrades are **automatic**! The package:
-1. Keeps a copy of `/etc/ucm/ucm.env` (DEB: under `/var/lib/ucm/backups/`); take an encrypted backup from **Settings → Backup** before a major upgrade
+Take an encrypted backup from **Settings → Backup** before every upgrade: schema migrations only run forward, and the backup is the way back. Installing the new package then does the rest:
+1. Keeps a copy of `/etc/ucm/ucm.env` (DEB: under `/var/lib/ucm/backups/`)
 2. Stops the service while the Python environment is rebuilt, and starts it again on the previous environment if the build fails or is interrupted (since v2.242)
 3. Migrates the database schema at startup
 4. Preserves all certificates and configuration
@@ -220,9 +220,7 @@ sudo dnf install ./ucm-el9-${UCM_VERSION}-1.el9.noarch.rpm
 ## 🔧 Post-Installation
 
 ### 1. Change Admin Password
-1. Login at `https://YOUR_SERVER:8443`
-2. Go to **Settings** → **Users**
-3. Change admin password
+The first login with `admin` / `changeme123` asks for a new password before anything else. To change it later, open **My Account** from the user menu.
 
 ### 2. Configure HTTPS Certificate
 By default, UCM generates a self-signed certificate. To use your own:
@@ -239,16 +237,18 @@ sudo systemctl restart ucm
 
 ### 3. Configure Firewall
 
+Open 8443 (web interface, API, ACME, SCEP, EST). Open 8080 only if clients outside the host fetch CRLs, OCSP or CA certificates (AIA) over plain HTTP.
+
 **UFW (Ubuntu/Debian):**
 ```bash
 sudo ufw allow 8443/tcp
-sudo ufw allow 8080/tcp   # CDP/OCSP protocol endpoints
+sudo ufw allow 8080/tcp   # only if CDP/OCSP/AIA are published over HTTP
 ```
 
 **firewalld (RHEL/Fedora):**
 ```bash
 sudo firewall-cmd --permanent --add-port=8443/tcp
-sudo firewall-cmd --permanent --add-port=8080/tcp   # CDP/OCSP protocol endpoints
+sudo firewall-cmd --permanent --add-port=8080/tcp   # only if CDP/OCSP/AIA are published over HTTP
 sudo firewall-cmd --reload
 ```
 
@@ -301,7 +301,9 @@ sudo systemctl stop ucm
 sudo dnf remove ucm
 ```
 
-**Remove data (optional):**
+> **Warning:** `/etc/ucm` holds `master.key`, which decrypts every private key in the database. Deleting it, or purging the DEB (`dpkg --purge ucm` / `apt purge ucm`, which removes `/etc/ucm`), makes the private keys in any copy of the database unrecoverable. Keep an encrypted backup and a copy of `/etc/ucm` until you are sure the data is no longer needed.
+
+**Remove data (optional, irreversible):**
 ```bash
 sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 ```
