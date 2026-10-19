@@ -98,6 +98,8 @@ Complete two-factor authentication after the password login with a TOTP code or 
 
 When the password login answers `"requires_2fa": true`, its `methods` list names the second factors the account has: `totp` and/or, since 2.243, `webauthn` (a registered security key). A key answers with `POST /api/v2/auth/login/2fa/webauthn/options`, then `POST /api/v2/auth/login/2fa/webauthn/verify` with `{"response": {...}}` from `navigator.credentials.get()`, one attempt per challenge. Failures with either factor count toward the same 2FA lockout. See [WebAuthn Support](WebAuthn-Support#second-factor-after-a-password).
 
+Since 2.243 an administrator (`write:users`) manages another user's keys with `GET /api/v2/users/{id}/webauthn`, `PATCH /api/v2/users/{id}/webauthn/{key_id}` (`{"enabled": false}`) and `DELETE /api/v2/users/{id}/webauthn/{key_id}`. Removing or disabling the last second factor of an account whose 2FA is required answers `409` (`reason: last_second_factor`) until repeated with `?confirm=last_factor`; the user then enrols a factor again at the next login. Each change is audited.
+
 ### Verify Session
 
 **Endpoint**: `GET /api/v2/auth/verify`
