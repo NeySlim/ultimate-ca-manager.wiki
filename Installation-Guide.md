@@ -28,7 +28,7 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=2.242
+UCM_VERSION=2.243
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
@@ -49,7 +49,7 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=2.242
+UCM_VERSION=2.243
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
@@ -69,10 +69,10 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:2.242
+docker pull neyslim/ultimate-ca-manager:2.243
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.242
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.243
 
 # Run
 docker run -d \
@@ -81,7 +81,7 @@ docker run -d \
   -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  neyslim/ultimate-ca-manager:2.242
+  neyslim/ultimate-ca-manager:2.243
 ```
 
 Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with system OpenSSL 3.5 and the PostgreSQL 17 client. Existing volumes are upgraded in place.
@@ -93,7 +93,7 @@ Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with
 version: '3.8'
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.242
+    image: neyslim/ultimate-ca-manager:2.243
     container_name: ucm
     ports:
       - "8443:8443"   # HTTPS (Web UI + API)

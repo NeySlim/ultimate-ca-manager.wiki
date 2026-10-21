@@ -606,12 +606,14 @@ If you cannot use the bundle, state the UCM version (About page), the OS and dep
 
 ### Is UCM free?
 
-**Yes, free to use.** UCM is distributed under the BSD 3-Clause License with the Commons Clause ([LICENSE](https://github.com/NeySlim/ultimate-ca-manager/blob/main/LICENSE)). It is source-available, not open source: the Commons Clause forbids selling it.
+**Yes.** UCM is free software under the GNU AGPL v3.0 only ([LICENSE](https://github.com/NeySlim/ultimate-ca-manager/blob/main/LICENSE)). Running it costs nothing, at any scale and commercially, and paid hosting, support or integration by anyone is allowed.
 
 - ✅ Free use (personal, business)
 - ✅ Modification allowed
-- ✅ Distribution allowed
-- ❌ Selling UCM, or a paid service (hosting, support) whose value derives substantially from it
+- ✅ Distribution allowed, with the source of what you distribute
+- ✅ Paid hosting, support and integration
+- ⚠️ A modified UCM offered to others over a network must make its source available to them (AGPL section 13)
+- 💼 A [commercial licence](https://github.com/NeySlim/ultimate-ca-manager/blob/main/COMMERCIAL-LICENSE.md) lifts the source obligations for those who cannot meet them
 - ✅ No certificate limit
 - ✅ Community support
 

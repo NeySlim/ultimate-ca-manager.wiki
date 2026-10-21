@@ -2,7 +2,7 @@
 
 > Run UCM's cryptography in the validated OpenSSL FIPS Provider.
 
-**Version:** 2.242 (preview)  
+**Version:** 2.243 (preview)  
 **Status:** 🧪 Preview, Docker image `-fips`, DEB and RPM packages built on a FIPS host
 
 ---
@@ -43,7 +43,7 @@ docker run -d \
   -e UCM_FIPS=1 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  neyslim/ultimate-ca-manager:2.241-fips
+  neyslim/ultimate-ca-manager:2.243-fips
 
 # With a read-only root filesystem, add:
 #   --read-only --tmpfs /run/ucm:uid=1000 --tmpfs /tmp
@@ -54,7 +54,7 @@ docker run -d \
 ```yaml
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.241-fips
+    image: neyslim/ultimate-ca-manager:2.243-fips
     container_name: ucm
     ports:
       - "8443:8443"
