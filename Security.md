@@ -342,6 +342,26 @@ All SSO authentication methods (LDAP, OAuth2/OIDC, SAML) share common security h
 
 ## Network Security
 
+### Admin Access Allowlist (since 2.243)
+
+**Settings → Security → Admin access allowlist** restricts the web interface and the management API (`/api/v2/*`, including WebSocket updates) to a list of IP addresses and CIDR networks, IPv4 or IPv6, one per line, up to 100. An empty list allows every address, which is the default.
+
+- **Never filtered**: the PKI protocol endpoints (ACME, SCEP, EST, OCSP, CRL, AIA, TSA, WSTEP/XCEP) and the health and metrics probes, so clients and monitoring keep working from anywhere
+- **Refused requests** get HTTP 403 (`Access to the administration interface is not allowed from this address`), and a warning naming the address is logged at most once every five minutes per address
+- **No self lock-out**: a list that does not include the address of the admin saving it is refused. The screen shows that address as the server sees it
+- **Behind a reverse proxy**: set `UCM_TRUSTED_PROXIES` (see [Configuration](Configuration)), otherwise every request appears to come from the proxy and the list either admits everyone behind it or no one
+- **Audit**: each change is recorded as `admin_allowlist_update`, with the previous and new lists
+- **Backup restore**: a restored list that would not admit the client running the restore is cleared, and the clearing is audited
+
+**Environment variables:**
+
+| Variable | Effect |
+|----------|--------|
+| `UCM_ADMIN_ALLOWED_NETWORKS` | Sets the list (comma, space or newline separated) and locks the setting: the screen shows it read-only |
+| `UCM_ADMIN_ALLOWLIST_DISABLE=1` | Turns the check off while keeping the list; a warning is logged at startup |
+
+**Locked out?** On the UCM host, add `UCM_ADMIN_ALLOWLIST_DISABLE=1` to `/etc/ucm/ucm.env` (or to the container environment) and restart UCM. Sign in, fix the list, then remove the variable and restart again. If the list comes from `UCM_ADMIN_ALLOWED_NETWORKS`, fix that variable instead.
+
 ### Network Scanning Security
 
 The certificate discovery scanner exists to probe internal networks, so its target policy is deliberately permissive:

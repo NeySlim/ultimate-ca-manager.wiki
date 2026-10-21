@@ -72,6 +72,8 @@ The Docker image reads `UCM_INITIAL_ADMIN_PASSWORD`, and since 2.243 `INITIAL_AD
 | `UCM_REQUIRE_KEY_ENCRYPTION` | *(not set)* | Opt-in (since v2.204) — refuse to start unless private-key encryption is configured (`master.key` file or `KEY_ENCRYPTION_KEY`), so CA/certificate keys are never stored unencrypted; an invalid key is fatal. Same accepted values |
 | `UCM_BEHIND_PROXY` | *(not set)* | Set to `1` when UCM runs behind a trusted reverse proxy — enables `X-Forwarded-*` handling (one trusted hop). Since v2.224 the headers are honoured only from a peer listed in `UCM_TRUSTED_PROXIES` and dropped from any other peer |
 | `UCM_TRUSTED_PROXY_HOPS` | `0` | Number of trusted reverse-proxy hops to honor (takes precedence over `UCM_BEHIND_PROXY`; `0` disables) |
+| `UCM_ADMIN_ALLOWED_NETWORKS` | *(not set)* | Since 2.243: IP addresses and CIDR networks allowed to reach the web interface and the management API; sets and locks the list of **Settings → Security**. PKI protocols and health checks are not filtered. See [Security](Security#admin-access-allowlist-since-2243) |
+| `UCM_ADMIN_ALLOWLIST_DISABLE` | *(not set)* | Since 2.243: `1` turns the admin allowlist off without deleting it, to recover from a lock-out; restart UCM after setting or removing it |
 | `UCM_TRUSTED_PROXIES` | loopback | Comma-separated proxy IP addresses or CIDR networks (CIDR since v2.224) whose `X-Forwarded-*` and client-certificate headers are honoured. Unset: `127.0.0.1` and `::1` only. A proxy on another host must be listed here |
 
 > **Note:** UCM uses session-based authentication with optional API keys. Since 2.243 no package, image or chart generates a JWT secret (`JWT_SECRET_KEY`, `UCM_JWT_SECRET`, `secrets.jwtSecret`); an existing value is ignored and can be deleted.

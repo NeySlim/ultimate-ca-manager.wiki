@@ -177,7 +177,7 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 |-----|-------------|
 | **Let's Encrypt** | Client configuration: external CA accounts (environment, custom directory URL, EAB), key type, account algorithm, **Auto-Renewal** and **Days before expiry** (both applied since 2.243), ACME Proxy section |
 | **Let's Encrypt orders** | Orders placed by the client (and proxy orders, for tracking) |
-| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, Azure, GCP, Tencent Cloud DNSPod, OVH, inwx, BookMyName, and more — plus a Custom Command escape hatch since v2.205) for DNS-01 challenges |
+| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, Azure, GCP, Tencent Cloud DNSPod, OVH, inwx, BookMyName, Plesk since 2.243, and more, plus a Custom Command escape hatch since v2.205) for DNS-01 challenges. Plesk uses its XML API; TLS verification can be turned off for a panel with a self-signed certificate, and a propagation delay added before validation |
 | **Domains** | Map domains to DNS providers for automated validation. **Allow Wildcard Certificates** (per domain, on by default): since 2.243, when off, the ACME server and the ACME proxy refuse `*.` identifiers for that domain (`rejectedIdentifier`); before, the switch had no effect |
 
 Since 2.243, editing a DNS provider so that its saved credentials would reach another server or account (any other credential field, such as an endpoint, account or key ID) requires typing the secret again; saving with it left blank is refused.
