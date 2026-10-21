@@ -461,7 +461,7 @@ Related to #456
 
 **Template:**
 ```markdown
-**Version:** 2.242
+**Version:** 2.243
 **OS:** Ubuntu 22.04
 **Python:** 3.10.12
 
@@ -587,7 +587,7 @@ Contributors will be:
 
 ## License
 
-UCM is distributed under the BSD 3-Clause License with the Commons Clause, which does not grant the right to sell the software: it is source-available, not open source. See [LICENSE](https://github.com/NeySlim/ultimate-ca-manager/blob/main/LICENSE).
+UCM is free software under the GNU AGPL v3.0 only, with a separate [commercial licence](https://github.com/NeySlim/ultimate-ca-manager/blob/main/COMMERCIAL-LICENSE.md). See [LICENSE](https://github.com/NeySlim/ultimate-ca-manager/blob/main/LICENSE) and [NOTICE](https://github.com/NeySlim/ultimate-ca-manager/blob/main/NOTICE). Versions before 2.243 remain under BSD 3-Clause with the Commons Clause.
 
 Your first pull request has to carry your signature of the [CLA](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CLA.md): one line added to `signatures/cla-v1.1.md` in that same pull request. A check on the pull request reports any author missing; a commit whose email GitHub links to no account counts as the pull request author's, who ticks the attestation line of the pull request template. You keep the copyright on your work; contributions are distributed under the license in LICENSE and under the project's commercial license. Details in [CONTRIBUTING.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CONTRIBUTING.md).
 

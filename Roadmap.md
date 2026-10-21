@@ -22,9 +22,21 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
   certificates to an existing CA and serve the cross-signed chain during a root
   rollover, in exports, deployments, ACME (alternate chains), EST, SCEP and AIA,
   requested in [#400](https://github.com/NeySlim/ultimate-ca-manager/issues/400).
+- **Central management console**: a separate console, outside UCM itself,
+  that registers, monitors and administers several UCM instances (Docker or
+  DEB/RPM): status, version, database settings, start and stop, while each
+  instance keeps its own keys and database, requested in
+  [#403](https://github.com/NeySlim/ultimate-ca-manager/issues/403).
 
 ## Recently shipped
 
+- **v2.243**: UCM is now licensed under AGPL-3.0-only, with a commercial
+  licence; policies can put revocations and renewals under approval; a
+  security key can be the second factor; the web interface and management API
+  can be restricted to listed networks ([#402](https://github.com/NeySlim/ultimate-ca-manager/issues/402));
+  custom roles and default groups grant their permissions; WSTEP enrollment
+  works in FIPS mode ([#404](https://github.com/NeySlim/ultimate-ca-manager/issues/404));
+  Plesk DNS provider ([#401](https://github.com/NeySlim/ultimate-ca-manager/pull/401)).
 - **v2.242**: FIPS mode hardening: the module is installed with `-pedantic`
   (Extended Master Secret, DRBG digest restriction), TLS no longer offers
   X25519 or X448, SSH deployments and PostgreSQL connections stay inside the

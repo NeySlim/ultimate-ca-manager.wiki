@@ -54,7 +54,7 @@ Responses (no authentication required):
 
 | Endpoint | Body | HTTP status |
 |----------|------|-------------|
-| `/health` | `{"status": "ok", "service": "ucm", "version": "...", "started_at": ..., "websocket": true, "fips_active": false}`, plus `"safe_mode": true` when the master key is missing | always `200` while the process answers |
+| `/health` | `{"status": "ok", "service": "ucm", "version": "2.243", "started_at": ..., "websocket": true, "fips_active": false}`, plus `"safe_mode": true` when the master key is missing | always `200` while the process answers |
 | `/health/ready` | `{"status": "ready" or "not_ready", "checks": {"database": {...}, "filesystem": {...}}}` (and `redis` when configured) | `200` when ready, `503` otherwise |
 | `/health/live` | `{"status": "alive", "service": "ucm"}` | `200` |
 

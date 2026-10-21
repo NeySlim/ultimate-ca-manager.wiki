@@ -808,7 +808,7 @@ Since 2.243, certificates whose revocation a policy holds for approval are liste
   "data": {
     "total_cas": 3,
     "total_certificates": 150,
-    "version": "2.242"
+    "version": "2.243"
   }
 }
 ```
