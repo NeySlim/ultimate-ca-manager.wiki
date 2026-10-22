@@ -108,7 +108,7 @@ The database is opened read-only. Exit codes:
 | 1 | at least one blocker |
 | 2 | a check could not run, or the profile or the CA is unknown |
 
-**Checks.** Blockers: CA key type, Ed25519/Ed448 CA keys, CA signature scheme, CA validity beyond the key horizon, CA key not in an HSM when required, CA key on an HSM without an accepted declared certification (`ca.hsm_certification`, which lists the CAs concerned), certificates valid beyond a horizon, templates, policies and ACME profiles that allow what the profile refuses, policies whose key types are all unknown, delegated OCSP responder keys, and the timestamping signer key. Each has an advisory twin at warning (or information) level for what the profile only advises against.
+**Checks.** Blockers: CA key type, Ed25519/Ed448 CA keys, CA signature scheme, CA validity beyond the key horizon, CA key not in an HSM when required, CA key on an HSM without an accepted declared certification (`ca.hsm_certification`, which lists the CAs concerned), certificates valid beyond a horizon, templates, policies and ACME profiles that allow what the profile refuses, policies whose key types are all unknown, delegated OCSP responder keys, and the timestamping signer key. Each, except `ca.hsm_certification`, has an advisory twin at warning (or information) level for what the profile only advises against.
 
 ---
 

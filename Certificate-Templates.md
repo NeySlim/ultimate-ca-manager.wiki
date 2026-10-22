@@ -72,10 +72,11 @@ A template can add the qcStatements extension (RFC 3739, ETSI EN 319 412-5) and 
 
 | Field | Meaning |
 |---|---|
-| **QcCompliance** or **QcCClegislation** | Qualified certificate statement, or the ISO 3166 country codes whose legislation applies. The two exclude each other |
+| **QcCompliance** | Qualified certificate statement |
+| **QcCClegislation** | ISO 3166 country codes of the legal framework under which a non-EU certificate is qualified, used with QcCompliance; left out for an EU qualified certificate |
 | **QcType** | `esign` (electronic signature), `eseal` (electronic seal) or `web` (website authentication) |
 | **QcSSCD** | The private key is in a qualified signature creation device |
-| **QcPDS** | PKI disclosure statements: an `https` URL and a two-letter language code each, one of them in English |
+| **QcPDS** | PKI disclosure statements: an `https` URL and a two-letter language code each, at most one per language; an EU qualified certificate needs one in English |
 | **QcRetentionPeriod** | Retention period, in years |
 | **QcLimitValue** | Currency (ISO 4217), amount and exponent |
 | **Semantics identifier** | `natural`, `legal`, `eidas-natural` or `eidas-legal` |
