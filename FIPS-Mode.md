@@ -310,10 +310,13 @@ In FIPS mode, UCM performs its cryptographic operations in a CMVP-validated modu
 
 Whether a deployment meets a given framework depends on that framework and on how your organization supports it.
 
+For the European references named above, UCM also offers per-CA [compliance profiles](Compliance-Profiles) aligned with ANSSI PG-083, BSI TR-02102-1 and the ECCG agreed mechanisms; they combine with FIPS mode by intersection.
+
 ---
 
 ## Related Documentation
 
+- [Compliance Profiles](Compliance-Profiles): ANSSI, BSI and EU ACM profiles per CA
 - [Security](Security): password hashing, key protection
 - [HSM Support](HSM-Support): HSM-backed CA keys
 - [Backup and Restore](Backup-Restore): backup encryption and KDF

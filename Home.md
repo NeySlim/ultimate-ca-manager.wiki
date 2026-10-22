@@ -109,6 +109,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Session Management** - Timeout warning, force password change
 - **Audit Logs** - Full action logging, chained and sealed with a key derived from the master key since 2.243, with integrity verification
 - **FIPS Mode (preview)** - `UCM_FIPS=1` runs on the OpenSSL 3.1.2 FIPS provider and refuses non-approved algorithms; UCM itself is not FIPS validated (v2.241)
+- **Compliance Profiles** - Per-CA policies aligned with ANSSI PG-083, BSI TR-02102-1 and the ECCG agreed mechanisms, with a preflight before attaching one (v2.244)
 - **Rate Limiting** - Brute force protection on all auth endpoints (v2.109)
 - **CSP Headers** - Content Security Policy, X-Frame-Options (v2.109)
 - **Account Lockout** - Configurable lockout on failed login attempts (v2.109)
@@ -185,6 +186,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [FAQ](FAQ)
 - [Security Best Practices](Security)
 - [FIPS Mode](FIPS-Mode)
+- [Compliance Profiles](Compliance-Profiles)
 
 ### Administration
 - [User Management](User-Management)

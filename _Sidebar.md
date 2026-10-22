@@ -45,6 +45,7 @@
 **Security and access**
 - [Security](Security)
 - [FIPS Mode](FIPS-Mode)
+- [Compliance Profiles](Compliance-Profiles)
 - [SSO](SSO-Authentication)
 - [mTLS Authentication](MTLS-Authentication)
 - [WebAuthn / FIDO2](WebAuthn-Support)
