@@ -63,11 +63,11 @@ The local **username is kept** (linking never renames it). On the next matching 
 Each SSO provider has:
 
 - A **default role** — used when no mapping rule matches and `default_role` is set.
-- A list of **role mappings** — `IdP group / claim value → UCM role`.
+- A list of **role mappings**: `IdP group / claim value → UCM role`. Since 2.244 an entry can also grant a **custom role**, alone or next to a base role.
 
 ### Resolution order
 
-1. Look up the user's groups/claims against the provider's role mapping rules (first match wins).
+1. Look up the user's groups/claims against the provider's role mapping rules. When several match, the most privileged base role wins, and the custom role comes from the first matching entry that names one.
 2. If no rule matches **and** `default_role` is set, the user gets the default role.
 3. If no rule matches **and** `default_role` is empty, the user is **denied** (no implicit role).
 
@@ -85,6 +85,15 @@ Enable **Sync role on every login** on the provider to make UCM re-evaluate the 
 | On | Role is recomputed from IdP groups/claims on every login. Manual UCM changes are overwritten. |
 
 This is configured from **Settings → SSO → [provider] → Role Mapping** with a toggle.
+
+### Custom roles in the mapping (since 2.244)
+
+Each role mapping row has a **Base role** and a **Custom role** column; either can be left empty. The custom role adds its permissions on top of the base role, as when it is assigned from the Users page (administrator-only permissions are never granted by a custom role).
+
+- A mapping naming an unknown base role or custom role is refused when the provider is saved. System roles (Administrator, Operator, Auditor, Viewer) cannot be used as the custom role.
+- At creation, the custom role of the matching entry is assigned. With **Sync role on every login**, it follows the groups on each login and is removed when no entry gives one, but only if the mapping gave it: a custom role assigned by hand in UCM is never replaced nor removed.
+- A custom role that a mapping names cannot be renamed or deleted until the mapping changes.
+- Custom role changes are recorded in the audit log as `role_change`.
 
 ---
 
@@ -157,7 +166,8 @@ Common providers:
 ## SAML 2.0
 
 - **Metadata**: paste IdP metadata URL or upload XML
-- **Attribute mapping**: configurable claims for username / email / groups
+- **Attribute mapping**: each row maps an attribute sent by the IdP (left) to a UCM field (right): `username`, `email`, `fullname` or `groups`, for example `user.userprincipalname → username`. Before 2.244 the rows were read the other way round; mappings saved that way, such as `username → email`, keep working.
+- **Groups for role mapping** (since 2.244): read from the attributes mapped to `groups`, else from `groups` and the Microsoft Entra ID / AD FS group and role claims. When Entra ID sends `groups.link` instead of the groups (users in more than 150 groups), UCM logs a warning and the default role applies: emit only the groups assigned to the application, or app roles.
 - **SP values** to register at the IdP: entity ID `https://<ucm-host>:8443/api/v2/sso`, ACS (and SLO) URL `https://<ucm-host>:8443/api/v2/sso/callback/saml`, as published in the SP metadata at `/api/v2/sso/saml/metadata`
 - **SP certificate (metadata)**: the certificate published in the SP metadata, by default the HTTPS certificate, or a certificate held by UCM
 - **Algorithms**: since v2.241, responses and assertions signed or digested with SHA-1 are refused. An identity provider still using SHA-1 (an older ADFS relying party trust, for instance) must switch to SHA-256
