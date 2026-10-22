@@ -122,12 +122,30 @@ Timestamp tokens are always signed with RSA PKCS#1 v1.5 (or ECDSA for an EC sign
 
 ---
 
+## Algorithms UCM does not support
+
+UCM does not issue certificates, CRLs or signatures with the algorithms below, and no compliance profile accepts them.
+
+| Algorithm | Why it is not supported |
+|---|---|
+| **FRP256v1** (French ANSSI curve) | Not provided by OpenSSL 3.5, by the Python `cryptography` library or by asn1crypto, so there is no signing or key generation path to build on. Reference texts such as the ECCG agreed mechanisms list it, but no mainstream client or library implements it. |
+| **SM2, SM3, SM4** (Chinese national suite) | SM2 signatures are not available in the Python `cryptography` library, and some distribution builds of OpenSSL are compiled without SM2 and SM4. Mainstream browsers and operating system stacks (for example Windows CNG) do not validate SM2 certificates. |
+| **GOST R 34.10-2012, GOST R 34.11-2012, GOST R 34.12-2015** (Russian national suite) | Not part of OpenSSL 3.5 or of the Python `cryptography` library; the external GOST engine is not packaged with UCM. Only specialised clients implement it. |
+
+What UCM does with them:
+
+- **No issuance.** They cannot be chosen for a CA key, a certificate key or a signature, in the interface, the API, templates or any enrollment protocol.
+- **Tolerant import.** A certificate imported into the trust store that uses one of these algorithms is stored and displayed by its OID, without an error.
+- **Chains marked unverifiable.** UCM cannot check signatures made with these algorithms, so a chain that depends on one is marked as not verifiable instead of valid or invalid.
+
+---
+
 ## Limits
 
 - **Not a certification or a qualification.** A profile helps align UCM's behavior with a reference text. It does not make UCM, or a CA run with it, certified, qualified or approved, and it covers algorithms and key handling, not the organizational, audit or process requirements of a scheme such as eIDAS.
 - **Reference versions are fixed in code** and named above; a new edition of a text arrives with a new UCM release.
 - **Brainpool** curves are planned and not part of the profiles yet.
-- **FRP256v1**, **SM2/SM3/SM4** and **GOST** suites are not supported.
+- **FRP256v1**, **SM2/SM3/SM4** and **GOST** suites are not supported: see [Algorithms UCM does not support](#algorithms-ucm-does-not-support).
 - Ed25519 and Ed448 keys are refused under `bsi` and `eu-acm` and advised against under `anssi`.
 
 ---
