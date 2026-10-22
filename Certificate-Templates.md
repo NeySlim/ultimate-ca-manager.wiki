@@ -66,6 +66,38 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
 
 A template describes end-entity certificates: the CA-only key usages `keyCertSign` and `cRLSign` are dropped (v2.228). Templates have no maximum validity: the field was removed in v2.236 because nothing stored it; a ceiling is set on an [issuance policy](Approval-Workflows), which caps issuance and renewal.
 
+## qcStatements (ETSI EN 319 412-5)
+
+A template can add the qcStatements extension (RFC 3739, ETSI EN 319 412-5) and extra certificate policy OIDs. The editor has a **qcStatements and policy OIDs** block; every field is optional.
+
+| Field | Meaning |
+|---|---|
+| **QcCompliance** or **QcCClegislation** | Qualified certificate statement, or the ISO 3166 country codes whose legislation applies. The two exclude each other |
+| **QcType** | `esign` (electronic signature), `eseal` (electronic seal) or `web` (website authentication) |
+| **QcSSCD** | The private key is in a qualified signature creation device |
+| **QcPDS** | PKI disclosure statements: an `https` URL and a two-letter language code each, one of them in English |
+| **QcRetentionPeriod** | Retention period, in years |
+| **QcLimitValue** | Currency (ISO 4217), amount and exponent |
+| **Semantics identifier** | `natural`, `legal`, `eidas-natural` or `eidas-legal` |
+
+**Policy OIDs.** The template also takes certificate policy OIDs (up to 20), added after the CA's CPS policy. The ETSI policies usually paired with these statements:
+
+| Policy | OID |
+|---|---|
+| QCP-n | `0.4.0.194112.1.0` |
+| QCP-l | `0.4.0.194112.1.1` |
+| QCP-n-qscd | `0.4.0.194112.1.2` |
+| QCP-l-qscd | `0.4.0.194112.1.3` |
+| QCP-w | `0.4.0.194112.1.4` |
+
+**Where they apply.** Certificates issued from the UI, Sign CSR (single and bulk), ACME, SCEP and approvals carry the extension and the policies, and a renewal keeps them. EST, WSTEP and mTLS enrollment do not add them.
+
+**Checking the result.** The certificate details decode the extension. Run the `etsi` profile of the lint dialog on the certificate (see [Certificate Operations](Certificate-Operations#conformance-linting-v2170)).
+
+> **Warning.** QcCompliance is a legal statement that a certificate is a qualified certificate under eIDAS, and only a qualified trust service provider may make it. UCM adds what you declare and does not check your status: it does not make a certificate qualified.
+
+Out of scope: QcIdentMethod, QcQSCDlegislation and the PSD2 statements (ETSI TS 119 495). The API fields are described in the [API reference](API-Reference).
+
 ## Managing Templates
 
 ### System and custom templates

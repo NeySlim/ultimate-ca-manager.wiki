@@ -130,6 +130,7 @@ The **Lint** action on a certificate's detail panel runs it through standards li
 **Profiles:**
 - **RFC 5280** — the IETF X.509 profile; always relevant, even for a private/internal PKI.
 - **CA/Browser Forum** — Baseline Requirements for public TLS server certificates. These rules target publicly-trusted certificates, so expect some non-applicable findings on an internal PKI (e.g. validity period, mandatory SAN/AIA/policy extensions).
+- **ETSI** (`etsi`): ETSI EN 319 412 profiles for qualified and non-qualified certificates, useful to check a certificate carrying [qcStatements](Certificate-Templates#qcstatements-etsi-en-319-412-5). The certificate type is detected from the certificate itself.
 
 **Findings** are graded by severity: `fatal`, `error`, `warning`, `notice`, `info`. A clean certificate shows *No issues found*.
 

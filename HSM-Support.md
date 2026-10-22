@@ -158,6 +158,10 @@ OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via
 
 ---
 
+### Declared certification
+
+Each provider has an optional **Declared certification** field: Common Criteria EAL 4+, EUCC (high assurance), FIPS 140-3 level 3, FIPS 140-2 level 3 or Other. It is declarative: the operator states it and UCM does not verify the device. The [`eu-acm` compliance profile](Compliance-Profiles) reads it to decide whether a CA key held on this provider is accepted. In the API it is the `certification` field (`cc-eal4+`, `eucc-high`, `fips-140-3-l3`, `fips-140-2-l3`, `other`; empty means not declared), and it travels in backups.
+
 ## Key Management
 
 ### Generating Keys

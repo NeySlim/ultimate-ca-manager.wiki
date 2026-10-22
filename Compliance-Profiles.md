@@ -45,6 +45,7 @@ Key types use UCM's labels (`RSA-3072`, `EC-P256`, ...). "NIST curves" means `EC
 | Signature schemes advised against | RSA PKCS#1 v1.5, EdDSA | none | RSA PKCS#1 v1.5 |
 | Validity horizon advice | none | notice when a certificate is valid beyond 2035-12-31 | none |
 | CA key in a hardware module | not required | not required | **required**: a software, SoftHSM or OpenBao key is refused; an Azure or Google key only counts when it is HSM-protected |
+| Declared HSM certification | not required | not required | **required** when the CA key is on an HSM: see the note below |
 | TSA signer key | advice: EC key | **refusal unless EC** | advice: EC key |
 | Post-quantum signature alone (ML-DSA) | refused without a classical certificate paired with it | same | same |
 | PKCS#12 with 3DES/SHA-1 | refused | refused | refused |
@@ -55,6 +56,7 @@ Notes:
 - The horizon rules compare the end date of the issued certificate (or of the CA) with the date, so a short-lived RSA-2048 leaf is still accepted under `anssi` until the date arrives.
 - A policy whose allowed key types are all unknown to UCM now refuses issuance, instead of silently allowing everything. The preflight reports it.
 - For the HSM rule, a key in a PKCS#11 module or AWS CloudHSM counts as HSM-held. SoftHSM, recognised by its module path or its provider name, is refused. An OpenBao transit key is a software key and is refused. An Azure Key Vault key counts when its type is RSA-HSM or EC-HSM, a Google Cloud KMS key when its protection level is HSM; UCM records this when it creates or syncs the key, so sync the provider keys of an older key before attaching `eu-acm`. A key whose protection UCM has not recorded is refused.
+- Under `eu-acm`, a CA key on an HSM also needs an accepted certification declared on its HSM provider (see [HSM Support](HSM-Support#declared-certification)). Common Criteria EAL 4+ and EUCC (high assurance) are accepted without an end date; FIPS 140-3 level 3 is accepted until 2030-12-31 (Implementing Regulation (EU) 2025/1943); FIPS 140-2 level 3, Other and no declaration are refused. UCM does not verify the declaration.
 - UCM does not issue ML-DSA certificates today. The rule is in place so a future release cannot issue one alone under a profile.
 - Brainpool curves (`EC-BP256`, `EC-BP384`, `EC-BP512`) are accepted by every profile. Under `bsi` they are the preferred curves and the NIST curves get a notice. Under `anssi` they get a notice: the guide lists them among its curves but not among its signature mechanisms. Brainpool is refused in FIPS mode, and most browsers, Go, rustls and Java without Bouncy Castle do not accept it in TLS: see [Brainpool curves](CA-Management#brainpool-curves) before using it for TLS certificates.
 
@@ -106,7 +108,7 @@ The database is opened read-only. Exit codes:
 | 1 | at least one blocker |
 | 2 | a check could not run, or the profile or the CA is unknown |
 
-**Checks.** Blockers: CA key type, Ed25519/Ed448 CA keys, CA signature scheme, CA validity beyond the key horizon, CA key not in an HSM when required, certificates valid beyond a horizon, templates, policies and ACME profiles that allow what the profile refuses, policies whose key types are all unknown, delegated OCSP responder keys, and the timestamping signer key. Each has an advisory twin at warning (or information) level for what the profile only advises against.
+**Checks.** Blockers: CA key type, Ed25519/Ed448 CA keys, CA signature scheme, CA validity beyond the key horizon, CA key not in an HSM when required, CA key on an HSM without an accepted declared certification (`ca.hsm_certification`, which lists the CAs concerned), certificates valid beyond a horizon, templates, policies and ACME profiles that allow what the profile refuses, policies whose key types are all unknown, delegated OCSP responder keys, and the timestamping signer key. Each has an advisory twin at warning (or information) level for what the profile only advises against.
 
 ---
 
