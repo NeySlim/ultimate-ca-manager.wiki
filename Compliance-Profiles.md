@@ -37,9 +37,9 @@ Key types use UCM's labels (`RSA-3072`, `EC-P256`, ...). "NIST curves" means `EC
 
 | Rule | `anssi` | `bsi` | `eu-acm` |
 |---|---|---|---|
-| Key types accepted | RSA-2048, RSA-3072, RSA-4096, NIST curves, Ed25519, Ed448 | RSA-3072, RSA-4096, NIST curves | RSA-2048, RSA-3072, RSA-4096, NIST curves |
+| Key types accepted | RSA-2048, RSA-3072, RSA-4096, NIST curves, Brainpool curves, Ed25519, Ed448 | RSA-3072, RSA-4096, Brainpool curves, NIST curves | RSA-2048, RSA-3072, RSA-4096, NIST curves, Brainpool curves |
 | Key types refused | everything else | everything else, **Ed25519 and Ed448 included** | everything else, **Ed25519 and Ed448 included** |
-| Key types advised against | RSA-2048, Ed25519, Ed448 | NIST curves (notice only) | RSA-2048 |
+| Key types advised against | RSA-2048, Brainpool curves, Ed25519, Ed448 | NIST curves (notice only) | RSA-2048 |
 | RSA-2048 end date | refusal when the certificate is valid beyond 2030-12-31 | refused | refusal when valid beyond 2028-12-31, and no new RSA-2048 certificate after 2026-12-31 |
 | Signature schemes accepted | RSA PKCS#1 v1.5, RSA-PSS, ECDSA, EdDSA | RSA-PSS, ECDSA | RSA PKCS#1 v1.5, RSA-PSS, ECDSA |
 | Signature schemes advised against | RSA PKCS#1 v1.5, EdDSA | none | RSA PKCS#1 v1.5 |
@@ -56,7 +56,7 @@ Notes:
 - A policy whose allowed key types are all unknown to UCM now refuses issuance, instead of silently allowing everything. The preflight reports it.
 - For the HSM rule, a key in a PKCS#11 module or AWS CloudHSM counts as HSM-held. SoftHSM, recognised by its module path or its provider name, is refused. An OpenBao transit key is a software key and is refused. An Azure Key Vault key counts when its type is RSA-HSM or EC-HSM, a Google Cloud KMS key when its protection level is HSM; UCM records this when it creates or syncs the key, so sync the provider keys of an older key before attaching `eu-acm`. A key whose protection UCM has not recorded is refused.
 - UCM does not issue ML-DSA certificates today. The rule is in place so a future release cannot issue one alone under a profile.
-- Brainpool curves are not part of the profiles yet; they arrive with Brainpool support. Under `bsi` the NIST curves are accepted with a notice.
+- Brainpool curves (`EC-BP256`, `EC-BP384`, `EC-BP512`) are accepted by every profile. Under `bsi` they are the preferred curves and the NIST curves get a notice. Under `anssi` they get a notice: the guide lists them among its curves but not among its signature mechanisms. Brainpool is refused in FIPS mode, and most browsers, Go, rustls and Java without Bouncy Castle do not accept it in TLS: see [Brainpool curves](CA-Management#brainpool-curves) before using it for TLS certificates.
 
 ---
 
@@ -144,7 +144,6 @@ What UCM does with them:
 
 - **Not a certification or a qualification.** A profile helps align UCM's behavior with a reference text. It does not make UCM, or a CA run with it, certified, qualified or approved, and it covers algorithms and key handling, not the organizational, audit or process requirements of a scheme such as eIDAS.
 - **Reference versions are fixed in code** and named above; a new edition of a text arrives with a new UCM release.
-- **Brainpool** curves are planned and not part of the profiles yet.
 - **FRP256v1**, **SM2/SM3/SM4** and **GOST** suites are not supported: see [Algorithms UCM does not support](#algorithms-ucm-does-not-support).
 - Ed25519 and Ed448 keys are refused under `bsi` and `eu-acm` and advised against under `anssi`.
 

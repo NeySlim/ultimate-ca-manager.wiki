@@ -41,6 +41,7 @@ UCM supports the following CA operations:
   - `ECDSA P-256` - Modern, efficient (recommended)
   - `ECDSA P-384` - Higher security
   - `ECDSA P-521` - Maximum security
+  - `EC Brainpool P256r1`, `P384r1`, `P512r1` - outside FIPS mode, limited client support (see [Brainpool curves](#brainpool-curves))
   - Ed25519 and Ed448 are not offered when creating a CA
   
 - **Hash Algorithm**:
@@ -295,6 +296,9 @@ A CA is refused with 409 while it still has certificates or is still named by a 
 - **ECDSA P-256**: Modern standard, fast, smaller certificates Recommended
 - **ECDSA P-384**: Enhanced security
 - **ECDSA P-521**: Maximum security
+
+#### Brainpool curves
+Brainpool P256r1, P384r1 and P512r1 (RFC 5639, labels `EC-BP256`, `EC-BP384`, `EC-BP512`) can be used for CA and certificate keys outside FIPS mode, and on an HSM through PKCS#11 only. Their default digests are SHA-256, SHA-384 and SHA-512. They suit chains and signatures checked by OpenSSL or Windows. For TLS they are a poor choice today: Chrome and Chromium, Firefox, Go, rustls, GnuTLS and Java without Bouncy Castle refuse them, and Windows Schannel does not enable them by default. The `bsi` [compliance profile](Compliance-Profiles) prefers them, but none requires them.
 
 ### Hash Algorithm Selection
 - **SHA-256**: Standard, recommended for most use cases
