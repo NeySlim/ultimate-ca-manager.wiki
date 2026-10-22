@@ -44,7 +44,7 @@ Key types use UCM's labels (`RSA-3072`, `EC-P256`, ...). "NIST curves" means `EC
 | Signature schemes accepted | RSA PKCS#1 v1.5, RSA-PSS, ECDSA, EdDSA | RSA-PSS, ECDSA | RSA PKCS#1 v1.5, RSA-PSS, ECDSA |
 | Signature schemes advised against | RSA PKCS#1 v1.5, EdDSA | none | RSA PKCS#1 v1.5 |
 | Validity horizon advice | none | notice when a certificate is valid beyond 2035-12-31 | none |
-| CA key in a hardware module | not required | not required | **required**: a software key or a SoftHSM key is refused; a key held by any other HSM provider is accepted |
+| CA key in a hardware module | not required | not required | **required**: a software, SoftHSM or OpenBao key is refused; an Azure or Google key only counts when it is HSM-protected |
 | TSA signer key | advice: EC key | **refusal unless EC** | advice: EC key |
 | Post-quantum signature alone (ML-DSA) | refused without a classical certificate paired with it | same | same |
 | PKCS#12 with 3DES/SHA-1 | refused | refused | refused |
@@ -54,7 +54,7 @@ Notes:
 - The signature scheme rule applies to the key that signs: the CA key. An RSA CA created with PKCS#1 v1.5 can be switched to RSA-PSS in its settings (see [CA Management](CA-Management)).
 - The horizon rules compare the end date of the issued certificate (or of the CA) with the date, so a short-lived RSA-2048 leaf is still accepted under `anssi` until the date arrives.
 - A policy whose allowed key types are all unknown to UCM now refuses issuance, instead of silently allowing everything. The preflight reports it.
-- For the HSM rule, a key held by a PKCS#11 module, OpenBao, Azure Key Vault or Google Cloud KMS counts as HSM-held: UCM cannot see how the provider protects it, so check that on the provider side. SoftHSM is recognised by its module path or its provider name and refused.
+- For the HSM rule, a key in a PKCS#11 module or AWS CloudHSM counts as HSM-held. SoftHSM, recognised by its module path or its provider name, is refused. An OpenBao transit key is a software key and is refused. An Azure Key Vault key counts when its type is RSA-HSM or EC-HSM, a Google Cloud KMS key when its protection level is HSM; UCM records this when it creates or syncs the key, so sync the provider keys of an older key before attaching `eu-acm`. A key whose protection UCM has not recorded is refused.
 - UCM does not issue ML-DSA certificates today. The rule is in place so a future release cannot issue one alone under a profile.
 - Brainpool curves are not part of the profiles yet; they arrive with Brainpool support. Under `bsi` the NIST curves are accepted with a notice.
 
