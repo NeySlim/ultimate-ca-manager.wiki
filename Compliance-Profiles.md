@@ -44,7 +44,7 @@ Key types use UCM's labels (`RSA-3072`, `EC-P256`, ...). "NIST curves" means `EC
 | Signature schemes accepted | RSA PKCS#1 v1.5, RSA-PSS, ECDSA, EdDSA | RSA-PSS, ECDSA | RSA PKCS#1 v1.5, RSA-PSS, ECDSA |
 | Signature schemes advised against | RSA PKCS#1 v1.5, EdDSA | none | RSA PKCS#1 v1.5 |
 | Validity horizon advice | none | notice when a certificate is valid beyond 2035-12-31 | none |
-| CA key in a hardware module | not required | not required | **required**: a software key or a SoftHSM key is refused |
+| CA key in a hardware module | not required | not required | **required**: a software key or a SoftHSM key is refused; a key held by any other HSM provider is accepted |
 | TSA signer key | advice: EC key | **refusal unless EC** | advice: EC key |
 | Post-quantum signature alone (ML-DSA) | refused without a classical certificate paired with it | same | same |
 | PKCS#12 with 3DES/SHA-1 | refused | refused | refused |
@@ -54,6 +54,7 @@ Notes:
 - The signature scheme rule applies to the key that signs: the CA key. An RSA CA created with PKCS#1 v1.5 can be switched to RSA-PSS in its settings (see [CA Management](CA-Management)).
 - The horizon rules compare the end date of the issued certificate (or of the CA) with the date, so a short-lived RSA-2048 leaf is still accepted under `anssi` until the date arrives.
 - A policy whose allowed key types are all unknown to UCM now refuses issuance, instead of silently allowing everything. The preflight reports it.
+- For the HSM rule, a key held by a PKCS#11 module, OpenBao, Azure Key Vault or Google Cloud KMS counts as HSM-held: UCM cannot see how the provider protects it, so check that on the provider side. SoftHSM is recognised by its module path or its provider name and refused.
 - UCM does not issue ML-DSA certificates today. The rule is in place so a future release cannot issue one alone under a profile.
 - Brainpool curves are not part of the profiles yet; they arrive with Brainpool support. Under `bsi` the NIST curves are accepted with a notice.
 
@@ -65,7 +66,7 @@ Notes:
 - **`bsi`:** the German technical guideline. Strictest on keys and schemes: RSA-PSS or ECDSA only, no EdDSA, RSA at 3072 bits or more.
 - **`eu-acm`:** the European agreed mechanisms. Requires the CA key to be in an HSM, and closes RSA-2048 issuance at the end of 2026.
 
-When you create a CA you can name a profile: the **Compliance profile** selector of the Create CA form, or `complianceProfile` in the API. For an intermediate CA the form proposes the parent's profile, otherwise the instance default, and it only offers the keys, digests and RSA signature schemes the profile allows (RSA-PSS only under `bsi`, HSM storage only under `eu-acm`). The CA you create must itself meet the profile: its key type, its signature scheme and, for `eu-acm`, an HSM-held key. The server inherits nothing silently: a sub-CA gets the profile you name, or the instance default.
+When you create a CA you can name a profile: the **Compliance profile** selector of the Create CA form, or `complianceProfile` in the API. For an intermediate CA the form proposes the parent's profile, otherwise the instance default, and it only offers the keys, digests and RSA signature schemes the profile allows (RSA-PSS only under `bsi`, HSM storage only under `eu-acm`). The CA you create must itself meet the profile: its key type, its signature scheme and, for `eu-acm`, an HSM-held key. For an intermediate CA the parent signs its certificate, so the parent's key must meet the new CA's profile too: a `bsi` sub-CA needs a parent that signs RSA-PSS or ECDSA, an `eu-acm` sub-CA a parent whose key is HSM-held. The server inherits nothing silently: a sub-CA gets the profile you name, or the instance default.
 
 If the request names no profile, the instance default applies. Set it in **Settings > About > Compliance profiles** (permission `admin:settings`), or with `PATCH /api/v2/settings/general` and `{"compliance_profile_default": "bsi"}` (empty means none). The change is recorded in the audit log.
 
@@ -73,7 +74,7 @@ If the request names no profile, the instance default applies. Set it in **Setti
 
 ## Attaching a profile to an existing CA
 
-In the CA details, **Attach a profile** (or **Change profile**) runs the [preflight](#preflight) for the chosen profile on that CA, shows its findings, and asks for confirmation; **Remove profile** takes it off. Attaching or changing needs `write:cas` and `admin:system` (the preflight requires it); removing needs `write:cas`.
+In the CA details, **Attach a profile** (or **Change profile**) runs the [preflight](#preflight) for the chosen profile on that CA, shows its findings, and asks for confirmation; **Remove profile** takes it off. In the interface, attaching or changing needs `write:cas` and `admin:system` (the preflight requires it); removing needs `write:cas`. The API takes the change with `write:cas` alone and runs no preflight: run it first.
 
 1. Run the [preflight](#preflight) for the profile and that CA.
 2. Read what it reports: blockers are what the profile would refuse from now on, warnings are what it would advise against.
