@@ -1,6 +1,6 @@
 # WebAuthn / FIDO2 Support
 
-**Version:** 2.244  
+**Version:** 2.245  
 **Status:** ✅ Production Ready  
 **Standard:** [W3C WebAuthn](https://www.w3.org/TR/webauthn/)
 

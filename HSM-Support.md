@@ -259,7 +259,7 @@ For the Docker image, set the env var on the container:
 ```yaml
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.244
+    image: neyslim/ultimate-ca-manager:2.245
     environment:
       - UCM_ALLOW_RUNTIME_PIP=1
 ```

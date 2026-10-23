@@ -1,6 +1,6 @@
 # mTLS Authentication
 
-**Version:** 2.244  
+**Version:** 2.245  
 **Status:** Experimental (the mTLS settings block carries an Experimental badge in the UI)
 
 ---

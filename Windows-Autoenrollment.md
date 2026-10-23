@@ -1,6 +1,6 @@
 # Windows Autoenrollment (MS-XCEP / MS-WSTEP)
 
-**Version:** 2.244 (introduced in 2.207)  
+**Version:** 2.245 (introduced in 2.207)  
 **Status:** ✅ Production Ready  
 **Specs:** [MS-XCEP](https://learn.microsoft.com/openspecs/windows_protocols/ms-xcep/), [MS-WSTEP](https://learn.microsoft.com/openspecs/windows_protocols/ms-wstep/)
 
