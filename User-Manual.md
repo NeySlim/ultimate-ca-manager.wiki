@@ -31,7 +31,7 @@ Complete guide for using Ultimate Certificate Manager.
    - **Username**: `admin`
    - **Password**: `changeme123` (or the value of the `INITIAL_ADMIN_PASSWORD` environment variable)
    
-   ⚠️ **Important**: UCM forces a password change at first login.
+   ⚠️ **Important**: UCM forces a password change at first login. Until then the server refuses every other request of that session, API included.
 
 3. **Accept self-signed certificate**
    - Your browser will display a warning

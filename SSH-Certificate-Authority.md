@@ -22,8 +22,14 @@ Navigate to **SSH → SSH CAs** and click **Create SSH CA**.
 | **Key Type** | `ed25519` (recommended), `rsa` (always 4096 bits; the size selector, which was ignored, is gone since 2.243), or `ecdsa` (256/384/521) |
 | **Default TTL** | Default certificate lifetime — accepts seconds or duration suffixes, e.g. `24h`, `7d`, `365d` (see below) |
 | **Max TTL** | Upper bound on any certificate lifetime signed by this CA |
+| **Allowed Principals** | Comma-separated patterns (`deploy`, `team-*`, `web??.example.com`); every principal in a request must match one |
+| **Allow any principal** | Lets a CA with an empty list sign for any name, `root` included (since 2.245) |
 
 The CA generates a key pair automatically. The public key is available for download and distribution (the detail panel's download and copy buttons were repaired in v2.207).
+
+### Allowed principals (since 2.245)
+
+A CA with no allowed principals signs nothing unless **Allow any principal** is ticked (`allow_any_principal: true` in the API). Before 2.245, an empty list meant any principal, `root` included; the upgrade ticks the option on the CAs that had no list, so they keep signing. Untick it once their principals are listed.
 
 ### TTL format (since v2.205)
 

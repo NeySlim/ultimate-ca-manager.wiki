@@ -49,7 +49,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 |----------|---------|-------------|
 | `SECRET_KEY` | *(auto-generated)* | **Required** — Flask session encryption key |
 | `INITIAL_ADMIN_USERNAME` | `admin` | First-run admin username |
-| `INITIAL_ADMIN_PASSWORD` | `changeme123` | First-run admin password |
+| `INITIAL_ADMIN_PASSWORD` | `changeme123` | First-run admin password. The default must be changed at first login before anything else, API included; a password you set here does not |
 | `INITIAL_ADMIN_EMAIL` | `admin@localhost` | First-run admin email |
 
 The Docker image reads `UCM_INITIAL_ADMIN_PASSWORD`, and since 2.243 `INITIAL_ADMIN_PASSWORD` too. With the Helm chart, set `initialAdminPassword`: before 2.243 it had no effect and every install started with `changeme123`.

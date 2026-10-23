@@ -19,7 +19,7 @@ UCM can submit the certificates it issues to CT logs, and embed the resulting SC
 | Setting | Effect |
 |---------|--------|
 | **Enable Certificate Transparency** | Allows manual submission, auto-submit and, since 2.243, SCT embedding: the embedding switches below apply, and are shown, only while CT is enabled. Before 2.243 they applied even with CT disabled |
-| **CT Log URLs** | Logs to submit to. Default since 2.243: Google Argon 2026h2 and 2027h1 (`https://ct.googleapis.com/logs/us1/argon2026h2/`, `.../argon2027h1/`) and Cloudflare Nimbus 2026 and 2027 (`https://ct.cloudflare.com/logs/nimbus2026/`, `.../nimbus2027/`); before, the list named the retired Argon 2026h1 shard. Temporally sharded logs only accept certificates whose expiry falls in their window, so review the list as shards roll over. Saving with no list keeps the built-in logs (since 2.243 the settings save again in that case) |
+| **CT Log URLs** | Logs to submit to. Default since 2.243: Google Argon 2026h2 and 2027h1 (`https://ct.googleapis.com/logs/us1/argon2026h2/`, `.../argon2027h1/`) and Cloudflare Nimbus 2026 and 2027 (`https://ct.cloudflare.com/logs/nimbus2026/`, `.../nimbus2027/`); before, the list named the retired Argon 2026h1 shard. Temporally sharded logs only accept certificates whose expiry falls in their window, so review the list as shards roll over. Saving with no list keeps the built-in logs (since 2.243 the settings save again in that case). Since 2.245 a URL that is not `http(s)://`, or that targets loopback or a cloud metadata address, is refused when saving |
 | **Auto-submit new certificates to CT logs** | With embedding off, submits each issued certificate and its issuer to the logs in the background and stores the returned SCTs, which appear in its details when the logs answer. Since 2.243 on every issuance path (form, CSR signing, renewals, approvals, ACME, SCEP, EST); before, only mTLS enrolment certificates were submitted |
 | **Embed SCTs at issuance (pre-certificate flow)** | Submits a pre-certificate before issuance and embeds the SCT list (OID `1.3.6.1.4.1.11129.2.4.2`) in the final certificate |
 | **Require SCTs (fail issuance if no log responds)** | With embedding on, refuses to issue when no log returns an SCT |
@@ -58,7 +58,7 @@ The certificate detail view lists the SCTs UCM recorded for the certificate (log
 CT is primarily relevant for **publicly trusted certificates**. For internal/private PKI:
 
 - Internal CAs are not required to log to public CT logs
-- Private CT logs can be deployed for internal audit purposes
+- Private CT logs can be deployed for internal audit purposes. UCM checks a log's TLS certificate against the Mozilla roots bundled with Python, not the system store: for a log served under an internal CA, point `REQUESTS_CA_BUNDLE` at a PEM bundle that includes it, in `/etc/ucm/ucm.env` (or the container environment), then restart UCM
 - UCM issues certificates without SCTs unless CT is configured (see above)
 
 ## Monitoring Certificate Transparency

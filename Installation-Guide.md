@@ -135,7 +135,7 @@ After installation, login with:
 - **Username**: `admin`
 - **Password**: `changeme123`
 
-⚠️ **You will be forced to change the password on first login for security.**
+⚠️ **The first login must set a new password.** Until then the server refuses every other request of that session, API included.
 
 ---
 

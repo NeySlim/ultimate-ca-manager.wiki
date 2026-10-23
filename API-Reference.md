@@ -79,10 +79,13 @@ UCM uses session-based authentication. On successful login, the server sets an H
     },
     "role": "admin",
     "permissions": ["*"],
-    "csrf_token": "abc123..."
+    "csrf_token": "abc123...",
+    "force_password_change": false
   }
 }
 ```
+
+**Forced password change.** While `force_password_change` is `true` (the first-boot `admin` account, for instance), the session may only set a new password with `POST /api/v2/account/password` and `{"new_password": "..."}`, or log out. Every other call answers `403` with `"must_change_password": true`. API keys are not affected: creating one already needs a session past the change.
 
 ### mTLS Login
 
@@ -1444,11 +1447,12 @@ SSH CAs and certificates are managed separately from X.509. Permissions use the 
   "default_ttl": 31536000,
   "max_ttl": 63072000,
   "allowed_principals": ["*.example.com"],
+  "allow_any_principal": false,
   "comment": "optional"
 }
 ```
 
-`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. `default_ttl`/`max_ttl` accept plain numbers (seconds) or, since v2.205, duration strings with `s`/`m`/`h`/`d`/`w`/`y` suffixes (`"24h"`, `"7d"`, `"365d"`); the same formats apply on update and import (`max_ttl: 0` = no cap). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time.
+`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. `default_ttl`/`max_ttl` accept plain numbers (seconds) or, since v2.205, duration strings with `s`/`m`/`h`/`d`/`w`/`y` suffixes (`"24h"`, `"7d"`, `"365d"`); the same formats apply on update and import (`max_ttl: 0` = no cap). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time. Since 2.245, a CA without a list signs nothing unless `allow_any_principal` (a boolean, also accepted on update and import) is `true`.
 
 ### Get / Update / Delete SSH CA
 
