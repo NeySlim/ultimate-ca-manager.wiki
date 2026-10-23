@@ -15,9 +15,6 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
   (NIST FIPS 203, 204 and 205), requested in
   [#396](https://github.com/NeySlim/ultimate-ca-manager/issues/396).
 - **CMP Protocol (RFC 4210)**: Certificate Management Protocol support.
-- **European compliance profiles**: ANSSI, BSI and EUCC (ECCG ACM) profiles
-  that restrict algorithms and key sizes per CA, with RSA-PSS signatures,
-  RSA-3072 by default for new CAs and Brainpool curves.
 - **Cross-signed CA certificates**: attach one or more cross-signed
   certificates to an existing CA and serve the cross-signed chain during a root
   rollover, in exports, deployments, ACME (alternate chains), EST, SCEP and AIA,
@@ -30,6 +27,13 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
 
 ## Recently shipped
 
+- **v2.244**: per-CA compliance profiles aligned with ANSSI, BSI and the ECCG
+  agreed mechanisms, with a preflight; RSA-PSS signatures per CA; RSA-3072 by
+  default for new CAs; Brainpool curves; qcStatements and policy OIDs in
+  templates, ETSI linting and a declared HSM certification; SAML role mapping
+  reads the assertion groups and can grant custom roles
+  ([#408](https://github.com/NeySlim/ultimate-ca-manager/issues/408)); EST
+  fixes for FortiGate ([#405](https://github.com/NeySlim/ultimate-ca-manager/issues/405)).
 - **v2.243**: UCM is now licensed under AGPL-3.0-only, with a commercial
   licence; policies can put revocations and renewals under approval; a
   security key can be the second factor; the web interface and management API

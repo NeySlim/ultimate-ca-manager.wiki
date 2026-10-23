@@ -1,6 +1,6 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.243-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.244-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
@@ -210,11 +210,11 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.243`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.243`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.243/ucm_2.243_all.deb`
-- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.243/ucm-2.243-1.fc43.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.243/ucm-el9-2.243-1.el9.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.244`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.244`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.244/ucm_2.244_all.deb`
+- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.244/ucm-2.244-1.fc43.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.244/ucm-el9-2.244-1.el9.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -228,7 +228,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
-- **[Recently shipped](Roadmap#recently-shipped)**: one line per recent version, from 2.233 to 2.243
+- **[Recently shipped](Roadmap#recently-shipped)**: one line per recent version, from 2.233 to 2.244
 - **[Release Notes Archive](Release-Notes-Archive)**: highlights and notes of older versions
 
 ---
@@ -237,7 +237,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.243 |
+| Latest Stable | 2.244 |
 | Previous Stable | 2.242 |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |

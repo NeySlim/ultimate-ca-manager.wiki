@@ -9,7 +9,7 @@ Quick start guide to get operational in 10 minutes.
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-UCM_VERSION=2.243
+UCM_VERSION=2.244
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
@@ -28,7 +28,7 @@ sudo systemctl status ucm
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-UCM_VERSION=2.243
+UCM_VERSION=2.244
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
@@ -49,7 +49,7 @@ sudo systemctl status ucm
 docker run -d --name ucm -p 8443:8443 -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  ghcr.io/neyslim/ultimate-ca-manager:2.243
+  ghcr.io/neyslim/ultimate-ca-manager:2.244
 ```
 
 > ⚠️ Both volumes are required: `/etc/ucm` holds `master.key`, which encrypts every private key. Recreating the container without it makes all encrypted keys **unrecoverable**.
