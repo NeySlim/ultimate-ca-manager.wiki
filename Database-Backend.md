@@ -1,6 +1,6 @@
 # Database Backend
 
-**Version:** 2.245
+**Version:** 2.246
 
 UCM supports two database backends:
 

@@ -27,6 +27,11 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
 
 ## Recently shipped
 
+- **v2.246**: an optional DNS UPDATE (RFC 2136) listener lets standard
+  rfc2136 solvers answer DNS-01 through the ACME proxy with per-account TSIG
+  keys; authorization deactivation (RFC 8555 §7.5.2); a known account key
+  gets its account back before any EAB check; each PostgreSQL worker opens
+  its own database connections
 - **v2.244**: per-CA compliance profiles aligned with ANSSI, BSI and the ECCG
   agreed mechanisms, with a preflight; RSA-PSS signatures per CA; RSA-3072 by
   default for new CAs; Brainpool curves; qcStatements and policy OIDs in
