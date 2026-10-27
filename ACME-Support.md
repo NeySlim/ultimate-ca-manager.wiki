@@ -69,6 +69,7 @@ Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3
 - Distribute the `kid` + HMAC to clients (cert-manager, certbot, acme.sh)
 - Clients sign a JWS over the MAC key on `newAccount` to bind their account
 - Revoking a `kid` refuses new bindings; existing bound accounts continue to work
+- A key that is already registered gets its existing account back from `newAccount` (`200`), with or without EAB, and no EAB is checked or consumed again (RFC 8555 §7.3.1, since v2.246). A deactivated or revoked account still gets `401`
 - All issuance / rotation / revocation operations are audited under the operator who performed them
 - Brings UCM in line with public ACME CAs (Let's Encrypt EAB, ZeroSSL, Google Trust Services)
 - Backup/restore round-trips `acme_eab_credentials` alongside `acme_accounts`
@@ -291,6 +292,20 @@ For example `.../acme/proxy/letsencrypt-staging/directory` and `.../acme/proxy/z
 - Resource access (authz, challenge, order, certificate) requires a **positive owner match**; challenge-to-order resolution has no approximate fallback and fails closed when the identifier cannot be determined
 - An authorization the upstream CA already reports as valid (a pre-validated or onboarded domain, typically on an EAB-bound account) is passed through untouched, so the client goes straight to finalize (since v2.220); a pending authorization without a dns-01 challenge is still refused, since the proxy automates dns-01 only
 - Proxied calls **cache the upstream directory, finalize URLs, challenge mappings and pool `Replay-Nonce` values** — fewer upstream round-trips per request; all caches are advisory (a miss falls back to the upstream)
+
+#### Authorization deactivation (v2.246)
+
+A client can deactivate an authorization (RFC 8555 §7.5.2), as lego does after a failed validation, on the native server and through the proxy. The proxy deactivates the upstream authorization only when no other pending order shares it; otherwise only the requesting client's order sees it deactivated. Either way that order becomes invalid.
+
+#### DNS UPDATE listener (v2.246)
+
+Standard DNS-01 solvers that speak RFC 2136 (cert-manager `rfc2136`, lego, certbot, acme.sh, win-acme, Posh-ACME) can answer their challenge by sending a TSIG-signed DNS UPDATE to UCM, with no DNS API token of their own. UCM checks the TXT value against the client's pending proxy order and publishes the record itself through its DNS provider (ACME → Domains); the update only proves the client holds the right value.
+
+- **Off by default.** Enable it with `UCM_DNS_UPDATE_PORT=8053` (or the `dns_update_port` setting) and restart. UDP and TCP on the same port, 1024 to 65535; map port 53 to it with a firewall redirect, `-p 53:8053/udp -p 53:8053/tcp` in Docker, or `dnsUpdate.enabled=true` in the Helm chart
+- **Keys per proxy account.** Create a TSIG key (`hmac-sha256` by default) on the CA account (**DNS UPDATE keys**); the secret is shown once
+- **Internal network only.** The listener answers unsigned SOA queries for pending names: bind it to an internal address with `UCM_DNS_UPDATE_HOST` and a firewall
+
+Details: [Admin Guide, DNS UPDATE listener](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/ADMIN_GUIDE.md#acme-proxy-dns-update-listener-rfc-2136), per-client settings in [acme-proxy-dns-update.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/acme-proxy-dns-update.md), and clients without DNS access in [acme-proxy-clients.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/acme-proxy-clients.md).
 
 #### Example: certbot via proxy
 

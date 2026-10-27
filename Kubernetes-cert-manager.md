@@ -65,6 +65,9 @@ restrict the domains its account may order (`allowed_domains`).
 For DNS-01 only:
 - An authoritative DNS server accepting **RFC 2136** dynamic updates
   with **TSIG** (BIND9, Knot, PowerDNS, ...).
+- Through the ACME proxy (a public CA reached via UCM), UCM itself can be
+  the `rfc2136` target since v2.246: see
+  [DNS UPDATE listener](ACME-Support#dns-update-listener-v2246).
 
 ---
 
