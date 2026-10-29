@@ -20,7 +20,7 @@ UCM backups are **not** raw database copies. A backup is a single **encrypted ar
 - Users with their authentication state (MFA secret, backup codes, SSO identity), roles with their permissions, and groups with their members
 - System configuration
 - ACME accounts and EAB credentials, ACME client accounts with their upstream account key
-- Integrations: SSO providers, SMTP (including OAuth2 credentials), webhook endpoints, deployment targets and bindings, SCEP profiles and their Intune settings, the Active Directory connector, Microsoft CA connections, HSM providers and keys, DNS providers
+- Integrations: SSO providers, SMTP (including OAuth2 credentials), webhook endpoints, deployment targets and bindings (a binding pinned to a cross-certificate follows it by fingerprint, or is reset to the default chain with a warning when the archive has no such cross-certificate, since v2.247), SCEP profiles and their Intune settings, the Active Directory connector, Microsoft CA connections, HSM providers and keys, DNS providers
 
 What a backup carries is declared in a single manifest, and every column of every model is exported unless that manifest records why it is not, so a field added to UCM is in the next archive without anyone having to remember it. Sections that are history rather than configuration (audit log, scan runs, discovered certificates, SCEP and ACME order history, approval and key-recovery requests) are carried only when asked for.
 

@@ -53,6 +53,7 @@ From the **certificate detail view → Deployment → Attach target**: pick a ta
 | Full chain path | Leaf + intermediate CA certificates (PEM); the self-signed root only when **Include Root CA** is ticked | 0644 |
 | Reload command | Optional. One fixed command, run after a successful push; exit 0 = success. No templating, no uploaded scripts | |
 
+- **Chain to present** (since v2.247, shown when a CA on the certificate's path has [cross-certificates](CA-Management#cross-signed-ca-certificates-since-v2247)): the chain written to the full chain file, **Default** (the chain UCM serves), **Self-signed root** or one cross-certificate. A pinned cross-certificate that is revoked, expired or not yet valid is never pushed: the push falls back to the default chain. API: `chain_variant` on the binding.
 - **Include Root CA** (shown once a full chain path is entered) appends the trust anchor to the full chain file. TLS servers normally send only the leaf and the intermediates, so it is off for new bindings; bindings created before 2.232 keep the root, as they always did, until you detach and re-attach them without it.
 - Paths are **absolute file paths on the target**, per binding — the same certificate can land in different locations on different hosts. At least one path is required, and the three paths must be distinct files.
 - Files are written **atomically** (temp file + rename), so a reader never sees a half-written certificate.

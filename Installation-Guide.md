@@ -204,7 +204,7 @@ sudo systemctl enable ucm
 
 Take an encrypted backup from **Settings → Backup** before every upgrade: schema migrations only run forward, and the backup is the way back. Installing the new package then does the rest:
 1. Keeps a copy of `/etc/ucm/ucm.env` (DEB: under `/var/lib/ucm/backups/`)
-2. Stops the service while the Python environment is rebuilt, and starts it again on the previous environment if the build fails or is interrupted (since v2.242)
+2. Builds the new Python environment beside the running service, which keeps serving during the build (about 5 minutes with `UCM_FIPS_BUILD=1`), then stops it only to switch environments; a failed or interrupted build leaves the previous environment in place (since v2.247; from v2.242 the service was stopped for the whole build)
 3. Migrates the database schema at startup
 4. Preserves all certificates and configuration
 

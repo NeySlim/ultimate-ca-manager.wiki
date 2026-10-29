@@ -15,10 +15,6 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
   (NIST FIPS 203, 204 and 205), requested in
   [#396](https://github.com/NeySlim/ultimate-ca-manager/issues/396).
 - **CMP Protocol (RFC 4210)**: Certificate Management Protocol support.
-- **Cross-signed CA certificates**: attach one or more cross-signed
-  certificates to an existing CA and serve the cross-signed chain during a root
-  rollover, in exports, deployments, ACME (alternate chains), EST, SCEP and AIA,
-  requested in [#400](https://github.com/NeySlim/ultimate-ca-manager/issues/400).
 - **Central management console**: a separate console, outside UCM itself,
   that registers, monitors and administers several UCM instances (Docker or
   DEB/RPM): status, version, database settings, start and stop, while each

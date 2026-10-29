@@ -87,6 +87,20 @@ GET /ca/{ca_refid}.pem
 curl http://your-server:8080/ca/550e8400-e29b-41d4-a716-446655440000.pem -o ca.pem
 ```
 
+### Cross-certificates (since v2.247)
+
+When the CA serves a [cross-certificate](CA-Management#cross-signed-ca-certificates-since-v2247), `.cer` and `.pem` return that cross-certificate instead of the CA's own certificate, so a client that only trusts the other root still builds a path. Two more endpoints are published:
+
+```http
+GET /ca/{ca_refid}.p7c
+GET /ca/{ca_refid}/cross/{xid}.cer
+```
+
+- `.p7c` (`application/pkcs7-mime`): a certs-only bundle holding the CA certificate and its servable cross-certificates, the format RFC 5280 §4.2.2.1 allows for several certificates
+- `/cross/{xid}.cer`: one cross-certificate; a revoked, expired or not yet valid one answers 404
+
+Responses are cached for 24 hours, so serving another cross-certificate reaches clients after that delay.
+
 ### Legacy Numeric ID
 
 Both endpoints also accept the legacy numeric CA ID:

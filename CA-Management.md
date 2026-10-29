@@ -235,6 +235,66 @@ The URLs are embedded in certificates issued afterwards. See [CRL & CDP](CRL-CDP
 
 ---
 
+## Cross-signed CA certificates (since v2.247)
+
+A cross-certificate carries a CA's subject and public key under **another issuer**. It lets clients that trust another root build a path to the CA: during a root rollover, the new root is cross-signed by the old one so that devices that only know the old root keep validating; a private hierarchy can be cross-signed by a partner's root the same way.
+
+UCM stores cross-certificates **beside** the CA's own certificate, which is never replaced. Earlier versions overwrote the CA's certificate when one was imported (a self-signed root became an intermediate), and the hourly chain repair could delete the root ([#400](https://github.com/NeySlim/ultimate-ca-manager/issues/400)).
+
+### In the CA details
+
+The **Cross certificates** section lists the CA's cross-certificates with their issuer, validity and state (Revoked, Expired, Not yet valid), and a **Cross-signed** badge marks the CA in the list. From there:
+
+- **Attach**: paste or pick a certificate with this CA's subject and key, issued by another CA. UCM checks the subject, the key, that it is a CA certificate and, when the issuer is held, its signature. NameConstraints or PolicyConstraints the certificate carries are reported as warnings.
+- **Cross-sign**: sign this CA's key with another CA held in UCM (offline guard, signing policies, issuing window and RSA-PSS settings of the signing CA apply). The result keeps the subject's key identifier and constraints, takes the signing CA's AIA, CDP and OCSP URLs, a path length no longer than the subject's and an expiry no later than the signing CA's. Validity is capped at 3650 days.
+- **Serve** / **Stop serving**: at most one cross-certificate per CA is *served*, that is placed in the default chain. A new one is not served until you choose to.
+- **Export** (PEM or DER) and **Detach**.
+
+A revoked, expired or not yet valid cross-certificate stays in the list and can be exported, but it is never served, offered to ACME clients, published in AIA or pushed by a deployment.
+
+Revoking a cross-certificate is done at its issuer through the API (`POST /api/v2/cas/{ca_id}/cross-certificates/{xid}/revoke`): its serial is published on the issuer's CRL and OCSP, approval policies of the issuer apply, and the CA it certifies is **not** revoked. Its expiry raises the usual expiry alerts.
+
+### Which chain is presented
+
+Every chain UCM builds (exports, deployments, HTTPS, PKCS#12, ACME, EST, WSTEP, TSA) goes through one chain builder:
+
+- **Default (`auto`)**: the served cross-certificate closest to the leaf replaces the self-signed root at that point of the chain; without a served one, the primary chain.
+- **Self-signed root (`primary`)**: the chain up to the CA's own root.
+- **One cross-certificate (`cross:<id>`)**: that one, even if it is not served.
+
+A chain takes at most one cross-certificate. The **Chain to present** selector picks a variant when exporting a CA or a certificate, and on a deployment target (see [Deploy Hooks](Deploy-Hooks)). See [Certificate Export](Certificate-Export) and [ACME Support](ACME-Support) for the protocol side, and [AIA CA Issuers](AIA-CA-Issuers) for the published files.
+
+| Protocol | Behaviour |
+|---|---|
+| ACME | Default chain, other servable chains offered as RFC 8555 alternates |
+| EST `/cacerts` | Adds the served cross-certificates to the CA certificates |
+| SCEP `GetCACert` | Unchanged |
+| AIA | `.cer` and `.pem` follow the served cross-certificate; `.p7c` and one URL per cross-certificate |
+| OCSP and CRL | A cross-certificate's status is answered by its issuer |
+| mTLS trust at startup | Unchanged |
+
+### Importing a cross-certificate
+
+A certificate that carries the subject and key of a CA already in UCM, under another issuer, is recognised as a cross-certificate:
+
+- on a **self-signed root**, it is attached as a cross-certificate and the root stays a root;
+- on an **intermediate**, the import (and installing it after **Renew via CSR**) answers 409 and offers **Attach as cross certificate** or **Replace**. Replace installs it in place of the current certificate.
+
+A **root rollover** is not a cross-certificate: an intermediate re-signed under the same issuer name and a new key replaces its certificate as a renewal does, unless UCM holds CAs of that name and none of them signed it (a homonym from another hierarchy, refused with the same 409). A real revocation in the CA's chain lets the new certificate replace the old one.
+
+**Smart Import** attaches a cross-certificate found next to a held root and lists it in the result (`cross_certificate_attached`); one it cannot attach is left out and reported as skipped. The self-signed root is kept whatever the file order. API details: [Import/Export](Import-Export).
+
+### Repairing records damaged before v2.247
+
+The **Chain Repair** bar lists records that earlier versions damaged, and changes nothing until you click:
+
+- **Convert to cross-certificate**: a record holding the cross-certificate of a held self-signed root becomes a cross-certificate of that root; its child CAs, issued certificates and settings move to the root, and the duplicate record is deleted.
+- **Restore as primary**: when no self-signed record remains, give the root's self-signed certificate back; the replaced certificate is kept as a cross-certificate.
+
+A self-signed root that was overwritten or deleted only comes back from a backup or through **Restore as primary** with its certificate.
+
+---
+
 ## Retiring a CA
 
 ### Revoke it (intermediate CAs, since v2.226)

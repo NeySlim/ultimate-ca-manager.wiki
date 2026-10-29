@@ -26,6 +26,7 @@ OCSP is a faster alternative to CRL:
 - Certificate status: good, revoked, unknown
 - Revocation reason codes
 - Nonce support (replay protection)
+- Cross-certificates (since v2.247): the status of a cross-certificate is answered by its issuer (good, then revoked once revoked there), never unknown; revoking it does not revoke the CA it certifies. Under a root that also exists as a cross-certificate record, the self-signed record answers
 
 ### Security
 - OCSP responses signed by CA

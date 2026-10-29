@@ -183,6 +183,8 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 
 Since 2.243, editing a DNS provider so that its saved credentials would reach another server or account (any other credential field, such as an endpoint, account or key ID) requires typing the secret again; saving with it left blank is refused.
 
+**Preferred chain** (since v2.247): when a CA offers alternate chains, the client follows certbot's rule: it keeps the default chain when the issuer CN of its topmost certificate matches the preferred one, otherwise it takes the first alternate that matches, and falls back to the default chain.
+
 #### External CA Accounts (v2.181+)
 
 The client manages **multiple external CA accounts** (Let's Encrypt staging/production, Actalis, ZeroSSL, Google Trust Services, HARICA, custom directory URLs) with per-account EAB credentials, registration status and a default selection. Each certificate request picks its CA; the order is **pinned** to that account so renewals stay on the same authority even if the default changes later. Per-account timing (order poll timeout/interval, HTTP timeout, v2.182) accommodates slow authorities.
@@ -247,6 +249,17 @@ For running your **own ACME server** with internal CAs:
 | **History** | View order and certificate history |
 
 Since 2.243 the ACME server also finalizes orders whose CSR has the Windows shape (Basic Constraints `CA:FALSE` with a path length).
+
+#### Alternate chains (v2.247)
+
+When the issuing CA's path has [cross-certificates](CA-Management#cross-signed-ca-certificates-since-v2247), the certificate is downloaded with the default chain (the served cross-certificate, or the primary chain without one) and every other servable chain is offered as an RFC 8555 §7.4.2 alternate (`Link: <.../acme/cert/{order}/alt/{variant}>;rel="alternate"`). The alternate URLs apply the same account, ownership, order state and signature checks as the main one. Pick one with certbot:
+
+```bash
+certbot certonly --server https://ucm.example.com/acme/directory \
+  --preferred-chain "Old Root CA" -d host.example.com
+```
+
+`--preferred-chain` matches the common name of the issuer of the topmost certificate in the chain. The ACME proxy does not relay the upstream CA's alternate chains.
 
 ### ACME Proxy Mode (v2.116+)
 

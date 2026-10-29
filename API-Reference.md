@@ -295,6 +295,7 @@ format=pem            # pem, der, pkcs7 (p7b), pkcs12, pfx, key
 include_key=false     # true/false
 include_chain=false   # true/false
 password=...          # protects pkcs12/pfx, or encrypts the PEM key
+chain_variant=auto    # auto, primary or cross:<id> (since v2.247)
 ```
 
 A password, a key-bearing format or `include_key=true` is refused on `GET` (400): send those requests as `POST` with a JSON body.
@@ -372,6 +373,28 @@ Since 2.243, when a revocation policy requires approval (policies of the parent 
 **Permission**: `write:cas`
 
 Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM content.
+
+`cross_mode` (since v2.247) decides what happens to a cross-certificate of a CA already in UCM: `auto` (default), `attach`, `replace` or `refuse`. See [Import/Export](Import-Export).
+
+### Cross-certificates (since v2.247)
+
+**Permission**: `read:cas` to read, `write:cas` for the rest; `convert-to-cross` also needs `delete:cas`.
+
+```http
+GET    /api/v2/cas/{id}/cross-certificates
+POST   /api/v2/cas/{id}/cross-certificates                 # {"certificate": "<PEM>", "served": false}
+PATCH  /api/v2/cas/{id}/cross-certificates/{xid}           # {"served": true}
+DELETE /api/v2/cas/{id}/cross-certificates/{xid}
+POST   /api/v2/cas/{id}/cross-certificates/{xid}/revoke    # {"reason": "superseded"}
+GET    /api/v2/cas/{id}/cross-certificates/{xid}/export?format=pem|der
+GET    /api/v2/cas/{id}/chain-variants
+POST   /api/v2/cas/{issuer_id}/cross-sign                  # {"subject_ca_id": 5, "validity_days": 1825}
+GET    /api/v2/cas/cross-findings
+POST   /api/v2/cas/{id}/convert-to-cross
+POST   /api/v2/cas/{id}/restore-primary                    # {"certificate": "<self-signed PEM>"}
+```
+
+At most one cross-certificate per CA is served. Revoking one publishes its serial on the issuer's CRL and OCSP, under the issuer's approval policies, and does not revoke the CA it certifies. See [CA Management](CA-Management#cross-signed-ca-certificates-since-v2247).
 
 ### External-CSR CAs (since v2.214)
 
