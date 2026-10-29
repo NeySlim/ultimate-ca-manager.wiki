@@ -388,6 +388,7 @@ DELETE /api/v2/cas/{id}/cross-certificates/{xid}
 POST   /api/v2/cas/{id}/cross-certificates/{xid}/revoke    # {"reason": "superseded"}
 GET    /api/v2/cas/{id}/cross-certificates/{xid}/export?format=pem|der
 GET    /api/v2/cas/{id}/chain-variants
+GET    /api/v2/cas/{id}/chain-usage                        # read:cas and read:certificates
 POST   /api/v2/cas/{issuer_id}/cross-sign                  # {"subject_ca_id": 5, "validity_days": 1825}
 GET    /api/v2/cas/cross-findings
 POST   /api/v2/cas/{id}/convert-to-cross
@@ -395,6 +396,8 @@ POST   /api/v2/cas/{id}/restore-primary                    # {"certificate": "<s
 ```
 
 At most one cross-certificate per CA is served. Revoking one publishes its serial on the issuer's CRL and OCSP, under the issuer's approval policies, and does not revoke the CA it certifies. See [CA Management](CA-Management#cross-signed-ca-certificates-since-v2247).
+
+`chain-usage` tells what still chains to the CA, to know when it can be retired: a chain depends on it when one of its links is a CA of its subtree (records of the same key included) or a cross-certificate issued by one. Sections: `issued` (unrevoked, unexpired, unarchived certificates issued by the CA or below it), `via_cross` (other certificates whose default chain goes through a servable cross-certificate that depends on the CA; `via_cross.cross_certificates` always lists those cross-certificates with `served` and `servable`), `deployments` (enabled bindings whose pushed chain depends on the CA), `subordinate_cas` (active CAs below it) and `crl_deployments` (enabled CRL bindings on the CA or below it). Without `read:deploy`, the binding sections give `count` but no `items`. Each section has `count`, `items` (at most 100) and `truncated`; `note` says UCM only sees what it issues and delivers.
 
 ### External-CSR CAs (since v2.214)
 

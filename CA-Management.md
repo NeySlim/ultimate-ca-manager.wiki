@@ -284,6 +284,18 @@ A **root rollover** is not a cross-certificate: an intermediate re-signed under 
 
 **Smart Import** attaches a cross-certificate found next to a held root and lists it in the result (`cross_certificate_attached`); one it cannot attach is left out and reported as skipped. The self-signed root is kept whatever the file order. API details: [Import/Export](Import-Export).
 
+### What still chains to a CA
+
+Before stopping to serve a cross-certificate, or retiring the old root of a rollover, the **Still chaining to this CA** section of the CA details lists what still depends on it in UCM:
+
+- certificates issued by the CA or a CA below it (unrevoked, unexpired, not archived);
+- certificates whose default chain goes through a servable cross-certificate issued by the CA or its subtree;
+- deploy bindings that push such a chain, and CRL deploy bindings on the CA or below it (needs `read:deploy` to see them);
+- active CAs below it;
+- the cross-certificates it issued, served or not, which can still be served, pinned or offered to ACME clients.
+
+The section only sees what UCM issues and delivers: a client that cached a chain or got it elsewhere is not counted, and settings that name the CA (ACME, SCEP or EST issuing CA, policies) are not checked there. API: `GET /api/v2/cas/{id}/chain-usage`, see [API Reference](API-Reference#cross-certificates-since-v2247).
+
 ### Repairing records damaged before v2.247
 
 The **Chain Repair** bar lists records that earlier versions damaged, and changes nothing until you click:
@@ -296,6 +308,8 @@ A self-signed root that was overwritten or deleted only comes back from a backup
 ---
 
 ## Retiring a CA
+
+The **Still chaining to this CA** section of the CA details shows what still depends on it (see [What still chains to a CA](#what-still-chains-to-a-ca)).
 
 ### Revoke it (intermediate CAs, since v2.226)
 An intermediate CA whose key is compromised or that is decommissioned is revoked from its parent, like a certificate:
