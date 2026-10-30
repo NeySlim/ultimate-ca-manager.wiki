@@ -104,7 +104,7 @@ It lists the advertised capabilities (`POSTPKIOperation`, `SHA-256`, `SHA-384`, 
 ### Requirements
 
 - SCEP is served over **HTTPS only** (port 8443). The plain HTTP protocol port (8080) serves CRL, OCSP, AIA and ACME HTTP-01 paths, not SCEP.
-- The CA bound to the endpoint must hold its private key and certificate, be online (not in [Offline Mode](CA-Offline-Mode)) and not revoked. HSM-backed CAs are refused, because SCEP needs RSA decryption of the client envelope with the CA key. Otherwise every operation answers **503** with the reason.
+- The CA bound to the endpoint must hold its private key and certificate, be online (not in [Offline Mode](CA-Offline-Mode)) and not revoked. Its key must be RSA and held in software: the client encrypts its request to the CA certificate, and UCM decrypts it with the CA key. HSM-backed CAs are refused, and since v2.248 EC and other non-RSA CAs too: the SCEP pickers leave them out, the API refuses them, and a CA already saved is reported as not usable on the dashboard. Otherwise every operation answers **503** with the reason.
 
 ---
 

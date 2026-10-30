@@ -212,7 +212,7 @@ Requires `admin:system`.
 
 1. Navigate to **Settings → Security → mTLS Authentication**
 2. Turn on **Enable client certificate authentication**
-3. **Trusted Certificate Authority**: select a CA managed by UCM
+3. **Trusted Certificate Authority**: select a CA managed by UCM. It is the trust anchor of client certificates at login, and the default issuer when a user generates one. Since v2.248 any CA whose certificate is not revoked can be chosen, keyless or offline included; such a CA issues nothing, so its users upload certificates issued elsewhere (**Upload existing certificate** below)
 4. Optionally turn on **Require client certificate (no password fallback)**. UCM refuses this while no active admin has an enrolled certificate.
 5. Click **Save Changes**. On DEB/RPM installs UCM restarts to apply the TLS change; in Docker, restart the container yourself.
 

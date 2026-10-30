@@ -183,6 +183,12 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 
 Since 2.243, editing a DNS provider so that its saved credentials would reach another server or account (any other credential field, such as an endpoint, account or key ID) requires typing the secret again; saving with it left blank is refused.
 
+**Several TXT values on one name**: a certificate for `example.com` and `*.example.com` needs two values on `_acme-challenge.example.com`. Since v2.247 UCM reads the values already there and adds its own (Hetzner, Route 53, Azure, Gandi, deSEC, PowerDNS and NS1; GoDaddy since v2.248), and two writers of one name take turns. DuckDNS, Hurricane Electric and FreeDNS hold one value per name: request the apex and the wildcard in two orders. Provider notes:
+
+- **Route 53**: the key needs `route53:ListResourceRecordSets` besides `route53:ChangeResourceRecordSets` (without it, UCM writes its value alone). Since v2.248 an alias or routing-policy (weighted, latency…) TXT record on the name is left untouched and the challenge fails with that reason
+- **deSEC**: since v2.248 the TTL is raised to the domain's minimum TTL, 3600 s unless deSEC support lowered it; a lower TTL was refused
+- **GoDaddy**: since v2.248 the records are read, merged and written back with `PUT`, and removed with `DELETE` (the `PATCH` used before is not part of the API); TTL at least 600 s
+
 **Preferred chain** (since v2.247): when a CA offers alternate chains, the client follows certbot's rule: it keeps the default chain when the issuer CN of its topmost certificate matches the preferred one, otherwise it takes the first alternate that matches, and falls back to the default chain.
 
 #### External CA Accounts (v2.181+)
