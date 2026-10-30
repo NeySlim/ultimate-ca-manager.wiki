@@ -23,6 +23,11 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
 
 ## Recently shipped
 
+- **v2.247**: cross-signed CA certificates with a chain chosen per export,
+  deployment, ACME order and EST; a root imported without its key is shown
+  and every CA picker says what it leaves out; PKCS#11 module details, SoftHSM
+  refused in FIPS mode; ACME DNS-01 for a domain and its wildcard, with Hetzner
+  and six other DNS providers keeping several TXT values per name
 - **v2.246**: an optional DNS UPDATE (RFC 2136) listener lets standard
   rfc2136 solvers answer DNS-01 through the ACME proxy with per-account TSIG
   keys; authorization deactivation (RFC 8555 §7.5.2); a known account key

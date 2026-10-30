@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.246  
+**Version:** 2.247  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
