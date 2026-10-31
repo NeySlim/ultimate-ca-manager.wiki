@@ -420,8 +420,7 @@ Enforced client-side by `usePermission()` hook and `PermissionRoute` guard.
 systemd
   └─ ucm.service
        └─ Gunicorn master (preload_app)
-            ├─ Worker 1 (gevent + WebSocket)
-            └─ Worker 2 (gevent + WebSocket)
+            └─ Worker (gevent + WebSocket, one only)
 
   └─ ucm-watcher.path          ← watches DATA_DIR/.restart_requested
        └─ ucm-watcher.service  ← runs: systemctl restart ucm
