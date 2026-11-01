@@ -104,6 +104,8 @@ Out of scope: QcIdentMethod, QcQSCDlegislation and the PSD2 statements (ETSI TS 
 ### System and custom templates
 The list's type column says **System** (built in) or **Custom** (since v2.233). A system template cannot be edited or deleted: both actions are greyed with the reason, while **Duplicate** (to make an editable copy) and **Export** stay available. The **Show system** toggle hides the built-in templates; it is remembered and forced on while no custom template exists.
 
+Since 2.248 **Deactivate**, in the details of any template, system ones included, takes it out of use: the Issue Certificate form and Windows autoenrollment no longer offer it, and the list shows an **Inactive** badge. **Activate** brings it back. It is the one change a system template accepts (`PUT /api/v2/templates/<id>` with `{"is_active": false}` alone); to change anything else, duplicate it.
+
 ### Edit Template
 Click on a template to view/edit its settings.
 
