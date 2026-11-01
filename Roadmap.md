@@ -23,6 +23,11 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
 
 ## Recently shipped
 
+- **v2.248**: post-quantum ML-DSA (FIPS 204) keys for CAs, certificates, CSRs
+  and templates, in software or on PKCS#11 3.2, OpenBao and Google Cloud KMS,
+  with ACME, EST, SCEP, WSTEP/XCEP and the TSA; RFC 9763 hybrid pairs; Windows
+  renewal over WSTEP; a CA can be hidden from the manual issuance pickers and
+  a template, a system one included, can be deactivated
 - **v2.247**: cross-signed CA certificates with a chain chosen per export,
   deployment, ACME order and EST; a root imported without its key is shown
   and every CA picker says what it leaves out; PKCS#11 module details, SoftHSM

@@ -1,6 +1,6 @@
 # Audit Logs
 
-**Version:** 2.247
+**Version:** 2.248
 
 UCM records an audit trail in its database. Entries are chained, and since 2.243 sealed with a key derived from the master key, so that editing, inserting or removing entries is reported by the integrity check.
 
