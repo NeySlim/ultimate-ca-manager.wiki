@@ -189,6 +189,15 @@ POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an 
   - A warning when the served CRL is past its next update
   - **Upload CRL** (for a CA whose key is not in UCM)
 
+### Hiding a CA from issuance (since v2.248)
+
+**Hide from issuance**, in the Technical Details of a CA, keeps it out of the CA lists of **Issue Certificate**, **Sign CSR** and the bulk signing of CSRs on the Operations page. It suits a root that should only sign intermediates.
+
+- A link under those lists, **Show N hidden CAs**, lists it again when needed, and a CA already chosen stays listed.
+- Nothing else changes: the server still lets the CA sign, and the protocol settings (ACME, EST, SCEP, XCEP/WSTEP), the parent of a new CA and cross-signing still list it.
+- **List for issuance** reverses it. Both need `write:cas` and are audited.
+- API: `PATCH /api/v2/cas/<id>` with `{"issuanceHidden": true}`; the CA reads back `issuance_hidden`.
+
 ---
 
 ## CRL Distribution Points (CDP)
@@ -355,7 +364,7 @@ A CA is refused with 409 while it still has certificates or is still named by a 
 1. ✅ Store Root CA offline when possible — see [CA Offline Mode](CA-Offline-Mode)
 2. ✅ Use maximum key size (RSA 4096 or ECDSA P-521)
 3. ✅ Long validity period (10-20 years)
-4. ✅ Only use for signing Intermediate CAs
+4. ✅ Only use for signing Intermediate CAs, and [hide it from issuance](#hiding-a-ca-from-issuance-since-v2248)
 5. ✅ Backup private key securely (encrypted PKCS#12)
 
 ### Intermediate CA Usage
