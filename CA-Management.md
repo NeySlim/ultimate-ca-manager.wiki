@@ -191,7 +191,7 @@ POST /api/v2/cas/<id>/crl             file= | pem_content=          # upload an 
 
 ### Hiding a CA from issuance (since v2.248)
 
-**Hide from issuance**, in the Technical Details of a CA, keeps it out of the CA lists of **Issue Certificate**, **Sign CSR**, the bulk signing of CSRs on the Operations page, and the user mTLS certificates (**Account** and **Users & Groups**). It suits a root that should only sign intermediates.
+**Hide from issuance**, in the Technical Details of a CA, keeps it out of the CA lists of **Issue Certificate**, **Sign CSR**, the bulk signing of CSRs on the Operations page, the user mTLS certificates (**My Account** and **Users & Groups**), and the TSA signing certificate generated on the TSA page. It suits a root that should only sign intermediates.
 
 - A link under those lists, **Show N hidden CAs**, lists it again when needed, and a CA already chosen stays listed.
 - Nothing else changes: the server still lets the CA sign, and the protocol settings (ACME, EST, SCEP, XCEP/WSTEP), the parent of a new CA and cross-signing still list it.
