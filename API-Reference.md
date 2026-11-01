@@ -1450,19 +1450,19 @@ Generates a fresh challenge and returns it **once** in the response (`data.chall
 
 ## SSH Endpoints
 
-SSH CAs and certificates are managed separately from X.509. Permissions use the `ssh` resource (`read:ssh`, `write:ssh`, `delete:ssh`).
+SSH CAs and certificates are managed separately from X.509. SSH CA routes use the `ssh_cas` resource (`read:ssh_cas`, `write:ssh_cas`, `delete:ssh_cas`), SSH certificate routes the `ssh` resource (`read:ssh`, `write:ssh`, `delete:ssh`).
 
 ### List SSH CAs
 
 **Endpoint**: `GET /api/v2/ssh/cas`
 
-**Permission**: `read:ssh`
+**Permission**: `read:ssh_cas`
 
 ### Create SSH CA
 
 **Endpoint**: `POST /api/v2/ssh/cas`
 
-**Permission**: `write:ssh`
+**Permission**: `write:ssh_cas`
 
 **Request**:
 ```json
@@ -1484,13 +1484,13 @@ SSH CAs and certificates are managed separately from X.509. Permissions use the 
 
 **Endpoints**: `GET | PUT | DELETE /api/v2/ssh/cas/{id}`
 
-**Permission**: `read:ssh` / `write:ssh` / `delete:ssh`
+**Permission**: `read:ssh_cas` / `write:ssh_cas` / `delete:ssh_cas`
 
 ### Import SSH CA
 
 **Endpoint**: `POST /api/v2/ssh/cas/import`
 
-**Permission**: `write:ssh`
+**Permission**: `write:ssh_cas`
 
 **Request**: `{"descr": "...", "ca_type": "user|host", "private_key": "<PEM or OpenSSH private key>"}`
 
@@ -1498,7 +1498,7 @@ SSH CAs and certificates are managed separately from X.509. Permissions use the 
 
 **Endpoint**: `GET /api/v2/ssh/cas/{id}/public-key`
 
-**Permission**: `read:ssh`
+**Permission**: `read:ssh_cas`
 
 Returns the CA public key in OpenSSH format (plain text attachment) — the value for `TrustedUserCAKeys` (user CAs) or the `@cert-authority` line in `ssh_known_hosts` (host CAs).
 
@@ -1506,7 +1506,7 @@ Returns the CA public key in OpenSSH format (plain text attachment) — the valu
 
 **Endpoint**: `GET /api/v2/ssh/cas/{id}/setup-script`
 
-**Permission**: `read:ssh`
+**Permission**: `read:ssh_cas`
 
 **Query Parameters**: `?type=user|host` (defaults to the CA's type), `?hostname=...` (host scripts), `?platform=windows` for a PowerShell variant.
 
@@ -1526,7 +1526,7 @@ sudo bash ucm-ssh-setup.sh
 
 **Endpoint**: `GET /api/v2/ssh/cas/{id}/krl`
 
-**Permission**: `read:ssh`
+**Permission**: `read:ssh_cas`
 
 Returns the CA's Key Revocation List in OpenSSH KRL binary format, for `RevokedKeys` in `sshd_config`.
 

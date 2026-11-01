@@ -90,7 +90,7 @@ sudo sh ucm-ssh-setup.sh --dry-run
 sudo sh ucm-ssh-setup.sh
 ```
 
-Keep TLS verification on (no `-k`): make the host trust the CA that issued UCM's HTTPS certificate. An authenticated variant also exists at `GET /api/v2/ssh/cas/<id>/setup-script` (`read:ssh`, for example with `-H "X-API-Key: $UCM_API_KEY"`).
+Keep TLS verification on (no `-k`): make the host trust the CA that issued UCM's HTTPS certificate. An authenticated variant also exists at `GET /api/v2/ssh/cas/<id>/setup-script` (`read:ssh_cas`, for example with `-H "X-API-Key: $UCM_API_KEY"`).
 
 The script:
 1. Writes the CA public key under `/etc/ssh/ssh_ca_keys/`
@@ -127,13 +127,18 @@ Click **Import Certificate** on the SSH Certificates page to import existing cer
 
 ## RBAC Permissions
 
-SSH operations are governed by 3 dedicated permissions:
+SSH operations are governed by 6 dedicated permissions:
 
 | Permission | Roles | Description |
 |-----------|-------|-------------|
-| `read:ssh` | Admin, Operator, Auditor, Viewer | View SSH CAs and certificates, download the KRL |
-| `write:ssh` | Admin, Operator | Create CAs, sign certificates |
-| `delete:ssh` | Admin, Operator | Delete CAs and certificates |
+| `read:ssh_cas` | Admin, Operator, Auditor, Viewer | View SSH CAs, download their public key, setup script and KRL |
+| `write:ssh_cas` | Admin, Operator | Create, import and edit SSH CAs |
+| `delete:ssh_cas` | Admin, Operator | Delete SSH CAs |
+| `read:ssh` | Admin, Operator, Auditor, Viewer | View SSH certificates |
+| `write:ssh` | Admin, Operator | Sign, import and revoke SSH certificates |
+| `delete:ssh` | Admin, Operator | Delete SSH certificates |
+
+Before 2.248, `write:ssh` also created and edited SSH CAs. On upgrade, and when an older backup is restored, every role, group and API key holding an `ssh` permission receives the matching `ssh_cas` one, so nobody loses access; remove it where CA management should not follow. The "Certificates Only" API key scope includes `read:ssh`, `write:ssh` and `read:ssh_cas`.
 
 Groups (see [User-Groups](User-Groups)) and, since 2.243, custom roles (see [User-Management](User-Management#custom-roles)) can grant these permissions on top of the built-in role.
 
@@ -158,7 +163,7 @@ The Dashboard includes an **SSH Certificates** widget showing:
 | POST | `/api/v2/ssh/cas/import` | Import existing SSH CA |
 | GET | `/api/v2/ssh/cas/:id/public-key` | Download CA public key (OpenSSH format) |
 | GET | `/api/v2/ssh/cas/:id/setup-script` | Get trust setup script |
-| GET | `/api/v2/ssh/cas/:id/krl` | Download the CA's Key Revocation List (KRL). Authenticated (`read:ssh`), so sshd cannot fetch it itself: download it with an API key and copy it to each server as the file named by `RevokedKeys` in `sshd_config`. The setup script does not configure `RevokedKeys`. |
+| GET | `/api/v2/ssh/cas/:id/krl` | Download the CA's Key Revocation List (KRL). Authenticated (`read:ssh_cas`), so sshd cannot fetch it itself: download it with an API key and copy it to each server as the file named by `RevokedKeys` in `sshd_config`. The setup script does not configure `RevokedKeys`. |
 
 ### SSH Certificates
 
