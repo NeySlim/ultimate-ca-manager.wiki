@@ -24,12 +24,17 @@ Navigate to **SSH → SSH CAs** and click **Create SSH CA**.
 | **Max TTL** | Upper bound on any certificate lifetime signed by this CA |
 | **Allowed Principals** | Comma-separated patterns (`deploy`, `team-*`, `web??.example.com`); every principal in a request must match one |
 | **Allow any principal** | Lets a CA with an empty list sign for any name, `root` included (since 2.245) |
+| **Let requesters set the key ID** | Lets a request choose the certificate's key ID; off by default (since 2.249) |
 
 The CA generates a key pair automatically. The public key is available for download and distribution (the detail panel's download and copy buttons were repaired in v2.207).
 
 ### Allowed principals (since 2.245)
 
 A CA with no allowed principals signs nothing unless **Allow any principal** is ticked (`allow_any_principal: true` in the API). Before 2.245, an empty list meant any principal, `root` included; the upgrade ticks the option on the CAs that had no list, so they keep signing. Untick it once their principals are listed.
+
+### Key ID (since 2.249)
+
+sshd logs a certificate's key ID as the holder's identity. The CA sets it to `principals@CA name`, and refuses a request that sets another one (400), unless **Let requesters set the key ID** is ticked (`allow_custom_key_id: true` in the API). The option is off for every CA, existing ones included: a client that sends `key_id` must have the option ticked on its CA, or stop sending it. Sending the CA's own `principals@CA name` is still accepted.
 
 ### TTL format (since v2.205)
 
@@ -55,7 +60,7 @@ From the SSH CAs page, click **Sign Certificate** on any CA. Since v2.207, the c
 | **Public Key** | The server's SSH public key (`/etc/ssh/ssh_host_ed25519_key.pub`) |
 | **Principals** | Hostnames the certificate is valid for (e.g., `server1.example.com`) |
 | **Validity** | Preset lifetime: 1h, 8h, 24h, 7d, 30d, 90d, 365d, or a custom value |
-| **Key ID** | Identifier for audit logs (defaults to first principal) |
+| **Key ID** | Set by the CA to `principals@CA name`; editable only where the CA allows it |
 
 ### User Certificates
 
@@ -65,7 +70,7 @@ From the SSH CAs page, click **Sign Certificate** on any CA. Since v2.207, the c
 | **Public Key** | The user's SSH public key (`~/.ssh/id_ed25519.pub`) |
 | **Principals** | Usernames the certificate authorizes (e.g., `deploy`, `admin`) |
 | **Validity** | Preset lifetime: 1h, 8h, 24h, 7d, 30d, 90d, 365d, or a custom value |
-| **Key ID** | Identifier for audit logs (e.g., `john.doe@company`) |
+| **Key ID** | Set by the CA to `principals@CA name`; editable only where the CA allows it (e.g., `john.doe-ticket-42`) |
 
 ## Client Trust Setup
 
@@ -200,8 +205,7 @@ curl -sk -X POST https://ucm:8443/api/v2/ssh/certificates \
     "cert_type": "host",
     "public_key": "ssh-ed25519 AAAA... server1",
     "principals": ["server1.example.com"],
-    "validity_seconds": 31536000,
-    "key_id": "server1.example.com"
+    "validity_seconds": 31536000
   }'
 # The signed certificate is in the "certificate" field of the response —
 # save it next to the host key as /etc/ssh/ssh_host_ed25519_key-cert.pub

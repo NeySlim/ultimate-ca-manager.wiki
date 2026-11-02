@@ -1474,11 +1474,12 @@ SSH CAs and certificates are managed separately from X.509. SSH CA routes use th
   "max_ttl": 63072000,
   "allowed_principals": ["*.example.com"],
   "allow_any_principal": false,
+  "allow_custom_key_id": false,
   "comment": "optional"
 }
 ```
 
-`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. `default_ttl`/`max_ttl` accept plain numbers (seconds) or, since v2.205, duration strings with `s`/`m`/`h`/`d`/`w`/`y` suffixes (`"24h"`, `"7d"`, `"365d"`); the same formats apply on update and import (`max_ttl: 0` = no cap). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time. Since 2.245, a CA without a list signs nothing unless `allow_any_principal` (a boolean, also accepted on update and import) is `true`.
+`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. `default_ttl`/`max_ttl` accept plain numbers (seconds) or, since v2.205, duration strings with `s`/`m`/`h`/`d`/`w`/`y` suffixes (`"24h"`, `"7d"`, `"365d"`); the same formats apply on update and import (`max_ttl: 0` = no cap). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time. Since 2.245, a CA without a list signs nothing unless `allow_any_principal` (a boolean, also accepted on update and import) is `true`. Since 2.249, `allow_custom_key_id` (a boolean, same places, `false` by default) lets requesters choose the certificates' key ID.
 
 ### Get / Update / Delete SSH CA
 
@@ -1550,7 +1551,6 @@ Returns the CA's Key Revocation List in OpenSSH KRL binary format, for `RevokedK
   "public_key": "ssh-ed25519 AAAA... server1",
   "principals": ["server1.example.com"],
   "validity_seconds": 31536000,
-  "key_id": "server1.example.com",
   "extensions": ["permit-pty"],
   "critical_options": {"source-address": "10.0.0.0/8"}
 }
@@ -1562,7 +1562,7 @@ Returns the CA's Key Revocation List in OpenSSH KRL binary format, for `RevokedK
   "success": true,
   "data": {
     "id": 12,
-    "key_id": "server1.example.com",
+    "key_id": "server1.example.com@Production Host CA",
     "serial": 4,
     "cert_type": "host",
     "principals": ["server1.example.com"],
@@ -1577,9 +1577,9 @@ Returns the CA's Key Revocation List in OpenSSH KRL binary format, for `RevokedK
 Notes:
 
 - `cert_type` (`user` or `host`) must match the CA's type.
-- `principals` accepts a list or a comma-separated string; at least one is required. The CA's allowed-principals patterns are enforced.
+- `principals` accepts a list or a comma-separated string; at least one is required, and since 2.249 none may contain a comma. The CA's allowed-principals patterns are enforced.
 - `validity_seconds` is optional (60s to 10 years): defaults to the CA's default TTL (86400 if unset), capped by the CA's max TTL.
-- `key_id` is optional (defaults to `<principals>@<CA name>`). `extensions` (list or map) and `critical_options` (map) are optional; when omitted, the CA's default extensions apply.
+- `key_id`: the CA sets it to `<principals>@<CA name>`. Since 2.249 another value is refused with 400 unless the CA has `allow_custom_key_id`. `extensions` (list or map) and `critical_options` (map) are optional; when omitted, the CA's default extensions apply.
 - Save the `certificate` field next to the key, e.g. `/etc/ssh/ssh_host_ed25519_key-cert.pub` plus a `HostCertificate` directive for hosts, or `~/.ssh/id_ed25519-cert.pub` for users.
 
 ### Generate Key Pair + Certificate
