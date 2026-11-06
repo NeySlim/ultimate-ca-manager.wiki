@@ -1,6 +1,6 @@
 # OCSP Responder
 
-**Version:** 2.248  
+**Version:** 2.251  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 6960](https://datatracker.ietf.org/doc/html/rfc6960)
 
@@ -46,6 +46,7 @@ OCSP is a faster alternative to CRL:
 - **Automatic renewal (since v2.204)** — a daily task re-issues delegated responder certificates before they expire (same key pair and extensions, renewed at par) and rebinds the CA's responder configuration to the new certificate, so a short-lived OCSP signing certificate (e.g. the 90-day system template) rotates without manual action:
   - **Enabled by default**; switch it off with **Auto-renew OCSP responder certificates** in **Settings → Security** (since 2.243; before, only the database setting `ocsp_responder_auto_renew` could)
   - Renewal window: **Renew OCSP responder certificates (days before expiry)** in **Settings → Security** (default 30 days before expiry, bounded so a certificate never renews with more than a third of its lifetime remaining; settable in the UI since 2.243)
+  - Signature digest (since v2.251): the renewed certificate keeps the original's digest while it is at least the one matching the CA key and the policies allow it; otherwise it follows the issuance rule, and a change of digest is logged
 
 ---
 

@@ -56,12 +56,13 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
    - **Type** - Template type (`web_server`, `email`, `vpn_server`, `vpn_client`, `code_signing`, `client_auth`, `piv`, `custom`)
    - **Validity Days** - Default lifetime
    - **Key Type** - Combined type and size: `RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`, `EC-P521`. `ED25519` is refused since v2.222 (the issuance path cannot generate an Edwards key); key types are stored under these canonical labels, a legacy spelling such as `ec:p384` being converted at upgrade (v2.240)
-   - **Digest** - Hash algorithm (sha256, sha384, sha512)
+   - **Digest** - Hash algorithm (sha256, sha384, sha512). Since v2.251 it is a preference on the issue form, Sign CSR, SCEP profiles, WSTEP and approvals: raised to the digest matching the CA key when weaker (SHA-384 under a P-384 CA, SHA-512 under P-521), and moved to the closest stronger one the [issuance policies](Approval-Workflows) allow when a policy forbids it. The issue form and approvals then show a notice (`Signature digest SHA256 replaced by SHA384 by policy "..."`) instead of failing with 400. An ACME profile keeps its own digest
    - **Key Usage** - Select applicable usages
    - **Extended Key Usage** - Select purposes
    - **SAN Types** - SAN types (DNS, IP, Email, URI, UPN) a request made with the template may carry. None checked: every type is allowed
    - **Enforce the allowed SAN types** (since 2.243) - When on, the issue form, Sign CSR, ACME profiles, SCEP, WSTEP, renewals and approvals refuse a request carrying another name type, naming it. On for new templates; templates created before 2.243 and the built-in ones accept every type until it is turned on. Before 2.243 the SAN types were never enforced
    - **DN Template** - Default subject fields, including a subject **Email** (v2.234) that Issue Certificate fills in when the template is chosen; on email and combined certificates it also becomes an email SAN
+   - **Custom extensions** (since v2.251) - X.509 extensions UCM does not model, see [Custom extensions](#custom-extensions-since-v2251)
 4. Click **Save**
 
 A template describes end-entity certificates: the CA-only key usages `keyCertSign` and `cRLSign` are dropped (v2.228). Templates have no maximum validity: the field was removed in v2.236 because nothing stored it; a ceiling is set on an [issuance policy](Approval-Workflows), which caps issuance and renewal.
@@ -99,6 +100,18 @@ A template can add the qcStatements extension (RFC 3739, ETSI EN 319 412-5) and 
 
 Out of scope: QcIdentMethod, QcQSCDlegislation and the PSD2 statements (ETSI TS 119 495). The API fields are described in the [API reference](API-Reference).
 
+## Custom extensions (since v2.251)
+
+A template can add X.509 extensions UCM has no setting for, each given by its **OID**, a **Critical** flag and its **Value**: the DER encoding of the extension value in hex (`value_base64` is accepted over the API). The value must be one DER element and is copied as given, never parsed. The upgrade adds the `custom_extensions` column, empty for every existing template (migration 127).
+
+- **Limits.** At most 20 extensions of 4096 bytes each, one entry per OID. An extension UCM sets itself or the X.509 parser reads (key usage, names, key identifiers, policies, qcStatements, the Microsoft template and SID extensions...) is refused with 400: it keeps its dedicated setting.
+- **Critical.** A client that does not recognise a critical extension must reject the certificate (RFC 5280 §4.2): tick it only when every relying party understands it.
+- **Where they apply.** Issue form, Sign CSR (end-entity certificates only), ACME and SCEP profiles bound to the template, WSTEP (the matched template) and approvals; a renewal keeps those of the certificate it renews, the template's current entries replacing those of the same OID. EST and mTLS enrollment use no template and add none.
+- **Per request.** The issue form, and `custom_extensions` on `POST /api/v2/certificates` and Sign CSR, add extensions of their own; an entry with the OID of one of the template's replaces it.
+- **Stored list invalid.** A list that no longer validates (a restored or hand-edited row) is reported in `custom_extensions_error`, and issuance from the template is refused until it is fixed or cleared.
+
+The certificate and CA details list the extensions UCM has no section for, with their raw value.
+
 ## Managing Templates
 
 ### System and custom templates
@@ -115,7 +128,7 @@ Since 2.243 a disabled template is refused by the issue form, CSR signing, appro
 Click **Export** to download all templates as JSON for backup or migration.
 
 ### Import Templates
-Click **Import** to load templates from a JSON file or pasted JSON; one file can hold several templates (v2.234), and the result reports what was imported, updated or skipped. Subject fields, key usage, extended key usage, the AD-derived subject, autoenrollment, allowed AD group and pinned subject fields survive an export and import round trip.
+Click **Import** to load templates from a JSON file or pasted JSON; one file can hold several templates (v2.234), and the result reports what was imported, updated or skipped. Subject fields, key usage, extended key usage, the AD-derived subject, autoenrollment, allowed AD group, pinned subject fields and, since v2.251, custom extensions survive an export and import round trip. Since v2.249 the switches `is_active`, `enforce_san_types`, `ad_derived_subject` and `autoenroll_enabled` take only `true` or `false`: the API answers 400 for anything else (`"false"`, `0`, `1`), and an import skips only that template, with the reason.
 
 ### Delete Template
 Built-in templates cannot be deleted. Custom templates can be deleted if not in use; a template bound to an ACME profile or a SCEP profile must be unbound first.

@@ -1,6 +1,6 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.248-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-2.251-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
@@ -210,8 +210,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.248`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.248`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.251`
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.251`
 - **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.247/ucm_2.247_all.deb`
 - **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.247/ucm-2.247-1.fc43.noarch.rpm`
 - **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.247/ucm-el9-2.247-1.el9.noarch.rpm`
@@ -228,7 +228,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
-- **[Recently shipped](Roadmap#recently-shipped)**: one line per recent version, from 2.233 to 2.244
+- **[Recently shipped](Roadmap#recently-shipped)**: one line per recent version, from 2.233 to 2.251
 - **[Release Notes Archive](Release-Notes-Archive)**: highlights and notes of older versions
 
 ---
@@ -237,8 +237,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.248 |
-| Previous Stable | 2.242 |
+| Latest Stable | 2.251 |
+| Previous Stable | 2.249 |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux, Docker (multi-arch) |
 | License | AGPL-3.0-only (commercial licence available) |

@@ -2,7 +2,7 @@
 
 > Run UCM's cryptography in the validated OpenSSL FIPS Provider.
 
-**Version:** 2.248 (preview)  
+**Version:** 2.251 (preview)  
 **Status:** 🧪 Preview, Docker image `-fips`, DEB and RPM packages built on a FIPS host
 
 ---
@@ -43,7 +43,7 @@ docker run -d \
   -e UCM_FIPS=1 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  neyslim/ultimate-ca-manager:2.248-fips
+  neyslim/ultimate-ca-manager:2.251-fips
 
 # With a read-only root filesystem, add:
 #   --read-only --tmpfs /run/ucm:uid=1000 --tmpfs /tmp
@@ -54,7 +54,7 @@ docker run -d \
 ```yaml
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.248-fips
+    image: neyslim/ultimate-ca-manager:2.251-fips
     container_name: ucm
     ports:
       - "8443:8443"
@@ -202,7 +202,7 @@ A refused operation usually answers HTTP 400 with the problem type `urn:ucm:prob
 
 | Feature | In FIPS mode | Alternative |
 |---------|--------------|-------------|
-| **Ed25519 and Ed448 keys** (X.509 CAs and certificates, SSH CAs and SSH keys, deploy keys, OCSP responders) | Refused at creation and import. Existing Ed25519/Ed448 objects stay in the database but cannot be used: signing, CRL, OCSP, SCEP, renewal and SSH deployment answer a clear error, naming the CA or certificate where there is one | ECDSA P-256, P-384, P-521 or RSA. The SSH CA, SSH user keys and deploy keys default to **ECDSA P-256** in FIPS mode (Ed25519 otherwise) |
+| **Ed25519 and Ed448 keys** (X.509 CAs and certificates, SSH CAs and SSH keys, deploy keys, OCSP responders) | Refused at creation and import, the Ed25519 and Ed448 CA keys UCM can generate since v2.251 included. Since v2.251 Smart Import and the converter refuse a file holding such a key too, before parsing it, and every import refuses an X.509 certificate with an Ed25519 or Ed448 key; an encrypted PKCS#8 key can only be refused once decrypted. Existing Ed25519/Ed448 objects stay in the database but cannot be used: signing, CRL, OCSP, SCEP, renewal and SSH deployment answer a clear error, naming the CA or certificate where there is one | ECDSA P-256, P-384, P-521 or RSA. The SSH CA, SSH user keys and deploy keys default to **ECDSA P-256** in FIPS mode (Ed25519 otherwise) |
 | **RSA below 2048 bits, curves other than P-256/P-384/P-521** | Refused | RSA 2048, 3072, 4096; NIST P-256, P-384, P-521 |
 | **SHA-1 signatures** | The FIPS mode system policy allows SHA-256, SHA-384 and SHA-512 only; SCEP requests signed with SHA-1 are refused with `badAlg` (the FIPS reason is only in the log) | SHA-256 or stronger. SHA-1 as a plain digest stays (OCSP CertID, SHA-1 fingerprint) |
 | **MD5 fingerprint** | Not computed: the `md5` field is `null` | SHA-256 (or SHA-1) fingerprint |

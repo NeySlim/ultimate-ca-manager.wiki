@@ -1,6 +1,6 @@
 # System Configuration
 
-**Version:** 2.248
+**Version:** 2.251
 
 ## Overview
 
@@ -40,20 +40,25 @@ System-wide configuration via Web UI (System Settings).
 ### Database
 - Database path and status
 - Database size and statistics
-- Maintenance operations (vacuum, integrity check)
+- Maintenance operations (vacuum, integrity check). On PostgreSQL in a schema other than `public`, the integrity check counts the tables of the schema in use (v2.251+; it reported 0 before)
+- Database reset (danger zone): on PostgreSQL it no longer waits forever on its own request's transaction (v2.251+)
 
 ### Backup
 - ☑ Automatic backups (daily / weekly / monthly): an interval since the last run, not a time of day
 - Key derivation (Auto or PBKDF2, v2.241; PBKDF2 archives restore on a [FIPS-mode](FIPS-Mode) instance)
 - Backup password (encrypts scheduled backups): shows whether one is set; leaving it blank keeps the stored one (v2.234)
 - Retention period (days), with **Clean up now**; the most recent verified archive and a minimum count are always kept (see [Backup & Restore](Backup-Restore))
-- Backup list (download / delete) and restore upload
+- Backup list (download / delete) and restore upload, up to `BACKUP_MAX_UPLOAD_MB` (512 MB by default, v2.251+)
 - Administrators only (`admin:system`) since v2.230
 
 ### Audit
 - The audit log always records every event. The "Enable audit logging" switch and the "Events to log" checkboxes, which changed nothing, were removed in 2.243; forward a subset with the remote syslog categories
 - **Log retention**: nothing is purged until an administrator sets a retention (v2.238)
 - **Remote syslog**: host, port, UDP / TCP / TLS, line or octet framing (selectable since v2.237), categories, test button. See [Audit Logs](Audit-Logs)
+
+### Scheduler
+- Background tasks with their status, last run, duration and failure count, and **Run now**
+- Since v2.251 the tasks run in a dedicated scheduler process: the page shows what it last published and warns when that is more than two passes old; **Run now** waits up to 30 seconds, then reports the task as still running. See [Monitoring](Monitoring#background-task-scheduler-v2170)
 
 ### Auto-renewal
 - Renewal window, sources and notifications; renewal never starts before the last third of a certificate's lifetime (v2.236)

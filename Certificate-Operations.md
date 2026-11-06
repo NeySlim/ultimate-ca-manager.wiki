@@ -244,6 +244,7 @@ When a device re-enrols through SCEP, EST or ACME, the previous record is kept a
 - **Run now** (Settings › Auto-renewal) also reports the expiring certificates it left alone and why: not yet in the last third of their lifetime, private key not held by the server, or source not selected (since v2.238)
 - **Sources** (Settings): the scheduler renews certificates whose private key the server holds. The default sources are `manual` (issued from the form or a signed request), `scep`, `acme` and `est` (enrolments with a server-generated key); devices holding their own key renew through their protocol (since v2.228)
 - Under a policy that governs renewal and requires approval, the scheduler queues the renewal instead of performing it (since 2.243)
+- Certificates the ACME client obtained from an external CA renew through their order (see [ACME order renewal](ACME-Support#order-renewal-v2249)). Since v2.251 that renewal also writes into the existing record, which keeps its id and refid, and emits `certificate.renewed`; certificates earlier renewals imported as new rows stay in the inventory until archived or deleted by hand
 - A certificate whose renewal is **queued for approval** is left to that decision, as long as it can come before the certificate expires; a certificate an operator renewed during the batch is not renewed a second time, and one deleted during the batch is skipped (since v2.228)
 - See [SCEP Server Guide](SCEP-Server), [EST Protocol](EST-Protocol)
 
@@ -282,6 +283,7 @@ Since 2.243, under a policy that governs revocation and requires approval, the r
 - ✅ CRL automatically regenerated (if CDP enabled)
 - ✅ OCSP status updated (if OCSP enabled)
 - ✅ Certificate cannot be un-revoked (except "Certificate Hold")
+- ✅ With **Key Compromise**, the key is recorded as compromised for good and the ACME client never certifies it again (since v2.251, see [Compromised keys](#compromised-keys-since-v2251))
 
 ### Remove Hold (Unhold)
 
@@ -302,6 +304,15 @@ If a certificate was revoked with the **Certificate Hold** reason, it can be res
 ### Deleting Certificates (since v2.214)
 
 A **valid, non-revoked** certificate can no longer be deleted — deletion used to remove the record while the certificate stayed trusted until expiry, with no CRL/OCSP trace. **Revoke it first** so relying parties see the change; a delete attempt on a valid certificate returns HTTP 409 (bulk delete reports the item as failed). Since v2.231 the delete dialog explains this before anything is deleted and offers **Revoke, then delete** in one step. Deleting a user (mTLS) certificate revokes it on the way out (since v2.230). Expired or revoked certificates, and CSR-only records, delete normally. Revocations are persisted independently of the certificate record (`revoked_serials`), so a revoked-then-deleted serial keeps appearing on the CRL and answering `revoked` over OCSP until its original expiry. The same guard applies to SSH certificates (since v2.213).
+
+Since v2.251, deleting a revoked certificate that the ACME client obtained turns off the automatic renewal of its order, with a message saying so, instead of letting the next pass issue a new one.
+
+### Compromised keys (since v2.251)
+
+Revoking a certificate with **Key Compromise** records the SHA-256 of its public key (SubjectPublicKeyInfo) in the `compromised_keys` table, whatever CA issued it: a CA held here, a CA of the ACME client such as Let's Encrypt, a Microsoft CA (revocations its CRL sync finds) or an external one. The record names neither the certificate row nor the CA, so deleting either never forgets the key. The ACME client refuses such a key for good: a CSR holding it is refused at the request (409), before a renewal opens any order, and at finalization, and a **Reuse key** renewal generates a new key instead.
+
+- **Upgrade**: migration 129 fills the table from the certificates revoked as compromised and from the revocation records that know such a key's digest (migration 128 adds that digest to the records). Records written before migration 128 carry no digest: they learn it when their certificate is deleted, and until then the certificate row itself answers
+- **Restore**: a replacing restore adds the archived keys and never removes one known here
 
 ### Display name (since v2.211)
 

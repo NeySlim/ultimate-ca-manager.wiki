@@ -31,7 +31,7 @@ UCM is a single-binary deployment (Python backend + compiled React SPA) served o
 │  │                              │                                      │   │
 │  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌─────────┐  │   │
 │  │  │ REST API │ │ WebSocket│ │ Protocol │ │ Services │ │Scheduler│  │   │
-│  │  │ 35 BPs   │ │SocketIO │ │ Handlers │ │ 30+ svcs │ │  gevent │  │   │
+│  │  │ 35 BPs   │ │SocketIO │ │ Handlers │ │ 30+ svcs │ │ process │  │   │
 │  │  │/api/v2/* │ │ real-time│ │ACME/SCEP │ │ CA, cert │ │CRL,mail │  │   │
 │  │  │          │ │  events  │ │EST/OCSP  │ │ audit... │ │ expiry  │  │   │
 │  │  └──────────┘ └──────────┘ └──────────┘ └──────────┘ └─────────┘  │   │
@@ -88,7 +88,7 @@ The `create_app()` factory:
 2. Auto-generates a self-signed HTTPS certificate if none exists
 3. Runs schema migrations from `backend/migrations/` (37 migration files)
 4. Initialises database tables with a file lock (multi-worker safe)
-5. Starts the gevent scheduler (CRL regen, expiry alerts, audit cleanup)
+5. Registers the scheduled tasks (CRL regen, expiry alerts, audit cleanup). Under Gunicorn they run in the [scheduler process](#scheduler-process-v2251) since v2.251; under the development server, in a thread of the application
 6. Initialises Flask-SocketIO (gevent async mode)
 
 ### Gunicorn Configuration (`gunicorn_config.py`)
@@ -104,8 +104,20 @@ The `create_app()` factory:
 | SSL | Mandatory — cert/key from `DATA_DIR` |
 | mTLS | Dynamic: reads `mtls_enabled`, `mtls_trusted_ca_id` from DB |
 | Preload | `preload_app = True` (DB init once in master) |
+| Scheduler | `scheduler_main` process, started by the master once it is ready (v2.251+) |
 
 The custom worker class extends `GeventWebSocketWorker` with a `ssl_context()` that uses ctypes/OpenSSL to send the correct CA names in the TLS CertificateRequest message.
+
+### Scheduler process (v2.251+)
+
+Under Gunicorn the scheduled tasks run in a process of their own, `scheduler_main`, which the master starts once it is ready; the master and the web worker only register the tasks. A task that holds the CPU or a database connection for minutes delays no request and no worker heartbeat, and no worker is forked while a task holds a connection (before 2.251 the tasks ran in the master).
+
+- **Supervision**: the master restarts the process when it exits, after 1 second, doubling up to 60 seconds while it keeps failing; a process that ran for 60 seconds resets the delay. A reload (`SIGHUP`) restarts it with the new code and configuration. On stop it gets `SIGTERM`, and the running task has Gunicorn's graceful timeout (30 seconds by default) before the process is killed. It also stops by itself when the master is gone.
+- **One loop per host**: only the process holding `scheduler.lock` in `DATA_DIR` runs the loop. The lock is an `flock`, freed by the kernel when its holder dies; on a filesystem without `flock`, a pid file (`scheduler.pid`) stands in.
+- **Published state**: after each pass (every 60 seconds) the process writes every task's status to `scheduler_state.json` in `DATA_DIR`. **Settings → Scheduler** and the Prometheus metrics read that file, and report it as stale once it is older than two passes (see [Monitoring](Monitoring#background-task-scheduler-v2170)).
+- **Run now** asks the scheduler process to run the task and waits up to 30 seconds for the result; past that, the answer says the task has started and is still running (`queued`).
+- **Restarts**: after a service restart or a reload, the tasks wait the usual 30-second grace before their first run.
+- **Memory**: the process adds about 150 MB (proportional set size at rest).
 
 ### Middleware Pipeline
 
@@ -187,7 +199,7 @@ All API routes are under `/api/v2`. Authentication via `@require_auth(['action:r
 | `backup_service` | Backup & restore |
 | `report_service` | Report generation |
 | `webhook_service` | Webhook delivery |
-| `scheduler_service` | Gevent-based task scheduler |
+| `scheduler_service` | Task scheduler; under Gunicorn its loop runs in the scheduler process (v2.251+) |
 | `webauthn_service` | WebAuthn/FIDO2 |
 | `mtls_auth_service` | mTLS client-cert auth |
 | `syslog_service` | Syslog forwarding |
@@ -440,7 +452,7 @@ In Docker: no ucm-watcher — Gunicorn handles signals directly.
 ### Health Check
 
 ```
-GET /health  →  { "status": "ok", "version": "2.248" }
+GET /health  →  { "status": "ok", "version": "2.251" }
 ```
 
 No authentication required. Used by load balancers, Docker health checks, and the frontend reconnect loop.
@@ -546,7 +558,7 @@ Logs to stdout by default.
 
 ### High availability
 
-UCM runs as a single instance: its built-in scheduler (CRL refresh, auto-renewal, webhook delivery, scheduled backups) would run every task twice on a second instance. A high-availability mode is planned. PostgreSQL gives durable, replicable storage, but never point two instances at it. Redis support (`REDIS_URL`: sessions and WebSocket events) is in place for that mode and unused until then.
+UCM runs as a single instance: its built-in scheduler (CRL refresh, auto-renewal, webhook delivery, scheduled backups) would run every task twice on a second instance, since the scheduler lock lives in the data directory of each host. A high-availability mode is planned. PostgreSQL gives durable, replicable storage, but never point two instances at it. Redis support (`REDIS_URL`: sessions and WebSocket events) is in place for that mode and unused until then.
 
 ---
 
@@ -559,6 +571,8 @@ UCM runs as a single instance: its built-in scheduler (CRL refresh, auto-renewal
 ├── backend/                    # Python application
 │   ├── app.py                 # Flask app factory
 │   ├── gunicorn_config.py     # Gunicorn settings + SSL
+│   ├── scheduler_main.py      # Scheduler process (v2.251+)
+│   ├── scheduler_supervisor.py # Starts and restarts it from the master
 │   ├── workers.py             # MTLSGeventWebSocketWorker
 │   ├── config/
 │   │   └── settings.py        # Configuration (env-var overrides)
@@ -590,6 +604,7 @@ UCM runs as a single instance: its built-in scheduler (CRL refresh, auto-renewal
 │   ├── crl/                  # Published CRLs
 │   ├── scep/                 # SCEP challenge data
 │   ├── backups/              # Backup archives
+│   ├── scheduler_state.json  # Task status published by the scheduler process
 │   └── sessions/             # Filesystem session store
 └── venv/                      # Python virtual environment
 ```

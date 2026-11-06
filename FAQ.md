@@ -439,6 +439,10 @@ map $http_upgrade $connection_upgrade {
 - Keep regular encrypted backups (**Settings → Backup**) and test a restore
 - Place a caching reverse proxy in front of `GET /ocsp`: good responses carry `Cache-Control: max-age=3600`
 
+### Why does UCM run an extra process since 2.251?
+
+The scheduled tasks (CRL refresh, auto-renewal, webhook delivery, scheduled backups) now run in a process of their own, `scheduler_main`, started and restarted by the Gunicorn master, so a long task no longer delays requests. It adds about 150 MB of memory: the Helm chart's memory request rose from 256Mi to 512Mi, and its 1Gi limit, like the 2 GiB of `docker-compose.yml`, leaves room for it. See [Architecture](Architecture#scheduler-process-v2251).
+
 ---
 
 ## Operations

@@ -330,6 +330,7 @@ Extended Key Usages carried in an enrollment CSR are honoured only up to the res
 - Challenge validation (HTTP-01, DNS-01)
 - Account key verification
 - Per-IP rate limiting (see Rate Limiting below)
+- Keys revoked as compromised are never certified again by the ACME client, whatever CA issued the revoked certificate and even once it is deleted (since v2.251, see [Compromised keys](Certificate-Operations#compromised-keys-since-v2251))
 
 ## SSO Security
 
@@ -615,6 +616,7 @@ sudo chmod 600 /etc/ucm/master.key /etc/ucm/ucm.env
 - All error responses use generic messages — internal details are never leaked to clients
 - Stack traces and detailed error information are logged server-side only (`/var/log/ucm/ucm.log`)
 - Database errors, file system errors, and third-party service failures all return safe, generic messages
+- Database errors do not quote the values bound to their statement, private keys included, in logs or API messages (since v2.249). On PostgreSQL the server's own message is cleaned too since v2.251: the quoted statement, the refused row of a NOT NULL or CHECK violation and the input a data error quotes are removed, while its first line, the other DETAIL lines (such as the key of a duplicate), HINT and SQLSTATE are kept
 - Error responses follow a consistent format via centralized `error_response()` helper
 
 **Security Headers:**

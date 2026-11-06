@@ -1,6 +1,6 @@
 # mTLS Authentication
 
-**Version:** 2.248  
+**Version:** 2.251  
 **Status:** Experimental (the mTLS settings block carries an Experimental badge in the UI)
 
 ---
@@ -151,6 +151,7 @@ The service performs three lookups:
 - Exporting another user's certificate with its private key requires `read:private_keys` (since v2.230)
 - Removing an enrolled certificate revokes it (`cessationOfOperation`) before deleting it, so it does not stay valid for other services trusting the same CA (since v2.230)
 - Client certificate authentication is read on either database backend; before v2.230 a PostgreSQL installation never asked for a client certificate
+- An enrolment is identified by its issuer and serial number, at login, enrolment, import, assignment and restore (since v2.251): a certificate of another CA with the same serial, legitimate in X.509, can be enrolled too. Before v2.251 it was refused. Migration 130 makes enrolments unique per issuer and serial, first filling a missing issuer from the stored certificate
 
 ### Frontend Auto-Login
 
@@ -248,7 +249,7 @@ Requires `admin:system`.
 1. Navigate to **My Account → Client Certificates (mTLS)**
 2. Choose one of:
    - **Upload existing certificate** — paste or upload a PEM certificate
-   - **Generate new certificate** — issue a new cert from a CA managed by UCM
+   - **Generate new certificate**: issue a new cert from a CA managed by UCM. Since v2.251 its key takes the CA's strength instead of RSA-2048 always: RSA under an RSA CA (RSA-2048, or RSA-3072 under a CA of 3072 bits or more), a NIST curve otherwise (P-256, or P-384 under a stronger CA), moved to the closest type the [issuance policies](Approval-Workflows) allow
    - **Enroll presented certificate** — enroll the certificate currently presented in the TLS session
 3. Certificate is stored in the `auth_certificates` table
 
@@ -265,7 +266,7 @@ The `auth_certificates` table stores:
 | Column | Description |
 |--------|-------------|
 | `user_id` | FK to `users` table |
-| `cert_serial` | Certificate serial number (indexed, unique) |
+| `cert_serial` | Certificate serial number (indexed; unique together with `cert_issuer` since v2.251, alone before) |
 | `cert_fingerprint` | SHA-256 fingerprint (indexed) |
 | `cert_subject` | Full subject DN (e.g., `CN=user@mtls,O=UCM`) |
 | `cert_issuer` | Issuer DN |
@@ -511,6 +512,8 @@ server {
     ProxyPass / https://localhost:8443/
 </VirtualHost>
 ```
+
+**Issuer header (since v2.251).** When the proxy forwards the serial and DNs without `X-SSL-Client-Cert`, also send `X-SSL-Client-I-DN`: two enrolled certificates of different CAs may share a serial, and UCM tells them apart by issuer. Without it, UCM picks neither of them (unless a SHA-256 fingerprint is forwarded; nginx `$ssl_client_fingerprint` is SHA-1), logs a warning and the certificate login fails. With `X-SSL-Client-Cert`, the issuer is read from the certificate.
 
 **Certificate header encodings (since 2.243).** `X-SSL-Client-Cert` is read as raw PEM, URL-encoded PEM (nginx `$ssl_client_escaped_cert`) or PEM folded on spaces (Apache `%{SSL_CLIENT_CERT}s`), still only from trusted proxies. Before 2.243 the URL-encoded form shown above could not be read.
 

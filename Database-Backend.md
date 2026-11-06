@@ -1,6 +1,6 @@
 # Database Backend
 
-**Version:** 2.248
+**Version:** 2.251
 
 UCM supports two database backends:
 
@@ -27,6 +27,14 @@ The backend is selected at runtime via the `DATABASE_URL` environment variable. 
 - Network reachability from UCM to the PostgreSQL server (port 5432 by default)
 
 The `psycopg2-binary` driver is bundled in DEB, RPM and Docker images.
+
+### A schema other than `public` (v2.251+)
+
+UCM can run in an existing schema other than `public`, selected by a `search_path` in the URL, for example `postgresql+psycopg2://user:pass@host:5432/ucm?options=-csearch_path%3Ducm`. The integrity check counts the tables of that schema (it reported 0 before), a data migration to it realigns that schema's sequences (it was refused at its verification before), and the reset a failed migration asks for names it.
+
+### Errors and logs
+
+Database errors do not quote the values bound to a statement, in the logs or in API messages, since v2.249: an unencrypted private key could otherwise land there. Since v2.251, on PostgreSQL, the quoted statement, the refused row of a NOT NULL or CHECK violation and the input a data error quotes are removed as well; the error's first line, its other DETAIL lines (a duplicate key, for instance), HINT and SQLSTATE are kept.
 
 > **Admin lockout fix (v2.141)** — switching the active backend from PostgreSQL back to SQLite no longer locks out the admin account. The password hash from the SQLite source-of-truth is preserved across the swap and the in-process SQLAlchemy session pool is rebuilt before the next login attempt. Previously the swap could leave a stale connection pool pointing at the old backend, causing the next admin login to fail with `Invalid credentials`.
 
@@ -67,7 +75,7 @@ Every table of the target is inspected, not a sample of them. The migration is r
 
 The refusal names the table and the row count, and returns HTTP 409. Reset the target and retry:
 
-- **PostgreSQL:** `psql -d ucm -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'`
+- **PostgreSQL:** `psql -d ucm -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'`, or the schema your URL's `search_path` selects (since v2.251 a failed migration's message names it)
 - **SQLite:** delete the target file
 
 An already created but completely empty UCM schema is accepted.
@@ -102,7 +110,7 @@ Snapshots are named with a UUID and created exclusively, so two migrations start
 - Every table and every column of the source is copied. A table or a column the target cannot hold refuses the migration instead of being skipped, with one documented exception below.
 - The source is read through a single consistent view: the verified snapshot on SQLite, a `REPEATABLE READ` transaction on PostgreSQL. The live database is never locked by the copy.
 - Rows are streamed and inserted in batches, so memory does not grow with the size of the installation.
-- Foreign key enforcement is disabled for the load where the role allows it (`SET LOCAL session_replication_role` on PostgreSQL, `PRAGMA foreign_keys` on SQLite). When it does not, the copy falls back to inserting parents before children, in an order computed from the **target's** constraints.
+- Foreign key enforcement is disabled for the load where the role allows it (`SET LOCAL session_replication_role` on PostgreSQL, `PRAGMA foreign_keys` on SQLite). When it does not, the copy falls back to inserting parents before children, in an order computed from the **target's** constraints; a link to a row of the same table, such as a role inheriting from a role created after it, is written once the whole table is in (v2.251+).
 - The whole copy is one transaction: a failure leaves the target empty rather than half filled.
 
 #### 5. What landed is checked
@@ -172,6 +180,10 @@ PostgreSQL makes the data durable and replicable, but the application still runs
 
 ### Reversibility (PostgreSQL → SQLite)
 Same workflow in the other direction — set `DATABASE_URL` to the SQLite URL, run `Migrate data`, then switch.
+
+## Testing on PostgreSQL
+
+Since v2.251 the CI also runs the application tests (ACME, backup and restore, mTLS, certificates, revocation, the scheduler) on PostgreSQL, each test process in a schema of its own, through `UCM_TEST_APP_PG_URL`: see [docs/testing/postgres-harness.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/testing/postgres-harness.md).
 
 ## Backup considerations
 

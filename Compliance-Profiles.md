@@ -2,7 +2,7 @@
 
 > Policies in code, aligned with a versioned European reference text, attached to a certificate authority.
 
-**Version:** 2.248 (dev)
+**Version:** 2.251 (dev)
 
 ---
 
@@ -147,7 +147,7 @@ What UCM does with them:
 - **Not a certification or a qualification.** A profile helps align UCM's behavior with a reference text. It does not make UCM, or a CA run with it, certified, qualified or approved, and it covers algorithms and key handling, not the organizational, audit or process requirements of a scheme such as eIDAS.
 - **Reference versions are fixed in code** and named above; a new edition of a text arrives with a new UCM release.
 - **FRP256v1**, **SM2/SM3/SM4** and **GOST** suites are not supported: see [Algorithms UCM does not support](#algorithms-ucm-does-not-support).
-- Ed25519 and Ed448 keys are refused under `bsi` and `eu-acm` and advised against under `anssi`.
+- Ed25519 and Ed448 keys are refused under `bsi` and `eu-acm` and advised against under `anssi`. This covers the [EdDSA CAs](CA-Management#eddsa-cas-since-v2251) UCM generates since v2.251: creating one under `bsi` or `eu-acm` is refused.
 
 ---
 

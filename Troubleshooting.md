@@ -479,6 +479,34 @@ sudo -u ucm sqlite3 /opt/ucm/data/ucm.db "VACUUM; REINDEX;"
 **Settings → Database Backend** — point it at your PostgreSQL URL and run the
 migration from the UI. See [Database Backend](Database-Backend).
 
+### Issue: Scheduled tasks stop, or the Scheduler page says the status may be out of date
+
+**Cause**: since v2.251 the scheduled tasks run in a separate process,
+`scheduler_main`, which the Gunicorn master starts and restarts (see
+[Architecture](Architecture#scheduler-process-v2251)). **Settings → Scheduler**
+shows what that process last wrote to `scheduler_state.json`, and warns once
+it has missed two passes.
+
+**Diagnostic**:
+```bash
+# Is the scheduler process running?
+ps aux | grep scheduler_main
+
+# Its start, exit and restart messages (Docker: docker logs ucm)
+grep -i "scheduler process" /var/log/ucm/error.log /var/log/ucm/ucm.log
+```
+
+A process that keeps exiting is restarted after 1 second, then 2, 4 and so on
+up to 60 seconds, and the reason is in those logs. It needs write access to
+the data directory (`/opt/ucm/data`), where it keeps `scheduler.lock` and
+`scheduler_state.json`. `sudo systemctl restart ucm` starts it again.
+
+**Run now** waits up to 30 seconds: a longer task is reported as started and
+still running, and its result appears on the page once it ends.
+
+**Memory**: the process adds about 150 MB. A container or pod whose memory
+limit was tight before 2.251 needs that much more.
+
 ---
 
 ## Database

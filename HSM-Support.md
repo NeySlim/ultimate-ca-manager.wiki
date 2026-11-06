@@ -58,6 +58,8 @@ Standard PKCS#11 interface for hardware HSMs and SoftHSM:
 - YubiHSM 2
 - Utimaco SecurityServer
 
+Since v2.251 each UCM process (the web worker, the scheduler process) initializes the PKCS#11 library itself instead of reusing the state inherited from the Gunicorn master, which Cryptoki leaves undefined after a fork. A module that resets itself in the child, such as SoftHSM with `library.reset_on_fork`, works; one that refuses a second initialization keeps the inherited state.
+
 ### AWS CloudHSM
 
 AWS-managed HSM using the CloudHSM PKCS#11 provider:
@@ -96,6 +98,8 @@ Google Cloud Key Management Service:
 | **Location** | KMS key ring location | `us-east1` |
 | **Key Ring** | Key ring name | `ucm-keyring` |
 | **Credentials** | Service account JSON key (since 2.243; before, only the server's default credentials were used). Empty, or removed with **Remove the stored key and use the server's default credentials**, uses the server's default credentials | (stored encrypted) |
+
+With an ML-DSA key, KMS signs at most 64 KiB of data, which rules out a larger CRL; the key's notice says so since v2.249.
 
 ### OpenBao / Vault Transit (v2.117+)
 
@@ -175,6 +179,8 @@ Each provider has an optional **Declared certification** field: Common Criteria 
    - **Key Size** — 2048/3072/4096 (RSA) or P-256/P-384/P-521 (ECDSA)
 5. The key is generated inside the HSM — only a reference is stored in UCM
 
+Since v2.249 a name the provider already holds answers 409 instead of being adopted, whatever the requested algorithm (OpenBao and Azure Key Vault adopted it, and deleting the key then destroyed a live CA's key): bring an existing key in with a sync. Generations take turns per provider, and one that waits more than 60 seconds answers 409; a key whose record cannot be stored is removed from the HSM, unless a record holds its name. `extractable` must be `true` or `false`: text such as `"false"` answers 400.
+
 ### Using HSM Keys for CAs
 
 When creating a Certificate Authority, you can store the CA private key inside the HSM instead of in the UCM database.
@@ -185,6 +191,8 @@ When creating a Certificate Authority, you can store the CA private key inside t
 4. Pick the **HSM Provider**
 5. Either **Generate new key** (UCM creates the key in the HSM with the label/algorithm you specify) or **Use existing key** (pick an unused signing key from the provider)
 6. Submit — the CA certificate is signed by the HSM and stored
+
+If the CA creation fails after its key was generated, the key is removed from the HSM and from the key list where the provider allows it (v2.249+).
 
 Once the CA is HSM-backed, every certificate it issues, every CRL it generates and every OCSP response it produces is signed by the HSM. The private key never leaves the HSM and **cannot be exported** — PKCS#12 / JKS / raw-key export endpoints return HTTP 409.
 
@@ -259,7 +267,7 @@ For the Docker image, set the env var on the container:
 ```yaml
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.248
+    image: neyslim/ultimate-ca-manager:2.251
     environment:
       - UCM_ALLOW_RUNTIME_PIP=1
 ```
@@ -302,7 +310,7 @@ Then add it on the HSM page as a PKCS#11 provider (token label `ucm-token`, user
 
 ## Security Considerations
 
-- **PIN/secrets** are stored encrypted in the UCM database (Fernet: AES-128-CBC + HMAC-SHA256). Editing a provider without retyping its PIN, password, client secret or token keeps the stored one (since v2.233), unless the edit changes where it is sent: since 2.243, changing the library path, token label or slot (PKCS#11), the URL, mount, namespace or TLS check (OpenBao), the vault URL, tenant, client or managed identity (Azure), the project, location or key ring (Google Cloud KMS), or the cluster, region or crypto user (CloudHSM) requires typing the secret again
+- **PIN/secrets** are stored encrypted in the UCM database (Fernet: AES-128-CBC + HMAC-SHA256). Since v2.249 a [backup](Backup-Restore) carries them in the clear inside its encrypted archive and a restore stores them under its own key; a value from an older archive that only the source's key opens is dropped with a log entry asking to enter it again, which names the provider and the field since v2.251, as the restore result does. Editing a provider without retyping its PIN, password, client secret or token keeps the stored one (since v2.233), unless the edit changes where it is sent: since 2.243, changing the library path, token label or slot (PKCS#11), the URL, mount, namespace or TLS check (OpenBao), the vault URL, tenant, client or managed identity (Azure), the project, location or key ring (Google Cloud KMS), or the cluster, region or crypto user (CloudHSM) requires typing the secret again
 - **Private keys** stay with the provider: inside the HSM for hardware HSMs, or on the provider side for software-backed services (OpenBao/Vault Transit, software-protected cloud keys)
 - **SCEP** cannot use an HSM-backed CA: SCEP needs RSA envelope decryption, which HSM-resident keys do not offer, so UCM refuses SCEP requests for such a CA
 - HSM operations are **audited** in UCM's audit log

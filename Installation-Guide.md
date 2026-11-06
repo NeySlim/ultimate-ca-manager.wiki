@@ -10,7 +10,7 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 - **Python**: 3.12+ (the DEB and RPM packages depend on it; Debian 12, Ubuntu 22.04 and older ship an older Python and cannot install them: use Docker there)
 - **Node.js**: 20.19+ or 22.12+ (building from source only)
 - **Platforms**: Linux (Debian/Ubuntu, RHEL/Fedora, Docker)
-- **RAM**: 1 GB minimum, 2 GB recommended
+- **RAM**: 1 GB minimum, 2 GB recommended. Since v2.251 the scheduled tasks run in a process of their own (`scheduler_main`), which adds about 150 MB; the 2 GiB limit of the bundled `docker-compose.yml` and the 1 GiB of the Helm chart leave room for it
 - **Disk**: 500 MB for application + space for certificates
 - **Network**: Port 8443 (HTTPS), Port 8080 (HTTP — CDP/OCSP protocol endpoints)
 
@@ -28,7 +28,7 @@ Complete installation guide for Ultimate Certificate Manager on various platform
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=2.248
+UCM_VERSION=2.251
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
@@ -49,7 +49,7 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=2.248
+UCM_VERSION=2.251
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
@@ -69,10 +69,10 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:2.248
+docker pull neyslim/ultimate-ca-manager:2.251
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.248
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:2.251
 
 # Run
 docker run -d \
@@ -81,10 +81,12 @@ docker run -d \
   -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  neyslim/ultimate-ca-manager:2.248
+  neyslim/ultimate-ca-manager:2.251
 ```
 
 Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with system OpenSSL 3.5 and the PostgreSQL 17 client. Existing volumes are upgraded in place.
+
+Since v2.251 the standard and `-fips` images ship pyspnego's Kerberos backend, at the pyspnego version the requirements resolve, so the Kerberos binding of [Windows Autoenrollment](Windows-Autoenrollment) works in a container once its keytab is in place.
 
 > ⚠️ **The `/etc/ucm` volume is critical.** It holds `master.key` — the symmetric key that decrypts every private key stored in the database. If the container is recreated without this volume, `master.key` is destroyed and **all encrypted CA / certificate / ACME / SSH-CA private keys become unrecoverable**. Always mount both `/opt/ucm/data` and `/etc/ucm` to named volumes or host paths.
 
@@ -93,7 +95,7 @@ Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with
 version: '3.8'
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.248
+    image: neyslim/ultimate-ca-manager:2.251
     container_name: ucm
     ports:
       - "8443:8443"   # HTTPS (Web UI + API)

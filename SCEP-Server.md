@@ -1,6 +1,6 @@
 # SCEP Server
 
-**Version:** 2.248  
+**Version:** 2.251  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8894](https://datatracker.ietf.org/doc/html/rfc8894)
 
@@ -125,7 +125,7 @@ https://your-ucm-server:8443/scep/<profile>/pkiclient.exe
 | Setting | Effect |
 |---------|--------|
 | **CA** | The CA that signs certificates enrolled through this profile |
-| **Certificate template** (optional) | The template's key usage, extended key usage and **validity** govern every certificate issued through the profile — SANs still come from the device's CSR. Without a template, the CSR's requested extensions apply, filtered by the standard SCEP allowlist |
+| **Certificate template** (optional) | The template's key usage, extended key usage and **validity** govern every certificate issued through the profile — SANs still come from the device's CSR. Since v2.251 its signature digest and [custom extensions](Certificate-Templates#custom-extensions-since-v2251) apply too. Without a template, the CSR's requested extensions apply, filtered by the standard SCEP allowlist |
 | **Challenge password** | Per-profile secret, stored encrypted, with the same enforced expiry window as the global challenge (`Challenge Password Validity`) |
 | **Auto-approve** | Per-profile approval policy |
 | **Enabled** | Disable a profile to refuse its enrollments without deleting it |

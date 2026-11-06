@@ -61,6 +61,10 @@ restrict the domains its account may order (`allowed_domains`).
   `acme.dns01_nameservers` SystemConfig).
 - Network reachability from cluster pods to UCM's HTTPS port
   (default `8443`).
+- If UCM itself runs in the cluster from its Helm chart (`charts/ucm`), the
+  pod requests 512Mi of memory since v2.251 (256Mi before), for the
+  scheduler process that now runs the background tasks (about 150 MB); the
+  1Gi limit is unchanged.
 
 For DNS-01 only:
 - An authoritative DNS server accepting **RFC 2136** dynamic updates
@@ -376,8 +380,11 @@ UCM's encrypted backup (`*.ucmbkp`, AES-256-GCM + Argon2id) includes:
 - `acme_accounts` — JWK, thumbprint, contact, status, EAB binding
 - `acme_eab_credentials` — kid + HMAC (plaintext inside the encrypted
   container) + lifecycle state
-- `acme_orders`, `acme_authorizations`, `acme_challenges` — the active
-  ACME state machine
+
+In-flight ACME orders, authorizations and challenges are not carried:
+cert-manager opens a new order for a certificate it was still obtaining.
+Since v2.251 a replacing restore removes those pointing at a row it removes
+(see [Backup & Restore](Backup-Restore#replace-or-merge-v2251)).
 
 After restore on a fresh UCM instance, cert-manager keeps working with
 the same account keys (no re-registration required) as long as the

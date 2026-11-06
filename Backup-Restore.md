@@ -1,6 +1,6 @@
 # Backup & Restore
 
-**Version:** 2.248  
+**Version:** 2.251  
 **Status:** ✅ Production Ready
 
 ## Current Status
@@ -19,10 +19,11 @@ UCM backups are **not** raw database copies. A backup is a single **encrypted ar
 - The persistent revocation records, which keep a revoked certificate or CA on the CRL and answered `revoked` over OCSP after the object itself is deleted (since v2.227)
 - Users with their authentication state (MFA secret, backup codes, SSO identity), roles with their permissions, and groups with their members
 - System configuration
-- ACME accounts and EAB credentials, ACME client accounts with their upstream account key
-- Integrations: SSO providers, SMTP (including OAuth2 credentials), webhook endpoints, deployment targets and bindings (a binding pinned to a cross-certificate follows it by fingerprint, or is reset to the default chain with a warning when the archive has no such cross-certificate, since v2.247), SCEP profiles and their Intune settings, the Active Directory connector, Microsoft CA connections, HSM providers and keys, DNS providers
+- ACME accounts and EAB credentials (with their original dates since v2.251), ACME client accounts with their upstream account key
+- ACME client orders, with their pending finalization key and renewal link, approval requests and key recovery requests (since v2.251: before, a restore lost the renewal schedule and every pending request). A recovery request follows its certificate's refid and is cancelled when that certificate is not there
+- Integrations: SSO providers, SMTP (including OAuth2 credentials), webhook endpoints, deployment targets and bindings (a binding pinned to a cross-certificate follows it by fingerprint, or is reset to the default chain with a warning when the archive has no such cross-certificate, since v2.247), SCEP profiles and their Intune settings, the Active Directory connector, Microsoft CA connections, HSM providers and keys, DNS providers. An HSM provider's PIN or token travels in the clear inside the archive since v2.249, like the other secrets; before, it stayed under the source's database key and read back empty on another installation. A webhook's authentication token is carried once, in the clear, since v2.251
 
-What a backup carries is declared in a single manifest, and every column of every model is exported unless that manifest records why it is not, so a field added to UCM is in the next archive without anyone having to remember it. Sections that are history rather than configuration (audit log, scan runs, discovered certificates, SCEP and ACME order history, approval and key-recovery requests) are carried only when asked for.
+What a backup carries is declared in a single manifest, and every column of every model is exported unless that manifest records why it is not, so a field added to UCM is in the next archive without anyone having to remember it. Sections that are history rather than configuration (audit log, scan runs, discovered certificates, SCEP requests, Microsoft CA requests) are carried only when asked for.
 
 Every section the manifest declares is now restored, not only carried. If a future archive holds a section this version does not know, the restore names it in its answer and in the server log rather than reporting a complete success.
 
@@ -30,7 +31,7 @@ Every section the manifest declares is now restored, not only carried. If a futu
 - **AES-256-GCM** authenticated encryption — tampered archives are rejected
 - The archive's entire header is covered by that authentication: its format version, backup type, UCM version, creation date and key-derivation profile cannot be edited without the archive being refused. Archives written before this change are still restored, and are recognised by their format version
 - Key derived from your password with **Argon2id** (or PBKDF2-SHA256 with 600,000 iterations when Argon2 is unavailable, or when asked for with `"kdf": "pbkdf2"` at creation since v2.241: such an archive can be restored on a [FIPS-mode](FIPS-Mode) instance, which refuses Argon2id). Only the profiles UCM emits are accepted on restore, within fixed ranges, so an archive cannot ask the server for an unreasonable amount of memory or work before its password has been verified
-- Payload is gzip-compressed JSON, expanded under a size ceiling, with limits on how deeply it may nest and how many objects it may hold
+- Payload is gzip-compressed JSON, expanded under a size ceiling, with limits on how deeply it may nest and how many objects it may hold (see [Restore size limits](#restore-size-limits-v2251))
 - The archive records the schema it was written with, the database dialect the source was running, the sections it carries with their row counts, and the sections excluded on purpose. A restore refuses an archive written by a newer version of UCM, or one whose sections are short of the counts it announces, before changing anything
 - A **password of at least 12 characters is required**, using at least 8 distinct characters (6 once the password reaches 16 characters), so a repeated pattern cannot stand in for a passphrase; without it the backup cannot be decrypted, and **there is no recovery if the password is lost**
 - A refused password is answered with the rule it failed, and the dialog applies the same rule before submitting (since v2.227)
@@ -49,6 +50,8 @@ Because the export is read through the ORM, the same backup works regardless of 
 4. Filename: `ucm_backup_YYYYMMDD_HHMMSS.ucmbkp`
 
 Existing backups are listed on the same page with **Download** and **Delete** actions.
+
+Since v2.251, creating an archive that this server's restore would refuse as too large warns, naming `BACKUP_MAX_UPLOAD_MB`.
 
 ### Via API
 
@@ -125,7 +128,9 @@ The same two keys apply: the `ucm-config` volume holds `master.key`, and if you 
 > mirrors, the server's HTTPS pair) are staged while that transaction runs and
 > published once it has committed, putting back what they replaced if a
 > publication fails partway: the database and the files on disk can never
-> disagree about whether the restore happened.
+> disagree about whether the restore happened. Since v2.251 the key files of
+> the rows a replacement removes are deleted with the commit too, and a failed
+> restore leaves none of the files of the rows it rolled back.
 >
 > Links between rows travel as the identity of the row they name, not as the
 > number it happened to hold on the source, so a certificate keeps its
@@ -164,6 +169,93 @@ The answer names what it did and what it could not do for you:
   administrator needs to repair has to be saveable, and the restore repeats
   the list instead of reporting a clean success: such an authority signs
   certificates nobody can verify, and you need to know before you rely on it
+- since v2.251, the rows restored under another name, the rows an older
+  archive could not place, the secrets it had to leave out, and what a
+  replacement removed or detached (below)
+
+### Replace or merge (v2.251+)
+
+A replacing restore (the default) removes what the archive does not carry
+before writing the archive, so a SCEP slug or a name held by a removed row is
+free for the row that replaces it. A homonym replacing the row here keeps its
+name, unless a kept row still points at that row: it is then restored as
+`name (2)`. What pointed at a removed row is settled the same way on SQLite
+and PostgreSQL:
+
+- **removed**: CRLs, cached OCSP responses, sessions, in-flight ACME server
+  orders, approval requests (from an archive without them), Microsoft CA
+  requests, SAML replay entries, webhook and deployment deliveries (history
+  included), and the settings naming the removed row (SCEP challenge, OCSP
+  responder)
+- **detached**: ACME client orders, SCEP requests, discovery results and
+  revocation records
+- **cancelled**: key recovery requests still open on a removed certificate;
+  approving or exporting a request whose certificate number now names
+  another certificate answers 410
+- rows sharing an identity the database does not keep unique (two revocation
+  records of one serial) that the archive does not carry are removed and
+  listed in the warnings
+
+Any other link to a removed row refuses the restore with the row named, and
+the restore message and its audit entry list what was removed. Keys known
+here as compromised are never removed.
+
+A merge (`mode=merge`) adds the archive's rows and removes nothing. An ACME client order renewed or
+being finalized here since the archive was taken is kept by a merge, with its
+certificate, pending key and owed revocations; a replacement puts the
+archived order and certificate back, and its result names the serial of the
+certificate given up, still valid at the CA.
+
+### How archived rows are found here (v2.251+)
+
+- **Links** (a group membership, a deployment or CRL binding, a template pin,
+  a role permission) are matched by what they name. The archive records the
+  database it comes from, and its row numbers count only there and only while
+  they still name the same rows.
+- **Settings that name a row by its number** (the SCEP and ACME issuing CAs,
+  the ACME public TLS certificate and proxy account, OCSP responders, SCEP
+  challenges, SCTs, cross-certificate URLs) are carried with that row's
+  identity and renumbered; one whose row is not there is emptied or left out
+  with a warning.
+- **DNS providers, ACME CA accounts and webhooks** are found by name, an
+  account by its account URL and a webhook by its URL first. An archived row
+  whose name is taken by another row is restored as `name (2)` and listed in
+  the result, instead of being merged into it.
+- **Rows sharing an identity** go to the rows here by rank, oldest first; a row
+  without a complete identity is matched to none. Client certificates,
+  discovered certificates and SCEP requests are identified by issuer and
+  serial, endpoint, and transaction and CA; a client certificate enrolment is
+  unique per issuer and serial since migration 130.
+- A hybrid certificate's partner and a SCEP request's profile are found by
+  name.
+
+### Archives from older versions
+
+- An archive written before 2.251 carries no ACME client orders, approval or
+  key recovery requests: the rows here are left as they are. The duplicate
+  orders migration 121 removes are removed again from the orders a restore
+  writes.
+- What migrations 101 to 105 cleaned (legacy EAB keys, dead and `ldap_*`
+  settings, SAML providers signing requests, group permissions stored as
+  text) is cleaned again on the rows the restore writes (v2.251+).
+- Settings carried as bare numbers are emptied or left out on another
+  installation, and must be chosen again; on the installation that wrote the
+  archive, a number is kept while it still names one of the archived rows.
+- A row whose required link is a bare number (an API key or an ACME domain
+  from before 2.230, nested group members) is left out and listed rather than
+  refusing the archive, and nested WebAuthn keys come back (v2.251+).
+- A secret or HSM field held under another installation's key is dropped and
+  the result names the provider and the field: enter it again.
+- Text in a boolean column, such as `"is_active": "false"`, refuses the
+  archive (v2.249+) instead of turning the setting on.
+
+### Restore locking (v2.251+)
+
+Backups and restores share one lock, so an archive never reads half of a
+restore. A restore is refused with a 409 while a backup runs, as it is while
+a backend migration or another restore runs. A manual backup waits up to 30
+seconds for a restore to finish, then answers 409. A scheduled backup that
+finds the lock taken is skipped for that pass and is still due at the next.
 
 ### Via Web UI
 
@@ -174,7 +266,7 @@ The answer names what it did and what it could not do for you:
 
 ### Via API
 
-Restore is a **multipart upload** of the backup file plus its password (max 100 MB):
+Restore is a **multipart upload** of the backup file plus its password, up to `BACKUP_MAX_UPLOAD_MB` (see below). Add `-F "mode=merge"` to merge instead of replacing:
 
 ```bash
 curl -X POST https://your-ucm-server:8443/api/v2/system/restore \
@@ -189,6 +281,15 @@ The response reports `restart_requested`. When it is `false`, restart the servic
 sudo systemctl restart ucm    # DEB/RPM
 docker restart ucm            # Docker
 ```
+
+### Restore size limits (v2.251+)
+
+`BACKUP_MAX_UPLOAD_MB` (default 512) is the restore upload's own ceiling;
+before 2.251 an archive over 50 MB was refused with a 413. The decompressed
+content may be four times that size, and the archive may hold one JSON object
+per 100 bytes of it. A refusal names the setting. A reverse proxy in front of
+UCM keeps its own body limit, and a restore holds the archive in memory, with
+a peak of several times its size.
 
 ### Docker Restore (filesystem snapshot)
 
@@ -229,7 +330,8 @@ backup instead of being listed as one more restore point.
 Only one backup operation touches the archive directory at a time, across
 every worker: creating, validating, deleting and pruning take the same lock,
 so two runs cannot pick the same filename or delete what the other is still
-reading back.
+reading back. Since v2.251 restores take that lock too (see
+[Restore locking](#restore-locking-v2251)).
 
 Retention can also be applied on demand via the API (`POST /api/v2/system/backups/run-retention`).
 
@@ -307,7 +409,9 @@ sudo chown -R ucm:ucm /opt/ucm/data/
 ### Restore Fails
 
 - Wrong password or corrupted/tampered archive → decryption is rejected. Verify the password and re-download the file.
-- File larger than 100 MB is refused by the upload endpoint.
+- File larger than `BACKUP_MAX_UPLOAD_MB` (512 MB by default) is refused with a 413 naming the setting; raise it on the server that restores.
+- `409`: a backup, a backend migration or another restore is running. Retry once it has finished.
+- `400` naming a table, a row and a column (PostgreSQL): a value is longer than its column (v2.251+; a bare 500 before).
 - Only `.ucmbkp` (and legacy `.enc`) files are accepted.
 
 ### Backup File Missing

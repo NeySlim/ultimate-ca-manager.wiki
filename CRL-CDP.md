@@ -1,6 +1,6 @@
 # CRL & CDP Distribution Guide
 
-**Version:** 2.248  
+**Version:** 2.251  
 **Status:** ✅ Production Ready
 
 Complete guide to Certificate Revocation Lists (CRL), Delta CRLs, Distribution Points (CDP), and the HTTP Protocol Server in UCM.
@@ -65,6 +65,8 @@ The protocol base URL determines how CDP and OCSP URLs are embedded in issued ce
 Example: If the protocol base URL is `http://pki.example.com:8080`, CDP URLs will be `http://pki.example.com:8080/cdp/{refid}.crl`.
 
 **Public port behind a reverse proxy.** A Protocol Base URL without a port takes the HTTP protocol port (the listen port, 8080 by default). When a reverse proxy publishes the CDP/OCSP/AIA endpoints on another port, type that port explicitly, `:80` included: `http://pki.example.com:80` advertises `http://pki.example.com/cdp/{refid}.crl` while UCM keeps listening on 8080. The same rule applies to the admin Base URL (`https://admin.example.com:443` with UCM listening on 8443). Since v2.224.
+
+**HTTP protocol port set to 0** (since v2.249): with the built-in listener disabled and a Protocol Base URL without a port, the CDP, OCSP and AIA URLs use port 80, where they used to read `http://host:0/...`, and the public endpoint preflight probes port 80. The upgrade removes the `:0` from the URLs stored on each CA (migration 122); certificates issued before keep it and must be reissued.
 
 ### Endpoints Served
 
@@ -218,7 +220,9 @@ Example: validity 2 days, publish every 24 hours → clients always hold a CRL w
 |-----------|-------|---------|-------------|
 | Validity | 1–1825 days (since v2.206; was 1–365) | 7 days | `nextUpdate` window of generated CRLs |
 | Publish every | 1 h – validity | Auto (near expiry) | Scheduler republishes at this cadence; empty = legacy regenerate-near-expiry behaviour |
-| Signature digest | SHA-256/384/512 | SHA-256 | CRL signature algorithm |
+| Signature digest | SHA-256/384/512 | Matches the CA key | CRL signature algorithm |
+
+Since v2.251 a CA with no CRL digest set signs its CRLs with the digest matching its key: SHA-384 under P-384, SHA-512 under P-521, SHA-256 under RSA and P-256 (it signed with SHA-256 before, whatever the key); a digest set on the CA still applies. CRLs already issued are unchanged, the next one follows the new default (#397).
 
 The publish interval must not exceed the validity (the API rejects it) — the margin *is* the grace period. When a cadence is configured, `next_publish` is exposed in CRL metadata and shown in the UI.
 
@@ -288,6 +292,7 @@ Revocations are stored independently of the certificate records (`revoked_serial
 - **Revocations survive deletion** — a revoked certificate that is later deleted keeps appearing on the CRL and answering `revoked` over OCSP until its original `notAfter` passes
 - **Renewals publish the superseded serial** — an [in-place renewal](Certificate-Operations#renewing-certificates) records the previous serial with reason `superseded`, so relying parties that cached the old certificate see it invalidated
 - Records expire naturally: once the original certificate's validity window has passed, the serial no longer needs a CRL entry
+- **Compromised keys outlive deletion** (since v2.251): a record also keeps the SHA-256 of the revoked certificate's public key (migration 128), so a key revoked as compromised stays known once its certificate is deleted. See [Compromised keys](Certificate-Operations#compromised-keys-since-v2251)
 
 Two admin-only housekeeping toggles (Settings → Security, both **off by default** so records are kept as historical/renewal-chain data):
 - **Auto-delete expired revoked certificates** — purge revoked *certificate records* (expired ones only) during CRL generation

@@ -54,7 +54,7 @@ Responses (no authentication required):
 
 | Endpoint | Body | HTTP status |
 |----------|------|-------------|
-| `/health` | `{"status": "ok", "service": "ucm", "version": "2.248", "started_at": ..., "websocket": true, "fips_active": false}`, plus `"safe_mode": true` when the master key is missing | always `200` while the process answers |
+| `/health` | `{"status": "ok", "service": "ucm", "version": "2.251", "started_at": ..., "websocket": true, "fips_active": false}`, plus `"safe_mode": true` when the master key is missing | always `200` while the process answers |
 | `/health/ready` | `{"status": "ready" or "not_ready", "checks": {"database": {...}, "filesystem": {...}}}` (and `redis` when configured) | `200` when ready, `503` otherwise |
 | `/health/live` | `{"status": "alive", "service": "ucm"}` | `200` |
 
@@ -185,6 +185,7 @@ scrape_configs:
 | `ucm_scheduler_task_runs_total` | `task` | Scheduler task run counter |
 | `ucm_scheduler_task_last_duration_milliseconds` | `task` | Last run duration |
 | `ucm_scheduler_task_failed` | `task` | Failed-run counter |
+| `ucm_scheduler_state_stale` | — | `1` when the scheduler process has stopped reporting, else `0` (v2.251+) |
 | `ucm_webhook_deliveries` | `status` | Webhook delivery counts |
 | `ucm_acme_accounts` | — | ACME accounts |
 | `ucm_acme_orders` | `status` | ACME orders by status |
@@ -194,6 +195,8 @@ scrape_configs:
 ## Background Task Scheduler (v2.170+)
 
 **Settings → Scheduler** lists UCM's background tasks with their **status**, **last run**, **last duration** and **failure count**, and lets an admin **Run now** on demand. Covered tasks include expiry checks, CRL refresh, webhook delivery, scheduled backups and certificate auto-renewal.
+
+Since v2.251 the tasks run in a dedicated [scheduler process](Architecture#scheduler-process-v2251), and the page shows the status that process last published. When it has not published for two passes (two minutes), the page warns that the status may be out of date, `GET /api/v2/system/scheduler` answers `"stale": true`, and `ucm_scheduler_state_stale` turns to `1`: alert on it. **Run now** waits up to 30 seconds for the result; a longer task is reported as started and still running.
 
 ## ACME/SCEP Monitoring
 
@@ -232,6 +235,9 @@ systemctl status ucm
 
 # Process details
 ps aux | grep gunicorn
+
+# Scheduler process (v2.251+), about 150 MB on its own
+ps aux | grep scheduler_main
 ```
 
 **Disk Usage:**

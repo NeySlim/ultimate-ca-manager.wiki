@@ -1,6 +1,6 @@
 # EST Protocol
 
-**Version:** 2.248  
+**Version:** 2.251  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
 
@@ -130,6 +130,8 @@ curl -k https://your-server:8443/.well-known/est/cacerts | \
 
 Submit a PKCS#10 CSR (base64-encoded DER) and receive the signed certificate in a base64 PKCS#7 certs-only response (RFC 7030 §4.2.3). The CA chain is added only when **Include CA chain in enroll responses** is on.
 
+Since v2.251 the certificate is signed with the digest matching the CA key (SHA-384 under a P-384 CA, SHA-512 under P-521, SHA-256 under RSA) instead of SHA-256 always; when an [issuance policy](Approval-Workflows) forbids that digest, the closest stronger one the policies allow is used.
+
 **Requires authentication** (mTLS or Basic Auth).
 
 ```bash
@@ -162,7 +164,7 @@ Get the CSR attributes (OIDs) recommended by the server. Helps clients construct
 
 Server generates a key pair and returns both the private key and the certificate. Useful when the client cannot generate keys locally. The response is a multipart message with two parts:
 
-- the private key, always **RSA-2048**. A client authenticated with HTTP Basic receives it as PKCS#8 encrypted with **its Basic password** (`application/pkcs8`); a client authenticated with mTLS receives it as CMS EnvelopedData for its RSA client certificate (`application/pkcs7-mime; smime-type=server-generated-key`)
+- the private key. Since v2.251 it takes the issuing CA's strength (RSA-2048 or RSA-3072, P-256 or P-384) in the family of the CSR's key when it is RSA or EC (only its family is used), else in the CA's family (the CA's ML-DSA set under an ML-DSA CA, a NIST curve under an EdDSA CA), and moves to the closest type the [issuance policies](Approval-Workflows) allow; a client authenticated with mTLS always gets RSA or a NIST curve. Under an RSA CA, an EC request now gets P-256. Before v2.251 it was always **RSA-2048**. A client authenticated with HTTP Basic receives it as PKCS#8 encrypted with **its Basic password** (`application/pkcs8`); a client authenticated with mTLS receives it as CMS EnvelopedData for its RSA client certificate (`application/pkcs7-mime; smime-type=server-generated-key`)
 - a PKCS#7 certs-only message with the issued certificate only
 
 The CSR subject must contain a non-empty CN (400 otherwise). The subject and requested extensions of the CSR are kept; its public key is replaced by the generated one.

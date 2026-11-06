@@ -1,6 +1,6 @@
 # Configuration
 
-**Version:** 2.248
+**Version:** 2.251
 
 Quick guide to UCM configuration options.
 
@@ -32,7 +32,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `APP_NAME` | `Ultimate Certificate Manager` | Application display name |
 | `HOST` | `0.0.0.0` | Listen address for the HTTPS server and the HTTP protocol port. `::` listens on IPv6 and IPv4 at once (dual-stack); honored by the packaged service since v2.217 (earlier versions only used it for the development server) |
 | `HTTPS_PORT` | `8443` | HTTPS port |
-| `HTTP_PROTOCOL_PORT` | `8080` | HTTP port for CDP/OCSP protocol endpoints (0 = disabled) |
+| `HTTP_PROTOCOL_PORT` | `8080` | HTTP port for CDP/OCSP protocol endpoints (0 = disabled). With 0 and a Protocol Base URL without a port, CRL, OCSP and AIA URLs use port 80 since v2.249 instead of `:0`; certificates issued before keep `:0` and must be reissued |
 | `HTTP_REDIRECT` | `true` | Redirect HTTP → HTTPS |
 | `UCM_DISABLE_CANONICAL_REDIRECT` | unset | Since v2.217: set to `1` to disable the canonical admin-URL redirect entirely; the recovery switch when a wrong Base URL locked the UI out. Saving an unreachable Base URL is also refused unless forced |
 | `LOG_LEVEL` | `INFO` | Logging level (DEBUG, INFO, WARNING, ERROR) |
@@ -42,6 +42,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `UCM_LOG_DIR` | `/var/log/ucm` | Directory the support bundle reads `error.log` and `access.log` from |
 | `DEBUG` | `false` | Enable debug mode |
 | `FLASK_ENV` | `production` | Selects UCM's configuration profile: `production`, or `development` (turns on `DEBUG`). Never set `testing`: it runs on an in-memory database |
+| `BACKUP_MAX_UPLOAD_MB` | `512` | Largest backup archive a restore accepts, in MB (v2.251+; 50 MB before). The decompressed content may reach four times that, and the archive one JSON object per 100 bytes of it. A reverse proxy keeps its own body limit. See [Backup & Restore](Backup-Restore#restore-size-limits-v2251) |
 
 ### Security
 
@@ -142,7 +143,7 @@ SCEP is configured on the SCEP page (sidebar **Protocols → SCEP**) and stored 
 
 ### Optional Dependencies — Kerberos (Windows Autoenrollment)
 
-The Kerberos/SPNEGO binding of the Windows autoenrollment endpoints (XCEP/WSTEP) requires optional dependencies that are not installed by default: `pip install pyspnego[kerberos]` (which pulls the `gssapi` backend and needs the system Kerberos development libraries at build time), plus a service **keytab**. Without them UCM simply does not advertise the Kerberos binding — the username/password and certificate-renewal bindings work with no extra dependency. See [Windows Autoenrollment](Windows-Autoenrollment) for setup details.
+The Kerberos/SPNEGO binding of the Windows autoenrollment endpoints (XCEP/WSTEP) requires optional dependencies that are not installed by default: `pip install pyspnego[kerberos]` (which pulls the `gssapi` backend and needs the system Kerberos development libraries at build time), plus a service **keytab**. Without them UCM simply does not advertise the Kerberos binding: the username/password and certificate-renewal bindings work with no extra dependency. Since v2.251 the standard and `-fips` Docker images ship pyspnego's Kerberos backend, so a container needs only the keytab. See [Windows Autoenrollment](Windows-Autoenrollment) for setup details.
 
 ### Gunicorn (Advanced)
 
@@ -152,7 +153,7 @@ The Kerberos/SPNEGO binding of the Windows autoenrollment endpoints (XCEP/WSTEP)
 | `ACCESS_LOG` | `/var/log/ucm/access.log` | Access log file (stdout in Docker) |
 | `ERROR_LOG` | `/var/log/ucm/error.log` | Error log file (stdout in Docker) |
 
-> **Note:** the Gunicorn worker count is fixed at `1` in `gunicorn_config.py` — a single gevent worker is required for WebSocket broadcast. It is not configurable via environment variable.
+> **Note:** the Gunicorn worker count is fixed at `1` in `gunicorn_config.py`: a single gevent worker is required for WebSocket broadcast. It is not configurable via environment variable. Since v2.251 the master also runs the scheduled tasks in a separate process (see [Architecture](Architecture#scheduler-process-v2251)).
 
 ---
 

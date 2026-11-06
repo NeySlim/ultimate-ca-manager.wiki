@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.248  
+**Version:** 2.251  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -164,6 +164,8 @@ curl https://your-ucm-host/acme/renewalInfo/aI1bZdbpgDoULv12QIq4qbJvqX8.UuEIAekh
 # {"suggestedWindow":{"start":"2027-05-05T15:05:40Z","end":"2027-05-20T05:29:40Z"}}
 ```
 
+The ACME client also asks its CA for the ARI window of each certificate it renews, and falls back to **Days before expiry** when the CA gives none. Since v2.249 the client's certID keeps the leading zero byte of a serial whose first bit is set (RFC 9773 §4.1), and a new order whose `replaces` field the CA refuses is sent again without it, unless the refusal is a rate limit.
+
 ---
 
 ## Architecture
@@ -189,6 +191,8 @@ Since 2.243, editing a DNS provider so that its saved credentials would reach an
 - **deSEC**: since v2.248 the TTL is raised to the domain's minimum TTL, 3600 s unless deSEC support lowered it; a lower TTL was refused
 - **GoDaddy**: since v2.248 the records are read, merged and written back with `PUT`, and removed with `DELETE` (the `PATCH` used before is not part of the API); TTL at least 600 s
 
+**Removing a TXT value** (v2.251+): the client and the proxy remove only the value of the order being cleaned up, so the challenge of another order, or of the wildcard and the apex sharing the name, is left in place. DuckDNS, Hurricane Electric and FreeDNS (whose record list truncates TXT values) still clear the whole name and log a warning, and FreeDNS no longer removes the `_acme-challenge` record of another domain of the account. A cleanup or a record listing the provider refuses is logged as a warning with the provider's answer.
+
 **Preferred chain** (since v2.247): when a CA offers alternate chains, the client follows certbot's rule: it keeps the default chain when the issuer CN of its topmost certificate matches the preferred one, otherwise it takes the first alternate that matches, and falls back to the default chain.
 
 #### External CA Accounts (v2.181+)
@@ -197,6 +201,8 @@ The client manages **multiple external CA accounts** (Let's Encrypt staging/prod
 
 Since v2.210, **several accounts may share the same CA directory URL** (#276) — e.g. two Let's Encrypt production accounts with distinct contact emails for administrative separation (useful alongside dns-persist-01, where the `_validation-persist` TXT record binds a domain to one account URI). The account row — not the URL — is the identity, and URL-based lookups resolve to the default account. An **empty Directory URL** field creates a Let's Encrypt Production account.
 
+Since v2.251 an account label is unique: a label already in use answers 409, on creation and on rename, and the upgrade renames duplicates to `name (2)`, `name (3)`, oldest first (migration 124). The same rule holds for DNS providers and webhooks. Deleting or deactivating an account is refused (409) while issued orders renew through it: turn off their automatic renewal in the order list, or delete them, first.
+
 #### Key Source (v2.184)
 
 Each request chooses where the private key comes from:
@@ -204,6 +210,8 @@ Each request chooses where the private key comes from:
 - **Generate new key** *(default)* — a fresh key pair per order
 - **Reuse key on renewal** — the same private key across renewals (needed for DANE/TLSA and key pinning)
 - **Provide external CSR** — UCM submits your PEM CSR at finalize; the private key never enters UCM. CSR domains must exactly match the order identifiers
+
+A key revoked as compromised is never sent to a CA again. Since v2.249 a **Reuse key** renewal whose key was revoked as compromised generates a new key. Since v2.251 a CSR holding such a key is refused with a 409 when the request is made and before a renewal opens any order, whatever CA issued the revoked certificate and even once it is deleted (see [Compromised keys](Certificate-Operations#compromised-keys-since-v2251)).
 
 #### Preflight dry-run (v2.184)
 
@@ -220,6 +228,51 @@ location /.well-known/acme-challenge/ {
 ```
 
 With Docker, `-p 80:8080` also works. **Verify Challenge** fetches the URL first and does not submit when the file is not served (a failed CA validation invalidates the order); **Force verification** submits anyway, for split-horizon setups where UCM and the CA see the domain differently. HTTP-01 orders renew automatically; when the URL does not answer, the renewal stops before reaching the CA and the new order stays pending with the reason; the next attempt reuses it.
+
+#### Order renewal (v2.249+)
+
+Issued orders renew under the CA account they were issued under, when the CA's ARI window opens or **Days before expiry** is reached. Since v2.251 each order's automatic renewal can be turned off from **Let's Encrypt orders** (`PATCH /api/v2/acme/client/orders/<id>` with `{"renewal_enabled": false}`).
+
+- **In place** (v2.251+): the renewal writes the new certificate into the existing certificate record, which keeps its id and refid, so the HTTPS binding, deployment bindings and webhooks follow it, and `certificate.renewed` is emitted. Certificates that earlier renewals imported as new rows stay in the inventory: archive or delete them by hand
+- **One at a time** (v2.251+): a renewal or finalization holds a lease on its order, so a manual and a scheduled renewal never both obtain a certificate. A second one gets a 409, the scheduler skips the order, and a stopped process leaves the lease for 10 minutes
+- **Nothing lost on restart** (v2.251+): the key of a finalization is stored encrypted on the order before the request goes to the CA (migration 123). After a restart or a failed import, a status check, a finalization or the next renewal imports the certificate the CA already issued
+- **Failures** (v2.251+): after 5 failed scheduled renewals an order is retried once a day, where it used to stop for good without a word. The order list shows the failure count and last error, each failure emits the `acme_order.renewal_failed` webhook event, and the scheduler task reports a warning. A failed manual renewal answers 409 or 422 with the reason and counts as a failure. Orders the old limit had stopped resume at one attempt a day: turn off the automatic renewal of an order you no longer want renewed, or delete it
+- **Stopped before the CA** (v2.251+), with a message on the order: an order whose CA account was deleted (it used to renew under another account, possibly at another CA), an order whose DNS provider is disabled, and a **Reuse key** order whose source certificate was deleted. Deleting a revoked certificate turns off the automatic renewal of its order
+- **Threshold** (v2.249+): a threshold above two thirds of the certificate's life, that is a life shorter than 1.5 times the threshold, renews it in its last third instead of far too often
+- **Timing** (v2.249+): validation and finalization poll up to the CA account's order timeout and honour `Retry-After`, instead of a fixed 20 and 30 seconds
+- **No duplicate orders** (v2.249+): a successful renewal used to leave a second order on the schedule, so the orders doubled at each cycle; the renewed order now absorbs it, and the upgrade removes the leftovers (migration 121). A failed renewal removes the order it opened unless the CA may still complete it, and a status check keeps an issued order `issued`, on the schedule. Two orders for the same names that already renewed apart cannot be told from two wanted orders: both keep renewing, so delete the one you do not want
+
+Since v2.249 a first name longer than 64 characters goes in the SAN alone, marked critical, instead of failing at finalization once the challenges had passed.
+
+#### Interrupted and stale orders (v2.251)
+
+- An order the automatic validation left `processing`, because UCM restarted meanwhile, goes back to `pending` with a message, ready for **Verify**, about 15 minutes after its last activity: at startup, then through the `acme_order_recovery` scheduler task every 15 minutes. An order updated in the last 15 minutes is left alone, since another instance on the same database may be validating it
+- An order the CA answers 404 or 410 for turns `invalid` at once, with the reason, instead of being polled until the timeout
+- The TXT records of a DNS-01 order are removed once its automatic validation leaves it invalid or its finalization fails; an order left `pending` keeps them for **Verify**
+- The renewal task removes the orders left `pending` for more than 7 days whose order at the CA has expired or whose expiry is unknown, with their TXT records, and audits each removal
+
+Proxy orders are neither set back to `pending` nor removed: their client drives them.
+
+#### DNS providers realigned on their API (v2.251)
+
+Since v2.251 these drivers follow their provider's documented API, where they called endpoints, fields or pages it does not have, and a refusal the API reports fails the operation, where several of them reported success with the record still published.
+
+| Provider | Credentials | Behaviour since v2.251 |
+|----------|-------------|------------------------|
+| Constellix | API key, secret key | v4 records endpoint (v1 paths before), every page read; a value is added to or removed from the name's single TXT record, disabled values staying disabled |
+| Checkdomain | API token | every page of domains and records read; a value is removed by writing the zone's records back without it, as the API documents, leaving the SOA, the apex NS and the generated `www` copies to the server |
+| Core Networks | Username, password | documented `/dnszones` endpoints and JSON login; one value deleted through `records/delete`, and a failed zone commit fails the operation |
+| Hostinger | API token | documented `/api/dns/v1/zones` endpoints; a value is appended on creation, and the name's other TXT values, disabled ones included, are written back on deletion |
+| Epik | API key | documented v2 host-records calls; the key goes in the `Authorization` header instead of the deprecated `SIGNATURE` query parameter |
+| Mythic Beasts | API key, API secret | a value is deleted as the API lists it, and a deletion that removed nothing fails |
+| RcodeZero | API token with zone read and write access | v2 API (v1 is deprecated except for its ACME calls): a token limited to the ACME permission is not enough. A second value rewrites the whole rrset, and `status: failed` fails even under HTTP 200 |
+| Vultr | API key | every page of domains and records, following `meta.links.next` |
+| Vercel | API token, optional team ID | every page of the v5 listing; a refused deletion fails; the team ID is needed for a domain owned by a team |
+| Google Cloud DNS | Project ID, service account JSON | every page of managed zones; a failed read of the TXT records fails instead of reading as an absent record |
+| Porkbun | API key, secret API key | a failed listing or deletion fails, the TTL is sent as an integer, and the API's warnings (such as a domain not delegated to Porkbun) are logged |
+| Hurricane Electric | DDNS key of the TXT record | a clear the update endpoint does not confirm (`badauth` included) fails |
+| FreeDNS | Username, password | a record missing after creation, still listed after deletion, or a record list that cannot be read fails |
+| Namecheap | API user, API key, whitelisted client IP | the hosts and the mail setting (`EmailType`) are read and written back with the new value, and nothing is written when the read fails. Before, the XML namespace of the answers hid every host, so publishing a TXT record replaced every record of the zone with it |
 
 #### Custom Command DNS provider (v2.205)
 
@@ -475,6 +528,8 @@ When enabled, UCM automatically revokes previous certificates with reason `super
 - **Revocation reason**: `superseded` (RFC 5280)
 - **Non-blocking**: Errors during supersede are logged as warnings and never fail the new certificate issuance
 
+The same setting (`revoke_on_renewal`) applies to [ACME client renewals](#order-renewal-v2249), which also revoke the replaced certificate at its CA. Since v2.251 that CA is told the local reason of a certificate revoked here when it is keyCompromise, affiliationChanged, superseded or cessationOfOperation, superseded for a certificate simply renewed, and no reason otherwise. A revocation the CA refuses or never receives is retried by the renewal task until the certificate expires, each failure emitting the `acme_order.revocation_failed` webhook event.
+
 ### Certificate Profiles
 
 UCM implements the [ACME Profiles Extension](https://datatracker.ietf.org/doc/draft-ietf-acme-profiles/) (`draft-ietf-acme-profiles`, also deployed by Let's Encrypt). A **profile** is a named issuance policy: the server advertises the profiles it offers, and a client picks one when placing an order.
@@ -726,6 +781,8 @@ certbot unregister --server $ACME_DIR
 - Challenges (pending, valid, invalid)
 - Created/expires dates
 
+**ACME** → **Let's Encrypt orders** lists the client's orders. Since v2.251 it shows each order's renewal failures and last error, and no longer stops at the 100 newest: the API pages the orders (`page`, `per_page`, 100 per page at most) and the page loads them all, four pages at a time, up to 5,000. A page answered 429 is retried after its `Retry-After`, and a page still missing leaves the orders already loaded with a notice saying the list is partial.
+
 ### Order Lifecycle
 
 ```
@@ -877,6 +934,14 @@ POST   /api/v2/acme/client/proxy/unregister  # Unregister proxy account
 
 `renewal_enabled` is the **Auto-Renewal** switch of the Let's Encrypt tab; since 2.243 turning it off stops scheduled renewals. `renewal_days` (**Days before expiry**, 1 to 60, default 30) applies since 2.243 when the CA gives no ARI window. `proxy_eab_kid` and `proxy_eab_hmac_key` write the CA account selected for the proxy, and are refused when none is selected (since 2.243).
 
+#### ACME Client Orders
+```
+GET    /api/v2/acme/client/orders              # List orders (page, per_page up to 100, v2.251+)
+PATCH  /api/v2/acme/client/orders/:id          # {"renewal_enabled": true|false} (v2.251+)
+POST   /api/v2/acme/client/orders/:id/renew    # Renew now; 409 or 422 with the reason on failure (v2.251+)
+DELETE /api/v2/acme/client/orders/:id          # Delete the order and its TXT records
+```
+
 #### ACME Accounts
 ```
 GET    /api/v2/acme/accounts          # List accounts
@@ -920,6 +985,8 @@ PATCH  /api/v2/dns-providers/:id      # Update DNS provider
 DELETE /api/v2/dns-providers/:id      # Delete DNS provider
 GET    /api/v2/dns-providers/types    # List supported provider types
 ```
+
+Since v2.251 a provider name is unique: a name already in use answers 409, on creation and on rename (`PATCH`).
 
 Since v2.205 the provider types include `custom_command` (see [Custom Command DNS provider](#custom-command-dns-provider-v2205)); its credential fields are `create_command` (required), `delete_command`, `timeout_seconds` and `working_directory`.
 

@@ -23,6 +23,25 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
 
 ## Recently shipped
 
+- **v2.251**: the scheduled tasks run in a process of their own, so a long
+  backup or renewal no longer stalls requests; signature digests follow the
+  template, the CA key and the policies on every issuance protocol, and
+  server-generated keys follow the CA ([#397](https://github.com/NeySlim/ultimate-ca-manager/issues/397));
+  thirteen DNS providers follow their documented APIs again; ECDSA templates
+  enrol from Windows over XCEP/WSTEP; the ACME client renews in place, keeps
+  its finalization key, resumes interrupted orders and refuses a key revoked as
+  compromised whatever the issuer; backups carry ACME orders, approval and key
+  recovery requests, and a restore matches rows by name and cleans what a
+  replacement removes; Ed25519 and Ed448 CA keys
+  ([#436](https://github.com/NeySlim/ultimate-ca-manager/issues/436)) and
+  custom X.509 extensions on templates
+  ([#437](https://github.com/NeySlim/ultimate-ca-manager/issues/437))
+- **v2.249**: each SSH CA names its certificates `principals@CA name` unless
+  it lets requesters choose ([#432](https://github.com/NeySlim/ultimate-ca-manager/issues/432));
+  the ACME client no longer doubles its orders at each renewal and follows
+  RFC 9773 for ARI identifiers; backups carry HSM PINs and tokens across
+  installations; with the HTTP protocol port set to 0, CRL, OCSP and AIA URLs
+  use port 80 instead of `:0` ([#434](https://github.com/NeySlim/ultimate-ca-manager/pull/434))
 - **v2.248**: post-quantum ML-DSA (FIPS 204) keys for CAs, certificates, CSRs
   and templates, in software or on PKCS#11 3.2, OpenBao and Google Cloud KMS,
   with ACME, EST, SCEP, WSTEP/XCEP and the TSA; RFC 9763 hybrid pairs; Windows

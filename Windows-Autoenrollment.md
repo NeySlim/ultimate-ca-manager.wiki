@@ -1,6 +1,6 @@
 # Windows Autoenrollment (MS-XCEP / MS-WSTEP)
 
-**Version:** 2.248 (introduced in 2.207)  
+**Version:** 2.251 (introduced in 2.207)  
 **Status:** ✅ Production Ready  
 **Specs:** [MS-XCEP](https://learn.microsoft.com/openspecs/windows_protocols/ms-xcep/), [MS-WSTEP](https://learn.microsoft.com/openspecs/windows_protocols/ms-wstep/)
 
@@ -27,7 +27,7 @@ This is the protocol pair behind:
 
 | Requirement | Needed for | Notes |
 |-------------|-----------|-------|
-| A UCM CA with a private key | Everything | Selected in the XCEP/WSTEP configuration |
+| A UCM CA with a private key | Everything | Selected in the XCEP/WSTEP configuration. Since v2.251 the XCEP settings refuse an Ed25519 or Ed448 CA: Windows does not validate EdDSA signatures |
 | `pyspnego` with the `gssapi` backend | Kerberos binding only | Optional dependency: `pip install pyspnego[kerberos]` (needs the system Kerberos libraries, e.g. `libkrb5-dev`, at build time). Username/Password and certificate-renewal bindings work without it |
 | A Kerberos keytab + SPN | Kerberos binding only | Generated on the domain controller with `ktpass` (or `ktutil`), e.g. for `HTTP/ucm.example.com@EXAMPLE.COM` |
 | AD Connector configured | Unattended GPO autoenrollment | Lets UCM derive the subject of the deliberately empty CSRs GPO submits — see [AD Connector](#ad-connector) |
@@ -117,6 +117,8 @@ For renewal, the RST itself is **WS-Security signed (XML-DSig)** with the privat
 - the CSR's subject (and SAN, if present) match the signing certificate,
 - the WS-Security signature uses RSA or ECDSA with SHA-256, SHA-384 or SHA-512; other algorithms are refused since v2.241.
 
+Windows itself sends no XML-DSig: it presents the certificate being renewed as TLS client certificate and signs the CMS request with it. Since v2.248 UCM accepts that form when the same certificate signed the request, is current and was issued by the WSTEP CA. It needs [mTLS](MTLS-Authentication) enabled with that CA, or one of its ancestors, as trusted CA; see [Command-line enrollment and renewal](#command-line-enrollment-and-renewal-v2251) for the client side.
+
 ### 3. Kerberos/SPNEGO (`Negotiate`)
 
 Transport-level HTTP authentication per RFC 4559, exactly like IIS Windows Integrated Authentication: `Authorization: Negotiate <SPNEGO token>`, verified against the uploaded keytab via GSSAPI. This is what unattended GPO autoenrollment uses — the machine (or user) authenticates with its own Kerberos ticket, no credential prompt. Multi-leg SPNEGO exchanges (e.g. a request-MIC round) are supported. Requires the optional `pyspnego[kerberos]` dependency.
@@ -163,7 +165,11 @@ Three opt-in flags on [certificate templates](Certificate-Templates) (Templates 
 
 Which templates are advertised at all follows the CA's template pinning: templates pinned to the configured CA, or every active template when none are pinned.
 
-> **Note:** MS-WSTEP carries no explicit "which template did you pick" signal, so UCM matches the request to a template by its requested EKUs. A naked GPO CSR (no EKU extension) matches no template — in that case the Enroll ACL fails closed: the requester must satisfy **at least one** restricted template's group, rather than none of them.
+> **Note:** MS-WSTEP carries no explicit "which template did you pick" signal, so UCM matches the request to a template by its requested EKUs. Since v2.251 the match is made among the templates the request key fits (same curve, same ML-DSA set, an RSA key at least as long), not by EKU alone: a P-384 request is no longer issued under a P-256 template sharing its EKUs, and a request whose EKUs name only a template of another key is refused with the reason. A naked GPO CSR (no EKU extension) matches no template: in that case the Enroll ACL fails closed: the requester must satisfy **at least one** restricted template's group, rather than none of them.
+
+### ECDSA templates (v2.251)
+
+A template with an ECDSA P-256, P-384 or P-521 key is announced as a schema 3 policy with the Microsoft Software Key Storage Provider, its curve as key algorithm (`ECDSA_P256`, `ECDSA_P384`, `ECDSA_P521`), keySpec AT_SIGNATURE (`2`) and a request hash: the stronger of the template digest and the curve's (SHA-384 for P-384, SHA-512 for P-521). Before v2.251 the curve was not announced, so Windows generated an RSA key and the enrollment failed. RSA templates stay schema 2 outside FIPS mode, MS-XCEP requiring the request hash of a schema 2 policy to be nil; Brainpool templates are not announced.
 
 ---
 
@@ -190,6 +196,7 @@ Details verified against real Windows clients:
 - **TLS 1.2 cap while WSTEP is enabled** — some schannel-based TLS 1.2-only clients abort the handshake against a TLS 1.3-capable server. UCM caps its TLS at 1.2 **only while WSTEP is enabled**; installs that never use Windows autoenrollment keep TLS 1.3. Toggling WSTEP automatically restarts the service so the cap tracks the setting (on Docker, restart the container when prompted).
 - **Microsoft Certificate Template extension** — issued certificates carry the Certificate Template extension with a stable per-(CA, template) policy OID; without it, `CX509Enrollment::Enroll` fails with `CERTSRV_E_PROPERTY_EMPTY`.
 - **CMC / full PKCS#7 requests** — Windows "Full PKCS#7" requests are unwrapped (CMC envelope → inner PKCS#10) and answered with a CMC full PKI response referencing the request's CMC body part.
+- **ECDSA request envelope**: CertEnroll signs the CMC envelope of an ECDSA request naming the key type (`id-ecPublicKey`) as signature algorithm. Since v2.251 UCM accepts it and verifies the signature with the digest the envelope declares.
 - **Proof of possession** — always enforced. For plain PKCS#10 requests, via the CSR's self-signature; for PKCS#7/CMC-wrapped requests (whose inner self-signature is not reliable from real clients), via the outer CMS SignedData signature, which must verify against — and identify itself by the subject key identifier of — the CSR's own public key.
 - **SHA-1 CSRs are rejected** — `certreq` defaults to SHA-1 unless the INF sets `HashAlgorithm=sha256`; UCM refuses MD5/SHA-1-signed CSRs with an explicit message.
 
@@ -208,6 +215,17 @@ On the Windows side (Group Policy Management, `Computer Configuration` and/or `U
 3. Ensure at least one UCM template has **Allow autoenrollment** set, and (for user certificates with AD-derived subjects) **Build subject from Active Directory**.
 
 At the next policy refresh (or `gpupdate /force` + `certutil -pulse`), eligible machines and users enroll silently against UCM. Interactive enrollment is available immediately in `certlm.msc` / `certmgr.msc` → *Request New Certificate*.
+
+### Command-line enrollment and renewal (v2.251)
+
+Checked on Windows Server 2025:
+
+- **Initial enrollment over the Username/Password binding:** use PowerShell, which sends the credential in the UsernameToken:
+  ```powershell
+  Get-Certificate -Template <template name> -Url https://ucm.example.com:8443/ADPolicyProvider_CEP_UsernamePassword/service.svc -Credential (Get-Credential) -CertStoreLocation Cert:\LocalMachine\My
+  ```
+  `certreq -enroll -q` without credentials fails there with `NTE_SILENT_CONTEXT`: quiet mode cannot prompt for the UsernameToken.
+- **Renewal with the TLS client certificate:** the issuing intermediate CA must be in the computer's **Intermediate Certification Authorities** store, and the personal store should hold a single candidate client certificate for UCM. Otherwise Schannel may present another certificate, and UCM answers 400 `Renewal request is not signed by the certificate being renewed`.
 
 ---
 
@@ -257,7 +275,15 @@ The AD Connector is enabled but the SID lookup for the authenticated principal f
 
 ### Enrollment fails with `CERTSRV_E_PROPERTY_EMPTY`
 
-The issued certificate reached the client but carried no Certificate Template extension — in practice this means the request did not match any advertised template. Check the CA's template pinning and the template's EKU configuration.
+The issued certificate reached the client but carried no Certificate Template extension: in practice this means the request did not match any advertised template. Check the CA's template pinning and the template's EKU configuration, and since v2.251 that its key type fits the request key.
+
+### Renewal refused: "Renewal request is not signed by the certificate being renewed"
+
+Schannel presented a TLS client certificate other than the one being renewed. Put the issuing intermediate CA in the computer's Intermediate Certification Authorities store and leave a single candidate client certificate in the personal store (see [Command-line enrollment and renewal](#command-line-enrollment-and-renewal-v2251)).
+
+### Policy server refused with `WS_E_INVALID_FORMAT`
+
+Before v2.249, a CA with no template to announce sent empty policy and OID collections, which Windows refuses. Since v2.249 both are nil, and the client sees a policy server with no templates: pin or activate a template for the CA.
 
 ### CSR rejected: "signed with an unsupported hash algorithm (sha1)"
 
