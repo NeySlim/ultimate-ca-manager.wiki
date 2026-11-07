@@ -15,7 +15,7 @@ FIPS mode is available from v2.241 as a preview. It needs two things:
 
 | Piece | Role |
 |-------|------|
-| The **`-fips` image** (`<version>-fips`) | Ships the 3.1.2 provider (`fips.so`) and links the libraries that carry UCM's cryptography (cryptography, psycopg2, xmlsec, Python's `ssl` and `hashlib`) to the system OpenSSL. The components that do not use it are listed in the [dependency matrix](#dependency-matrix) |
+| The **`-fips` image** (`<version>-fips`) | Ships the 3.1.2 provider (`fips.so`) and links the libraries that carry UCM's cryptography (cryptography, psycopg, xmlsec, Python's `ssl` and `hashlib`) to the system OpenSSL. The components that do not use it are listed in the [dependency matrix](#dependency-matrix) |
 | **`UCM_FIPS=1`** | Turns FIPS mode on: the module is configured at start, checked, and UCM refuses the algorithms the module does not approve |
 
 The same `-fips` image without `UCM_FIPS` runs in standard mode. The standard image with `UCM_FIPS=1` refuses to start.
@@ -91,11 +91,11 @@ docker build --build-arg UCM_FIPS_BUILD=1 -t ucm:fips .
 ./docker/build.sh --fips
 ```
 
-The build downloads `openssl-3.1.2.tar.gz`, checks its SHA-256, builds the provider with the commands of its security policy (`./Configure enable-fips`, `make`) and keeps only `fips.so`. It also compiles cryptography, psycopg2, lxml and xmlsec from source against the system libraries, and fails if any of them still bundles its own OpenSSL or libxml2. Expect a longer build than the standard image. `docker/build.sh --fips` tags the result `<tag>-fips`.
+The build downloads `openssl-3.1.2.tar.gz`, checks its SHA-256, builds the provider with the commands of its security policy (`./Configure enable-fips`, `make`) and keeps only `fips.so`. It also compiles cryptography, psycopg (`psycopg[c]`, against the system libpq since v2.252), lxml and xmlsec from source against the system libraries, and fails if any of them still bundles its own OpenSSL or libxml2. Expect a longer build than the standard image. `docker/build.sh --fips` tags the result `<tag>-fips`.
 
 ### DEB and RPM packages
 
-On a host in FIPS mode, the packages can use the FIPS module of the distribution instead of the 3.1.2 provider. Supported hosts: **RHEL, AlmaLinux and Rocky Linux 9** (RPM `ucm-el9-VERSION-1.el9.noarch.rpm`) and **Ubuntu 24.04 with Ubuntu Pro** (`sudo pro enable fips-updates`, then reboot). With `UCM_FIPS_BUILD=1`, the package compiles cryptography, psycopg2, lxml and xmlsec against the system OpenSSL; other distributions refuse the option.
+On a host in FIPS mode, the packages can use the FIPS module of the distribution instead of the 3.1.2 provider. Supported hosts: **RHEL, AlmaLinux and Rocky Linux 9** (RPM `ucm-el9-VERSION-1.el9.noarch.rpm`) and **Ubuntu 24.04 with Ubuntu Pro** (`sudo pro enable fips-updates`, then reboot). With `UCM_FIPS_BUILD=1`, the package compiles cryptography, psycopg (`psycopg[c]` against the system libpq since v2.252, with the `libpq-dev` or `libpq-devel` headers and compiler already required), lxml and xmlsec against the system OpenSSL; other distributions refuse the option.
 
 RHEL, AlmaLinux and Rocky Linux 9 (on RHEL, enable CodeReady Builder with `sudo subscription-manager repos --enable codeready-builder-for-rhel-9-$(arch)-rpms` instead of the first line):
 
@@ -232,7 +232,7 @@ In the `-fips` image, every component listed as "System OpenSSL" is linked to th
 | **Python `hashlib` / `hmac`** | Password hashes (PBKDF2-HMAC-SHA256), HMACs (webhooks, CSRF, TSIG, DNS provider APIs), digests | System OpenSSL | In the module. scrypt refused. Python falls back to its own MD5 when OpenSSL refuses it; UCM does not use MD5 in FIPS mode |
 | **`ssl.RAND_bytes`** | Backup salts and nonces, EST and SCEP content keys and IVs, master key and ACME EAB key generation | Module DRBG | In the module |
 | **`secrets` / `os.urandom`** | Session IDs, CSRF and API tokens and other random tokens, TOTP seeds, WebAuthn challenges, SCEP sender nonces, PKCS#11 key IDs, Fernet IVs | Kernel random generator | **Outside the module** |
-| **psycopg2** (from source), **libpq**, `pg_dump` | PostgreSQL connection and backups | System libpq and OpenSSL | In the module. TCP without `sslmode=require` or stricter refused at startup; GSSAPI encryption turned off |
+| **psycopg 3** (`psycopg[c]` from source, since v2.252), **libpq**, `pg_dump` | PostgreSQL connection and backups | System libpq and OpenSSL | In the module. TCP without `sslmode=require` or stricter refused at startup; GSSAPI encryption turned off |
 | **xmlsec** (from source), **python3-saml** | SAML signature checks; WS-Security signatures (WSTEP renewal) | System libxmlsec1-openssl and OpenSSL | In the module. SHA-1 XML signatures rejected |
 | **ldap3** | LDAP and Active Directory lookups and login | Python `ssl`, simple bind | In the module |
 | **pyotp** | TOTP (2FA) | Python `hmac` (HMAC-SHA-1) | In the module; the seed comes from the kernel |
@@ -297,7 +297,7 @@ To go back, remove `UCM_FIPS` (the `-fips` image then runs in standard mode) or 
 - **PKCS#11 module.** A connection test records what the PKCS#11 library reports (library, manufacturer, library and firmware versions); the HSM page shows it next to the provider's declared certification. UCM does not verify the module's validation: check its certificate with the vendor.
 - **External HSMs** carry their own validation: with an HSM-backed CA, signatures are made by the HSM, so check that HSM's certificate and mode (see [HSM Support](HSM-Support)).
 - **DEB and RPM packages** run on the FIPS module of the distribution, whose validation is the distribution's: check its certificate and the configurations it covers for your release. Without `UCM_FIPS_BUILD=1`, the packages install Python wheels that bundle their own OpenSSL, and `UCM_FIPS=1` refuses to start. Ubuntu 22.04 is not supported.
-- **PostgreSQL:** in the `-fips` image, psycopg2 is linked to the system libpq and OpenSSL. In FIPS mode, UCM refuses to start when `DATABASE_URL` reaches PostgreSQL over TCP without `sslmode=require` or stricter, or when `gssencmode` or `PGGSSENCMODE` asks for GSSAPI encryption; use `verify-full` when the server certificate can be checked. A server on the same host can be reached through its Unix socket instead, which needs no TLS: `DATABASE_URL=postgresql://ucm:<password>@/ucm?host=/var/run/postgresql`. See [Database Backend](Database-Backend).
+- **PostgreSQL:** in the `-fips` image, psycopg 3 (`psycopg[c]`) is linked to the system libpq and OpenSSL. In FIPS mode, UCM refuses to start when `DATABASE_URL` reaches PostgreSQL over TCP without `sslmode=require` or stricter, or when `gssencmode` or `PGGSSENCMODE` asks for GSSAPI encryption; use `verify-full` when the server certificate can be checked. A server on the same host can be reached through its Unix socket instead, which needs no TLS: `DATABASE_URL=postgresql://ucm:<password>@/ucm?host=/var/run/postgresql`. See [Database Backend](Database-Backend).
 
 ---
 

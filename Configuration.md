@@ -44,6 +44,8 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `FLASK_ENV` | `production` | Selects UCM's configuration profile: `production`, or `development` (turns on `DEBUG`). Never set `testing`: it runs on an in-memory database |
 | `BACKUP_MAX_UPLOAD_MB` | `512` | Largest backup archive a restore accepts, in MB (v2.251+; 50 MB before). The decompressed content may reach four times that, and the archive one JSON object per 100 bytes of it. A reverse proxy keeps its own body limit. See [Backup & Restore](Backup-Restore#restore-size-limits-v2251) |
 
+> **Upload spool (since v2.252):** uploaded files above 500 KiB are spooled under `DATA_DIR/tmp` (created with mode 0700) rather than the system temp directory, which falls back only when `DATA_DIR/tmp` is not writable. A small or memory-backed `/tmp` (the Docker tmpfs) no longer bounds a restore.
+
 ### Security
 
 | Variable | Default | Description |
@@ -97,6 +99,7 @@ The Docker image reads `UCM_INITIAL_ADMIN_PASSWORD`, and since 2.243 `INITIAL_AD
 | `DB_MAX_OVERFLOW` | `10` | Max overflow connections (PostgreSQL only) |
 | `DB_POOL_TIMEOUT` | `30` | Pool timeout in seconds (PostgreSQL only) |
 | `DB_POOL_RECYCLE` | `1800` | Recycle connections after 30 min (PostgreSQL only) |
+| `UCM_PG_PREPARE_THRESHOLD` | *(psycopg default)* | Since v2.252: executions of a statement on a connection before psycopg 3 prepares it on the server (five by default). `0` (or `none`, `off`, `disable`) turns server-side prepared statements off, for a transaction-mode pooler without them such as older PgBouncer (PostgreSQL only) |
 
 > UCM uses SQLite by default. Set `DATABASE_URL=postgresql://user:pass@host:5432/ucm` for PostgreSQL.
 

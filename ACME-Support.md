@@ -164,7 +164,7 @@ curl https://your-ucm-host/acme/renewalInfo/aI1bZdbpgDoULv12QIq4qbJvqX8.UuEIAekh
 # {"suggestedWindow":{"start":"2027-05-05T15:05:40Z","end":"2027-05-20T05:29:40Z"}}
 ```
 
-The ACME client also asks its CA for the ARI window of each certificate it renews, and falls back to **Days before expiry** when the CA gives none. Since v2.249 the client's certID keeps the leading zero byte of a serial whose first bit is set (RFC 9773 §4.1), and a new order whose `replaces` field the CA refuses is sent again without it, unless the refusal is a rate limit.
+The ACME client also asks its CA for the ARI window of each certificate it renews, and falls back to **Days before expiry** when the CA gives none. Since v2.249 the client's certID keeps the leading zero byte of a serial whose first bit is set (RFC 9773 §4.1), and a new order whose `replaces` field the CA refuses is sent again without it, unless the refusal is a rate limit. Since v2.252 a rate limit is recognised by its problem type (`rateLimited`) or an HTTP 429 only, not by a message that merely contains the word (RFC 8555 §6.7).
 
 ---
 
@@ -185,13 +185,13 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 
 Since 2.243, editing a DNS provider so that its saved credentials would reach another server or account (any other credential field, such as an endpoint, account or key ID) requires typing the secret again; saving with it left blank is refused.
 
-**Several TXT values on one name**: a certificate for `example.com` and `*.example.com` needs two values on `_acme-challenge.example.com`. Since v2.247 UCM reads the values already there and adds its own (Hetzner, Route 53, Azure, Gandi, deSEC, PowerDNS and NS1; GoDaddy since v2.248), and two writers of one name take turns. DuckDNS, Hurricane Electric and FreeDNS hold one value per name: request the apex and the wildcard in two orders. Provider notes:
+**Several TXT values on one name**: a certificate for `example.com` and `*.example.com` needs two values on `_acme-challenge.example.com`. Since v2.247 UCM reads the values already there and adds its own (Hetzner, Route 53, Azure, Gandi, deSEC, PowerDNS and NS1; GoDaddy since v2.248), and two writers of one name take turns. DuckDNS, Hurricane Electric and FreeDNS hold one value per name (DuckDNS: one per sub-name, whatever is under it): request the apex and the wildcard in two orders. Since v2.252 an order for a domain and its wildcard on these providers, or on DuckDNS two hosts under one sub-name, is refused at the request with a message naming the identifiers, before the CA is asked, in the client, renewal and proxy paths (the proxy answers `rejectedIdentifier`). Provider notes:
 
 - **Route 53**: the key needs `route53:ListResourceRecordSets` besides `route53:ChangeResourceRecordSets` (without it, UCM writes its value alone). Since v2.248 an alias or routing-policy (weighted, latency…) TXT record on the name is left untouched and the challenge fails with that reason
 - **deSEC**: since v2.248 the TTL is raised to the domain's minimum TTL, 3600 s unless deSEC support lowered it; a lower TTL was refused
 - **GoDaddy**: since v2.248 the records are read, merged and written back with `PUT`, and removed with `DELETE` (the `PATCH` used before is not part of the API); TTL at least 600 s
 
-**Removing a TXT value** (v2.251+): the client and the proxy remove only the value of the order being cleaned up, so the challenge of another order, or of the wildcard and the apex sharing the name, is left in place. DuckDNS, Hurricane Electric and FreeDNS (whose record list truncates TXT values) still clear the whole name and log a warning, and FreeDNS no longer removes the `_acme-challenge` record of another domain of the account. A cleanup or a record listing the provider refuses is logged as a warning with the provider's answer.
+**Removing a TXT value** (v2.251+): the client and the proxy remove only the value of the order being cleaned up, so the challenge of another order, or of the wildcard and the apex sharing the name, is left in place. DuckDNS, Hurricane Electric and FreeDNS (whose record list truncates TXT values) still clear the whole name and log a warning; since v2.252 they leave it in place while another order in progress uses the name, whose own cleanup then clears it, and FreeDNS no longer removes the `_acme-challenge` record of another domain of the account. A cleanup or a record listing the provider refuses is logged as a warning with the provider's answer.
 
 **Preferred chain** (since v2.247): when a CA offers alternate chains, the client follows certbot's rule: it keeps the default chain when the issuer CN of its topmost certificate matches the preferred one, otherwise it takes the first alternate that matches, and falls back to the default chain.
 
@@ -403,7 +403,7 @@ The contact e-mail of a local ACME account can be edited from its detail panel (
 
 Through the proxy, a client only has to fetch the authorization, answer the dns-01 challenge, poll and finalize: UCM publishes the TXT record with its DNS provider as soon as the authorization is fetched, waits for propagation and triggers the upstream validation itself. Two consequences for the client side:
 
-- **Client propagation pre-checks pass as-is since v2.217**: the proxy also publishes the TXT values computed with each client's account key, so lego/Traefik/Caddy find the value they expect. On earlier versions (or with very slow DNS TTLs) disable the client-side check: the value it computes derives from *its* account key, while the upstream CA validates the one derived from UCM's upstream account.
+- **Client propagation pre-checks pass as-is since v2.217**: the proxy also publishes the TXT values computed with each client's account key, so lego/Traefik/Caddy find the value they expect. Since v2.252 it no longer does so on DuckDNS, Hurricane Electric and FreeDNS, whose single value must stay the one the CA validates: disable the client pre-check for domains served by these providers. On earlier versions (or with very slow DNS TTLs) disable the client-side check: the value it computes derives from *its* account key, while the upstream CA validates the one derived from UCM's upstream account.
 - **Use a DNS provider that does nothing.** Interactive providers that wait for a keypress (lego's `manual`, used by Traefik) fail immediately without a terminal.
 
 Traefik example (`exec` provider with a script that just exits 0, `EXEC_PATH=/bin/true` when it exists in the image):

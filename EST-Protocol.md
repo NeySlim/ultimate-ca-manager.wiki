@@ -164,10 +164,26 @@ Get the CSR attributes (OIDs) recommended by the server. Helps clients construct
 
 Server generates a key pair and returns both the private key and the certificate. Useful when the client cannot generate keys locally. The response is a multipart message with two parts:
 
-- the private key. Since v2.251 it takes the issuing CA's strength (RSA-2048 or RSA-3072, P-256 or P-384) in the family of the CSR's key when it is RSA or EC (only its family is used), else in the CA's family (the CA's ML-DSA set under an ML-DSA CA, a NIST curve under an EdDSA CA), and moves to the closest type the [issuance policies](Approval-Workflows) allow; a client authenticated with mTLS always gets RSA or a NIST curve. Under an RSA CA, an EC request now gets P-256. Before v2.251 it was always **RSA-2048**. A client authenticated with HTTP Basic receives it as PKCS#8 encrypted with **its Basic password** (`application/pkcs8`); a client authenticated with mTLS receives it as CMS EnvelopedData for its RSA client certificate (`application/pkcs7-mime; smime-type=server-generated-key`)
+- the private key. Since v2.251 it takes the issuing CA's strength (RSA-2048 or RSA-3072, P-256 or P-384) in the family of the CSR's key when it is RSA or EC (only its family is used), else in the CA's family (the CA's ML-DSA set under an ML-DSA CA, a NIST curve under an EdDSA CA), and moves to the closest type the [issuance policies](Approval-Workflows) allow. Since v2.252 a client authenticated with mTLS gets its key chosen the same way, ML-DSA under an ML-DSA CA included. Before v2.251 it was always **RSA-2048**
 - a PKCS#7 certs-only message with the issued certificate only
 
 The CSR subject must contain a non-empty CN (400 otherwise). The subject and requested extensions of the CSR are kept; its public key is replaced by the generated one.
+
+#### How the key is returned (since v2.252)
+
+- **Without a key identifier in the CSR** (Basic or mTLS): the key comes as an unencrypted PKCS#8 `PrivateKeyInfo` (`application/pkcs8`), protected by TLS only (RFC 7030 §4.4.2).
+- **With `AsymmetricDecryptKeyIdentifier`** naming the key of the mTLS client certificate (its subject key identifier): the key comes as `application/pkcs7-mime; smime-type=server-generated-key`, an RFC 5958 key package (`id-ct-KP-aKeyPackage`) in a SignedData with content-type and message-digest signed attributes, then enveloped to the client certificate. An identifier sent over Basic, or one that does not match the client certificate, is refused with 400.
+- **`DecryptKeyIdentifier`** (a symmetric key) is not supported and is refused with 400.
+
+**EST key generator.** The key package is signed by an `EST key generator` certificate that the issuing CA issues on first use, HSM CAs included. It is valid 1 year (never beyond the CA), carries `digitalSignature` only, is reissued automatically when it is revoked, less than 30 days remain or the CA certificate changes, and travels in the SignedData so the client can chain it to `/cacerts`. Its key mirrors the CA (RSA-3072 under RSA, the CA's curve under EC, the CA's ML-DSA set under ML-DSA, Ed25519 under an EdDSA CA, Ed448 included). It is listed with the CA's certificates and can be revoked like a delegated OCSP responder; while it exists, the CA cannot be deleted until it is revoked and deleted. Migration 132 adds the `est_signer_certs` table that names the current one; backups carry the certificate but not that table, so a restored installation issues a new one on first use.
+
+**Envelope.** The client certificate must allow it:
+
+- **Key transport** (RSA): an RSA key of at least 2048 bits whose key usage, when present, includes `keyEncipherment`; RSAES-OAEP with SHA-1, SHA-224, SHA-256, SHA-384 or SHA-512 (default SHA-256). RSAES-PKCS1-v1_5 is used only when the client lists no usable OAEP; in [FIPS mode](FIPS-Mode) it is refused, OAEP with SHA-1 stays accepted.
+- **Key agreement** (EC): ephemeral-static ECDH (RFC 5753, `dhSinglePass-stdDH` or `-cofactorDH` with a SHA-2 KDF and an AES key wrap) on a NIST P or Brainpool curve whose key usage, when present, includes `keyAgreement`.
+- **Algorithms** follow the CSR's `SMIMECapabilities` attribute in the client's order of preference. The content cipher is AES-128, AES-192 or AES-256 in CBC mode, with AES-CBC as fallback when no listed content cipher is available; without the attribute, UCM uses AES-256-CBC with OAEP SHA-256 or ECDH SHA-256 and AES-256 key wrap. A list naming only key transport or agreement algorithms UCM lacks is refused with 400, naming the supported ones.
+
+> **Upgrade note (2.252):** clients that read the old password-encrypted PKCS#8 (Basic) or the old CMS (mTLS) must change. Without `AsymmetricDecryptKeyIdentifier` the key now comes unencrypted; with it, the client takes the key from the RFC 5958 package and verifies it with the `EST key generator` certificate the SignedData carries.
 
 ## CA Chain in Enrollment Responses
 

@@ -41,7 +41,7 @@ Gunicorn: MTLSGeventWebSocketWorker
 Flask: mTLS Middleware (before_request)
   │  _extract_certificate() → CertificateParser → cert_info dict
   │  MTLSAuthService.authenticate_certificate(cert_info)
-  │  Query auth_certificates by serial (hex + decimal) and fingerprint
+  │  Query auth_certificates by issuer and serial (hex + decimal), fingerprint first
   │  If matched → create Flask session (auth_method='certificate')
   │  Set g.mtls_cert_info, g.user, g.auth_cert
   │
@@ -250,7 +250,7 @@ Requires `admin:system`.
 2. Choose one of:
    - **Upload existing certificate** — paste or upload a PEM certificate
    - **Generate new certificate**: issue a new cert from a CA managed by UCM. Since v2.251 its key takes the CA's strength instead of RSA-2048 always: RSA under an RSA CA (RSA-2048, or RSA-3072 under a CA of 3072 bits or more), a NIST curve otherwise (P-256, or P-384 under a stronger CA), moved to the closest type the [issuance policies](Approval-Workflows) allow
-   - **Enroll presented certificate** — enroll the certificate currently presented in the TLS session
+   - **Enroll presented certificate**: enroll the certificate currently presented in the TLS session. This is an API operation (`POST /api/v2/mtls/enroll`, see [API Endpoints](#api-endpoints)); the page has no button for it
 3. Certificate is stored in the `auth_certificates` table
 
 ### Admin Enrollment
@@ -296,7 +296,7 @@ The `auth_certificates` table stores:
 | `POST` | `/api/v2/mtls/certificates` | `write:user_certificates` (admin, operator) | Generate new mTLS certificate + auto-enroll |
 | `DELETE` | `/api/v2/mtls/certificates/<id>` | authenticated | Revoke and delete enrolled certificate |
 | `GET` | `/api/v2/mtls/certificates/<id>/download` | authenticated | Export as PEM or PKCS#12 |
-| `POST` | `/api/v2/mtls/enroll` | authenticated | Enroll the certificate currently in the TLS session |
+| `POST` | `/api/v2/mtls/enroll` | authenticated | Enroll the certificate currently in the TLS session. Since v2.252 it answers 400 when the issuer is missing (no `X-SSL-Client-I-DN` or `X-SSL-Client-Cert`) or cannot be read, with a distinct message for each |
 | `POST` | `/api/v2/mtls/enroll-import` | authenticated | Import a PEM certificate + enroll |
 | `GET` | `/api/v2/mtls/available-certificates` | authenticated | List unassigned certificates available for enrollment |
 | `POST` | `/api/v2/mtls/assign` | authenticated | Assign an existing certificate to user |
@@ -513,7 +513,11 @@ server {
 </VirtualHost>
 ```
 
-**Issuer header (since v2.251).** When the proxy forwards the serial and DNs without `X-SSL-Client-Cert`, also send `X-SSL-Client-I-DN`: two enrolled certificates of different CAs may share a serial, and UCM tells them apart by issuer. Without it, UCM picks neither of them (unless a SHA-256 fingerprint is forwarded; nginx `$ssl_client_fingerprint` is SHA-1), logs a warning and the certificate login fails. With `X-SSL-Client-Cert`, the issuer is read from the certificate.
+**Issuer header (since v2.251).** When the proxy forwards the serial and DNs without `X-SSL-Client-Cert`, also send `X-SSL-Client-I-DN`: two enrolled certificates of different CAs may share a serial, and UCM tells them apart by issuer. With `X-SSL-Client-Cert`, the issuer is read from the certificate. Since v2.252 a serial presented without `X-SSL-Client-I-DN` or `X-SSL-Client-Cert` opens no enrolment that recorded an issuer (as text or through its stored PEM), even when only one bears that serial: only an exact SHA-256 fingerprint match does (nginx `$ssl_client_fingerprint` is SHA-1). UCM logs a warning and the certificate login fails.
+
+**Issuer formats (since v2.252).** `X-SSL-Client-I-DN` is read in RFC 4514, RFC 1779 (quoted values, spaces around separators), OpenSSL one-line and legacy `/C=../O=..` forms (nginx `$ssl_client_i_dn_legacy`, Apache `LegacyDNStringFormat`), including the `\+` and `\/` escapes of OpenSSL 3.
+
+> **Upgrade note (2.252):** a proxy that forwards the serial number without `X-SSL-Client-I-DN` (nginx `$ssl_client_i_dn`, Apache `SSL_CLIENT_I_DN`) or `X-SSL-Client-Cert` must now forward one of them, or certificate login fails with a warning in the log.
 
 **Certificate header encodings (since 2.243).** `X-SSL-Client-Cert` is read as raw PEM, URL-encoded PEM (nginx `$ssl_client_escaped_cert`) or PEM folded on spaces (Apache `%{SSL_CLIENT_CERT}s`), still only from trusted proxies. Before 2.243 the URL-encoded form shown above could not be read.
 

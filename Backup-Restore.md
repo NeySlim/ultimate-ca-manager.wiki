@@ -291,6 +291,11 @@ per 100 bytes of it. A refusal names the setting. A reverse proxy in front of
 UCM keeps its own body limit, and a restore holds the archive in memory, with
 a peak of several times its size.
 
+Since v2.252 the upload is spooled under `DATA_DIR/tmp` (mode 0700) rather than
+the system temp directory, falling back to it only when `DATA_DIR/tmp` is not
+writable. The size of the Docker `/tmp` tmpfs (100 MB in the production compose
+file) no longer bounds a restore.
+
 ### Docker Restore (filesystem snapshot)
 
 ```bash

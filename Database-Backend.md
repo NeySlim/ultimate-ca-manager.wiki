@@ -17,8 +17,8 @@ The backend is selected at runtime via the `DATABASE_URL` environment variable. 
 |-------------------------------------------------------------|-------------|
 | *(unset)*                                                   | SQLite (default) |
 | `sqlite:////opt/ucm/data/ucm.db`                            | SQLite (explicit) |
-| `postgresql+psycopg2://user:pass@host:5432/ucm`             | PostgreSQL  |
-| `postgresql://user:pass@host:5432/ucm`                      | PostgreSQL (psycopg2; since v2.234 a URL without a driver no longer resolves to psycopg 3, which UCM does not ship) |
+| `postgresql://user:pass@host:5432/ucm` or `postgres://...`  | PostgreSQL (psycopg 3) |
+| `postgresql+psycopg2://user:pass@host:5432/ucm`             | PostgreSQL (psycopg 3 since v2.252; the scheme of older guides keeps working unchanged) |
 
 ## Requirements
 
@@ -26,7 +26,9 @@ The backend is selected at runtime via the `DATABASE_URL` environment variable. 
 - A pre-existing empty database and a user with `CREATE` privileges on it
 - Network reachability from UCM to the PostgreSQL server (port 5432 by default)
 
-The `psycopg2-binary` driver is bundled in DEB, RPM and Docker images.
+Since v2.252 UCM connects with **psycopg 3** only, bundled in DEB, RPM and Docker images; psycopg2 is no longer shipped, and every PostgreSQL URL above reaches psycopg 3. psycopg 3 sends values apart from the statement, so a database error that quotes the statement no longer carries them, and SQLAlchemy 2.1 is accepted.
+
+psycopg 3 prepares a statement on the server after five executions on a connection. Behind a transaction-mode pooler without prepared statements (older PgBouncer, some managed poolers), set `UCM_PG_PREPARE_THRESHOLD=0` (see [Configuration](Configuration#database)).
 
 ### A schema other than `public` (v2.251+)
 

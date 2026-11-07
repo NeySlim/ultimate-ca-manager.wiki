@@ -131,7 +131,7 @@ Click **Export** to download all templates as JSON for backup or migration.
 Click **Import** to load templates from a JSON file or pasted JSON; one file can hold several templates (v2.234), and the result reports what was imported, updated or skipped. Subject fields, key usage, extended key usage, the AD-derived subject, autoenrollment, allowed AD group, pinned subject fields and, since v2.251, custom extensions survive an export and import round trip. Since v2.249 the switches `is_active`, `enforce_san_types`, `ad_derived_subject` and `autoenroll_enabled` take only `true` or `false`: the API answers 400 for anything else (`"false"`, `0`, `1`), and an import skips only that template, with the reason.
 
 ### Delete Template
-Built-in templates cannot be deleted. Custom templates can be deleted if not in use; a template bound to an ACME profile or a SCEP profile must be unbound first.
+Built-in templates cannot be deleted. Custom templates can be deleted if not in use; a template bound to an ACME profile or a SCEP profile must be unbound first. Since v2.252 certificates issued or renewed through [WSTEP](Windows-Autoenrollment) record the template they matched, so they count in the template's usage and keep it from being deleted; certificates issued before are unchanged.
 
 ### Templates bound to protocols
 An [ACME profile](ACME-Support) or a [SCEP profile](SCEP-Server) can bind a template, whose key usage and extended key usage then govern the certificates issued there. Templates granting OCSP signing, timestamping, any purpose or Smartcard Logon are refused for ACME profiles, as are CA templates (since v2.221), and for SCEP profiles, where Smartcard Logon is allowed only with Intune validation (since v2.228).
