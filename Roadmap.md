@@ -11,7 +11,7 @@ and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/release
 - **High Availability / Clustering**: an active-passive or active-active
   deployment. UCM runs as a single instance today (see the
   [FAQ](FAQ#can-ucm-be-deployed-in-high-availability-ha)).
-- **Post-Quantum Cryptography**: ML-DSA, ML-KEM and SLH-DSA key types
+- **Post-Quantum Cryptography**: ML-KEM and SLH-DSA key types (ML-DSA ships since v2.248)
   (NIST FIPS 203, 204 and 205), requested in
   [#396](https://github.com/NeySlim/ultimate-ca-manager/issues/396).
 - **CMP Protocol (RFC 4210)**: Certificate Management Protocol support.

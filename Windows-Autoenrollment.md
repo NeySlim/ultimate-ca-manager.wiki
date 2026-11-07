@@ -146,10 +146,19 @@ Since 2.243 the saved bind password stays with the saved domain controllers, por
 
 Windows GPO machine autoenrollment deliberately submits a **subject-less ("naked") CSR** — no CN, no SAN — trusting the CA to build the subject from the directory, the way a real AD CS template configured with "Build from this Active Directory information" does. When a naked CSR arrives on the Kerberos-bound WSTEP endpoint, UCM resolves the authenticated Kerberos principal in AD:
 
-- **Machine principal** (e.g. `WIN11$@EXAMPLE.COM`) → subject becomes `CN=<dNSHostName>` of the computer object. Always on (no template opt-in needed).
+- **Machine principal** (e.g. `WIN11$@EXAMPLE.COM`) → subject becomes `CN=<dNSHostName>` of the computer object, and the DNS SAN that dNSHostName. Always on (no template opt-in needed).
 - **User principal** → **opt-in per template** via the **Build subject from Active Directory** flag: the subject becomes the AD user object's own directory-path DN (e.g. `CN=Jane Doe, CN=Users, DC=example, DC=com`), plus the `userPrincipalName` as a UPN `otherName` SAN — matching the shape of a real AD CS-issued User certificate. If the AD `mail` attribute is set, it is added opportunistically as an `E=` RDN and an rfc822Name SAN; a missing email never blocks enrollment.
 
-If the connector is not configured, no template opted in, or the lookup fails, the naked CSR is rejected with the normal "subject required" error — derivation never fails open. Kerberos principals from a realm other than the connector's own domain are refused (cross-realm tickets must not be resolved against a same-named account in the wrong domain).
+If the connector is not configured, no template opted in, or the lookup fails, the naked CSR is rejected with the normal "subject required" error — derivation never fails open.
+
+**Templates whose subject the CA builds (v2.252).** On the Kerberos binding the derivation is not limited to naked CSRs: under a machine template, a **Build subject from Active Directory** template, or when the request matches no template, the subject and SAN come from Active Directory whatever the CSR names. Only a matched template that lets the client supply the subject keeps the request's, and it issues only its own EKUs. Refusals name the reason:
+
+- `Template '<name>' is issued to computers, not users`: a user principal on a machine template
+- `Template '<name>' is issued to users, not computers`: a computer on an AD-derived user template
+- `The certificate subject is built from Active Directory, which could not resolve the requester`
+- `The request matches no certificate template whose subject it may supply`: a user request naming its own subject under no template
+
+The Username/Password binding carries no directory identity: its policy (CEP) announces a client-supplied subject for every template, machine templates included, and the request keeps its subject. Kerberos principals from a realm other than the connector's own domain are refused (cross-realm tickets must not be resolved against a same-named account in the wrong domain).
 
 ---
 
@@ -161,11 +170,11 @@ Three opt-in flags on [certificate templates](Certificate-Templates) (Templates 
 |------|--------|
 | **Allow autoenrollment** (`autoenroll_enabled`) | Advertises the template with `autoEnroll=true` in the XCEP policy — the Enroll vs. Autoenroll permission split real AD CS enforces. Without it, the template is offered for manual enrollment (`enroll=true`) but unattended GPO autoenrollment ignores it |
 | **Build subject from Active Directory** (`ad_derived_subject`) | Opts *user* enrollments into AD-derived subjects (see above). Machine subject derivation is always available |
-| **Allowed AD group** (`allowed_ad_group`) | Per-template Enroll ACL: Kerberos-authenticated requesters must be a member of this AD group — **nested group membership counts** (resolved via the AD `LDAP_MATCHING_RULE_IN_CHAIN` matching rule). Non-members are refused with a fault |
+| **Restrict enrollment to AD group** (`allowed_ad_group`) | Per-template Enroll ACL: Kerberos-authenticated requesters must be a member of this AD group — **nested group membership counts** (resolved via the AD `LDAP_MATCHING_RULE_IN_CHAIN` matching rule). Non-members are refused with a fault |
 
 Which templates are advertised at all follows the CA's template pinning: templates pinned to the configured CA, or every active template when none are pinned.
 
-> **Note:** MS-WSTEP carries no explicit "which template did you pick" signal, so UCM matches the request to a template by its requested EKUs. Since v2.251 the match is made among the templates the request key fits (same curve, same ML-DSA set, an RSA key at least as long), not by EKU alone: a P-384 request is no longer issued under a P-256 template sharing its EKUs, and a request whose EKUs name only a template of another key is refused with the reason. A naked GPO CSR (no EKU extension) matches no template: in that case the Enroll ACL fails closed: the requester must satisfy **at least one** restricted template's group, rather than none of them. Since v2.252 the matched template is recorded on the issued or renewed certificate: it counts in the template's usage, the template cannot be deleted while in use, its [approval policies](Approval-Workflows) cover revocation and renewal, and an in-place renewal applies its SAN types, policy OIDs and custom extensions. Certificates issued before are left as they are.
+> **Note:** since v2.252 the template a request names is issued: the Certificate Template extension (`1.3.6.1.4.1.311.21.7`, by OID) or the enrollment type name (`1.3.6.1.4.1.311.20.2`, by name). An unknown, inactive or conflicting template is refused, and a certificate issued under a template carries that template's EKUs, not those the request asks for. A request naming no template is matched by its requested EKUs, as before. Since v2.251 that match is made among the templates the request key fits (same curve, same ML-DSA set, an RSA key at least as long), not by EKU alone: a P-384 request is no longer issued under a P-256 template sharing its EKUs, and a request whose EKUs name only a template of another key is refused with the reason. A naked GPO CSR (no EKU extension) matches no template: in that case the Enroll ACL fails closed: the requester must satisfy **at least one** restricted template's group, rather than none of them. Since v2.252 the matched template is recorded on the issued or renewed certificate: it counts in the template's usage, the template cannot be deleted while in use, its [approval policies](Approval-Workflows) cover revocation and renewal, and an in-place renewal applies its SAN types, policy OIDs and custom extensions. Certificates issued before are left as they are.
 
 ### ECDSA templates (v2.251)
 
@@ -195,7 +204,8 @@ Details verified against real Windows clients:
 
 - **TLS 1.2 cap while WSTEP is enabled** — some schannel-based TLS 1.2-only clients abort the handshake against a TLS 1.3-capable server. UCM caps its TLS at 1.2 **only while WSTEP is enabled**; installs that never use Windows autoenrollment keep TLS 1.3. Toggling WSTEP automatically restarts the service so the cap tracks the setting (on Docker, restart the container when prompted).
 - **Microsoft Certificate Template extension** — issued certificates carry the Certificate Template extension with a stable per-(CA, template) policy OID; without it, `CX509Enrollment::Enroll` fails with `CERTSRV_E_PROPERTY_EMPTY`.
-- **CMC / full PKCS#7 requests** — Windows "Full PKCS#7" requests are unwrapped (CMC envelope → inner PKCS#10) and answered with a CMC full PKI response referencing the request's CMC body part.
+- **CMC / full PKCS#7 requests** — Windows "Full PKCS#7" requests are unwrapped (CMC envelope → inner PKCS#10). Since v2.252 every request gets a CMC Full PKI Response, with CMCStatusInfoV2 under `id-cmc-statusInfoV2`, referencing the request's CMC body part, or body part 1 for a plain PKCS#10. The request format is read from its content, whatever the `ValueType` says (a PKCS#10 under `#PKCS7`, as in the MS-WSTEP example, is accepted).
+- **Request type and freshness** (v2.252): a request whose `wst:RequestType` is absent or other than Issue, or whose `wsu:Timestamp` expired (5 minutes of skew), gets a SOAP fault (`wsse:MessageExpired` for the latter) carrying `RelatesTo`.
 - **ECDSA request envelope**: CertEnroll signs the CMC envelope of an ECDSA request naming the key type (`id-ecPublicKey`) as signature algorithm. Since v2.251 UCM accepts it and verifies the signature with the digest the envelope declares.
 - **Proof of possession** — always enforced. For plain PKCS#10 requests, via the CSR's self-signature; for PKCS#7/CMC-wrapped requests (whose inner self-signature is not reliable from real clients), via the outer CMS SignedData signature, which must verify against — and identify itself by the subject key identifier of — the CSR's own public key.
 - **SHA-1 CSRs are rejected** — `certreq` defaults to SHA-1 unless the INF sets `HashAlgorithm=sha256`; UCM refuses MD5/SHA-1-signed CSRs with an explicit message.

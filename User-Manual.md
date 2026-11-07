@@ -42,14 +42,15 @@ Complete guide for using Ultimate Certificate Manager.
 
 The UCM interface consists of:
 
-- **Navigation bar** (top) - Quick access to sections
-- **Sidebar menu** (left) - Main navigation
+- **Sidebar menu** (left) - Main navigation, with the user menu (account, language, theme) at its bottom
 - **Content area** (center) - Main workspace
-- **Status bar** (bottom) - System information
+- **Footer** (bottom, desktop pages other than the dashboard) - System information
+
+On a phone, a header bar replaces the sidebar.
 
 ### Themes
 
-UCM ships 3 color themes (Gray, Purple Night, Orange Sunset), each with a light and a dark variant — 6 combinations in total. Switch from the palette icon in the header or in Settings. See [Themes](Themes).
+UCM ships 3 color themes (Gray, Purple Night, Orange Sunset), each with a light and a dark variant — 6 combinations in total. Switch from the user menu at the bottom of the sidebar (the palette icon of the header on a phone) or in Settings → Appearance. See [Themes](Themes).
 
 ---
 
@@ -59,30 +60,25 @@ The dashboard displays an overview of your PKI.
 
 ### Displayed Statistics
 
-1. **Certificate Authorities**
+1. **Statistics**
    - Total number of CAs
-   - Active vs revoked CAs
-   - Root CA / Intermediate CA breakdown
+   - Total certificates (expired and revoked included)
+   - Pending CSRs and ACME accounts
 
-2. **Certificates**
-   - Total certificates issued
-   - Active certificates
-   - Revoked certificates
-   - Expired certificates
+2. **Recent CAs**
+   - The latest CAs, each marked Root or Sub
 
-3. **Upcoming Expirations**
-   - Certificates expiring within 30 days
-   - Certificates expiring within 90 days
-   - Expiration alerts
+3. **Next Expirations**
+   - The six valid certificates that expire soonest
+   - Trusted certificates expiring within 90 days (Trust Store Expiry)
 
-4. **Service Status**
+4. **System Health**
    - Health indicators for protocol services (including SCEP)
 
 ### Charts
 
-- **Issuance timeline** - Certificates issued by period
-- **Type distribution** - Server, Client, Code Signing, etc.
-- **Certificate status** - Valid, Expired, Revoked
+- **Certificate activity** - Certificates issued, revoked and expired per day
+- **Status distribution** - Valid, Expiring (30 days), Expired, Revoked
 
 ---
 
@@ -90,7 +86,7 @@ The dashboard displays an overview of your PKI.
 
 ### Create a Root CA
 
-1. **Navigation**: Menu → Certificate Authorities → Create New CA
+1. **Navigation**: Menu → Certificate Authorities → **Create CA**
 
 2. **Basic settings**
    ```
@@ -198,7 +194,7 @@ The available lifecycle operations are:
 
 ### Issue a New Certificate
 
-1. **Menu → Certificates → Issue New Certificate**
+1. **Menu → Certificates → Issue Certificate**
 
 2. **Select issuing CA**
    ```
@@ -270,7 +266,7 @@ The available lifecycle operations are:
 
 ### Import and Sign a CSR
 
-1. **Menu → Certificates → Sign CSR**
+1. **Menu → CSRs → Sign CSR** (on the CSRs page)
 
 2. **Upload CSR file**
    ```
@@ -319,6 +315,7 @@ The available lifecycle operations are:
    - cessationOfOperation
    - certificateHold (temporary suspension, can be lifted with Unhold)
    - privilegeWithdrawn
+   - aACompromise
    ```
    Note: `removeFromCRL` is an internal state set when a held certificate is un-held (delta CRL), not a reason you select.
 
@@ -354,7 +351,6 @@ The available lifecycle operations are:
 3. **PKCS#12 export** (includes private key)
    ```
    Export Password: ********
-   Friendly Name: www.example.com
    Include Chain: ✅ Recommended
    ```
 
@@ -362,20 +358,19 @@ The available lifecycle operations are:
 
 **Search bar**
 ```
-Search by:
-- Common Name (CN)
-- Serial Number
-- Subject DN
+Search by (substring):
+- Subject DN (CN, and an e-mail address when it is in the DN)
 - Issuer DN
-- Email
+- Display name
+- Serial Number
 ```
 
 **Advanced filters**
 ```
-Status: Active / Revoked / Expired
-Type: Server / Client / Code Signing
-Issuer: Select a CA
-Validity: Expiring in 30/60/90 days
+Status: Valid / Expiring / Expired / Revoked
+CA: Select a CA
+Source: ACME, SCEP, EST, AD CS, import...
+Template: Select a template
 ```
 
 ---
@@ -396,7 +391,7 @@ UCM provides comprehensive reporting and analytics for your PKI infrastructure. 
 1. Navigate to **Reports** in the sidebar
 2. Browse available report types with descriptions and schedule status
 3. Click **Generate** to download a report immediately
-4. Click **Executive PDF** for the comprehensive PDF report
+4. Click **Executive Report** (Download PDF) for the comprehensive PDF report
 5. Click the **Schedule** icon to set up automated email delivery
 
 ### Permissions
@@ -448,13 +443,14 @@ UCM uses an RBAC (Role-Based Access Control) system.
    - Full access
    - CA management
    - User management
-   - System configuration
+   - System configuration (the security-sensitive settings are admin-only)
 
 2. **Operator**
    - Issue certificates
    - Revoke certificates
    - Export certificates (since v2.204, **without private keys**: key export requires the `read:private_keys` permission, which only Admin holds among the built-in roles; operators go through the [Key Recovery](Key-Recovery) approval flow)
-   - Manage CAs, CRLs and protocol resources
+   - Manage CAs, CRLs and ACME; SCEP, EST, XCEP and WSTEP settings read-only
+   - Change the settings an administrator does not reserve (SMTP, webhooks, general settings, reports, TSA)
 
 3. **Auditor**
    - View CAs, certificates and protocol configuration (read-only)
@@ -469,7 +465,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
 
 ### Create a User
 
-1. **Menu → Administration → Users → Add User**
+1. **Menu → Administration → Users → Create User**
 
 2. **User information**
    ```
@@ -482,21 +478,15 @@ UCM uses an RBAC (Role-Based Access Control) system.
 3. **Password**
    ```
    Password: ********** (min 8 characters)
-   Confirm: **********
    
-   Requirements:
+   Requirements (defaults of Settings → Security):
    - 8+ characters
-   - Uppercase + lowercase
+   - At least 1 uppercase letter
    - At least 1 digit
-   - 1 special character recommended
+   - At least 1 special character
    ```
 
-4. **Options**
-   ```
-   ✅ Force password change on first login
-   ✅ Account enabled
-   ⬜ API access enabled
-   ```
+   A new account is active at once; the user is not asked to change this password at the first login. The status switch appears when editing the account.
 
 ### Modify a User
 
@@ -507,11 +497,12 @@ UCM uses an RBAC (Role-Based Access Control) system.
    - Email
    - Role
    - Account status
-   - Reset password
+
+   The username cannot be changed. **Reset password** is a separate action in the user's row.
 
 ### Change Your Password
 
-1. **User menu (top right) → Profile**
+1. **User menu (bottom of the sidebar) → Account**
 
 2. **Security → Change Password**
    ```
@@ -529,10 +520,9 @@ UCM uses an RBAC (Role-Based Access Control) system.
 **Menu → Settings → General**
 
 ```
-Syslog hostname: ucm.example.com
+System name: UCM
 Base URL: https://pki.example.com:8443
-Administrator Email: pki-admin@example.com
-Organization: Example Inc.
+Protocol Base URL: http://pki.example.com:8080
 ```
 
 ### CRL (Certificate Revocation List)
@@ -554,14 +544,14 @@ Response Validity: 24 hours (Settings → Security, 1 to 168)
 
 ### Session and Security
 
-**Menu → Settings → Security** (defaults shown)
+**Menu → Settings → General** and **Settings → Security** (defaults shown)
 
 ```
-Session timeout (inactivity): 8 hours
-Session maximum lifetime: 24 hours
-Max Login Attempts: 5
-Lockout Duration: 15 minutes
-HSTS: Enabled
+General  › Session timeout (inactivity): 8 hours
+Security › Session maximum lifetime: 24 hours
+General  › Max Login Attempts: 5
+General  › Lockout Duration: 15 minutes
+Security › HSTS: Enabled
 ```
 
 ### Backup and Maintenance

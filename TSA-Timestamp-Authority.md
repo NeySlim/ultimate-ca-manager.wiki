@@ -18,10 +18,10 @@ Navigate to **Protocols → TSA** in the UCM web interface. The page requires `r
 | Setting | Description |
 |---------|-------------|
 | **Enable TSA** | Toggle the TSA endpoint on/off |
-| **Signing CA** | The CA whose private key signs timestamp tokens |
+| **Signing CA** | The CA whose private key signs timestamp tokens when no dedicated signing certificate is set. A CA outside its validity period does not sign: `/tsa` answers 503 and the dashboard shows the TSA offline (since v2.252) |
 | **Signing certificate** (since v2.217) | What signs the tokens: the CA certificate (historical default) or a **dedicated end-entity certificate** picked from issued certificates. Only certificates whose private key UCM holds and that carry the `timeStamping` EKU are offered |
 | **Policy OID** | Object Identifier included in every timestamp response. The default `1.2.3.4.1` is a placeholder: replace it with an OID under your organization's own arc. A request that names a policy gets that policy in its token |
-| **Require dedicated timestamping certificate** | Opt-in (since v2.204, off by default): refuse to sign timestamps with a CA certificate — a dedicated end-entity signer with a critical, exclusive `timeStamping` EKU (RFC 3161 §2.3) is then mandatory |
+| **Require a dedicated TSA certificate** | Opt-in (since v2.204, off by default): refuse to sign timestamps with a CA certificate — a dedicated end-entity signer with a critical, exclusive `timeStamping` EKU (RFC 3161 §2.3) is then mandatory |
 
 ### Dedicated signing certificate (since v2.217)
 
@@ -52,9 +52,9 @@ The System Health widget has a **TSA** badge (disabled, signing with the CA cert
 ### Signing CA Recommendations
 
 - Use a **dedicated sub-CA** for timestamping rather than your root CA
-- The CA certificate should include the **id-kp-timeStamping** Extended Key Usage (OID `1.3.6.1.5.5.7.3.8`)
+- Prefer a **dedicated signing certificate**: a token signed by the CA certificate is refused by `openssl ts -verify` ("unsuitable certificate purpose") and jarsigner ("Certificate is not valid for timestamping"), since RFC 3161 §2.3 wants a critical, exclusive `timeStamping` EKU that a CA certificate cannot carry. The TSA page warns while the CA certificate signs, and while the policy OID is still the `1.2.3.4.1` example (since v2.252)
 - Ensure the CA has **long validity** — timestamps must remain verifiable for years or decades
-- **Enable "require dedicated timestamping certificate"** where possible: `/tsa` is a public endpoint (as RFC 3161 requires), so signing responses with a CA certificate turns the CA private key into an anonymous signing oracle over caller-supplied content. Signing with a CA certificate remains the default for compatibility with pre-2.200 deployments (with a startup warning); the opt-in makes it a hard refusal
+- **Enable "Require a dedicated TSA certificate"** where possible: `/tsa` is a public endpoint (as RFC 3161 requires), so signing responses with a CA certificate turns the CA private key into an anonymous signing oracle over caller-supplied content. Signing with a CA certificate remains the default for compatibility with pre-2.200 deployments (the TSA page warns, and the log notes it at each token); the opt-in makes it a hard refusal
 
 ## Endpoint
 
@@ -62,7 +62,7 @@ The System Health widget has a **TSA** badge (disabled, signing with the CA cert
 |----------|-------|
 | **URL** | `https://<server>:8443/tsa` (HTTPS only: the plain HTTP protocol port 8080 does not serve `/tsa`) |
 | **Method** | POST |
-| **Content-Type** | `application/timestamp-query` (`application/octet-stream` is also accepted); request body up to 64 KiB |
+| **Content-Type** | `application/timestamp-query` or `application/octet-stream`, matched exactly and without case (since v2.252); request body up to 64 KiB |
 | **Response Type** | `application/timestamp-reply` |
 | **Authentication** | None (public endpoint) |
 
@@ -71,18 +71,20 @@ The System Health widget has a **TSA** badge (disabled, signing with the CA cert
 ### OpenSSL — Timestamp a File
 
 ```bash
-# 1. Create a timestamp request
-openssl ts -query -data file.txt -sha256 -no_nonce -out request.tsq
+# 1. Create a timestamp request (-cert: ask for the signer certificate, which -verify needs)
+openssl ts -query -data file.txt -sha256 -cert -out request.tsq
 
 # 2. Send request to TSA
 curl -s -H "Content-Type: application/timestamp-query" \
   --data-binary @request.tsq \
   https://your-server:8443/tsa -o response.tsr
 
-# 3. Verify the timestamp
+# 3. Verify the timestamp (needs a dedicated RSA or ECDSA signer)
 openssl ts -verify -data file.txt -in response.tsr \
   -CAfile ca-chain.pem
 ```
+
+`openssl ts -verify` refuses a token signed by the CA certificate. An ML-DSA token verifies with `openssl cms -verify` (OpenSSL 3.5 or later); then compare its message imprint with the hash of the file.
 
 ### Code Signing (osslsigncode)
 
@@ -117,10 +119,12 @@ curl -s -H "Content-Type: application/timestamp-query" \
 The TSA endpoint accepts an ASN.1 DER-encoded `TimeStampReq` (RFC 3161 §2.4.1) and returns a `TimeStampResp`:
 
 - **Supported hash algorithms**: SHA-256, SHA-384, SHA-512 (SHA-1 requests are rejected)
+- **Extensions**: a request carrying any extension, critical or not, is refused with `unacceptedExtension`; a malformed request, trailing bytes included, with `badDataFormat` (RFC 3161 §2.4.1, since v2.252)
+- **Message imprint**: copied into the token exactly as the request sent it (RFC 3161 §2.4.2)
 - **Nonce**: Optional — included in response if present in request
 - **Certificate inclusion**: Signing certificate is included in the response when `certReq` is set
 - **Serial numbers**: Random and unique per response (not sequential)
-- **Accuracy**: No accuracy field is included; the token time is the server clock, so keep it synchronized (NTP)
+- **Time**: `genTime` in whole seconds with a declared accuracy of one second (since v2.252); the token time is the server clock, so keep it synchronized (NTP)
 
 ## API Endpoints
 
@@ -175,6 +179,8 @@ Returns timestamp request statistics.
   }
 }
 ```
+
+Since v2.252 every rejected request is audited as `tsa.timestamp_rejected` with its failure code and counted in `failed`.
 
 ## Security Considerations
 

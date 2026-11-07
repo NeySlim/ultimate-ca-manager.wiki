@@ -1,6 +1,6 @@
 # REST API Reference
 
-Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: the complete, version-exact specification is served by each instance at `/api/docs` (Swagger UI) and `/api/docs/apispec.json`.
+Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route. Each instance also serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, whose specification describes only the WebSocket events route, not the REST routes.
 
 ---
 
@@ -39,7 +39,8 @@ https://<your-server>:8443/api/v2
 - **Response**: JSON
 - **Encoding**: UTF-8
 - **Bulk routes** (`.../bulk/*`) take `{"ids": [...]}` and accept at most **100** identifiers per request (since v2.230); the interface splits a larger selection
-- **Listing routes** clamp the page size at both ends, and an unrecognised `status` filter is refused rather than ignored (since v2.230)
+- **Listing routes** clamp the page size at both ends (since v2.230). An unrecognised `status` filter is refused (400) on the certificate, SSH certificate and user certificate lists; the other lists (discovery, SCEP requests, approvals, ACME orders, EAB credentials, key recovery) ignore it and return no item
+- **Success responses** carry `data`, plus `meta` on paginated lists and `message` on some actions; there is no `success` key
 
 ### Required Headers
 
@@ -70,7 +71,6 @@ UCM uses session-based authentication. On successful login, the server sets an H
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "user": {
       "id": 1,
@@ -117,7 +117,7 @@ Detect which authentication methods are enabled on the server.
 
 ### Password Reset
 
-**Request reset**: `POST /api/v2/auth/forgot-password`
+**Request reset**: `POST /api/v2/auth/forgot-password` with `{"email": "..."}` (3 requests per hour). The e-mailed link, valid one hour, is built from the Base URL, else the server FQDN, never from the request's Host. The answer is 503 when e-mail is not configured or when neither the Base URL nor the FQDN is set; otherwise it is the same whether or not the address exists.
 
 **Complete reset**: `POST /api/v2/auth/reset-password`
 
@@ -185,7 +185,6 @@ Without `page` or `per_page`, every CA is returned in one response.
 **Response** (abridged; each item is the same CA object as `GET /api/v2/cas/{id}`):
 ```json
 {
-  "success": true,
   "data": [
     {
       "id": 1,
@@ -224,7 +223,6 @@ Without `page` or `per_page`, every CA is returned in one response.
 **Response** (abridged):
 ```json
 {
-  "success": true,
   "data": {
     "id": 1,
     "refid": "...",
@@ -329,13 +327,7 @@ curl -sk -X POST -H "X-API-Key: $UCM_API_KEY" -H "Content-Type: application/json
 
 **Reasons** (RFC 5280 names, matched case-insensitively): `unspecified`, `keyCompromise`, `cACompromise`, `affiliationChanged`, `superseded`, `cessationOfOperation`, `certificateHold`, `privilegeWithdrawn`, `aACompromise`. The snake_case spellings (`key_compromise`, `ca_compromise`...) are accepted as aliases. `invalidity_date` is optional. `GET /api/v2/revocation-reasons` returns the list.
 
-**Response**:
-```json
-{
-  "success": true,
-  "message": "CA revoked successfully"
-}
-```
+**Response**: the revoked CA object in `data`, with `"message": "CA revoked"` and any `warnings`.
 
 Since 2.243, when a revocation policy requires approval (policies of the parent CA and of the CA itself), the CA is not revoked yet: the answer carries `approval_required: true`, the `approval_id`, `request_type: "ca_revocation"`, `policy_name` and `status: "pending_approval"`. The approval revokes with the stored reason and invalidity date. See [Approval Workflows](Approval-Workflows#revocation-since-2243).
 
@@ -364,7 +356,7 @@ Since 2.243, when a revocation policy requires approval (policies of the parent 
 
 **Response**: `204 No Content`
 
-> CAs with issued certificates cannot be deleted. Delete or revoke all issued certificates first.
+> A CA cannot be deleted (409) while it has intermediate CAs, issued certificates (revoked ones included: delete them), a SCEP profile or another service bound to it; the message names the blocker.
 
 ### Import a CA
 
@@ -488,7 +480,6 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 **Response**:
 ```json
 {
-  "success": true,
   "data": [
     {
       "id": 123,
@@ -528,7 +519,6 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "id": 123,
     "refid": "a1b2c3d4-e5f6-...",
@@ -596,7 +586,6 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 When an approval policy applies (requesters other than Admin), nothing is issued yet and the answer is `200` with:
 ```json
 {
-  "success": true,
   "message": "Certificate request submitted for approval",
   "data": {
     "approval_required": true,
@@ -710,7 +699,6 @@ Upload a private key file for an existing certificate.
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "total": 150,
     "valid": 120,
@@ -806,7 +794,6 @@ Since 2.243, certificates whose revocation a policy holds for approval are liste
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "total_cas": 3,
     "total_certificates": 150,
@@ -833,11 +820,11 @@ Since 2.243, certificates whose revocation a policy holds for approval are liste
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "total_cas": 3,
-    "total_certificates": 150,
-    "version": "2.251"
+    "total_certs": 150,
+    "acme_accounts": 2,
+    "active_users": 4
   }
 }
 ```
@@ -895,15 +882,14 @@ Returns the latest base CRL per CA with delta CRL info.
 **Response**:
 ```json
 {
-  "success": true,
   "data": [
     {
       "ca_id": 1,
-      "ca_name": "Example Root CA",
-      "last_update": "2026-01-15T00:00:00Z",
+      "caref": "...",
+      "this_update": "2026-01-15T00:00:00Z",
       "next_update": "2026-01-16T00:00:00Z",
-      "entries_count": 3,
-      "delta_enabled": true
+      "revoked_count": 3,
+      "delta_crl": { "...": "present when delta CRLs are enabled" }
     }
   ]
 }
@@ -978,7 +964,7 @@ Returns the latest base CRL per CA with delta CRL info.
 
 ## Deploy Hooks Endpoints (since v2.215)
 
-Push certificates and CRLs to remote hosts over SSH/SFTP, with a fixed reload command per binding — see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource — `read:deploy` for reads, `write:deploy` for create/update/test/deploy/retry, `delete:deploy` for the DELETE routes; API keys can be scoped to them.
+Push certificates and CRLs to remote hosts over SSH/SFTP, with a fixed reload command per binding, or to an HTTP API (`kind: "http"`: URL, method, encrypted headers and a body template) — see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource — `read:deploy` for reads, `write:deploy` for create/update/test/deploy/retry, `delete:deploy` for the DELETE routes; API keys can be scoped to them.
 
 ### Targets
 
@@ -1049,7 +1035,7 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 **Permission**: `read:certificates`
 
-**Query Parameters**: `?limit=50&offset=0&profile_id=1&status=valid`
+**Query Parameters**: `?limit=50&offset=0&profile_id=1&status=managed` (`managed`, `unmanaged`, `error`; another value returns no item)
 
 ### Discovery Statistics
 
@@ -1085,7 +1071,7 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 **Permission**: `read:certificates`
 
-**Query Parameters**: `?format=csv` (csv, json), `&profile_id=1`, `&status=valid`
+**Query Parameters**: `?format=csv` (csv, json), `&profile_id=1`, `&status=managed`
 
 ### Bulk Resolve DNS
 
@@ -1157,7 +1143,6 @@ Returns all available report types.
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "certificate_inventory": {"name": "Certificate Inventory", "description": "Complete list of all certificates with status"},
     "expiring_certificates": {"name": "Expiring Certificates", "description": "Certificates expiring within specified days"},
@@ -1231,7 +1216,6 @@ curl -sk -b cookies.txt \
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "expiring_certificates": {
       "enabled": true,
@@ -1285,7 +1269,7 @@ curl -sk -b cookies.txt \
 **Validation**:
 - `frequency`: `daily`, `weekly`, or `monthly`
 - `time`: `HH:MM` format (00:00–23:59)
-- `day_of_week`: 0–6 (0=Sunday, required for weekly)
+- `day_of_week`: 0–6 (0=Monday, 6=Sunday, required for weekly)
 - `day_of_month`: 1–28 (required for monthly)
 - `recipients`: valid emails, max 50 per report type
 - `format`: `csv` or `json` (`pdf` forced for executive_pdf)
@@ -1318,7 +1302,6 @@ curl -sk -b cookies.txt \
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "enabled": true,
     "ca_id": 1,
@@ -1386,7 +1369,6 @@ curl -sk -b cookies.txt \
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "total": 42,
     "pending": 2,
@@ -1547,10 +1529,10 @@ Returns the CA's Key Revocation List in OpenSSH KRL binary format, for `RevokedK
 ```json
 {
   "ca_id": 1,
-  "cert_type": "host",
-  "public_key": "ssh-ed25519 AAAA... server1",
-  "principals": ["server1.example.com"],
-  "validity_seconds": 31536000,
+  "cert_type": "user",
+  "public_key": "ssh-ed25519 AAAA... alice",
+  "principals": ["deploy"],
+  "validity_seconds": 86400,
   "extensions": ["permit-pty"],
   "critical_options": {"source-address": "10.0.0.0/8"}
 }
@@ -1559,15 +1541,14 @@ Returns the CA's Key Revocation List in OpenSSH KRL binary format, for `RevokedK
 **Response**:
 ```json
 {
-  "success": true,
   "data": {
     "id": 12,
-    "key_id": "server1.example.com@Production Host CA",
+    "key_id": "deploy@Deploy User CA",
     "serial": 4,
-    "cert_type": "host",
-    "principals": ["server1.example.com"],
-    "valid_from": "2026-07-21T12:00:00",
-    "valid_to": "2027-07-21T12:00:00",
+    "cert_type": "user",
+    "principals": ["deploy"],
+    "valid_from": "2026-07-21T11:55:00",
+    "valid_to": "2026-07-22T12:00:00",
     "certificate": "ssh-ed25519-cert-v01@openssh.com AAAA..."
   },
   "message": "SSH certificate issued successfully"
@@ -1580,6 +1561,7 @@ Notes:
 - `principals` accepts a list or a comma-separated string; at least one is required, and since 2.249 none may contain a comma. The CA's allowed-principals patterns are enforced.
 - `validity_seconds` is optional (60s to 10 years): defaults to the CA's default TTL (86400 if unset), capped by the CA's max TTL.
 - `key_id`: the CA sets it to `<principals>@<CA name>`. Since 2.249 another value is refused with 400 unless the CA has `allow_custom_key_id`. `extensions` (list or map) and `critical_options` (map) are optional; when omitted, the CA's default extensions apply.
+- `critical_options` is accepted on **user** certificates only, and only `force-command`, `source-address` (addresses or CIDR networks, checked), `verify-required` and `name@domain` options; any other option, or any option on a host certificate, is refused with 400 (v2.252).
 - Save the `certificate` field next to the key, e.g. `/etc/ssh/ssh_host_ed25519_key-cert.pub` plus a `HostCertificate` directive for hosts, or `~/.ssh/id_ed25519-cert.pub` for users.
 
 ### Generate Key Pair + Certificate
@@ -1741,7 +1723,7 @@ The bind password is stored encrypted and is write-only: reads return `"***"` wh
 
 > **Compatibility:** the historical `error`, `message` and `code` keys are still sent alongside the RFC 7807 members, and `message` always carries the same text as `detail`. Existing integrations keep working unchanged; new clients should read `detail`/`status`.
 
-Authentication, permission and unrouted-path errors use this same shape.
+Authentication (401) and unrouted-path (404, 405) errors use this same shape. A permission refusal (403) and a rate limit (429) answer `application/json` with `error` and `message` only.
 
 **Protocol endpoints are different.** ACME (`/acme/*`) and EST (`/.well-known/est/*`) return their own problem documents defined by their RFCs — ACME uses registered `urn:ietf:params:acme:error:*` type URNs and does not carry the UCM legacy keys.
 
@@ -1949,7 +1931,7 @@ Notes:
 
 ## Resources
 
-- **OpenAPI Spec**: served by each instance at `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, versioned with the release (since v2.230; the outdated `docs/openapi.yaml` was removed from the repository)
+- **OpenAPI Spec**: each instance serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, versioned with the release; the specification describes only the WebSocket events route, so this page is the reference for the REST routes
 - **Rate Limiting**: standard tier 600 req/min per IP, auth endpoints 30 req/min; private/LAN addresses are exempt by default (all configurable via `RATE_LIMIT_*` environment variables)
 
 ---

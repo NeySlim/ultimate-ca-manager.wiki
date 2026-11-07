@@ -7,22 +7,12 @@ Ultimate Certificate Manager can be monitored through its dashboard, health endp
 ### Real-Time Status
 
 The main dashboard displays:
-- **Total Certificates**: Active, expired, and revoked counts
-- **Certificate Expiration**: Visual timeline of upcoming expirations
-- **CA Health**: Root and intermediate CA status
-- **Recent Activity**: Latest certificate operations
-- **System Status**: Service health indicators
-
-### Certificate Status Widget
-
-Real-time overview:
-```
-Certificate Statistics
-├── Active: 45
-├── Expiring (30 days): 3
-├── Expired: 2
-└── Revoked: 1
-```
+- **Statistics**: total certificates (expired and revoked included), CAs, pending CSRs, ACME accounts
+- **Status Distribution**: valid, expiring (30 days), expired and revoked certificates
+- **Next Expiry**: the six valid certificates that expire soonest
+- **Recent CAs**: the latest CAs, Root or Sub
+- **Recent Activity**: the whole audit trail with `read:audit`; without it, your own events only (v2.252)
+- **System Health**: WebSocket, database, API and service badges (ACME, SCEP, EST, OCSP, CRL, TSA, auto-renewal, SMTP, webhooks)
 
 ### Expiration Alerts
 
@@ -184,7 +174,7 @@ scrape_configs:
 | `ucm_certificate_authorities` | `status=total\|offline\|expired` | CA counts |
 | `ucm_scheduler_task_runs_total` | `task` | Scheduler task run counter |
 | `ucm_scheduler_task_last_duration_milliseconds` | `task` | Last run duration |
-| `ucm_scheduler_task_failed` | `task` | Failed-run counter |
+| `ucm_scheduler_task_failed` | `task` | 1 when the task's last run failed, else 0 (gauge) |
 | `ucm_scheduler_state_stale` | — | `1` when the scheduler process has stopped reporting, else `0` (v2.251+) |
 | `ucm_webhook_deliveries` | `status` | Webhook delivery counts |
 | `ucm_acme_accounts` | — | ACME accounts |
@@ -304,8 +294,8 @@ grep "Email sent" /var/log/ucm/ucm.log | tail -10
 Failed logins are recorded in the audit log with the action `login_failure` (**Audit Logs**, or forward the audit trail to syslog). The application log only records lockouts:
 
 ```bash
-# Accounts locked after too many failures
-grep "Account locked" /var/log/ucm/ucm.log
+# Accounts locked after too many failures (local and LDAP)
+grep -E "Account .* locked after|LDAP account locked" /var/log/ucm/ucm.log
 
 # WebAuthn attempts
 grep "WebAuthn" /var/log/ucm/ucm.log

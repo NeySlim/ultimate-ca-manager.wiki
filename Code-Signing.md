@@ -65,7 +65,7 @@ codesign --verify --verbose app.bundle
 
 ## 3. Timestamping (TSA)
 
-The examples above use UCM's own **RFC 3161 Time-Stamp Authority** at `https://<host>:8443/tsa`. The plain HTTP protocol port (8080) does not serve `/tsa`. A bare `codesign --timestamp` uses Apple's timestamp service, not UCM's. Timestamping is what keeps a signature valid after the signing certificate expires. See [TSA: Timestamp Authority](TSA-Timestamp-Authority).
+The examples above use UCM's own **RFC 3161 Time-Stamp Authority** at `https://<host>:8443/tsa`. The plain HTTP protocol port (8080) does not serve `/tsa`. A bare `codesign --timestamp` uses Apple's timestamp service, not UCM's. jarsigner (and `openssl ts -verify`) refuse a token signed by the CA certificate ("Certificate is not valid for timestamping"): configure a dedicated signing certificate on the TSA page first (**Generate a signing certificate**). Timestamping is what keeps a signature valid after the signing certificate expires. See [TSA: Timestamp Authority](TSA-Timestamp-Authority).
 
 ## Scope
 

@@ -7,7 +7,7 @@ The Trust Store is a catalogue of external CA certificates (roots and intermedia
 - Complete the issuer chain and trust anchor shown on a certificate's detail
 - Add missing issuers when it builds the chain of an exported certificate
 
-Nothing else reads it. In particular it is **not** used for mTLS client authentication (that uses the **Trusted Certificate Authority** chosen in the mTLS settings, see [MTLS-Authentication](MTLS-Authentication)), nor by the SSL Checker, the OCSP responder, or LDAP, SMTP and other outgoing connections.
+Smart Import also reads it to qualify the chain of what it analyses. Nothing else reads it. In particular it is **not** used for mTLS client authentication (that uses the **Trusted Certificate Authority** chosen in the mTLS settings, see [MTLS-Authentication](MTLS-Authentication)), nor by the SSL Checker, the OCSP responder, or LDAP, SMTP and other outgoing connections.
 
 ## Accessing Trust Store
 
@@ -15,16 +15,15 @@ Navigate to **Tools & Data → Trust Store**. Viewing needs `read:truststore` (e
 
 ## Adding Certificates
 
-### Manual Add
+### From managed CAs
 1. Click **Add**
-2. Give it a name and paste the certificate in PEM format
-3. Choose a purpose and add an optional description
-4. Save
+2. Pick CAs managed by UCM (**Add from Managed CAs**)
 
-### From File
-1. Click **Import**
-2. Select a PEM or DER file
-3. Confirm the import
+### From the system store
+**Sync from System** adds the operating system's trusted roots.
+
+### External certificates (API)
+An external certificate is added with `POST /api/v2/truststore` (name, PEM, purpose, description) or a PEM or DER file with `POST /api/v2/truststore/import`. The page's **Import** button opens Smart Import, which creates CAs and certificates, not trust store entries.
 
 ## Trust Store Contents
 
@@ -47,8 +46,6 @@ Click any certificate to view:
 - Validity period
 - Fingerprints (SHA-1, SHA-256)
 - Key information
-- Extensions
-- Chain path (if intermediate)
 
 ## Managing Trust
 

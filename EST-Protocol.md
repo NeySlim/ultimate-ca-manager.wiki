@@ -98,7 +98,7 @@ Per RFC 7030 §3.2.2, every operation is **also** available under an arbitrary p
 /.well-known/est/<label>/serverkeygen
 ```
 
-Configure the mapping in **EST → Settings → CA labels**: each row is a label plus the CA it serves. Label names accept letters, digits, dot, dash and underscore (max 64 characters).
+Configure the mapping in **EST → Settings → CA labels**: each row is a label plus the CA it serves. Label names accept letters, digits, dot, dash and underscore (max 64 characters). An operation name (`cacerts`, `simpleenroll`, `simplereenroll`, `fullcmc`, `serverkeygen`, `csrattrs`) is refused as a label; one already stored is ignored, left out of `GET /api/v2/est/config` and dropped on the next save (v2.252).
 
 ```bash
 # Enroll against the CA published under the "branch-office" label
@@ -146,7 +146,7 @@ curl -k --user est-user:est-password \
 
 Renew an existing certificate. Returns the renewed certificate in a PKCS#7 response, like `/simpleenroll`. **Requires mTLS**: the client must present the certificate being renewed during the TLS handshake.
 
-Since v2.228 the presented certificate must be one this CA issued and still holds, byte for byte, neither revoked (even after deletion) nor expired; a certificate from another CA with the same names is refused. The CSR must keep the certificate's subject and Subject Alternative Names (403 otherwise), the renewed record is archived, and a renewal webhook is sent.
+Since v2.228 the presented certificate must be one this CA issued and still holds, byte for byte, neither revoked (even after deletion) nor expired; a certificate from another CA with the same names is refused. A CSR with another subject or other Subject Alternative Names is refused with 403; a CSR without SubjectAltName renews the certificate's own SAN, or none when it had none (v2.252). The renewed record is archived, and a renewal webhook is sent. Without a client certificate the answer is 403.
 
 ```bash
 # Re-enroll with mTLS
@@ -158,7 +158,11 @@ curl -k --cert client.pem --key client.key \
 
 ### GET /.well-known/est/csrattrs
 
-Get the CSR attributes (OIDs) recommended by the server. Helps clients construct proper CSRs.
+Get the CSR attributes recommended by the server: keyUsage, subjectAltName and extKeyUsage as bare OIDs, the form RFC 9908 §5.2 gives for an attribute asked for without a value (v2.252). A client that needs the former shape, the OIDs inside an extensionRequest attribute (some FortiGate releases), gets it back with `{"csrattrs_legacy_encoding": true}` on `PATCH /api/v2/est/config`.
+
+### POST /.well-known/est/fullcmc
+
+Full CMC is not implemented: the route answers 501 (RFC 7030 §3.2.2).
 
 ### POST /.well-known/est/serverkeygen
 
@@ -197,7 +201,7 @@ As RFC 7030 §4.2.3 specifies, `/simpleenroll` and `/simplereenroll` return only
 
 The client presents a certificate during the TLS handshake:
 
-1. When UCM terminates TLS itself, it requests a client certificate on port 8443 only while client certificate authentication is enabled (Settings → Security, see [mTLS Authentication](MTLS-Authentication)); the certificate is validated against the trusted CA chosen there
+1. When UCM terminates TLS itself, it requests a client certificate on port 8443 only while client certificate authentication is enabled (Settings → Security, see [mTLS Authentication](MTLS-Authentication)); the certificate is validated against the trusted CA chosen there and the CAs below it only. Since v2.252 that CA is the only trust anchor: a device re-enrolling with a certificate from its parent or a sibling CA is refused at the handshake on 8443, so choose their common parent as trusted CA
 2. Behind a TLS-terminating reverse proxy, the proxy validates the certificate and forwards it in the `X-SSL-Client-Cert` and `X-SSL-Client-Verify` headers (see [Reverse Proxy (Nginx)](#reverse-proxy-nginx))
 3. UCM checks the certificate against the EST CA's records and authenticates the client
 
@@ -205,7 +209,9 @@ The client presents a certificate during the TLS handshake:
 - Client must have a valid certificate (typically issued by the same CA or a trusted CA)
 - TLS termination must be configured to request and forward client certificates
 - The `/simplereenroll` endpoint **requires** mTLS (client must present the certificate being renewed)
-- For `/simpleenroll` and `/serverkeygen`, a presented certificate signed by the EST CA must be one the CA still holds: a revoked, superseded or deleted certificate is refused (RFC 7030 §3.3.2). A certificate from another authority the TLS layer trusts is still accepted (since v2.228)
+- For `/simpleenroll` and `/serverkeygen`, a presented certificate signed by the EST CA must be one the CA still holds: a revoked, superseded or deleted certificate is refused (RFC 7030 §3.3.2). Since v2.252 a certificate that another CA of this server revoked, or holds as expired, or that was issued under a revoked CA, is refused too; a certificate from an authority UCM does not know is left to the TLS layer
+- **tls-unique** (RFC 7030 §3.5): a CSR that carries a `challengePassword` must hold the `tls-unique` value of its TLS 1.2 connection to UCM, and is refused with 400 when the value differs or cannot be checked (TLS 1.3, a proxy in front). A client that puts a password there instead keeps enrolling with `{"ignore_challenge_password": true}` on `PATCH /api/v2/est/config`
+- A CSR whose key was revoked as compromised is refused with 400, and enrollment refusals come as `text/plain` with the reason (RFC 8951 §5)
 
 ### HTTP Basic Auth — Fallback
 
@@ -214,6 +220,7 @@ Username and password over HTTPS:
 1. Client sends `Authorization: Basic <base64>` header
 2. UCM validates credentials against the EST configuration
 3. Only works for `/simpleenroll` and `/serverkeygen`
+4. With `{"allow_empty_username": true}` on `PATCH /api/v2/est/config`, an empty username with the password alone is accepted (RFC 7030 §3.2.3, v2.252)
 
 Configure credentials in **EST → Settings**.
 
@@ -280,8 +287,7 @@ The **EST Endpoints** tab of the EST page shows:
 
 ### Dashboard
 
-The Dashboard System Status widget shows:
-- **EST** — Enabled/Disabled with the assigned CA name
+The Dashboard System Status widget shows an **EST** badge, online once EST is enabled and a CA is configured. It does not check that CA: when it no longer exists, `/cacerts` answers 503 while the badge stays online.
 
 ### Audit Logs
 

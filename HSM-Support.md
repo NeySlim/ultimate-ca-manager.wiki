@@ -154,11 +154,11 @@ OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via
 
 4. **Add provider in UCM:**
    - Navigate to **HSM** page
-   - Click **Add Provider**
+   - Click **New Provider**
    - Select **OpenBao/Vault Transit**
    - Enter URL, token, and optional mount path
-   - Click **Test Connection** to verify
-   - Click **Save**
+   - Click **Create**
+   - Click **Test** on the new provider to verify the connection
 
 ---
 
@@ -234,23 +234,16 @@ Since **v2.142**, `POST /api/v2/hsm/dependencies/install` is **disabled by defau
 
 ```http
 403 Forbidden
-{
-  "success": false,
-  "error": "Runtime pip install is disabled. Set UCM_ALLOW_RUNTIME_PIP=1 to opt in, or install the dependency via your system package manager."
-}
 ```
 
-This closes a remote-code-installation surface in default deployments. Two ways to install missing PKCS#11 packages:
+with an error explaining that runtime pip install is disabled and how to opt in.
+
+This closes a remote-code-installation surface in default deployments. The PKCS#11 library (`python-pkcs11`) already ships in UCM's Python environment; what a PKCS#11 HSM needs is the vendor's module (`.so`) on the host. Should an extra Python package be needed:
 
 **Recommended — system package manager**
 ```bash
-# Debian / Ubuntu
-sudo apt install python3-pkcs11
-
-# Fedora / RHEL
-sudo dnf install python3-PyKCS11
-
-# Then restart UCM
+# Install into UCM's own environment, then restart UCM
+sudo /opt/ucm/venv/bin/pip install <package>
 sudo systemctl restart ucm
 ```
 
@@ -259,7 +252,7 @@ sudo systemctl restart ucm
 # Add to the service environment (e.g. /etc/default/ucm or systemd drop-in)
 UCM_ALLOW_RUNTIME_PIP=1
 
-# Restart, then click "Install dependencies" on the HSM page (Administration → HSM)
+# Restart, then call POST /api/v2/hsm/dependencies/install (the HSM page has no button for it)
 sudo systemctl restart ucm
 ```
 
@@ -287,7 +280,7 @@ The UCM Docker image includes SoftHSM v2 for testing HSM features without physic
 
 ### Auto-Registration
 
-When a SoftHSM token is initialized in Docker, UCM automatically registers it as an HSM provider on startup.
+When the `UCM-Default` SoftHSM token is initialized in Docker, UCM automatically registers it as an HSM provider on startup; other tokens are added by hand.
 
 In [FIPS mode](FIPS-Mode) no default token is created: SoftHSM is not a validated module.
 

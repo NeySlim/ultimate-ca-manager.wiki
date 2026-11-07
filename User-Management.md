@@ -8,7 +8,7 @@ Manage UCM users, roles, and permissions.
 
 ## User Roles
 
-The built-in roles are defined in the backend and cannot be edited. The lists below are what each role is actually granted; review them before handing out the Operator role.
+The built-in roles are defined in the backend and cannot be edited. The lists below are what each role is actually granted (the effective permissions); the Access Control page lists the permissions stored for the role, which are fewer. Review them before handing out the Operator role.
 
 ### Administrator
 - Every permission (`*`), including user management, `admin:system`, security-sensitive settings and private key export (`read:private_keys`)
@@ -78,7 +78,7 @@ Each user record includes:
 - **Security keys**: registered passkeys and security keys. Since 2.243 an administrator can disable, enable or remove another user's key here, a lost one for instance; removing the last factor of required 2FA asks for a second confirmation, and each change is audited (see [WebAuthn Support](WebAuthn-Support#lost-keys-since-2243))
 - **mTLS certificates** — mapped client certificates
 - **API keys** — for programmatic access
-- **Session history** — login timestamps and IP addresses
+- **Created** and **Last login** dates
 - **Source** *(since v2.133)* — `local`, `ldap`, `oauth2`, or `saml`. SSO-provisioned users also expose the originating provider name.
 
 ## Authentication Source (since v2.133)
@@ -101,7 +101,7 @@ Existing SSO users are backfilled automatically by migration `024_user_auth_sour
 
 Generate API keys:
 1. User → My Account → API Keys
-2. Click "Generate Key"
+2. Click "Create Key"
 3. Set expiration (90 days recommended)
 4. Copy key (shown once!)
 
@@ -159,4 +159,4 @@ curl -X POST "https://ucm:8443/api/v2/users/import" \
   -F "file=@users.csv"
 ```
 
-CSV format: `username,email,full_name,role,password` (header row required). Each password must meet the password policy; rows that fail are skipped and reported. A row with an unknown role is refused, as on the single-user route, instead of being created with the least privileged role (since v2.230).
+CSV format: `username,email,full_name,role,password` (header row required). Each password must meet the password policy, except the rule that it must not contain the username; rows that fail are skipped and reported. A row with an unknown role is refused, as on the single-user route, instead of being created with the least privileged role (since v2.230).

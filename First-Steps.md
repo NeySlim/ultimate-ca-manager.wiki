@@ -30,7 +30,7 @@ After logging in for the first time:
 
 ### 3. Configure Basic Settings
 
-Navigate to **Settings** → **System Configuration**
+Navigate to **Settings** (General, HTTPS and the other tabs)
 
 #### HTTPS Certificate
 - By default, UCM uses a self-signed certificate

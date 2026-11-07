@@ -1,12 +1,12 @@
 # Deploy Hooks
 
-Push issued and renewed certificates, and updated CRLs (v2.233+), to remote hosts over SSH, then reload the consuming service — for systems that cannot enroll on their own (IoT devices, appliances, firewalls) or when one certificate (e.g. a wildcard) fans out to several frontends. Available since v2.215, admin-only.
+Push issued and renewed certificates, and updated CRLs (v2.233+), to remote hosts over SSH, then reload the consuming service, or to an HTTP API (since v2.252) — for systems that cannot enroll on their own (IoT devices, appliances, firewalls) or when one certificate (e.g. a wildcard) fans out to several frontends. Available since v2.215, admin-only.
 
 ---
 
 ## Overview
 
-A **deploy target** is a reusable SSH/SFTP connection to a remote host. Certificates and CRLs are **bound** to targets with fixed destination paths; on every issuance, renewal or CRL update (and on demand), UCM:
+A **deploy target** is a reusable SSH/SFTP connection to a remote host, or an HTTP API target (see [HTTP targets](#http-targets-since-v2252)). Certificates and CRLs are **bound** to targets with fixed destination paths; on every issuance, in-place renewal or CRL update (and on demand), UCM:
 
 1. Pushes the chosen files over **SFTP** — certificate, private key and/or full chain, or the CRL, each to its configured absolute path
 2. Runs the binding's fixed **reload command** over SSH (e.g. `systemctl reload nginx`)
@@ -18,6 +18,17 @@ Pushes go through a **durable delivery queue** (same model as webhooks): the iss
 > **Security posture**: deploy targets make UCM hold credentials that can execute a command on your fleet, on top of the CA keys it already protects. The feature is admin-only, every push and failure is audited, and each target should use a **dedicated low-privilege SSH account** — write access to the certificate paths and permission to reload the service, nothing more.
 
 ---
+
+
+## HTTP targets (since v2.252)
+
+An HTTP target sends one request per push to an API instead of copying files:
+
+- **URL** (`http://` or `https://`, template variables allowed in the path and query, not in the host; loopback is refused), **method** `POST`, `PUT` or `PATCH`
+- **Headers** (up to 20) carry the API credential; they are stored encrypted and the API returns their names only
+- **Body template** of up to 64 KiB, with `{{ name | filter }}` placeholders. Variables: `cert_pem`, `key_pem`, `chain_pem`, `fullchain_pem`, `name`, `refid`, `cn`, `san_dns`, `serial`, `serial_hex`, `not_before`, `not_after`, `fingerprint_sha256`, `certificate_id`, `event`. Filters: `raw`, `json`, `jsonstr`, `b64`, `urlencode`; text values in a JSON body must use `| json`
+- `key_pem` is available only when the target allows the private key, only over `https://`, and never in the URL
+- A push succeeds on a 2xx answer within 30 seconds; anything else is retried like an SSH push
 
 ## Creating a deploy target
 
@@ -51,15 +62,15 @@ From the **certificate detail view → Deployment → Attach target**: pick a ta
 | Certificate path | Leaf certificate (PEM) | 0644 |
 | Private key path | Private key (PEM) — only for certificates whose key UCM holds | 0600 |
 | Full chain path | Leaf + intermediate CA certificates (PEM); the self-signed root only when **Include Root CA** is ticked | 0644 |
-| Reload command | Optional. One fixed command, run after a successful push; exit 0 = success. No templating, no uploaded scripts | |
+| Reload command | Optional. One fixed command, run after a successful push; exit 0 = success. No templating, no uploaded scripts (SSH targets) | |
 
 - **Chain to present** (since v2.247, shown when a CA on the certificate's path has [cross-certificates](CA-Management#cross-signed-ca-certificates-since-v2247)): the chain written to the full chain file, **Default** (the chain UCM serves), **Self-signed root** or one cross-certificate. A pinned cross-certificate that is revoked, expired or not yet valid is never pushed: the push falls back to the default chain. API: `chain_variant` on the binding.
 - **Include Root CA** (shown once a full chain path is entered) appends the trust anchor to the full chain file. TLS servers normally send only the leaf and the intermediates, so it is off for new bindings; bindings created before 2.232 keep the root, as they always did, until you detach and re-attach them without it.
 - Paths are **absolute file paths on the target**, per binding — the same certificate can land in different locations on different hosts. At least one path is required, and the three paths must be distinct files.
-- Files are written **atomically** (temp file + rename), so a reader never sees a half-written certificate.
+- Files are written to a temporary file then renamed. The rename is atomic when the SFTP server supports `posix-rename@openssh.com` (OpenSSH does); otherwise the old file is removed first.
 - The **parent directory must already exist** and be writable by the SSH account — UCM does not create directories.
 - The dialog names the certificate being attached; a binding can be edited (paths, reload command) and enabled or disabled from its edit dialog.
-- **Attaching a target queues the first deployment immediately** (drained by the scheduler within ~30 s, with retries); later renewals redeploy automatically (`certificate.renewed`). **Deploy now** pushes on the spot and reports the result inline. Failed deliveries can be retried from the API.
+- **Attaching a target queues the first deployment immediately** (drained by the scheduler within ~30 s, with retries); later in-place renewals redeploy automatically (`certificate.renewed`); a renewal that creates a new certificate row (SCEP, EST, ACME re-enrolment) is not bound and does not redeploy. **Deploy now** pushes on the spot and reports the result inline. Failed deliveries can be retried from the API.
 
 Protocol-enrolled certificates (SCEP/EST/ACME proxy) whose private key lives on the client can still be deployed — bind the certificate and/or full chain paths and leave the key path empty.
 

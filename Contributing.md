@@ -85,8 +85,8 @@ venv\Scripts\activate  # Windows
 ### 2. Install Dependencies
 
 ```bash
-# Backend dependencies
-pip install -r backend/requirements.txt
+# Backend dependencies (requirements-dev.txt adds pytest and pytest-cov)
+pip install -r backend/requirements-dev.txt
 
 # Frontend dependencies
 cd frontend
@@ -127,8 +127,8 @@ ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
 
 The hook (`scripts/pre-commit`) checks:
 - **i18n sync**: all 9 locale files must stay in sync
-- **Frontend tests**: the Vitest suite must pass (`cd frontend && npm test`)
-- **Backend tests**: the pytest suite must pass (`cd backend && python3 -m pytest tests/ -q`)
+- **Frontend tests**: the Vitest tests of the touched modules must pass
+- **Backend tests**: the pytest tests of the touched modules must pass; the full suites run in CI
 
 ## How to Contribute
 

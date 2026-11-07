@@ -1,6 +1,6 @@
 # User Settings
 
-**Version:** 2.251
+**Version:** 2.252
 
 ## My Account
 
@@ -9,8 +9,8 @@ Personal settings for current user.
 ## Profile
 - Display name
 - Email address
-- Language preference
-- Theme selection (3 color themes × Light/Dark = 6 variants)
+
+Language and theme (3 color themes × Light/Dark = 6 variants) are chosen from the user menu at the bottom of the sidebar, or under **Settings → Appearance**, and follow the account across browsers.
 
 ## Security
 
@@ -18,11 +18,13 @@ Personal settings for current user.
 - Current password
 - New password (min 8 chars by default, configurable)
 - Confirm new password
+- Your other sessions are signed out; the one you changed it from stays, under a new identifier (v2.252). An administrator's password reset or 2FA reset signs out every session of the account
 
 ### 2FA / TOTP Setup
 - Enable/disable two-factor authentication
 - Scan QR code with authenticator app
 - Verify with one-time code
+- Each code is accepted once: a code already used, at a login or to disable 2FA, is refused within its 30-second step (RFC 6238, v2.252)
 
 ### WebAuthn / Passkeys
 - Register security key or passkey
@@ -44,12 +46,10 @@ See [MTLS-Authentication](MTLS-Authentication) for details.
 - Generate new API key (sent as `X-API-Key`, or `Authorization: Bearer ucm_ak_...` since 2.243)
 - View active keys
 - Revoke keys
-- Set expiration
+- Set expiration (a number of days)
+- A key created with another API key expires no later than that key; **Regenerate** keeps the key's lifetime and refuses (409) a revoked or expired key (v2.252)
 
 ## Sessions
 
-View your active and recent sessions:
-- Session timestamps and IP addresses
-- Browser/device information
-- Revoke active sessions
+The page lists no sessions. `POST /api/v2/account/sessions/revoke-all` signs out the account's other sessions; the session it is sent from stays, under a new identifier. The list (`GET /api/v2/account/sessions`) and single-session revocation answer, but no session is recorded there, so the list is empty.
 

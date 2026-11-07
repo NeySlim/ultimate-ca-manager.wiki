@@ -1,10 +1,10 @@
 # SSO Authentication
 
-**Version:** 2.251
+**Version:** 2.252
 
 UCM supports three Single Sign-On protocols, all configured from **Settings → SSO**:
 
-- **LDAP / Active Directory** — direct bind, search-then-bind, with optional StartTLS / LDAPS
+- **LDAP / Active Directory** — direct bind, search-then-bind, over LDAPS or StartTLS (the **Use StartTLS** option, since v2.252)
 - **OAuth2 / OpenID Connect** — Azure AD, Google, GitHub, Keycloak, Authentik, generic OIDC
 - **SAML 2.0** — ADFS, Okta, OneLogin, Keycloak, generic IdP
 
@@ -43,6 +43,8 @@ SSO accounts are identified by the IdP's **stable, immutable identifier**, never
 
 This identifier is bound to the account on first login, so a user is recognised across **username and email changes** in the directory, and the email is never an authentication key (which removes the "account pre-hijacking" risk).
 
+**Name and e-mail matching (since v2.252).** A login whose identifier is not bound yet may still match an account by username or e-mail, but only an account of the same provider that is not bound to an identity yet, and never by an e-mail the OIDC IdP marks unverified (`email_verified: false`). A local account, an account bound to another identity, or one of another provider is refused at sign-in, with an audit entry: an administrator merges such an account with **Link to SSO** first. An account belongs to one provider: a user who signs in through two providers under the same name is refused on the second one.
+
 **Shared emails are fine.** An SSO login whose email also belongs to a *local* account simply provisions a **separate SSO account** — no error, no duplicate-email failure. Email uniqueness is enforced only among **local** accounts.
 
 ### Merging into an existing account (optional)
@@ -52,7 +54,7 @@ If you'd rather have a single account for a person who already has a local accou
 1. **Users** → open the local account → **Link to SSO** (also in the row actions).
 2. Pick the SSO **provider**.
 
-The local **username is kept** (linking never renames it). On the next matching SSO login the account is **adopted** by email, the stable identifier is bound, and role / mTLS certificates / group memberships / history are preserved. **Unlink SSO** converts it back to local (a password change is forced if it never had one).
+The local **username is kept** (linking never renames it). On the next matching SSO login through that provider the account is **adopted**, the stable identifier is bound, and role / mTLS certificates / group memberships / history are preserved. **Unlink SSO** converts it back to local (a password change is forced if it never had one).
 
 > Linking is a `write:users` (admin) action and is fully audited (`user_link_sso` / `user_unlink_sso`).
 
@@ -62,16 +64,16 @@ The local **username is kept** (linking never renames it). On the next matching 
 
 Each SSO provider has:
 
-- A **default role** — used when no mapping rule matches and `default_role` is set.
+- A **default role** — used when the provider has no mapping rule. **None** gives no role: nobody signs in without a rule.
 - A list of **role mappings**: `IdP group / claim value → UCM role`. Since 2.244 an entry can also grant a **custom role**, alone or next to a base role.
 
 ### Resolution order
 
 1. Look up the user's groups/claims against the provider's role mapping rules. When several match, the most privileged base role wins, and the custom role comes from the first matching entry that names one.
-2. If no rule matches **and** `default_role` is set, the user gets the default role.
-3. If no rule matches **and** `default_role` is empty, the user is **denied** (no implicit role).
+2. If the provider has at least one rule and none matches, the user is **refused** at every SSO sign-in (OIDC, SAML, LDAP), new account or existing one, with an audit entry (since v2.252). Add a rule for a group every allowed user is in.
+3. If the provider has no rule, the user gets the default role; with the default role **None**, the user is refused.
 
-This makes it explicit when group membership is missing from the IdP — admins must opt in to a default role to allow unmapped users.
+Since v2.252 an unknown default role is refused when the provider is saved. A provider saved before with an empty or unknown default role keeps viewer (migration 137): set it to **None** to admit only mapped users. A passkey or certificate sign-in of an existing account does not go through the mapping.
 
 ### Sync role on every login (since v2.133, issue #81)
 
@@ -82,7 +84,7 @@ Enable **Sync role on every login** on the provider to make UCM re-evaluate the 
 | Setting | Behavior |
 |---|---|
 | Off (default) | Role is set on creation, then preserved across logins. Manual UCM changes are kept. |
-| On | Role is recomputed from IdP groups/claims on every login. Manual UCM changes are overwritten. |
+| On | Role is recomputed from IdP groups/claims on every login. Manual UCM changes are overwritten. With rules set, a user no rule matches is refused rather than kept with the stored role. |
 
 This is configured from **Settings → SSO → [provider] → Role Mapping** with a toggle.
 
@@ -113,7 +115,8 @@ Existing SSO users are backfilled by migration `024_user_auth_source`, which use
 ## LDAP / Active Directory
 
 - **Bind modes**: simple bind (DN template) or search-then-bind (service account)
-- **TLS**: plain LDAP, StartTLS, or LDAPS (port 636)
+- **TLS**: LDAPS (port 636), or **Use StartTLS** on port 389 (since v2.252), which upgrades the connection to TLS before any bind with the same certificate verification as LDAPS. A new provider without SSL/TLS uses StartTLS by default; an existing one keeps its setting. Without either, the bind and user passwords cross the network in clear
+- **Enforce 2FA**: LDAP sign-ins ask for the user's enrolled TOTP code or security key (since v2.252, as local sign-ins do); for OIDC and SAML the option only requires the enrolment, and MFA is left to the identity provider
 - **Group lookup**: configurable `member` / `memberOf` attribute
 - **Group filter**: optional LDAP filter to scope group search
 
@@ -167,8 +170,9 @@ Common providers:
 
 - **Metadata**: paste IdP metadata URL or upload XML
 - **Attribute mapping**: each row maps an attribute sent by the IdP (left) to a UCM field (right): `username`, `email`, `fullname` or `groups`, for example `user.userprincipalname → username`. Before 2.244 the rows were read the other way round; mappings saved that way, such as `username → email`, keep working.
-- **Groups for role mapping** (since 2.244): read from the attributes mapped to `groups`, else from `groups` and the Microsoft Entra ID / AD FS group and role claims. When Entra ID sends `groups.link` instead of the groups (users in more than 150 groups), UCM logs a warning and the default role applies: emit only the groups assigned to the application, or app roles.
-- **SP values** to register at the IdP: entity ID `https://<ucm-host>:8443/api/v2/sso`, ACS (and SLO) URL `https://<ucm-host>:8443/api/v2/sso/callback/saml`, as published in the SP metadata at `/api/v2/sso/saml/metadata`
+- **Groups for role mapping** (since 2.244): read from the attributes mapped to `groups`, else from `groups` and the Microsoft Entra ID / AD FS group and role claims. When Entra ID sends `groups.link` instead of the groups (users in more than 150 groups), UCM logs a warning and no rule can match: with rules set the user is refused, without rules the default role applies. Emit only the groups assigned to the application, or app roles.
+- **SP values** to register at the IdP: entity ID `https://<ucm-host>:8443/api/v2/sso`, ACS URL `https://<ucm-host>:8443/api/v2/sso/callback/saml`, and the SLO URL, as published in the SP metadata at `/api/v2/sso/saml/metadata`
+- **Single Logout** (since v2.252): a LogoutRequest signed by the IdP, naming its Destination, within the clock window and not seen before, closes the UCM session of its NameID in that browser (unless its SessionIndex names another session) and gets a LogoutResponse at the IdP SLO URL, signed with the SP key when it is RSA (unsigned otherwise, which a strict IdP refuses). Without an IdP SLO URL the browser returns to the login page
 - **SP certificate (metadata)**: the certificate published in the SP metadata, by default the HTTPS certificate, or a certificate held by UCM
 - **Algorithms**: since v2.241, responses and assertions signed or digested with SHA-1 are refused. An identity provider still using SHA-1 (an older ADFS relying party trust, for instance) must switch to SHA-256
 

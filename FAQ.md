@@ -133,7 +133,7 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 
 3. **Incorrect challenge password**
    ```
-   The challenge is generated per CA in Settings → SCEP.
+   The challenge is generated per CA in Protocols → SCEP, Challenges tab.
    Copy it from there — it is not free-text, and it is
    regenerated (invalidating the previous one) on demand.
    ```
@@ -149,7 +149,7 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 ### SCEP automatic renewal doesn't work
 
 **Checklist**:
-- [ ] SCEP is enabled and a CA is selected (Settings → SCEP)
+- [ ] SCEP is enabled and a CA is selected (Protocols → SCEP, Config tab)
 - [ ] The challenge password on the device is still valid (it expires)
 - [ ] Device has network access to UCM
 - [ ] UCM HTTPS certificate still valid
@@ -201,8 +201,8 @@ DATABASE_URL=postgresql://user:pass@localhost:5432/ucm
 
 ### How to migrate from SQLite to PostgreSQL?
 
-From the UI: **Settings → Database Backend**. Enter your PostgreSQL URL, use
-**Test Connection**, then run the migration — UCM copies the data across and
+From the UI: **Settings → Database**. Enter your PostgreSQL URL, use
+**Test**, then **Migrate data and switch** — UCM copies the data across and
 switches the active backend. Full procedure in [Database Backend](Database-Backend).
 
 There is no automatic detection: the backend is whichever `DATABASE_URL` is
@@ -227,9 +227,9 @@ configured, and the data migration is an explicit action you trigger.
 **Automatic with UCM**:
 ```bash
 # Scheduled backups are written to:
-/opt/ucm/data/backups/ucm_backup_YYYYMMDD_HHMMSS.ucmbkp
+/opt/ucm/data/backups/ucm_backup_YYYYMMDD_HHMMSS_<microseconds>_<random>.ucmbkp
 
-# Configure the schedule and retention in Settings → Backup & Restore
+# Configure the schedule and retention in Settings → Backup
 ```
 
 Backups are **encrypted archives**, not plain database copies — the password you
@@ -393,13 +393,15 @@ pki.example.com {
 
 **UCM configuration** (add the reverse proxy origin for CORS/WebSocket — same for every proxy):
 ```bash
-# /etc/ucm/ucm.env (native) or .env (Docker)
+# /etc/ucm/ucm.env (native), or the container's environment (Docker:
+# environment: or -e; the entrypoint rewrites /opt/ucm/.env at each start)
 CORS_EXTRA_ORIGINS=https://pki.example.com
+UCM_BEHIND_PROXY=1
 ```
 
 > **⚠️ Important:** Without `CORS_EXTRA_ORIGINS`, WebSocket connections from the proxy domain will be rejected by CORS policy. The value must match exactly the origin users access (including protocol, no trailing slash).
 
-> 💡 If the proxy runs on a different host than UCM, add its IP or CIDR network to `UCM_TRUSTED_PROXIES`. Since v2.224 `X-Forwarded-*` headers from a peer outside that list are dropped, so without it client IPs are logged as the proxy's address and rate limits apply to the proxy; it was already required to forward client certificates for mTLS (see [mTLS Authentication](MTLS-Authentication)).
+> 💡 `X-Forwarded-*` headers are read only with `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS` set to the number of proxies). If the proxy runs on a different host than UCM, also add its IP or CIDR network to `UCM_TRUSTED_PROXIES`. Since v2.224 `X-Forwarded-*` headers from a peer outside that list are dropped, so without it client IPs are logged as the proxy's address and rate limits apply to the proxy; it was already required to forward client certificates for mTLS (see [mTLS Authentication](MTLS-Authentication)).
 
 **Nginx Proxy Manager (NPM):**
 1. Enable **Websockets Support** in the proxy host settings
@@ -437,7 +439,7 @@ map $http_upgrade $connection_upgrade {
 **What you can do today**:
 - Put the database on PostgreSQL, which you can replicate and back up with your usual tools
 - Keep regular encrypted backups (**Settings → Backup**) and test a restore
-- Place a caching reverse proxy in front of `GET /ocsp`: good responses carry `Cache-Control: max-age=3600`
+- Place a caching reverse proxy in front of `GET /ocsp`: responses follow RFC 5019 §6.2, cacheable for at most one hour and never past their nextUpdate, with `Expires`, `Last-Modified` and `ETag`
 
 ### Why does UCM run an extra process since 2.251?
 

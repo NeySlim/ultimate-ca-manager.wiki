@@ -88,7 +88,7 @@ Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with
 
 Since v2.251 the standard and `-fips` images ship pyspnego's Kerberos backend, at the pyspnego version the requirements resolve, so the Kerberos binding of [Windows Autoenrollment](Windows-Autoenrollment) works in a container once its keytab is in place.
 
-> ⚠️ **The `/etc/ucm` volume is critical.** It holds `master.key` — the symmetric key that decrypts every private key stored in the database. If the container is recreated without this volume, `master.key` is destroyed and **all encrypted CA / certificate / ACME / SSH-CA private keys become unrecoverable**. Always mount both `/opt/ucm/data` and `/etc/ucm` to named volumes or host paths.
+> ⚠️ **The `/etc/ucm` volume is critical.** UCM creates `master.key` there at its first start (since v2.252) when `/etc/ucm` is a named volume or a host directory; on an anonymous volume it creates none, and enabling encryption is refused. It holds `master.key` — the symmetric key that decrypts every private key stored in the database. If the container is recreated without this volume, `master.key` is destroyed and **all encrypted CA / certificate / ACME / SSH-CA private keys become unrecoverable**. Always mount both `/opt/ucm/data` and `/etc/ucm` to named volumes or host paths.
 
 **Docker Compose:**
 ```yaml
@@ -108,7 +108,7 @@ services:
     restart: unless-stopped
 ```
 
-**Compose files from the repository.** Since 2.243 the bundled compose files mount the named volume `ucm-config` at `/etc/ucm`. Before, `/etc/ucm` was left on an anonymous volume, so `docker compose down` then `up` lost `master.key` and with it every encrypted private key. If your compose file has no `/etc/ucm` volume, copy the key out before switching, then into the new volume:
+**Compose files from the repository.** Since 2.243 the bundled compose files (`docker-compose.yml`, `docker-compose.simple.yml`, `docker-compose.hsm.yml`) mount the named volume `ucm-config` at `/etc/ucm`; the development file `docker-compose.dev.yml` does not. Before, `/etc/ucm` was left on an anonymous volume, so `docker compose down` then `up` lost `master.key` and with it every encrypted private key. If your compose file has no `/etc/ucm` volume, copy the key out before switching, then into the new volume:
 
 ```bash
 docker compose cp ucm:/etc/ucm/master.key ./master.key   # old file, container running
@@ -143,7 +143,7 @@ After installation, login with:
 
 ## Filesystem permissions (since v2.142)
 
-UCM enforces strict permissions on its **session directory** at boot. If the directory has any group or world bits set on a non-empty session store, the application **refuses to start** with an error like:
+UCM enforces strict permissions on its **session directory** at boot: it sets the directory to `0700` itself, and if that fails and the directory still has group or world bits, empty or not, the application **refuses to start** with an error like:
 
 ```
 Session directory <path> has world/group-readable perms (755). Session files contain CSRF tokens; refusing to start.
@@ -316,7 +316,7 @@ sudo systemctl stop ucm
 sudo dnf remove ucm
 ```
 
-> **Warning:** `/etc/ucm` holds `master.key`, which decrypts every private key in the database. Deleting it, or purging the DEB (`dpkg --purge ucm` / `apt purge ucm`, which removes `/etc/ucm`), makes the private keys in any copy of the database unrecoverable. Keep an encrypted backup and a copy of `/etc/ucm` until you are sure the data is no longer needed.
+> **Warning:** `/etc/ucm` holds `master.key`, which decrypts every private key in the database. Deleting it, or purging the DEB (`dpkg --purge ucm` / `apt purge ucm`, which removes `/etc/ucm`, the key created at first start included), makes the private keys in any copy of the database unrecoverable. Keep an encrypted backup and a copy of `/etc/ucm` until you are sure the data is no longer needed.
 
 **Remove data (optional, irreversible):**
 ```bash

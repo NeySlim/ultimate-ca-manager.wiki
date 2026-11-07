@@ -13,7 +13,7 @@ Offline mode is the recommended posture for **Root CAs** between intermediate-CA
 - ❌ Issue Intermediate CAs
 - ❌ Sign new CRLs
 
-The CA certificate (public part) remains fully usable for chain validation and trust-store distribution, and existing CRLs keep being served. OCSP for an offline CA only answers through a delegated OCSP responder whose own key stays online; without one, OCSP requests for that CA are refused.
+The CA certificate (public part) remains fully usable for chain validation and trust-store distribution, and existing CRLs keep being served. OCSP for an offline CA only answers through a delegated OCSP responder whose own key stays online; without one, new OCSP requests for that CA are refused, while responses already cached are served until their nextUpdate.
 
 Taking a CA offline and restoring it requires `write:cas` (Admin and Operator by default). Since 2.243 the file-exported mode, which hands the key to the caller, also requires `read:private_keys`, as a CA key export does: administrators hold it, and a custom role can grant it. A CA that is already offline, revoked or still pending (`409`), or whose key is HSM-backed or not stored in UCM (`400`), cannot be taken offline.
 
@@ -134,7 +134,7 @@ If you take a Root CA offline, its already-issued Intermediate CAs continue to o
 ## Security Notes
 
 - The offline password is validated server-side against the same policy as user passwords.
-- Password-protected mode wraps the key with `BestAvailableEncryption(password)` (PKCS#8) and then applies the UCM master-key wrap on top — two layers of encryption at rest.
+- Password-protected mode wraps the key with `BestAvailableEncryption(password)` (PKCS#8) and then, when private key encryption is enabled, applies the UCM master-key wrap on top: two layers of encryption at rest.
 - File-exported mode produces a single-layer PKCS#8 PEM (password-encrypted). The master key is **not** part of the export — the file is portable to any PKCS#8-aware tool (`openssl pkcs8`, HSM import utilities, etc.).
 - Audit log entries record `ca_offline` (taking offline) and `ca_restored` (restore), with the mode in the details (`mode=password_protected` or `mode=file_exported`).
 - The legacy free-text "offline reason" prompt has been removed — the mode itself is the audit record.

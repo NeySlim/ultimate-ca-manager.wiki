@@ -33,7 +33,7 @@ Access Reports from the sidebar: **Governance → Reports**. The page is listed 
 
 The Reports page uses a modern list-based layout with:
 
-- **Stat cards** at the top showing report overview (total types, scheduled count, last generated)
+- **Stat cards** at the top: number of report types, scheduled reports, the 3 formats, and the expiring certificates report
 - **Report type list** with description, available formats, and inline schedule status
 - **Quick actions** — generate, download, or configure schedule for each report type
 - **Mobile-responsive** layout that adapts to all screen sizes
@@ -47,10 +47,10 @@ UCM provides 6 report types (5 before 2.243), plus the [Executive PDF](#executiv
 | Report Type | Description | Formats |
 |------------|-------------|---------|
 | **Expiring Certificates** | Certificates expiring within a configurable window (default 30 days) | CSV, JSON |
-| **CA Hierarchy** | Certificate Authority structure, chain depth, and per-CA statistics | CSV, JSON |
-| **Audit Summary** | Security events, user activity, and login summary | CSV, JSON |
-| **Compliance Status** | Policy compliance overview and violation summary | CSV, JSON |
-| **Certificate Inventory** | Complete list of all certificates with status, issuer, and expiry | CSV, JSON |
+| **CA Hierarchy** | Certificate Authority structure (each CA with its parent) and the number of certificates each issued | CSV, JSON |
+| **Audit Summary** | The ten most frequent actions, users and resources over the period | CSV, JSON |
+| **Compliance Status** | Three fixed checks with a count and a severity: active certificates, expired CAs, certificates expiring within 30 days; certificate policies are not read | CSV, JSON |
+| **Certificate Inventory** | Every row of the certificate store with status, issuer, and expiry (pending CSRs included, listed as valid) | CSV, JSON |
 | **Revoked Certificates** (since 2.243) | Certificates revoked during the last 30 days, with revocation date and reason. Through the API, `params.days` sets the period and `params.reason` keeps one reason | CSV, JSON |
 
 ### Generating a Report
@@ -71,8 +71,8 @@ The Executive PDF is a comprehensive multi-section document designed for managem
 
 The PDF report includes the following sections:
 
-1. **Cover Page** — Report title, organization name, generation date, and UCM branding
-2. **Table of Contents** — Clickable section navigation
+1. **Cover Page** — Report title, generation date, and UCM branding
+2. **Table of Contents** — Section list
 3. **Executive Summary** — High-level PKI health overview with key metrics
 4. **Risk Assessment** — Identified risks with severity levels and mitigation recommendations
 5. **Certificate Inventory** — Total certificates by status (valid, expired, revoked, expiring)
@@ -83,16 +83,13 @@ The PDF report includes the following sections:
 
 ### Charts
 
-The PDF includes matplotlib-generated charts:
-- Certificate status distribution (pie chart)
-- Expiry timeline (bar chart)
-- Issuance trend over time (line chart)
+The PDF draws horizontal bar charts (status distribution, expiry timeline, compliance breakdown); it has no pie or line chart.
 
 ### How to Download
 
 1. Navigate to **Reports**
-2. Click the **Executive PDF** button
-3. The PDF downloads as `ucm-executive-report-<date>.pdf` (`ucm-executive-report.pdf` when fetched through the API)
+2. Open the **PDF Reports** tab and click **Download PDF** on the Executive Summary
+3. The PDF downloads as `ucm-report-executive-<date>.pdf` (`ucm-executive-report.pdf` when fetched through the API)
 
 Or via API:
 ```bash
@@ -116,7 +113,7 @@ Each report type can be independently scheduled with:
 | **Enabled** | Turn scheduling on/off | `true` / `false` |
 | **Frequency** | How often to generate | `daily`, `weekly`, `monthly` |
 | **Time** | Time of day to generate | `HH:MM` (24-hour format, e.g., `08:00`) |
-| **Day of Week** | Day for weekly reports | `0`–`6` (0=Sunday, 1=Monday, ..., 6=Saturday) |
+| **Day of Week** | Day for weekly reports | `0`–`6` (0=Monday, 1=Tuesday, ..., 6=Sunday) |
 | **Day of Month** | Day for monthly reports | `1`–`28` |
 | **Recipients** | Email addresses for delivery | Up to 50 email addresses per report |
 | **Format** | Attachment format | `csv` (default) or `json` for data reports; always `pdf` for the PDF templates. Since 2.243 the report is attached in this format; before, it was always sent as CSV and announced as CSV |
@@ -124,8 +121,8 @@ Each report type can be independently scheduled with:
 ### Setting Up a Schedule
 
 1. Navigate to **Reports**
-2. Click the **Schedule** icon next to any report type
-3. Toggle **Enabled** on
+2. Open the **Schedule** tab
+3. Tick the report type to schedule
 4. Select **Frequency** (daily, weekly, or monthly)
 5. Set the **Time** (e.g., `08:00` for 8 AM)
 6. For weekly: select the **Day of Week**
@@ -156,7 +153,7 @@ Each report type can be independently scheduled with:
     "enabled": true,
     "frequency": "weekly",
     "time": "09:00",
-    "day_of_week": 1,
+    "day_of_week": 0,
     "recipients": ["security@example.com", "compliance@example.com"],
     "format": "json"
   }
@@ -185,7 +182,7 @@ PDF templates are scheduled under `pdf_<template>` keys (`pdf_executive`, `pdf_c
 Before relying on scheduled reports, verify your SMTP configuration:
 
 1. Configure SMTP in **Settings → Email**
-2. Go to **Reports** and click **Send Test Report**
+2. Go to **Reports** and click the test-send button on the report's row
 3. Select a report type and enter a recipient
 4. Check the inbox for the test report. Since 2.243 it is attached in the schedule's saved format, and a send that fails answers `502` instead of reporting success
 

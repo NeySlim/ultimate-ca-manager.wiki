@@ -118,10 +118,7 @@ sudo systemctl restart ucm
 
 ### Issue: Installer fails
 
-**Symptoms**:
-```
-ERROR: Unsupported distribution
-```
+**Symptoms**: the package manager refuses the package (unmet dependencies) on a distribution UCM does not package for.
 
 **Solution**:
 ```bash
@@ -139,7 +136,8 @@ cat /etc/os-release
 
 **Symptoms**:
 ```
-ERROR: Python 3.12 or higher is required
+dpkg: dependency problems prevent configuration of ucm:
+ ucm depends on python3 (>= 3.12); however:
 ```
 
 The DEB depends on the distribution's own `python3 (>= 3.12)`, so a separately installed `python3.12` (for example from a PPA) does not satisfy it. Debian 12, Ubuntu 22.04 and older cannot install the DEB: upgrade to Debian 13 or Ubuntu 24.04, or use the Docker image.
@@ -230,7 +228,7 @@ curl -X POST -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com:8443/api/v2/users/<user_id>/unlock
 ```
 
-The log records the event as `Account locked for <username> after <n> failed attempts` in `/var/log/ucm/ucm.log`. The forgotten-password procedure above also clears the lock.
+The log records the event as `Account <username> locked after <n> failed attempts` (`LDAP account locked for ...` for an LDAP account) in `/var/log/ucm/ucm.log`. The forgotten-password procedure above also clears the lock.
 
 ---
 
@@ -476,7 +474,7 @@ sudo -u ucm sqlite3 /opt/ucm/data/ucm.db "VACUUM; REINDEX;"
 ```
 
 **Migration to PostgreSQL**: UCM migrates the data for you from
-**Settings → Database Backend** — point it at your PostgreSQL URL and run the
+**Settings → Database** (Switch / migrate database) — point it at your PostgreSQL URL and run the
 migration from the UI. See [Database Backend](Database-Backend).
 
 ### Issue: Scheduled tasks stop, or the Scheduler page says the status may be out of date
@@ -559,7 +557,7 @@ ls -lh /opt/ucm/data/backups/
 
 # Restore most recent
 # Backups are encrypted archives (.ucmbkp) — restore them from
-# Settings → Backup & Restore (upload + password), not by copying a file.
+# Settings → Backup (upload + password), not by copying a file.
 sudo systemctl restart ucm
 ```
 
@@ -657,7 +655,7 @@ docker run --rm -v ucm-data:/data -v ucm-config:/config -v "$PWD":/backup \
 **⚠️ DO NOT use in production!**
 
 ```bash
-# /etc/ucm/ucm.env (Docker: the container environment)
+# /etc/ucm/ucm.env; Docker: set UCM_LOG_LEVEL=DEBUG in the container environment
 LOG_LEVEL=DEBUG
 
 # Restart

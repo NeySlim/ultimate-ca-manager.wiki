@@ -9,7 +9,7 @@ UCM supports the following CA operations:
 - **Create** Root CA or Intermediate CA
 - **Import** existing CA certificates and keys
 - **Export** CA certificates in PEM, DER, PKCS#12 formats
-- **Delete** CAs (if no active certificates issued)
+- **Delete** CAs (once no certificate it issued remains, revoked ones included)
 - **View hierarchy** — visual CA chain tree
 - **Sign CSRs** — sign external Certificate Signing Requests
 
@@ -64,7 +64,7 @@ Since v2.240 the form offers only the key types and hashes the active [issuance 
 - **Signed by external CA (CSR)** (since v2.214) - UCM generates the key pair and a CA-type CSR; an external CA (typically an offline root) signs it. See [Externally-signed CAs](#externally-signed-cas-csr-mode) below.
 
 #### Key Storage
-- **Local** (default) - Private key generated and stored encrypted in the UCM database
+- **Local** (default) - Private key generated and stored in the UCM database, encrypted under the master key that UCM creates at its first start (unless `UCM_AUTO_MASTER_KEY=false`, or in a container whose `/etc/ucm` is not a named volume or a host directory)
 - **HSM** - Private key generated and stored in an HSM provider (OpenBao/Vault, AWS CloudHSM, Azure Key Vault, GCP KMS, PKCS#11). See [HSM-backed CAs](#hsm-backed-cas) below.
 
 #### Named protocol URLs (Advanced, since v2.195)
@@ -80,7 +80,7 @@ Since v2.228 name constraints are checked against every Common Name of a subject
 
 1. Review all settings
 2. Click **"Create CA"**
-3. CA is generated — the private key is stored encrypted in the UCM database (or in the HSM if HSM storage was selected)
+3. CA is generated — the private key is stored in the UCM database, encrypted under the master key when one is loaded (or in the HSM if HSM storage was selected)
 
 ---
 
@@ -354,7 +354,7 @@ See [CA Offline Mode](CA-Offline-Mode) for details.
 1. Go to CA Details page
 2. Click **"Delete"** and confirm
 
-⚠️ **Warning**: Deletion permanently removes the CA and its private key. Certificates issued by a deleted CA can no longer be revoked or have CRLs refreshed.
+⚠️ **Warning**: Deletion permanently removes the CA and its private key. It is refused while certificates it issued remain, so delete them first (revoke them before if relying parties must learn it).
 
 A CA is refused with 409 while it still has certificates or is still named by a SCEP profile, an ACME domain or an issuance policy (since v2.232); its SCEP enrollment history goes with it, and its files are removed only once the deletion is committed.
 
@@ -396,7 +396,7 @@ Brainpool P256r1, P384r1 and P512r1 (RFC 5639, labels `EC-BP256`, `EC-BP384`, `E
 - **SHA-384**: Enhanced security
 - **SHA-512**: Maximum security (larger signatures)
 
-Since v2.251 the paths where nobody picks a digest (EST, SCEP, WSTEP, Sign CSR, the TSA signer certificate, ACME orders without a configured digest, CRLs) sign with the digest of the template bound to the path, when there is one, raised to the one matching the CA key: SHA-384 under P-384, SHA-512 under P-521. That choice is a preference: when an [issuance policy](Approval-Workflows) forbids it, the closest stronger digest it allows is used, else the strongest allowed. A renewal, OCSP responder certificates included, keeps the original's digest while it is at least the CA key's and the policies allow it, else follows the same rule and logs the change. CRLs already issued are unchanged; the next one follows the rule.
+Since v2.251 the paths where nobody picks a digest (EST, SCEP, WSTEP, Sign CSR, the TSA signer certificate, ACME orders without a configured digest, CRLs) sign with the digest of the template bound to the path, when there is one, raised to the one matching the CA key: SHA-384 under P-384, SHA-512 under P-521. That choice is a preference: when an [issuance policy](Approval-Workflows) forbids it, the closest stronger digest it allows is used, else the strongest allowed; CRLs follow the CA key and are not bound by the policies. A renewal, OCSP responder certificates included, keeps the original's digest while it is at least the CA key's and the policies allow it, else follows the same rule and logs the change. CRLs already issued are unchanged; the next one follows the rule.
 
 ---
 

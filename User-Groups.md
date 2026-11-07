@@ -31,14 +31,14 @@ Navigate to **Administration → Users**, **Groups** tab. Creating, editing and 
 
 ### Add Users to Group
 1. Click on a group
-2. Click **Add Members**
-3. Select users from the list
-4. Click **Add**
+2. Click **Members**
+3. Select users in the available list and click **Add selected**
+4. Click **Save**
 
 ### Remove Users from Group
 1. Click on a group
-2. Select user(s) to remove
-3. Click **Remove from Group**
+2. Click **Members**, select user(s) in the member list and click **Remove selected**
+3. Click **Save**
 
 ## Group Properties
 
@@ -51,7 +51,7 @@ Navigate to **Administration → Users**, **Groups** tab. Creating, editing and 
 | Created | Creation timestamp |
 | Updated | Last modification |
 
-No groups are created by default — create the groups that match your organization.
+A new install starts with two groups, **Certificate Operators** and **Auditors**; edit them or create the groups that match your organization.
 
 ## Groups and Permissions
 

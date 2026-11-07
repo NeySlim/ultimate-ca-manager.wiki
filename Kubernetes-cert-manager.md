@@ -333,7 +333,7 @@ requires **Allow Wildcard Certificates** on the domain (on by default).
 UCM's global per-IP limiter applies to `/acme/` (250 requests per minute
 by default, `RATE_LIMIT_PROTOCOL_RPM` / 2). Private, loopback and
 link-local client addresses are exempt unless `RATE_LIMIT_TRUST_LAN=false`,
-so in-cluster clients on a private network are normally not limited.
+so in-cluster clients on a private network are normally not limited. A public client address is also capped at 200 requests per minute and 2,000 per hour per route.
 
 ---
 

@@ -32,7 +32,7 @@ OCSP is a faster alternative to CRL:
 - OCSP responses signed by CA
 - Nonce echo (client-side replay detection)
 - SHA-256 signatures (Ed25519/Ed448 keys sign without a digest, and an HSM provider may impose its own); there is no signing algorithm setting
-- **POST Content-Type validation** — `application/ocsp-request` required per RFC 6960 §4.2.2; invalid content types receive a `malformedRequest` response
+- **POST Content-Type validation** — `application/ocsp-request` required per RFC 6960 Appendix A.1, compared without case (since v2.252); invalid content types receive a `malformedRequest` response
 
 ### Delegated OCSP Responder (v2.109)
 - Assign a dedicated OCSP signing certificate per CA instead of using the CA key directly
@@ -144,26 +144,7 @@ openssl ocsp -respin response.der -resp_text
 
 ### Add OCSP URL to Certificates
 
-When creating certificates, include OCSP URL:
-
-**Via UI:**
-1. Create/Edit Certificate
-2. Extensions tab
-3. Authority Information Access
-   ```
-   OCSP - URI: http://your-ucm-server:8080/ocsp
-   ```
-
-**Via Template:**
-```json
-{
-  "extensions": {
-    "authority_info_access": {
-      "ocsp": ["http://your-ucm-server:8080/ocsp"]
-    }
-  }
-}
-```
+The OCSP URL in an issued certificate's Authority Information Access comes from its issuing CA: it is added while OCSP is enabled for that CA (**CRL / OCSP** page), with the CA's OCSP URL. Neither the issue form nor a template sets it per certificate.
 
 ### Verify OCSP URL in Certificate
 
@@ -227,8 +208,9 @@ Do not rely on browsers to check revocation of certificates issued by a private 
 ### OCSP Statistics
 
 The `/api/v2/ocsp/stats` endpoint reports:
-- Total OCSP requests (`total_requests`)
-- Cache hits (`cache_hits`)
+- OCSP requests answered since the service started (`total_requests`)
+- Of those, the ones served from the cache (`cache_hits`)
+- Responses currently in the cache (`cached_responses`, since v2.252)
 
 ### Logs
 
@@ -238,7 +220,7 @@ sudo journalctl -u ucm | grep OCSP
 ```
 
 Shows:
-- Incoming requests (certificate serial, IP)
+- Incoming requests (certificate serial)
 - Response status sent
 - Errors (invalid requests, signing failures)
 
@@ -315,7 +297,7 @@ Response status: malformedRequest
 **Causes:**
 - Invalid OCSP request format
 - Corrupted certificate data
-- Missing or wrong Content-Type header — **POST requests must include `Content-Type: application/ocsp-request`** (RFC 6960 §4.2.2)
+- Missing or wrong Content-Type header — **POST requests must include `Content-Type: application/ocsp-request`** (RFC 6960 Appendix A.1)
 
 **Fix:**
 - Verify request generation

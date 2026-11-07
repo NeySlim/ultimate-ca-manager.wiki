@@ -1,6 +1,6 @@
 # Theme Customization Guide
 
-**Version:** 2.251
+**Version:** 2.252
 
 UCM features 3 color schemes with light and dark mode support (6 variants total).
 
@@ -37,191 +37,79 @@ UCM features 3 color schemes with light and dark mode support (6 variants total)
 
 ## Changing Themes
 
-### Method 1: From Header (Logged In)
+### From the user menu (logged in)
 
-1. Click the **palette icon** in the top-right header
-2. A dropdown appears with 3 theme options
-3. Click any theme to apply immediately
-4. **OR** use the **moon/sun toggle** to switch light/dark mode only
+1. Open the user menu at the bottom of the sidebar (on a phone, the **palette icon** of the header)
+2. Pick one of the 3 color themes
+3. Pick the mode: **Follow System**, **Dark** or **Light**
 
-**Features**:
-- ✅ Instant application (no page reload)
-- ✅ Preference saved to localStorage
-- ✅ Persists across sessions
+The choice applies at once, without a page reload, and is saved as a preference of your account on the server: it follows you to another browser.
 
-### Method 2: From Settings Page
+### From Settings
 
-1. Go to **Settings** (sidebar or user menu)
-2. Scroll to **"Theme Preferences"** section
-3. See visual gallery of all themes
-4. Click any theme card to select
-5. Theme applies immediately
+1. Go to **Settings → Appearance & Language**
+2. **Color Theme**: click a theme card
+3. **Appearance Mode**: Follow System, Dark or Light
 
-**Features**:
-- ✅ Visual preview of all themes
-- ✅ Direct selection with one click
-- ✅ Shows active theme with highlight
+### From the login page
 
-### Method 3: From Login Page (Before Authentication)
-
-1. On the login page, find the theme selector
-2. Click the **palette icon dropdown**
-3. Select your preferred theme
-4. **OR** use moon/sun toggle for light/dark
-5. Login with your chosen theme
-
-**Features**:
-- ✅ Choose theme before logging in
-- ✅ Theme persists after authentication
-- ✅ Same theme for all sessions
+The login page has a theme selector with the same three modes. A choice made there applies to the login page only: after signing in, the preference saved on your account applies.
 
 ---
 
 ## Light vs Dark Mode
 
-### Automatic Detection
-UCM can detect your OS/browser preference:
-```javascript
-// Auto-detect dark mode
-const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-```
+**Follow System** uses the OS or browser preference (`prefers-color-scheme`); **Dark** and **Light** override it.
 
-### Manual Override
-1. Use the **moon icon** () to switch to dark mode
-2. Use the **sun icon** () to switch to light mode
-3. Selection overrides system preference
-
-### What Changes?
-- **Backgrounds**: Light → white/gray | Dark → black/navy
-- **Text**: Light → dark gray | Dark → white/light gray
-- **Accents**: Maintains theme color (blue, amber, pink, purple)
-- **Scrollbars**: Light themes → dark scrollbars | Dark themes → light scrollbars
-- **Shadows**: Adjusted for contrast
+What changes between modes: backgrounds, text, borders and scrollbars. The accent color stays the theme's.
 
 ---
 
-## Theme Features
+## Theme Implementation
 
-### Custom CSS Variables
-
-All themes use CSS variables for consistency:
+Themes are defined in `frontend/src/contexts/ThemeContext.jsx`, which sets CSS variables on the document for each theme and mode combination (no separate CSS file per theme). The main variables:
 
 ```css
-:root {
-  /* Colors */
-  --primary-color: #3b82f6;      /* Theme accent */
-  --success-color: #10b981;
-  --danger-color: #ef4444;
-  --warning-color: #f59e0b;
-  
-  /* Text */
-  --text-primary: #1f2937;       /* Main text */
-  --text-secondary: #6b7280;     /* Secondary text */
-  --text-muted: #9ca3af;         /* Muted text */
-  
-  /* Backgrounds */
-  --bg-primary: #ffffff;         /* Main background */
-  --bg-secondary: #f9fafb;       /* Secondary background */
-  --card-bg: #ffffff;            /* Card background */
-  
-  /* UI Elements */
-  --border-color: #e5e7eb;
-  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
-  --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
-}
+--bg-primary, --bg-secondary, --bg-tertiary     /* backgrounds */
+--text-primary, --text-secondary, --text-tertiary
+--accent-primary, --accent-success, --accent-warning, --accent-danger
+--border
 ```
 
-### Themed Scrollbars
-
-**Light Themes**:
-- Scrollbar track: Light gray
-- Scrollbar thumb: Dark gray (for contrast)
-- Hover: Darker gray
-
-**Dark Themes**:
-- Scrollbar track: Dark gray/black
-- Scrollbar thumb: Light gray (for visibility)
-- Hover: Lighter gray
-
-**Browser Support**:
-- ✅ Chrome/Edge (WebKit)
-- ✅ Firefox (experimental)
-- ⚠️ Safari (partial support)
-
-### Component Theming
-
-All UI components respect theme colors:
-- **Buttons**: Primary, secondary, danger, success
-- **Badges**: Success, danger, warning, info, secondary
-- **Cards**: Background, border, shadow
-- **Forms**: Inputs, selects, textareas
-- **Modals**: Backdrop, container, content
-- **Tables**: Headers, rows, hover effects
-- **Sidebar**: Background, links, hover states
-
----
-
-## Customizing Themes (Advanced)
-
-Themes are implemented via CSS variables in the React frontend. Each theme defines variables for colors, backgrounds, borders, and shadows. The theme engine uses `color-mix()` for opacity-aware theme colors.
-
-Theme definitions live in the frontend's `ThemeContext` (`frontend/src/contexts/ThemeContext.jsx`), which sets the CSS variables for each theme/mode combination.
+The set of themes is fixed: there is no custom theme.
 
 ---
 
 ## Theme Comparison
 
-| Theme | Primary Color | Use Case | Mood |
-|-------|--------------|----------|------|
-| **Gray** | Blue-Gray (#6b7280) | Corporate, Professional | Trust, Stability |
-| **Purple Night** | Purple (#8b5cf6) | Tech, Innovation | Creativity, Elegance |
-| **Orange Sunset** | Orange (#f59e0b) | Creative, Energetic | Warmth, Energy |
+| Theme | Accent color | Use Case |
+|-------|--------------|----------|
+| **Gray** | Blue (#4F8EF7) | Corporate, Professional |
+| **Purple Night** | Purple (#A855F7) | Tech, Innovation |
+| **Orange Sunset** | Orange (#F97316) | Creative, Energetic |
 
 ---
 
 ## Troubleshooting
 
 ### Theme Not Changing
-1. ✅ Clear browser cache: `Ctrl+Shift+Delete`
-2. ✅ Check localStorage: `localStorage.getItem('theme')`
-3. ✅ Hard reload: `Ctrl+Shift+R`
-4. ✅ Try different browser
+1. ✅ Hard reload: `Ctrl+Shift+R`
+2. ✅ Check the browser keys `ucm-theme-family` and `ucm-theme-mode` in localStorage (DevTools → Application)
+3. ✅ Try a different browser
 
 ### Theme Resets on Login
-1. ✅ Verify localStorage is enabled
-2. ✅ Check browser privacy settings (allow cookies/storage)
-3. ✅ Try selecting theme again from login page
-
-### Scrollbars Not Themed
-1. ✅ Check browser support (Chrome/Edge recommended)
-2. ✅ Verify theme CSS file loaded: Inspect → Sources
-3. ✅ Clear cache and reload
-
-### Custom Theme Not Showing
-1. ✅ Reload theme selector dropdown
-2. ✅ Check browser console for errors
+The preference saved on your account is applied at login. Choose the theme again once signed in: it is then saved to your account.
 
 ### Colors Look Wrong
-1. ✅ Verify correct theme file loaded (Inspect → Sources)
-2. ✅ Check CSS variable values in `:root`
-3. ✅ Test in different browser
-4. ✅ Clear browser cache
+1. ✅ Check the CSS variable values on the document root (DevTools → Elements → Computed)
+2. ✅ Test in a different browser
+3. ✅ Clear the browser cache
 
 ---
 
 ## Mobile Theming
 
-All themes are fully responsive:
-- ✅ Touch-friendly theme selector
-- ✅ Optimized for small screens
-- ✅ Same theme persists on mobile
-- ✅ Readable text sizes
-- ✅ Proper contrast ratios
-
-**Mobile-Specific**:
-- Larger touch targets (44x44px minimum)
-- Simplified theme selector on small screens
-- Single-column layout for theme gallery
+The same themes apply on a phone; the header's palette icon opens the theme menu, and the theme gallery of Settings shows two cards per row on small screens (three on larger ones).
 
 ---
 
@@ -264,4 +152,4 @@ For users with visual impairments:
 
 ---
 
-**Last Updated**: 2026-02-18
+**Last Updated**: 2026-11-08

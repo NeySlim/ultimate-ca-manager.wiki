@@ -6,7 +6,7 @@ UCM records an audit trail in its database. Entries are chained, and since 2.243
 
 ## Overview
 
-All significant actions in UCM are logged with:
+Significant actions in UCM are logged (an approval request being queued or rejected is not, see [Approval Workflows](Approval-Workflows#audit-trail)) with:
 - **Timestamp** - When the action occurred
 - **User** - Who performed the action
 - **Action Type** - What was done (create, update, delete, login, etc.)
@@ -17,14 +17,14 @@ All significant actions in UCM are logged with:
 
 ## Accessing Audit Logs
 
-Navigate to **Administration → Audit Logs**. The page and the export need `read:audit`, which the built-in Operator and Auditor roles hold: both can read and export the whole log.
+Navigate to **Administration → Audit Logs**. The page and the export need `read:audit`, which the built-in Operator and Auditor roles hold. The page's export applies only the date range and stops at 10,000 entries: narrow the dates to export a larger log in parts.
 
 ### Filtering
 
 - **Date Range** - Filter by time period
-- **User** - Filter by specific user
-- **Action Type** - Filter by action category
-- **Search** - Full-text search in details
+- **User** - Filter by specific user (the list offers the names of the page shown)
+- **Action** - Filter by one or more action names
+- **Search** - Search in the username, action, details, resource type and IP address
 
 ### Export
 
@@ -54,7 +54,7 @@ Changing the master key re-anchors the chain. UCM keeps the ids of the keys it h
 
 **Back up `audit-chain.keys` with `master.key`.**
 
-Removing the most recent entries cannot be detected from the database alone. For an audit trail that an administrator of the UCM host cannot rewrite, forward events to a remote syslog collector that you operate separately and that stores them write-once (see [Remote Syslog Forwarding](#remote-syslog-forwarding)).
+Removing the most recent entries cannot be detected from the database alone. For an audit trail that an administrator of the UCM host cannot rewrite, forward events (every audit event since v2.252) to a remote syslog collector that you operate separately and that stores them write-once (see [Remote Syslog Forwarding](#remote-syslog-forwarding)).
 
 ## Log Retention
 
@@ -112,18 +112,20 @@ Navigate to **Settings → Audit → Remote Syslog**.
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Enable** | Toggle syslog forwarding on/off | Off |
-| **Host** | Syslog server hostname or IP | — |
+| **Host** | Syslog server hostname or IPv4 address (IPv6 is not supported) | — |
 | **Port** | Syslog server port | 514 |
 | **Protocol** | UDP or TCP | UDP |
 | **TLS** | Encrypt TCP connections with TLS, with optional certificate verification | Off |
 | **Framing** | TCP only: line (newline-delimited, most collectors) or octet counting (RFC 6587) | Line, octet with TLS |
-| **Categories** | Event types to forward (certificates, CAs, CSRs, users, system...) | All |
+| **Categories** | Unchecking a category (Certificates, CAs, CSRs, Users, ACME, SCEP, System) stops only its events; every other audit event is forwarded (since v2.252) | All |
+
+Since v2.252 every audit event is forwarded unless its category is unchecked: audit purges, API keys, roles, settings, policies, SSO and the rest included, and ACME covers every ACME event. Users mutes only sign-ins and logouts; account changes and the System events that touch keys, encryption, restores, the database or update settings are always forwarded. A change of the forwarding itself reaches both the previous and the new collector. Entries written inside a transaction, the audit purge included, leave once committed. Leaving every box unchecked is saved as every box.
 
 Messages use the `local0` facility. The protocol and framing selectors work since v2.237; before, they failed on every choice, so TCP, TLS and octet framing could not be selected from the interface.
 
 ### Message Format
 
-Messages follow RFC 5424 with structured data:
+Messages follow RFC 5424 with structured data, under the SD-ID `ucm@0` (enterprise number 0 is reserved, so a strict parser may refuse it):
 
 ```
 <PRI>1 2025-01-15T10:30:00Z ucm-hostname UCM - - [ucm@0 action="certificate_created" user="admin" ip="10.0.0.1"] Certificate issued: myserver.example.com

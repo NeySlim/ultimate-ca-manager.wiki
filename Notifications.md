@@ -58,7 +58,7 @@ Creating and editing webhooks needs `write:settings`, which the built-in Operato
 | Field | Notes |
 |---|---|
 | Name | Display label |
-| URL | Target endpoint (HTTP or HTTPS) |
+| URL | Target endpoint (HTTP or HTTPS); LAN addresses are accepted, loopback and cloud metadata addresses are refused |
 | Secret | Optional — used to compute the `X-UCM-Signature` HMAC-SHA256 header |
 | Events | Subscribe to one or more event types (see table below) |
 | Headers | Optional extra HTTP headers (e.g. `Authorization: Bearer …`) |
@@ -70,17 +70,18 @@ Since 2.243, changing the URL of a webhook that has a saved authentication token
 
 | Event | Fired when |
 |---|---|
-| `certificate.issued` | A new cert is signed |
+| `certificate.issued` | A new cert is signed (a form request issued after approval sends none) |
 | `certificate.revoked` | A cert is revoked (any reason) |
 | `certificate.renewed` | A cert is renewed |
 | `certificate.expiring` | Daily, for every non-revoked certificate expiring within 30 days (independent of the e-mail thresholds, see below) |
 | `certificate.expired` | Daily, for certificates that expired in the last 24 hours |
-| `certificate.imported` | A cert is imported |
+| `certificate.imported` | A cert is imported through Smart Import (the other import routes send none) |
 | `certificate.deleted` | A cert is deleted |
 | `ca.created` / `ca.updated` / `ca.deleted` | CA lifecycle |
-| `csr.submitted` / `csr.approved` / `csr.rejected` | CSR approval workflow |
-| `template.created` / `template.updated` | Template lifecycle |
+| `csr.submitted` / `csr.approved` / `csr.rejected` | CSR workflow: `csr.submitted` fires when UCM generates a CSR, not on an upload nor when a request is queued for approval |
+| `template.created` / `template.updated` | Offered for subscription; template changes made in the interface or the API do not emit them |
 | `acme.preflight` | ACME client preflight check |
+| `acme_order.renewal_failed` / `acme_order.revocation_failed` | An ACME client order failed to renew or to revoke |
 | `system.update_available` | A new UCM version is available on the configured channel (once per version) |
 | `system.update_initiated` | An update was checksum-verified and its install trigger written — the privileged watcher performs the actual install on restart |
 | `system.update_installed` | The watcher installed the update and the installed package version was verified against the target — emitted after the post-install restart |
@@ -164,7 +165,7 @@ Settings → Email
 | Thresholds (days) | 30, 14, 7, 1 (any of 90, 60, 30, 14, 7, 3, 1) |
 | Include revoked certificates | Off |
 | Skip certificates issued over ACME | Off (v2.238+): their ACME clients renew them |
-| Recipients (email) | Additional recipients besides certificate contacts |
+| Recipients (email) | The addresses that receive the alerts (certificate contacts are not mailed) |
 | Webhook event | Not tied to these thresholds: `certificate.expiring` is emitted every day for each certificate within 30 days of expiry, so receivers should de-duplicate |
 
 The scheduled check runs **daily**. Since v2.220 every selected threshold is stored and fires **once per validity period** (and again after a renewal); before, only the largest threshold was kept and a reminder went out every day inside it. API: `GET`/`PUT /api/v2/system/alerts/expiry` (`alert_days`, `include_revoked`, `exclude_acme`).
@@ -191,4 +192,4 @@ Recipients receive the report as an attachment using the SMTP configuration abov
 | Expiry alerts not arriving | Check that SMTP test passes and that the certificate's `notAfter` is within a configured threshold |
 | Slack/Teams payload doesn't render | UCM sends a generic JSON envelope; pass it through n8n or a custom webhook to format for Slack/Teams |
 
-See also: [Audit Logs](Audit-Logs.md) — every notification dispatch is recorded with success/failure status.
+E-mail sends are recorded in the notification log and webhook deliveries in the delivery history; neither writes an audit log entry.

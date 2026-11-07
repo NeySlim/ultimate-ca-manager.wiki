@@ -17,7 +17,7 @@ The backend is selected at runtime via the `DATABASE_URL` environment variable. 
 |-------------------------------------------------------------|-------------|
 | *(unset)*                                                   | SQLite (default) |
 | `sqlite:////opt/ucm/data/ucm.db`                            | SQLite (explicit) |
-| `postgresql://user:pass@host:5432/ucm` or `postgres://...`  | PostgreSQL (psycopg 3) |
+| `postgresql://user:pass@host:5432/ucm` or `postgres://...`  | PostgreSQL (psycopg 3); **Test** and **Switch** in the interface take `postgresql://` only |
 | `postgresql+psycopg2://user:pass@host:5432/ucm`             | PostgreSQL (psycopg 3 since v2.252; the scheme of older guides keeps working unchanged) |
 
 ## Requirements
@@ -47,7 +47,7 @@ The **Settings → Database** section shows:
 - **Active backend** — `sqlite` or `postgresql`
 - **Database size** — file size (SQLite) or `pg_database_size` (PG)
 - **Table count** — non-system tables
-- **Migration version** — current schema version
+- **Version** — the database engine version (for example `SQLite 3.46.1`)
 
 Three actions are available:
 
@@ -57,7 +57,7 @@ Validates a `DATABASE_URL` before applying it. For PostgreSQL, this also reads `
 
 ### 2. Switch backend
 
-Persists `DATABASE_URL` to `/etc/ucm/ucm.env` (DEB/RPM only) and restarts the service. **No data is migrated** — switching to an empty PG points UCM at an empty schema, which UCM will create on next start.
+Persists `DATABASE_URL` to `/etc/ucm/ucm.env` (DEB/RPM only) and restarts the service. Only the sign-in tables (users, roles, SSO, MFA) are copied to the target so you can log in again; the rest of the data is not migrated: use **Migrate data and switch** for that.
 
 > **Docker:** the container cannot persist `/etc/ucm/ucm.env`. Set `DATABASE_URL` in your `docker-compose.yml` or `docker run -e` and restart the container.
 
@@ -176,7 +176,7 @@ Leave `DATABASE_URL` unset. UCM uses `${DATA_DIR}/ucm.db`. Use the standard back
 ### PostgreSQL backend
 1. Provision an empty PG database (`CREATE DATABASE ucm OWNER ucm;`).
 2. On a freshly installed UCM: set `DATABASE_URL` and start — the schema is created automatically.
-3. On an existing SQLite UCM: use **Settings → Database → Migrate data** to copy SQLite → PG, then **Switch backend**.
+3. On an existing SQLite UCM: use **Settings → Database → Migrate data and switch** to copy SQLite → PG; it switches the backend at the end, no separate Switch is needed.
 
 PostgreSQL makes the data durable and replicable, but the application still runs as one instance: never point two UCM instances at the same database. Its built-in scheduler (CRL refresh, auto-renewal, webhook delivery, scheduled backups) would run every task twice on a second instance. A high-availability mode is planned.
 
@@ -193,7 +193,7 @@ The standard **Settings → Backup** workflow reads from the **active backend** 
 
 ## Troubleshooting
 
-### `Test connection` says "PostgreSQL 12.x is older than the minimum supported version 13"
+### `Test connection` says "PostgreSQL 12 is not supported. UCM requires PostgreSQL 13 or newer."
 Upgrade your PostgreSQL server. UCM does not support PG < 13 due to JSON/sequence behaviour.
 
 ### `Migrate` returns HTTP 409 "Target database is not empty"

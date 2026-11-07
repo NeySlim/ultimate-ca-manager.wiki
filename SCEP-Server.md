@@ -70,8 +70,9 @@ SCEP automates certificate distribution to devices that can't use interactive en
 3. **Configure Options**
    - **Issuing CA**: the CA that signs certificates enrolled through the global endpoint
    - **Auto-approve requests**: issue immediately when the challenge password is valid
-   - **Challenge Password Validity**: how long a generated challenge password is accepted (1 to 720 hours, default 24; before 2.243 the form stopped at 168). The limit is enforced: once it has passed, initial enrollments are refused with "Challenge password has expired" until the challenge is regenerated. Renewals signed by the current certificate are not affected
+   - **Challenge Password Validity**: how long a generated challenge password is accepted (1 to 720 hours, default 24; before 2.243 the form stopped at 168). The limit is enforced: once it has passed, initial enrollments are refused with "Challenge password has expired" until the challenge is regenerated. A renewal (RenewalReq) signed by a certificate the same endpoint issued is not subject to the challenge at all, whether it is the current one, an older one or absent (v2.252)
    - **Return full chain in GetCACert**, **Enforce signingTime clock skew** and **Allowed clock skew (minutes)** (default 10)
+   - **Serve on plain HTTP** (off by default, v2.252): also answers SCEP on the HTTP protocol port, see [Requirements](#requirements)
 
    Certificates enrolled through the global endpoint are issued with a default validity of 365 days. To control validity (and key usage / extended key usage) per enrollment type, bind a certificate template to a [SCEP profile](#scep-profiles-multiple-endpoints) — the template's policy then governs issuance on that profile's URL.
 
@@ -101,9 +102,13 @@ curl "https://your-ucm-server:8443/scep/pkiclient.exe?operation=GetCACaps"
 
 It lists the advertised capabilities (`POSTPKIOperation`, `SHA-256`, `SHA-384`, `SHA-512`, `AES`, `Renewal`, `GetNextCACert`, `SCEPStandard`).
 
+### CA rollover (GetNextCACert)
+
+`GetNextCACert` serves the successor of the endpoint's CA, signed by the current CA: another CA with the same parent and the same subject DN, usable by SCEP (not revoked, not offline, software RSA key) and expiring later. A CA that only shares the display name is never served; without a successor the answer is 404 (v2.252).
+
 ### Requirements
 
-- SCEP is served over **HTTPS only** (port 8443). The plain HTTP protocol port (8080) serves CRL, OCSP, AIA and ACME HTTP-01 paths, not SCEP.
+- SCEP is served over HTTPS (port 8443). With **Serve on plain HTTP** on the Config tab (off by default, v2.252), it is also served on the plain HTTP protocol port: `http://<host>:8080/scep/pkiclient.exe`, the profile URLs and `/cgi-bin/pkiclient.exe`, for clients such as sscep that cannot use HTTPS. RFC 8894 §7.10 needs no TLS: the CMS envelope protects the request and its challenge password. The Helm chart's `ingress.protocolHttp` routes do not include the SCEP paths.
 - The CA bound to the endpoint must hold its private key and certificate, be online (not in [Offline Mode](CA-Offline-Mode)) and not revoked. Its key must be RSA and held in software: the client encrypts its request to the CA certificate, and UCM decrypts it with the CA key. HSM-backed CAs are refused, and since v2.248 EC and other non-RSA CAs too: the SCEP pickers leave them out, the API refuses them, and a CA already saved is reported as not usable on the dashboard. Otherwise every operation answers **503** with the reason.
 
 ---
@@ -225,7 +230,7 @@ Create a `.mobileconfig` file:
 
 ### Using Native Certificate Installer
 
-1. **Download CA Certificate** (response is DER-encoded, or a PKCS#7 bundle when the CA has a chain)
+1. **Download CA Certificate** (response is DER-encoded; a PKCS#7 bundle of the chain only with **Return full chain in GetCACert**)
    ```
    curl -o ca.cer "https://ucm.example.com:8443/scep/pkiclient.exe?operation=GetCACert"
    ```
@@ -251,6 +256,8 @@ Windows has no command-line SCEP client: `certreq` builds a PKCS#10 request but 
 
 ### Using sscep
 
+sscep speaks plain HTTP only (sscep 0.10.0 refuses an `https://` URL): turn on **Serve on plain HTTP** on the SCEP Config tab, and use the HTTP protocol port.
+
 ```bash
 # Install sscep
 sudo apt install sscep  # Debian/Ubuntu
@@ -258,7 +265,7 @@ sudo dnf install sscep  # RHEL/Rocky
 
 # Get CA certificate
 sscep getca \
-  -u https://ucm.example.com:8443/scep/pkiclient.exe \
+  -u http://ucm.example.com:8080/scep/pkiclient.exe \
   -c ca.pem
 
 # Generate key and request; the challenge password goes in the CSR
@@ -277,7 +284,7 @@ openssl req -new -key device.key -config device.cnf -out device.csr
 
 # Enroll (AES envelope, SHA-256 signature)
 sscep enroll \
-  -u https://ucm.example.com:8443/scep/pkiclient.exe \
+  -u http://ucm.example.com:8080/scep/pkiclient.exe \
   -c ca.pem \
   -k device.key \
   -r device.csr \
@@ -285,7 +292,7 @@ sscep enroll \
   -E aes -S sha256
 ```
 
-When the CA has a chain, `sscep getca` writes one file per certificate (`ca.pem-0`, `ca.pem-1`, ...); pass the CA certificate's file to `-c`. With manual approval, `sscep enroll` keeps polling (`-t`, `-T`, `-n`) while the request is pending.
+When GetCACert returns the chain (**Return full chain in GetCACert**), `sscep getca` writes one file per certificate (`ca.pem-0`, `ca.pem-1`, ...); pass the CA certificate's file to `-c`. With manual approval, `sscep enroll` keeps polling (`-t`, `-T`, `-n`) while the request is pending.
 
 ---
 
@@ -297,29 +304,21 @@ Navigate to: **Protocols → SCEP**, **Requests** tab
 
 Shows:
 - Request ID
-- Device identifier (CN from CSR)
-- Request date
+- Subject
 - Status (pending, approved, rejected)
-- Fingerprint
+- CA
+- Transaction ID
+- Request date
 
 ### Approve Request
 
 1. Click request in list
-2. Review CSR details:
-   - Subject DN
-   - Public key
-   - Extensions
+2. Review the request details: transaction ID, subject, status, date, and the CSR in PEM (collapsed)
 3. Click "Approve" or "Reject"
 
 ### Auto-Approval
 
-Configure in **Protocols → SCEP**, **Config** tab:
-
-```
-☑ Auto-approve SCEP requests
-```
-
-Auto-approval is a single global toggle: when enabled, enrollment requests with a valid challenge password are issued immediately without manual review. There is no per-IP-range or per-subject-pattern filtering.
+The global endpoint has its own **Auto-approve requests** toggle on the **Config** tab, and each [profile](#scep-profiles-multiple-endpoints) has its own. When on, enrollment requests with a valid challenge password are issued immediately without manual review. There is no per-IP-range or per-subject-pattern filtering.
 
 ---
 
@@ -334,7 +333,7 @@ The challenge password is a shared secret randomly generated by UCM: one per CA 
    ```
 2. Read the current challenge on the **Challenges** tab of the SCEP page, or with `GET /api/v2/scep/challenge/{ca_id}` (also requires `write:scep`)
 3. Distribute it to devices enrolling against that CA
-4. The challenge is **not** consumed on first use, but it expires: after the **Challenge Password Validity** period (default 24 hours) initial enrollments are refused until it is regenerated. Renewals are not affected
+4. The challenge is **not** consumed on first use, but it expires: after the **Challenge Password Validity** period (default 24 hours) initial enrollments are refused until it is regenerated. A renewal signed by a certificate the same endpoint issued does not use the challenge, so neither expiry nor rotation stops it; a certificate issued by another profile, ACME, EST or the UI still needs the endpoint's challenge
 
 ---
 
@@ -434,13 +433,13 @@ sudo journalctl -u ucm -f | grep SCEP
 
 ### Challenge Passwords
 
-- ✅ Rotate challenge passwords regularly (regenerate endpoint)
+- ✅ Rotate challenge passwords regularly (regenerate endpoint); enrolled devices keep renewing with their certificate
 - ❌ Don't hardcode in profiles
 - ❌ Don't use weak passwords
 
 ### Network Security
 
-- ✅ Use HTTPS only (no HTTP)
+- ✅ Prefer HTTPS; turn on **Serve on plain HTTP** only for clients that need it (the CMS envelope still protects the challenge)
 - ✅ Restrict SCEP endpoint to internal network
 - ✅ Use firewall rules for IP filtering
 

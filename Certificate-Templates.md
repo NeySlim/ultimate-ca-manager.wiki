@@ -53,9 +53,9 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
 3. Configure:
    - **Name** - Template identifier
    - **Description** - Purpose description
-   - **Type** - Template type (`web_server`, `email`, `vpn_server`, `vpn_client`, `code_signing`, `client_auth`, `piv`, `custom`)
+   - **Type** - Template type (`web_server`, `email`, `vpn_server`, `vpn_client`, `code_signing`, `client_auth`, `ocsp_signing`, `smartcard_logon`, `piv`, `custom`)
    - **Validity Days** - Default lifetime
-   - **Key Type** - Combined type and size: `RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`, `EC-P521`. `ED25519` is refused since v2.222 (the issuance path cannot generate an Edwards key); key types are stored under these canonical labels, a legacy spelling such as `ec:p384` being converted at upgrade (v2.240)
+   - **Key Type** - Combined type and size: `RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`, `EC-P521`, `EC-BP256`, `EC-BP384`, `EC-BP512` and `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`. `ED25519` is refused since v2.222 (the issuance path cannot generate an Edwards key); key types are stored under these canonical labels, a legacy spelling such as `ec:p384` being converted at upgrade (v2.240)
    - **Digest** - Hash algorithm (sha256, sha384, sha512). Since v2.251 it is a preference on the issue form, Sign CSR, SCEP profiles, WSTEP and approvals: raised to the digest matching the CA key when weaker (SHA-384 under a P-384 CA, SHA-512 under P-521), and moved to the closest stronger one the [issuance policies](Approval-Workflows) allow when a policy forbids it. The issue form and approvals then show a notice (`Signature digest SHA256 replaced by SHA384 by policy "..."`) instead of failing with 400. An ACME profile keeps its own digest
    - **Key Usage** - Select applicable usages
    - **Extended Key Usage** - Select purposes
@@ -125,7 +125,7 @@ Click on a template to view/edit its settings.
 Since 2.243 a disabled template is refused by the issue form, CSR signing, approvals and new SCEP and ACME profile bindings, as Windows enrollment already did.
 
 ### Export Templates
-Click **Export** to download all templates as JSON for backup or migration.
+Click **Export** on a template to download it as JSON. `GET /api/v2/templates/export` returns every non-system template at once, for backup or migration.
 
 ### Import Templates
 Click **Import** to load templates from a JSON file or pasted JSON; one file can hold several templates (v2.234), and the result reports what was imported, updated or skipped. Subject fields, key usage, extended key usage, the AD-derived subject, autoenrollment, allowed AD group, pinned subject fields and, since v2.251, custom extensions survive an export and import round trip. Since v2.249 the switches `is_active`, `enforce_san_types`, `ad_derived_subject` and `autoenroll_enabled` take only `true` or `false`: the API answers 400 for anything else (`"false"`, `0`, `1`), and an import skips only that template, with the reason.
@@ -150,8 +150,8 @@ Pin templates to specific CAs for quick access during certificate issuance.
 
 1. Open the CA's floating detail window (click on a CA)
 2. Click **Manage Pins** in the action bar
-3. In the modal, select templates to pin
-4. Click **Save**
+3. In the modal, click a template to pin or unpin it: each click applies at once
+4. Click **Close**
 
 ### Using Pinned Templates
 
@@ -215,7 +215,7 @@ An issuance request that carries a `template_id` but no `key_type` / `validity_d
 
 ## Divergence Tracking (since v2.205)
 
-Key type, validity and digest are template *defaults* that a request may legitimately override. Certificates issued from a template keep their template link and record **which of those fields were explicitly overridden**:
+Key type and validity are template *defaults* that a request may legitimately override (the digest cannot be chosen by a request). Certificates issued from a template keep their template link and record **which of those fields were explicitly overridden**:
 
 - The certificate detail shows the template name with a **"modified from template"** indicator listing the divergent fields
 - The certificate list has a **Template filter** to find diverged certificates (API: `?template_modified=true` on `GET /api/v2/certificates`)

@@ -109,8 +109,8 @@ At Gunicorn startup (before workers fork), `_load_mtls_config()` reads the datab
 1. Queries `system_config` for `mtls_enabled`, `mtls_required`, `mtls_trusted_ca_id`
 2. Fetches the trusted CA certificate from `certificate_authorities` table
 3. Decodes base64, validates PEM format
-4. Writes CA cert atomically to `/data/mtls_ca.pem` (temp file + rename, perms `0640`)
-5. Sets Gunicorn's `cert_reqs` (1 = OPTIONAL, 2 = REQUIRED) and `ca_certs` path
+4. Writes the trusted CA certificate alone, without its ancestors, atomically to `/data/mtls_ca.pem` (temp file + rename, perms `0640`)
+5. Sets Gunicorn's `cert_reqs` (1 = OPTIONAL, 2 = REQUIRED) and `ca_certs` path, with partial chain verification so that CA is the only trust anchor (v2.252)
 
 ### mTLS Middleware
 
@@ -213,7 +213,7 @@ Requires `admin:system`.
 
 1. Navigate to **Settings → Security → mTLS Authentication**
 2. Turn on **Enable client certificate authentication**
-3. **Trusted Certificate Authority**: select a CA managed by UCM. It is the trust anchor of client certificates at login, and the default issuer when a user generates one. Since v2.248 any CA whose certificate is not revoked can be chosen, keyless or offline included; such a CA issues nothing, so its users upload certificates issued elsewhere (**Upload existing certificate** below)
+3. **Trusted Certificate Authority**: select a CA managed by UCM. It is the trust anchor of client certificates at login, and the default issuer when a user generates one. Since v2.248 any CA whose certificate is not revoked can be chosen, keyless or offline included; such a CA issues nothing, so its users upload certificates issued elsewhere (**Import** below). It is the only trust anchor of the HTTPS port: a client certificate issued by its parent or by a sibling CA is refused at the TLS handshake, so choose the root to accept its whole hierarchy (v2.252)
 4. Optionally turn on **Require client certificate (no password fallback)**. UCM refuses this while no active admin has an enrolled certificate.
 5. Click **Save Changes**. On DEB/RPM installs UCM restarts to apply the TLS change; in Docker, restart the container yourself.
 
@@ -248,8 +248,9 @@ Requires `admin:system`.
 
 1. Navigate to **My Account → Client Certificates (mTLS)**
 2. Choose one of:
-   - **Upload existing certificate** — paste or upload a PEM certificate
-   - **Generate new certificate**: issue a new cert from a CA managed by UCM. Since v2.251 its key takes the CA's strength instead of RSA-2048 always: RSA under an RSA CA (RSA-2048, or RSA-3072 under a CA of 3072 bits or more), a NIST curve otherwise (P-256, or P-384 under a stronger CA), moved to the closest type the [issuance policies](Approval-Workflows) allow
+   - **Import**: paste or upload a PEM certificate
+   - **Assign Existing**: pick a certificate already in UCM that was issued to you
+   - **Generate**: issue a new cert from a CA managed by UCM. Since v2.251 its key takes the CA's strength instead of RSA-2048 always: RSA under an RSA CA (RSA-2048, or RSA-3072 under a CA of 3072 bits or more), a NIST curve otherwise (P-256, or P-384 under a stronger CA), moved to the closest type the [issuance policies](Approval-Workflows) allow
    - **Enroll presented certificate**: enroll the certificate currently presented in the TLS session. This is an API operation (`POST /api/v2/mtls/enroll`, see [API Endpoints](#api-endpoints)); the page has no button for it
 3. Certificate is stored in the `auth_certificates` table
 
@@ -294,10 +295,10 @@ The `auth_certificates` table stores:
 |--------|----------|------------|-------------|
 | `GET` | `/api/v2/mtls/certificates` | authenticated | List own enrolled mTLS certificates |
 | `POST` | `/api/v2/mtls/certificates` | `write:user_certificates` (admin, operator) | Generate new mTLS certificate + auto-enroll |
-| `DELETE` | `/api/v2/mtls/certificates/<id>` | authenticated | Revoke and delete enrolled certificate |
-| `GET` | `/api/v2/mtls/certificates/<id>/download` | authenticated | Export as PEM or PKCS#12 |
-| `POST` | `/api/v2/mtls/enroll` | authenticated | Enroll the certificate currently in the TLS session. Since v2.252 it answers 400 when the issuer is missing (no `X-SSL-Client-I-DN` or `X-SSL-Client-Cert`) or cannot be read, with a distinct message for each |
-| `POST` | `/api/v2/mtls/enroll-import` | authenticated | Import a PEM certificate + enroll |
+| `DELETE` | `/api/v2/mtls/certificates/<id>` | interactive session | Revoke and delete enrolled certificate |
+| `GET` | `/api/v2/mtls/certificates/<id>/download` | interactive session | Export as PEM or PKCS#12 |
+| `POST` | `/api/v2/mtls/enroll` | interactive session | Enroll the certificate currently in the TLS session. Since v2.252 it answers 400 when the issuer is missing (no `X-SSL-Client-I-DN` or `X-SSL-Client-Cert`) or cannot be read, with a distinct message for each |
+| `POST` | `/api/v2/mtls/enroll-import` | interactive session | Import a PEM certificate + enroll |
 | `GET` | `/api/v2/mtls/available-certificates` | authenticated | List unassigned certificates available for enrollment |
 | `POST` | `/api/v2/mtls/assign` | authenticated | Assign an existing certificate to user |
 
@@ -339,7 +340,7 @@ curl -s -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com:8443/api/v2/mtls/settings
 ```
 
-The examples below use an API key. With a session cookie instead, every POST, PUT and DELETE must also send `X-CSRF-Token` (the `csrf_token` returned at login).
+The examples below use an API key where the route accepts one. Enroll, import, download, assign and delete need an interactive session: an API key gets 403 "This operation requires an interactive session". With a session cookie, every POST, PUT and DELETE must also send `X-CSRF-Token` (the `csrf_token` returned at login).
 
 ### Test Certificate Presentation
 
@@ -379,8 +380,8 @@ curl -sk --cert client.pem --key client.key \
 ### Enroll a Certificate
 
 ```bash
-# Import a PEM certificate for the current user
-curl -s -H "X-API-Key: $UCM_API_KEY" \
+# Import a PEM certificate for the current user (session cookie and CSRF token)
+curl -s -b cookies.txt -H "X-CSRF-Token: $CSRF" \
   -X POST -H "Content-Type: application/json" \
   -d '{
     "pem": "-----BEGIN CERTIFICATE-----\nMIID...base64...\n-----END CERTIFICATE-----",
@@ -400,8 +401,8 @@ curl -s -H "X-API-Key: $UCM_API_KEY" \
 
 ```bash
 # PKCS#12 export requires POST with a JSON body (8+ character password);
-# a password in the query string is refused
-curl -s -H "X-API-Key: $UCM_API_KEY" \
+# a password in the query string is refused; session cookie and CSRF token
+curl -s -b cookies.txt -H "X-CSRF-Token: $CSRF" \
   -X POST -H "Content-Type: application/json" \
   -d '{"format": "pkcs12", "password": "MySecurePass123"}' \
   https://ucm.example.com:8443/api/v2/mtls/certificates/5/download \

@@ -99,7 +99,7 @@ See: [mTLS Authentication](MTLS-Authentication.md)
 - Automatic user provisioning on first login
 - Group-to-role mapping
 - TLS/STARTTLS support
-- **Password encryption at rest**: LDAP bind passwords are encrypted using the master key before storage — never stored in plaintext
+- **Password encryption at rest**: LDAP bind passwords are encrypted with the master key once it is loaded (created at first start since v2.252); without a master key they are encrypted with the database encryption key
 - **Audit logging**: All LDAP authentication attempts (success and failure) are recorded in the audit log
 
 ### OAuth2/OIDC Authentication
@@ -145,13 +145,13 @@ curl -H "Authorization: Bearer ucm_ak_abc123..." \
 
 ### Role-Based Access Control (RBAC)
 
-UCM uses a permission-based RBAC model. Permissions follow the format **`action:resource`** where action is one of `read`, `write`, `delete`, or `admin`.
+UCM uses a permission-based RBAC model. Permissions follow the format **`action:resource`** where action is one of `read`, `write`, `delete`, `admin` or, for the audit log, `export`.
 
 **System Roles (built-in):**
 - **Admin**: Full system access (`['*']` — all permissions)
-- **Operator**: Certificate and CA management, plus non-sensitive settings (`write:settings`: SMTP, webhooks) and the audit log (`read:audit`) (38 permissions)
+- **Operator**: Certificate and CA management, plus non-sensitive settings (`write:settings`: SMTP, webhooks) and the audit log (`read:audit`) (41 permissions)
 - **Auditor**: Read-only access to the PKI objects, protocol configuration and the audit log
-- **Viewer**: Read-only access (7 permissions)
+- **Viewer**: Read-only access (8 permissions)
 
 **Custom Roles:**
 Administrators define custom roles in Administration → Access Control and assign one to a user next to the built-in role. Since 2.243 the role is applied: the user's effective permissions are the union of the built-in role, the custom role (inherited roles included) and the user's groups. Permissions kept for administrators (`*` and wildcards, `admin:*`, account management, SSO, deployments, AD connector and HSM provider changes, system events, audit deletion) cannot be granted by a custom role. In 2.242 and earlier, assigned custom roles granted nothing. See [User-Management](User-Management#custom-roles).
@@ -173,9 +173,9 @@ Administrators define custom roles in Administration → Access Control and assi
 
 **Permission Examples:**
 ```
-read:certificates    : view certificates, CAs, CRLs
-write:certificates   : create/edit certificates
-delete:certificates  : delete/revoke certificates
+read:certificates    : view certificates (CAs need read:cas, CRLs read:crl)
+write:certificates   : create/edit/revoke certificates
+delete:certificates  : delete certificates
 read:private_keys    : export certificate and CA private keys directly (admin role, or a custom role)
 admin:settings       : modify system configuration
 ```
@@ -233,6 +233,10 @@ curl -b cookies.txt \
 - Managed from Settings → Security in the web UI
 - Master key stored at `/etc/ucm/master.key`
 - Restricted file permissions (600, owned by ucm user)
+- **Created at first start** (since v2.252): an installation without a master key creates it at startup and encrypts the keys and secrets already stored, then removes the plaintext key copies under `data/private`. It does not when `KEY_ENCRYPTION_KEY` is set, when the database already holds encrypted keys, after encryption was disabled in Settings → Security, or with `UCM_AUTO_MASTER_KEY=false`
+- **Containers**: the key is created only when `/etc/ucm` is a named volume or a host directory. On an anonymous volume, tmpfs or emptyDir, no key is created, and enabling encryption is refused (409) rather than writing a key the next recreation would lose
+- **Wrong key**: every start with a key encrypts the values still stored unencrypted; a key that does not decrypt the stored ones puts UCM in safe mode until the right one is restored
+- Back up `master.key`: a copy of the database cannot be decrypted without it
 
 **Master Key Management:**
 ```bash
@@ -291,7 +295,7 @@ Startup behaviour is unchanged for deployments that do not set the flags, and ex
 ### Key Generation
 
 **RSA Keys:**
-- Minimum 2048 bits (default 4096)
+- Minimum 2048 bits; new CAs default to RSA-3072 in the UI, issued certificates to RSA-2048 (the API's CA default is RSA-2048)
 - Secure random number generation
 - OpenSSL-based
 
@@ -311,7 +315,7 @@ openssl ecparam -name secp384r1 -genkey -out ca.key
 
 ### Key Strength Floor (since v2.204)
 
-A minimum key strength of **RSA ≥ 2048 bits / NIST P-256, P-384 or P-521 for EC** (Ed25519/Ed448 accepted) is enforced on **every issuance path** — UI/API issuance, the admin Sign-CSR endpoint, ACME finalize, EST, SCEP, WSTEP and renewals. The check lives in the signing service itself, so no path can bypass it. Before v2.204 only SCEP and EST applied the floor; a weak CSR (e.g. RSA-1024) could still be signed through Sign-CSR or ACME.
+A minimum key strength of **RSA ≥ 2048 bits / NIST P-256, P-384 or P-521 for EC** (Ed25519/Ed448, Brainpool P-256r1/P-384r1/P-512r1 and ML-DSA accepted) is enforced on **every issuance path** — UI/API issuance, the admin Sign-CSR endpoint, ACME finalize, EST, SCEP, WSTEP and renewals. The check lives in the signing service itself, so no path can bypass it. Before v2.204 only SCEP and EST applied the floor; a weak CSR (e.g. RSA-1024) could still be signed through Sign-CSR or ACME.
 
 There is **no opt-out**: a weak-key CSR fails with an explicit error on every path — re-key the requesting system. Legacy and exotic curves are refused as well, since a key the CA cannot assess should never receive a signature.
 
@@ -337,7 +341,7 @@ Extended Key Usages carried in an enrollment CSR are honoured only up to the res
 All SSO authentication methods (LDAP, OAuth2/OIDC, SAML) share common security hardening:
 
 - **Comprehensive audit logging**: Every authentication attempt (success and failure) across all SSO providers is recorded in the audit log with provider type, username, and IP address
-- **LDAP password encryption at rest**: LDAP bind credentials are encrypted with the master key (Fernet: AES-128-CBC + HMAC-SHA256) — never stored as plaintext in the database
+- **LDAP password encryption at rest**: LDAP bind credentials are encrypted with the master key once it is loaded (Fernet: AES-128-CBC + HMAC-SHA256), otherwise with the database encryption key
 - **Rate limiting on SSO endpoints**: Callback and login endpoints for OAuth2 and SAML are rate-limited to prevent abuse and denial-of-service attacks (note: private/loopback/link-local source IPs bypass rate limiting by default — see Brute-Force Protection above)
 - **Generic error messages**: All SSO authentication failures return identical generic messages to prevent information leakage about provider configuration
 
@@ -370,17 +374,17 @@ The certificate discovery scanner exists to probe internal networks, so its targ
 **Target ranges:**
 - Allowed on purpose: private ranges (RFC 1918) and loopback (`127.0.0.0/8`, `::1`), so a discovery user can probe services on the UCM host and on the LAN
 - Refused: link-local (`169.254.0.0/16`, `fe80::/10`, which includes cloud metadata), multicast (`224.0.0.0/4`, `ff00::/8`) and reserved (`240.0.0.0/4`) addresses
-- Hostnames are resolved first and the resolved address is checked against the same list
+- Hostnames are resolved first and the first resolved address is checked against the same list; the connection resolves the name again
 - Scans and scan profiles require `admin:system`; treat that permission as network access from the UCM host
 
 **PTR fallback:**
 - When an IP target rejects a connection without SNI, the scanner retries with the PTR hostname, and only if that name resolves back to the same IP. This keeps the fallback from redirecting a probe; it is not a general DNS-rebinding defence.
 
 **Outbound requests (webhooks, SSO, ACME, CT, Microsoft CA, OPNsense import):**
-- Checked before connecting and at each redirect: cloud-metadata, link-local and loopback addresses are refused. Private (RFC 1918) addresses are accepted where an on-premises target is a normal use.
+- Checked before connecting and at each redirect: cloud-metadata addresses and loopback are refused; other link-local addresses are not. Private (RFC 1918) addresses are accepted where an on-premises target is a normal use.
 
 **Target Validation:**
-- Hostnames and IPs validated via strict regex allowing only safe characters (`a-z`, `0-9`, `.`, `-`, `:`)
+- Hostnames, IPs and CIDR targets validated via a strict regex allowing only letters, digits, `.`, `-`, `:`, `[`, `]` and `/`
 - Port numbers validated to the range 1–65535
 - Malformed or suspicious targets are rejected before any network connection is attempted
 
@@ -502,14 +506,13 @@ See: [Backup & Restore](Backup-Restore.md)
 - LDAP/OAuth2/SAML authentication events
 - API key creation/revocation
 - Password changes
-- Account lockouts and rate-limit triggers
+- Account lockouts (as the `login_failure` that triggers them) and rate-limit triggers (`rate_limited`)
 
 **Certificate Operations:**
 - Certificate issuance
 - Certificate revocation
 - Private key exports of certificates and CAs, with the format and whether the file was password-protected (`private_key_exported`, since 2.243)
 - CRL generation
-- OCSP queries
 
 **Administrative:**
 - User creation/deletion
@@ -535,20 +538,9 @@ journalctl -u ucm
 Security events live in the audit log, not in `ucm.log`. Filter the Audit Logs page (or `GET /api/v2/audit/logs`) on actions such as `login_failure`, and forward the trail to a remote collector with syslog (see [Audit Logs](Audit-Logs)).
 
 ```bash
-# Account lockouts are also written to the application log
-grep "Account locked for" /var/log/ucm/ucm.log
+# Account lockouts are also written to the application log (local and LDAP)
+grep -E "Account .* locked after|LDAP account locked" /var/log/ucm/ucm.log
 ```
-
-### Anomaly Detection
-
-UCM includes built-in anomaly detection in Settings → Security:
-
-- **Credential Stuffing**: 5+ failed login attempts from same IP in 5 minutes
-- **Unusual Hours**: Logins between 2-5 AM UTC
-- **New Device**: Login from previously unseen User-Agent
-- **Bulk Operations**: 50+ operations in 5 minutes
-
-Anomalies are displayed in the Security settings tab and logged to the audit log.
 
 ### Audit Log Integrity
 
@@ -564,7 +556,7 @@ Removing the most recent entries cannot be detected from the database alone: for
 
 | Area | Behaviour | Action required |
 |------|-----------|-----------------|
-| **HSM runtime installer** | `POST /api/v2/hsm/dependencies/install` returns `403` unless `UCM_ALLOW_RUNTIME_PIP=1` | Set the variable, **or** install `python3-pkcs11` / `PyKCS11` with the OS package manager |
+| **HSM runtime installer** | `POST /api/v2/hsm/dependencies/install` returns `403` unless `UCM_ALLOW_RUNTIME_PIP=1` | Set the variable; DEB, RPM and Docker already ship `python-pkcs11` in UCM's own virtual environment |
 | **Session directory** | UCM refuses to start if the session directory is not mode `0700` | DEB/RPM/Docker handle this; manual installs must `chmod 0700 <session-dir>` |
 | **Reverse-proxy mTLS** (mTLS / EST) | Proxy-injected `X-SSL-Client-*` headers are honoured only from peers listed in `UCM_TRUSTED_PROXIES` (IPs or CIDR networks; default: loopback only) | Set `UCM_TRUSTED_PROXIES` if you terminate TLS on a reverse proxy |
 | **CSV bulk import** (`/api/v2/users/import`) | Capped at 5 MB / 10,000 rows, returns `413` on overflow | Split larger imports |
@@ -588,7 +580,7 @@ sudo chmod 600 /etc/ucm/master.key /etc/ucm/ucm.env
 
 ### Application Hardening
 
-**Account lockout:** 5 failed attempts lock the account for 900 seconds by default (`max_login_attempts` and `lockout_duration` in Settings → Security). The lockout is stored in the database and applies whatever the source IP. Since 2.243, locking an account after failed password or LDAP logins sends the `security_alert` e-mail to that notification's recipients (`GET`/`PATCH /api/v2/settings/notifications`), at most once per lockout and within the alert's cooldown for that account (1 hour by default).
+**Account lockout:** 5 failed attempts lock the account for 900 seconds by default (`max_login_attempts` and `lockout_duration` in Settings → General). The lockout is stored in the database and applies whatever the source IP. Since 2.243, locking an account after failed password or LDAP logins sends the `security_alert` e-mail to that notification's recipients (`GET`/`PATCH /api/v2/settings/notifications`), at most once per lockout and within the alert's cooldown for that account (1 hour by default).
 
 **Rate limiting** is per client IP, in two layers, both tuned through environment variables in `/etc/ucm/ucm.env`:
 - A global limit of 200 requests per minute and 2,000 per hour, with stricter limits on the login routes (for example 5 per minute for password login)
@@ -693,10 +685,10 @@ The proxy origin must be added to `CORS_EXTRA_ORIGINS` in UCM configuration, oth
 
 Real-time (Socket.IO) connections are fully authenticated and permission-scoped:
 
-- **Authenticated handshake** — connections authenticate through the Flask session, or through an API key passed in the Socket.IO `auth` payload; unauthenticated or failed handshakes are refused (fail closed)
+- **Authenticated handshake** — connections authenticate through the Flask session cookie only (an `auth` payload is ignored, so an API key cannot open one); unauthenticated or failed handshakes are refused (fail closed)
 - **API keys in the URL query string are deliberately unsupported** — they would end up in proxy and access logs
 - **Server-managed, permission-scoped rooms** — events are emitted only to rooms derived from the client's effective permissions; clients cannot join privileged rooms without the underlying permission, nor leave mandatory rooms
-- **Periodic re-validation** — sessions are re-checked against the auth manager, and API-key connections must re-authenticate periodically or are disconnected
+- **Periodic re-validation** — every 60 seconds the session of each connection is re-checked, and a connection whose session ended is disconnected
 - **Rate-limited subscriptions** — room-subscription requests are bounded per connection
 
 Before v2.207, socket handshakes skipped authentication entirely (any connection received every certificate/CA broadcast) and authenticated clients could subscribe to arbitrary rooms.
@@ -812,11 +804,8 @@ pip install --upgrade -r requirements.txt
 
 **Investigation:**
 ```bash
-# Check recent logins
-grep "login" /var/log/ucm/ucm.log | tail -50
-
-# Recent certificate operations
-grep "issued\|revoked" /var/log/ucm/ucm.log
+# Logins and certificate operations are in the audit log, not in ucm.log:
+# filter the Audit Logs page on login_failure, login_success, certificate.issued, cert_revoked
 
 # System access
 last -a | head -20

@@ -1,6 +1,6 @@
 # Approval Workflows
 
-UCM includes an approval workflow system that requires designated approvers to review and approve certificate operations before they are executed. This adds a governance layer to your PKI: issuance (the issue form, Sign CSR, bulk signing), renewals and, since 2.243, revocations of certificates and intermediate CAs and renewals by the scheduler. Before 2.243 revocation was never held for approval. Certificates requested through ACME, SCEP, EST or WSTEP do not enter this approval queue (SCEP has its own manual approval of requests, see [SCEP-Server](SCEP-Server)), and an ACME revocation that a revocation policy covers is refused.
+UCM includes an approval workflow system that requires designated approvers to review and approve certificate operations before they are executed. This adds a governance layer to your PKI: issuance (the issue form, Sign CSR, bulk signing), renewals and, since 2.243, revocations of certificates and intermediate CAs and renewals by the scheduler. Before 2.243 revocation was never held for approval. Certificates requested through ACME, SCEP, EST or WSTEP, and the mTLS certificates a user generates or an administrator issues from the account pages, do not enter this approval queue (SCEP has its own manual approval of requests, see [SCEP-Server](SCEP-Server)), and an ACME revocation that a revocation policy covers is refused.
 
 ## Overview
 
@@ -10,9 +10,9 @@ When approval policies are configured, certain certificate operations are held i
 
 1. **Admin creates a policy** defining which operations require approval and for which CAs
 2. **User requests an operation** (e.g., issue a certificate) — the request enters "pending" state
-3. **Approver reviews the request** — can approve or deny with comments
+3. **Approver reviews the request** — can approve (with an optional comment) or reject (with a required reason)
 4. **On approval** — the operation executes automatically
-5. **On denial** — the requester is notified with the denial reason
+5. **On rejection** — the request is closed with the reason, shown on the Approvals page, and the `csr.rejected` webhook is sent; no e-mail goes to the requester
 
 ## Policies
 
@@ -47,7 +47,7 @@ A policy's **Rules** bind every request in the policy's scope, whether or not it
 | **Allowed Key Types** | A request whose key type (RSA-2048, EC-P256, ...) is not in the list is refused, Ed25519 and Ed448 included (v2.240). None selected means any key type; since v2.240 the form no longer ticks key types on its own |
 | **Allowed Signature Hashes** | SHA-256, SHA-384 or SHA-512. A request signed with another hash is refused; when nobody chose a hash, UCM uses the weakest allowed one. None selected means any hash (v2.240) |
 | **Max SANs** | A request carrying more DNS names than this (CN included when it is added as a SAN) is refused |
-| **DNS Pattern** | Scoping only: the policy applies to requests whose CN or DNS SANs match the pattern |
+| **DNS Pattern** | Scoping only: the policy applies to requests whose CN or DNS SANs match the pattern, by DNS label and ignoring case (since v2.252): `*.company.com` covers the names under company.com, `company.com` covers the domain as well. A pattern holding a comma or a space is refused: create one policy per domain |
 
 Max Validity and Max SANs apply on the issue form, Sign CSR, bulk signing, renewals and approved requests (since v2.228), and since 2.243 on ACME, SCEP, EST and WSTEP requests too; a refused request names the policy and the rule, and a validity shortened by a policy or by the CA's own expiry is reported with what was asked and what decided (v2.231), to the requester and the approver alike (v2.236). Since v2.240 the allowed key types and allowed signature hashes also bind every other issuance: CSR signing, ACME, SCEP, EST, WSTEP, CA creation, renewals, mTLS, and TSA and OCSP responder certificates. The issue and CA forms only offer the key types and hashes the policies allow.
 
@@ -87,7 +87,7 @@ Policies can be scoped to:
 - **All CAs**: applies globally
 - **One CA**: only certificates issued by that CA
 - **One template** (API only): only certificates using that template
-- **DNS pattern**: only requests whose CN or DNS SANs match the pattern
+- **DNS pattern**: only requests whose CN or DNS SANs match the pattern, label by label (`*.company.com` for the names under company.com)
 
 Since 2.243 the **Operations** choose what the policy governs. Before, an active Issuance policy covered issuance, CSR signing and renewal alike.
 
@@ -110,8 +110,7 @@ Navigate to **Governance → Approvals** to view and manage pending requests.
 1. Go to **Governance → Approvals**
 2. Click on a pending request to see details
 3. Review the requested operation, parameters, and requester
-4. Click **Approve** or **Deny**
-5. Add optional comments explaining the decision
+4. Click **Approve** (optional comment) or **Reject** (a reason is required)
 
 ### Approval Permissions
 
@@ -123,7 +122,7 @@ Navigate to **Governance → Approvals** to view and manage pending requests.
 
 Concurrent approvals on the same request are serialised with a per-request DB lock and the quorum is **recounted inside the transaction** before the request is marked approved. Two simultaneous approvals can no longer both observe `quorum - 1` and double-trip the request to approved state.
 
-Re-submitting an approval from the **same user** is **idempotent** — it is not double-counted and does not return `409`. The UI's "Approve" button is therefore safe to click twice.
+Re-submitting an approval from the **same user** is never double-counted: the second vote is refused with `409` "You have already voted".
 
 ### Template-faithful issuance (since v2.205)
 
@@ -149,7 +148,7 @@ A policy that requires approval binds every operator issuance path, not only the
 
 - **Revoke** (a certificate, in bulk, a user certificate, an intermediate CA) under a revocation policy that requires approval queues a request of type `revocation` or `ca_revocation`; the approval revokes with the reason and invalidity date asked for, once checked again (a certificate renewed since the request is not revoked)
 - The call returns `approval_required: true` with the `approval_id` and the `request_type`; bulk revocation reports the requests it queued under `pending_approval`
-- A queued revocation whose certificate was revoked directly is closed as approved (cancelled when its requester revoked it); one whose certificate was renewed since is closed as rejected when approved; during a certificate hold it waits for the unhold
+- A queued revocation whose certificate was revoked directly is closed as approved (cancelled when its requester revoked it); one whose certificate was renewed since is closed as rejected when approved; approved during a certificate hold, it revokes the certificate for good with the requested reason (since v2.252)
 - Administrators bypass the queue, as for issuance
 
 ### Renewal scheduler (since 2.243)
@@ -168,7 +167,7 @@ With **Notify on policy violation** on, UCM e-mails when the policy refuses an o
 - A request whose target was **deleted or revoked** is closed as `rejected` ("Request deleted", "Certificate deleted", "Certificate revoked"). A `certificateHold` keeps the renewal request pending: approving it during the hold is refused, and it becomes approvable again after the unhold
 - Approving a request **already satisfied** closes it on the existing certificate (`already_issued: true` in the response); approving one of several requests for the same target closes the others as approved by the same approver ("Approved with request #N")
 - Approving a request whose stored request, certificate or signing CA **no longer exists** closes it as `rejected` (`request_closed: true`)
-- Every closure notifies webhooks as for a rejection (`csr.rejected`)
+- A closure as `rejected` notifies webhooks as a rejection does (`csr.rejected`); a closure as `approved` sends no webhook
 
 ### Deadline and expiry (since v2.228)
 
@@ -189,13 +188,9 @@ Approval workflows integrate with UCM's Role-Based Access Control:
 
 ## Audit Trail
 
-All approval actions are logged in the audit system:
+The audit log records each approval vote (`approval_approved`, or `approval_issue_failed` when the issuance fails), under resource type `approval`, without its comment. A queued request and a rejection write no audit entry: the request's own timeline on the Approvals page keeps who decided, when, and the comment or reason.
 
-- Request creation (who, what, when)
-- Approval/denial (who, decision, comments)
-- Execution result (success/failure)
-
-View approval history in **Administration → Audit Logs** with the "approvals" category filter.
+Find approval votes in **Administration → Audit Logs** by filtering on those actions.
 
 ## API Endpoints
 

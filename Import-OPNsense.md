@@ -9,7 +9,7 @@ UCM can import certificates and CAs directly from OPNsense firewalls.
 
 - OPNsense API key and secret
 - Network access to OPNsense (typically port 443)
-- Admin role in UCM to use the **Operations** page (the import API itself needs only `write:certificates`, which Operators hold)
+- Admin role in UCM to use the **Operations** page (the import API itself needs `write:certificates`, which Operators hold, plus `write:cas` once a CA is selected)
 - Preferably a dedicated OPNsense user whose API key can only read the certificate store
 
 ## Configuration

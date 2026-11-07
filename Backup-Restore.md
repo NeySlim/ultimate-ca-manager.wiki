@@ -23,7 +23,7 @@ UCM backups are **not** raw database copies. A backup is a single **encrypted ar
 - ACME client orders, with their pending finalization key and renewal link, approval requests and key recovery requests (since v2.251: before, a restore lost the renewal schedule and every pending request). A recovery request follows its certificate's refid and is cancelled when that certificate is not there
 - Integrations: SSO providers, SMTP (including OAuth2 credentials), webhook endpoints, deployment targets and bindings (a binding pinned to a cross-certificate follows it by fingerprint, or is reset to the default chain with a warning when the archive has no such cross-certificate, since v2.247), SCEP profiles and their Intune settings, the Active Directory connector, Microsoft CA connections, HSM providers and keys, DNS providers. An HSM provider's PIN or token travels in the clear inside the archive since v2.249, like the other secrets; before, it stayed under the source's database key and read back empty on another installation. A webhook's authentication token is carried once, in the clear, since v2.251
 
-What a backup carries is declared in a single manifest, and every column of every model is exported unless that manifest records why it is not, so a field added to UCM is in the next archive without anyone having to remember it. Sections that are history rather than configuration (audit log, scan runs, discovered certificates, SCEP requests, Microsoft CA requests) are carried only when asked for.
+What a backup carries is declared in a single manifest, and every column of every model is exported unless that manifest records why it is not, so a field added to UCM is in the next archive without anyone having to remember it. Sections that are history rather than configuration (audit log, scan runs, discovered certificates, SCEP requests, Microsoft CA requests) are not carried: neither the interface, the API nor scheduled backups include them.
 
 Every section the manifest declares is now restored, not only carried. If a future archive holds a section this version does not know, the restore names it in its answer and in the server log rather than reporting a complete success.
 
@@ -47,7 +47,7 @@ Because the export is read through the ORM, the same backup works regardless of 
 1. Go to **Settings → Backup**
 2. Enter an encryption password and click **Create Backup**
 3. Backup is created in: `/opt/ucm/data/backups/`
-4. Filename: `ucm_backup_YYYYMMDD_HHMMSS.ucmbkp`
+4. Filename: `ucm_backup_YYYYMMDD_HHMMSS_<microseconds>_<12 hex>.ucmbkp`
 
 Existing backups are listed on the same page with **Download** and **Delete** actions.
 
@@ -321,7 +321,7 @@ docker start ucm
 UCM can run unattended encrypted backups with no external tooling. Configure them in **Settings → Backup**:
 
 - **Frequency** — daily, weekly or monthly. This is an interval since the last run, not a time of day: "daily" means a backup is taken once twenty-four hours have passed since the previous one, so the hour drifts with restarts. There is no schedule by clock time
-- **Key derivation**: Auto or PBKDF2-HMAC-SHA256 (since v2.241), for archives a FIPS-mode instance can restore
+- **Key derivation**: Auto, PBKDF2-HMAC-SHA256 (since v2.241, for archives a FIPS-mode instance can restore) or Argon2id
 - **Backup password** — required; scheduled backups are encrypted with it. The screen shows whether one is set; saving with the field blank keeps the stored password (before v2.234, saving any settings section erased it), and an API client clears it with `"clear_backup_password": true`
 - **Retention** — backups older than the configured number of days are pruned automatically, with three limits on what pruning may take away. The most recent archive whose bytes still match what UCM recorded when it wrote them is always kept, whatever its age, so a run of failed backups cannot leave you without a restore point. A minimum number of archives is kept for the same reason (two by default, `backup_min_keep`), and archives created before UCM recorded these digests count towards it. An archive proven to differ from what was written is not protected by either rule
 - **Size ceiling** — `backup_max_total_mb` caps the room the archives may take (unset by default). Above it, the oldest go first, and the ceiling is never enforced to the point of removing the last restore point: daily backups of a growing instance used to fill the filesystem without ever tripping a retention date

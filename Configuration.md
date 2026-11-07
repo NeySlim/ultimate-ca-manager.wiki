@@ -6,7 +6,7 @@ Quick guide to UCM configuration options.
 
 ## Configuration File
 
-DEB/RPM installations store configuration in `/etc/ucm/ucm.env`. Docker uses environment variables directly.
+DEB/RPM installations store configuration in `/etc/ucm/ucm.env`. Docker takes the `UCM_*` variables (`UCM_HTTPS_PORT`, `UCM_LOG_LEVEL`, `UCM_DEBUG`, `UCM_FQDN`...): the entrypoint rewrites `HTTPS_PORT`, `LOG_LEVEL`, `DEBUG`, `SECRET_KEY`, `DATABASE_PATH` and `FQDN` from them, so setting those directly has no effect.
 
 ```
 # /etc/ucm/ucm.env (auto-generated on install)
@@ -33,7 +33,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `HOST` | `0.0.0.0` | Listen address for the HTTPS server and the HTTP protocol port. `::` listens on IPv6 and IPv4 at once (dual-stack); honored by the packaged service since v2.217 (earlier versions only used it for the development server) |
 | `HTTPS_PORT` | `8443` | HTTPS port |
 | `HTTP_PROTOCOL_PORT` | `8080` | HTTP port for CDP/OCSP protocol endpoints (0 = disabled). With 0 and a Protocol Base URL without a port, CRL, OCSP and AIA URLs use port 80 since v2.249 instead of `:0`; certificates issued before keep `:0` and must be reissued |
-| `HTTP_REDIRECT` | `true` | Redirect HTTP → HTTPS |
+| `HTTP_REDIRECT` | `true` | Redirect HTTP → HTTPS for requests that a TLS reverse proxy forwards as plain HTTP; the protocol port itself serves only CDP, OCSP, AIA and the protocol endpoints |
 | `UCM_DISABLE_CANONICAL_REDIRECT` | unset | Since v2.217: set to `1` to disable the canonical admin-URL redirect entirely; the recovery switch when a wrong Base URL locked the UI out. Saving an unreachable Base URL is also refused unless forced |
 | `LOG_LEVEL` | `INFO` | Logging level (DEBUG, INFO, WARNING, ERROR) |
 | `UCM_LOG_FILE` | `/var/log/ucm/ucm.log` | Application log file on a native install; falls back to `DATA_DIR/ucm.log` when it cannot be opened. Docker always writes `DATA_DIR/ucm.log` |
@@ -57,12 +57,12 @@ INITIAL_ADMIN_PASSWORD=changeme123
 
 The Docker image reads `UCM_INITIAL_ADMIN_PASSWORD`, and since 2.243 `INITIAL_ADMIN_PASSWORD` too. With the Helm chart, set `initialAdminPassword`: before 2.243 it had no effect and every install started with `changeme123`.
 | `RATE_LIMIT_ENABLED` | `true` | Enable rate limiting |
-| `RATE_LIMIT_AUTH_RPM` / `RATE_LIMIT_AUTH_BURST` | `30` / `10` | Per-IP limit on login endpoints (requests per minute / burst) |
-| `RATE_LIMIT_STANDARD_RPM` / `RATE_LIMIT_STANDARD_BURST` | `600` / `100` | Per-IP limit on the API and the endpoints without a rule of their own |
-| `RATE_LIMIT_HEAVY_RPM` / `RATE_LIMIT_HEAVY_BURST` | `60` / `15` | Per-IP limit on costly routes (certificate issuance, the CA endpoints; imports, exports and backups get a fraction of it) |
-| `RATE_LIMIT_PROTOCOL_RPM` / `RATE_LIMIT_PROTOCOL_BURST` | `500` / `100` | Per-IP limit on OCSP and CDP; ACME, SCEP and EST get half |
+| `RATE_LIMIT_AUTH_RPM` / `RATE_LIMIT_AUTH_BURST` | `30` / `10` | Per-IP limit on login endpoints (requests per minute / burst); password login is also capped at 5 per minute per IP |
+| `RATE_LIMIT_STANDARD_RPM` / `RATE_LIMIT_STANDARD_BURST` | `600` / `100` | Per-IP limit on the API and the endpoints without a rule of their own; a client outside the LAN is also capped at 200 per minute and 2,000 per hour per route |
+| `RATE_LIMIT_HEAVY_RPM` / `RATE_LIMIT_HEAVY_BURST` | `60` / `15` | Per-IP limit on costly routes (certificate issuance, CSR signing, the CA endpoints; Smart Import and SSH imports get a fraction of it) |
+| `RATE_LIMIT_PROTOCOL_RPM` / `RATE_LIMIT_PROTOCOL_BURST` | `500` / `100` | Per-IP limit on OCSP and CDP; ACME, SCEP and EST get half; the per-route cap for clients outside the LAN applies too |
 | `RATE_LIMIT_TRUST_LAN` | `true` | Private (RFC 1918), loopback and link-local client addresses bypass rate limiting. Set `false` to limit them too |
-| `RATE_LIMIT_WHITELIST` | `127.0.0.1,::1` | Comma-separated client IPs exempt from rate limiting |
+| `RATE_LIMIT_WHITELIST` | `127.0.0.1,::1` | Comma-separated client IPs exempt from these limits (the per-route cap exempts LAN clients instead) |
 | `KEY_ENCRYPTION_KEY` | *(not set)* | Fernet key that encrypts CA and certificate private keys, used only when `/etc/ucm/master.key` does not exist. Losing it makes those keys unrecoverable |
 | `UCM_DB_ENCRYPTION_KEY` | *(not set)* | Fernet key that encrypts integration secrets (DNS provider, LDAP, SMTP, SSO, webhook, EAB and HSM credentials). Unset, the key is derived from the machine id (`/etc/machine-id`, or `/opt/ucm/data/.machine-key` when there is none; an empty machine-id file is skipped since 2.243), so the secrets cannot be read on another host. Set it before the first start: changing it later makes the stored secrets unreadable. Generate one with `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
 | `UCM_HSTS_ENABLED` | `true` | `0`/`false` stops sending the HSTS header. When set, it overrides the setting in the web interface, which then shows as locked |
@@ -162,7 +162,7 @@ The Kerberos/SPNEGO binding of the Windows autoenrollment endpoints (XCEP/WSTEP)
 
 ## Features (Toggle via Settings UI)
 
-These features are enabled/disabled from **Settings → General** in the web UI, not via environment variables:
+These features are enabled/disabled from their own pages in the web UI (ACME, SCEP, CRL & OCSP, Settings → Email), not via environment variables:
 
 | Feature | Default | Description |
 |---------|---------|-------------|

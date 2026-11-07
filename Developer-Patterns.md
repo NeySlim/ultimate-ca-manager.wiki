@@ -30,7 +30,7 @@ Several production incidents in the v2.140 → v2.143 window were caused by **th
 | #105 | Mixed `encrypt()` (base64-input) vs `encrypt_string()` (text-input) on PEM blobs | `encrypt_text()` / `decrypt_text()` |
 | latent | `base64.b64decode(decrypt_private_key(model.prv))` repeated 26× with no error context | `utils.key_codec.load_pem_bytes()` |
 | latent | Bare `db.session.commit()` in service layer with no rollback on `IntegrityError` | `utils.db_transaction.commit_or_rollback()` |
-| latent | Bare `db.session.commit()` in API handlers | `utils.safe_commit.safe_commit()` |
+| latent | Bare `db.session.commit()` in API handlers | `utils.db_transaction.safe_commit()` |
 | #106-class | Silent `except Exception: pass` in auth/CSRF/email/syslog made post-mortems impossible | `logger.warning(..., exc_info=True)` everywhere |
 
 **Rule of thumb:** if you're about to write `base64.b64decode(decrypt_private_key(...))` or `db.session.commit()` or `except Exception: pass`, stop. There is a helper. Use it.
@@ -99,7 +99,7 @@ A bare `db.session.commit()` that hits a constraint violation leaves the SQLAlch
 | Helper | Location | Returns | Use in |
 |---|---|---|---|
 | `commit_or_rollback()` | `utils/db_transaction.py` | `bool` (True = success) | service layer, background jobs, anywhere that doesn't return a Flask response |
-| `safe_commit()` | `utils/safe_commit.py` | `Flask response \| None` | `api/v2/*` handlers — returns `error_response('...', 500)` directly on failure |
+| `safe_commit(logger, msg)` | `utils/db_transaction.py` | `(ok, response)`: `(True, None)` or `(False, error_response(msg, 500))` | `api/v2/*` handlers |
 
 ### How to use — service layer
 
@@ -117,7 +117,7 @@ def link_mtls_certificate(user, certificate):
 ### How to use — API handler
 
 ```python
-from utils.safe_commit import safe_commit
+from utils.db_transaction import safe_commit
 
 @bp.route('/things', methods=['POST'])
 @require_auth(['write:things'])
@@ -125,8 +125,9 @@ from utils.safe_commit import safe_commit
 def create_thing():
     thing = Thing(**request.json)
     db.session.add(thing)
-    if not safe_commit():
-        return error_response('Failed to create', 500)
+    ok, err = safe_commit(logger, 'Failed to create thing')
+    if not ok:
+        return err
     return created_response(data=thing.to_dict())
 ```
 
@@ -268,7 +269,7 @@ Before opening a PR that touches `backend/`:
 - [ ] If outbound to user-supplied URL: `validate_url_not_cloud_metadata`, never `validate_url_not_private`.
 - [ ] If new auth method: returns `{user, role, permissions, csrf_token}` (the full contract — see Auth Response Contract in `Architecture`).
 - [ ] If new public protocol endpoint: exempted from CSRF, FQDN redirect, HTTPS redirect, safe-mode check, SPA catch-all.
-- [ ] Backend suite green (`cd backend && pytest tests/ -x -q`).
+- [ ] Backend suite green (`pip install -r backend/requirements-dev.txt`, then `cd backend && pytest tests/ -x -q`).
 - [ ] If frontend touched: frontend suite green (`cd frontend && npm test`).
 
 ---

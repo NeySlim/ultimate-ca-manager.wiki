@@ -52,7 +52,7 @@ docker run -d --name ucm -p 8443:8443 -p 8080:8080 \
   ghcr.io/neyslim/ultimate-ca-manager:2.251
 ```
 
-> ⚠️ Both volumes are required: `/etc/ucm` holds `master.key`, which encrypts every private key. Recreating the container without it makes all encrypted keys **unrecoverable**.
+> ⚠️ Both volumes are required: `/etc/ucm` holds `master.key`, which UCM creates at its first start when `/etc/ucm` is a named volume or a host directory, and which encrypts every private key. Recreating the container without it makes all encrypted keys **unrecoverable**. Without such a volume no key is created, and the keys stay unencrypted.
 
 **Access**: https://localhost:8443 or https://your-server-fqdn:8443
 
@@ -126,7 +126,7 @@ Menu → Certificates → Issue New Certificate
 
 Configuration:
 ├─ Issuing CA: My Company Issuing CA
-├─ Certificate Type: Server Certificate
+├─ Certificate Type: Server (TLS)
 ├─ Common Name: www.example.com
 ├─ Organization: My Company Inc.
 ├─ Key Type: RSA 2048

@@ -57,7 +57,7 @@ Notes:
 - A policy whose allowed key types are all unknown to UCM now refuses issuance, instead of silently allowing everything. The preflight reports it.
 - For the HSM rule, a key in a PKCS#11 module or AWS CloudHSM counts as HSM-held. SoftHSM, recognised by its module path or its provider name, is refused. An OpenBao transit key is a software key and is refused. An Azure Key Vault key counts when its type is RSA-HSM or EC-HSM, a Google Cloud KMS key when its protection level is HSM; UCM records this when it creates or syncs the key, so sync the provider keys of an older key before attaching `eu-acm`. A key whose protection UCM has not recorded is refused.
 - Under `eu-acm`, a CA key on an HSM also needs an accepted certification declared on its HSM provider (see [HSM Support](HSM-Support#declared-certification)). Common Criteria EAL 4+ and EUCC (high assurance) are accepted without an end date; FIPS 140-3 level 3 is accepted until 2030-12-31 (Implementing Regulation (EU) 2025/1943); FIPS 140-2 level 3, Other and no declaration are refused. UCM does not verify the declaration.
-- UCM does not issue ML-DSA certificates today. The rule is in place so a future release cannot issue one alone under a profile.
+- ML-DSA alone is refused under every profile; an ML-DSA certificate issued as the post-quantum member of a related pair (RFC 9763) is accepted.
 - Brainpool curves (`EC-BP256`, `EC-BP384`, `EC-BP512`) are accepted by every profile. Under `bsi` they are the preferred curves and the NIST curves get a notice. Under `anssi` they get a notice: the guide lists them among its curves but not among its signature mechanisms. Brainpool is refused in FIPS mode, and most browsers, Go, rustls and Java without Bouncy Castle do not accept it in TLS: see [Brainpool curves](CA-Management#brainpool-curves) before using it for TLS certificates.
 
 ---
@@ -138,7 +138,7 @@ What UCM does with them:
 
 - **No issuance.** They cannot be chosen for a CA key, a certificate key or a signature, in the interface, the API, templates or any enrollment protocol.
 - **Tolerant import.** A certificate imported into the trust store that uses one of these algorithms is stored and displayed by its OID, without an error.
-- **Chains marked unverifiable.** UCM cannot check signatures made with these algorithms, so a chain that depends on one is marked as not verifiable instead of valid or invalid.
+- **Chains marked unverifiable.** UCM cannot check signatures made with these algorithms, so Smart Import marks a chain that depends on one as not verifiable, and as not valid either; the chain status of the certificate details verifies no signature.
 
 ---
 

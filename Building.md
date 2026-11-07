@@ -276,10 +276,10 @@ pytest
 
 ### Pre-commit Hooks
 
-Pre-commit hooks automatically run before each commit:
+The pre-commit hook (`scripts/pre-commit`, installed by hand into `.git/hooks`) runs before each commit:
 - **i18n sync**: validates all 9 locale files are in sync
-- **Frontend tests**: runs the Vitest suite
-- **Backend tests**: runs the pytest suite
+- **Frontend tests**: runs the Vitest tests of the touched modules
+- **Backend tests**: runs the pytest tests of the touched modules
 
 ### Verify Installation
 
@@ -313,7 +313,7 @@ sudo dnf install -y python3-devel openssl-devel
 **Database Migration Errors:**
 ```bash
 # Migrations run automatically at startup
-# Check migration status in system_config table
+# Applied migrations are listed in the _migrations table
 # Logs: /var/log/ucm/ucm.log
 ```
 

@@ -11,9 +11,9 @@ request  ──►  approve / reject  ──►  recover (download PKCS#12)
 
 1. **Request** — anyone with `write:key_recovery` opens a request for a certificate that has an archived private key, with a mandatory **reason**. From a certificate's detail window, use **Recover key**.
 2. **Approve / reject**: an admin (`admin:key_recovery`) decides on **Governance → Key Recovery**. By default **dual control** is on: the approver must be a *different* user than the requester (four-eyes). Only the admin role holds `admin:key_recovery`, so with dual control on, a request opened by the only admin account can never be approved.
-3. **Recover**: once approved, the requester (or an admin) downloads the key as a password-protected **PKCS#12** (`.p12`). This can be done **once**: the request is marked `recovered` before the file is sent, so if the download is interrupted a new request and approval are needed.
+3. **Recover**: once approved, the requester (or an admin) downloads the key as a password-protected **PKCS#12** (`.p12`). This is meant to be done **once**: the request is marked `recovered` when the file is sent, so if the download is interrupted a new request and approval are needed.
 
-Every step (`requested`, `approved`, `rejected`, `recovered`, and denied attempts) is written to the [audit log](Audit-Logs) with the actor, certificate and reason.
+The steps `requested`, `approved`, `rejected` and `recovered`, and a refusal under dual control, are written to the [audit log](Audit-Logs) with the actor and the certificate; other refused attempts are not.
 
 ## Permissions
 

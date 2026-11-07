@@ -50,7 +50,7 @@ UCM supports **passwordless login** using WebAuthn/FIDO2 security keys and biome
    - Find the "Security Keys (WebAuthn/FIDO2)" section
 
 2. **Register Security Key**
-   - Click "Add Security Key"
+   - Click "Add Key"
    - Insert key or prepare biometric
    - Follow browser prompts
    - Give it a friendly name (e.g., "YubiKey 5")
@@ -76,7 +76,7 @@ Since 2.243:
 
 ### Step 1: Initiate Registration
 
-Click "Add Security Key" in My Account → Security.
+Click "Add Key" in My Account → Security.
 
 ### Step 2: Browser Prompt
 
@@ -130,14 +130,12 @@ If key not available:
 
 My Account → Security shows:
 - Credential name (your label)
-- Credential ID (unique identifier)
-- Created date
+- Added date
 - Last used date
-- Total uses
 
 ### Remove Credential
 
-1. Click "Remove" next to credential
+1. Click the trash icon (**Delete**) next to the credential
 2. Confirm deletion
 3. Credential immediately revoked
 

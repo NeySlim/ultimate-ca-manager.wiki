@@ -86,7 +86,7 @@ The `create_app()` factory:
 
 1. Loads configuration from `config/settings.py` (env-var overrides)
 2. Auto-generates a self-signed HTTPS certificate if none exists
-3. Runs schema migrations from `backend/migrations/` (37 migration files)
+3. Runs schema migrations from `backend/migrations/` (a baseline plus numbered migrations)
 4. Initialises database tables with a file lock (multi-worker safe)
 5. Registers the scheduled tasks (CRL regen, expiry alerts, audit cleanup). Under Gunicorn they run in the [scheduler process](#scheduler-process-v2251) since v2.251; under the development server, in a thread of the application
 6. Initialises Flask-SocketIO (gevent async mode)
@@ -141,16 +141,16 @@ All API routes are under `/api/v2`. Authentication via `@require_auth(['action:r
 | Blueprint | Prefix | Purpose |
 |-----------|--------|---------|
 | `auth_bp` | `/auth/` | Login, logout, session check |
-| `auth_methods_bp` | `/auth-methods/` | Multi-method auth configuration |
+| `auth_methods_bp` | `/auth/` | Login methods: `/auth/methods`, `/auth/login/*` (password, mTLS, WebAuthn, 2FA) |
 | `account_bp` | `/account/` | User profile, password change |
 | `cas_bp` | `/cas/` | CA lifecycle management |
 | `certificates_bp` | `/certificates/` | Certificate CRUD, export, revoke |
 | `csrs_bp` | `/csrs/` | Certificate signing requests |
 | `crl_bp` | `/crl/` | CRL generation & management |
 | `acme_bp` | `/acme/` | ACME account & order management |
-| `acme_client_bp` | `/acme-clients/` | ACME client configuration |
-| `acme_domains_bp` | `/acme-domains/` | ACME domain configuration |
-| `acme_local_domains_bp` | `/acme-local-domains/` | Local ACME domain management |
+| `acme_client_bp` | `/acme/client/` | ACME client configuration |
+| `acme_domains_bp` | `/acme/domains/` | ACME domain configuration |
+| `acme_local_domains_bp` | `/acme/local-domains/` | Local ACME domain management |
 | `scep_bp` | `/scep/` | SCEP profile settings |
 | `xcep_bp` | `/xcep/` | MS-XCEP (Windows enrollment policy) settings |
 | `wstep_bp` | `/wstep/` | MS-WSTEP (Windows enrollment) settings |
@@ -168,7 +168,7 @@ All API routes are under `/api/v2`. Authentication via `@require_auth(['action:r
 | `dashboard_bp` | `/dashboard/` | Dashboard statistics |
 | `audit_bp` | `/audit/` | Audit log queries |
 | `webhooks_bp` | `/webhooks/` | Webhook management |
-| `webauthn_bp` | `/webauthn/` | WebAuthn credentials |
+| `webauthn_bp` | `/account/2fa/webauthn`, `/users/<id>/webauthn` | WebAuthn credentials |
 | `mtls_bp` | `/mtls/` | mTLS configuration |
 | `sso_bp` | `/sso/` | SSO / SAML / OAuth2 config |
 | `hsm_bp` | `/hsm/` | HSM integration |
@@ -212,18 +212,22 @@ All API routes are under `/api/v2`. Authentication via `@require_auth(['action:r
 
 Flask-SocketIO with gevent async mode. Connection path: `/socket.io`.
 
-**Event types** (19 constants):
+**Event types** (`websocket/event_types.py`, 37 constants):
 
 | Category | Events |
 |----------|--------|
-| Certificates | `issued`, `revoked`, `expiring`, `renewed`, `deleted` |
-| CAs | `created`, `updated`, `deleted`, `revoked` |
-| CRL | `regenerated`, `published` |
-| Users | `created`, `updated`, `deleted`, `login`, `logout` |
-| System | `alert`, `backup_complete`, `restore_complete` |
-| Audit | `critical_action` |
+| Certificates | `certificate.issued`, `revoked`, `expiring`, `renewed`, `deleted` |
+| CAs | `ca.created`, `updated`, `deleted`, `revoked` |
+| CRL | `crl.regenerated`, `published` |
+| Users and groups | `user.login`, `logout`, `created`, `updated`, `deleted`; `group.created`, `updated`, `deleted` |
+| System | `system.alert`, `backup`, `restore`; `audit.critical` |
+| Protocols | `scep.enrollment`, `ocsp.request` |
+| Discovery | `discovery.scan_started`, `scan_progress`, `scan_complete`, `new_certificate`, `cert_changed` |
+| SSH | `ssh_ca.created`, `updated`, `deleted`; `ssh_certificate.issued`, `revoked`, `deleted` |
 
-Client subscribes per-type; broadcasts via `emit_to_user()` and `broadcast_to_all()`.
+Some constants are declared but not emitted (`certificate.expiring`, `ca.revoked`: a CA revocation emits `ca.updated`, `crl.published`, `user.login`, `user.updated`, `system.backup`, `system.restore`, `audit.critical`).
+
+Each event is sent as a single `event` message `{type, data, timestamp}` to scope rooms (`scope:*`) that a connection joins according to its permissions (`emit_to_scope()`), or to one user (`emit_to_user()`).
 
 ---
 
@@ -236,36 +240,42 @@ Client subscribes per-type; broadcasts via `emit_to_user()` and `broadcast_to_al
 | **Vite 7.x** | Dev server (port 5173, proxy to :8443) + production build |
 | **Tailwind CSS 3.4** | Utility-first styling with custom theme tokens |
 | **Radix UI** | Accessible primitives (Dialog, Select, Tabs, Tooltip, Switch, etc.) |
-| **React Router 6** | Client-side routing with lazy loading |
+| **React Router 7** | Client-side routing with lazy loading |
 
 Code splitting: `vendor` (react core), `radix` (UI primitives), `charts` (recharts — lazy).
 Build output: `frontend/dist/` — served as static files by Flask.
 
 ### Pages (main page components)
 
-| Page | Route | Permission |
-|------|-------|------------|
-| Dashboard | `/` | `read:dashboard` |
-| Certificates | `/certificates` | `read:certificates` |
-| Certificate Authorities | `/cas` | `read:cas` |
-| CSRs | `/csrs` | `read:csrs` |
-| Templates | `/templates` | `read:templates` |
+| Page | Route | Guard |
+|------|-------|-------|
+| Dashboard | `/` | *(any authenticated)* |
+| Certificates | `/certificates` | *(any authenticated; the API checks `read:certificates`)* |
+| Certificate Authorities | `/cas` | *(any authenticated; the API checks `read:cas`)* |
+| CSRs | `/csrs` | *(any authenticated)* |
+| Templates | `/templates` | *(any authenticated)* |
+| User Certificates | `/user-certificates` | `read:user_certificates` |
 | ACME | `/acme` | `read:acme` |
-| SCEP | `/scep` | `read:scep` |
+| SCEP | `/scep-config` | `read:scep` |
+| EST | `/est-config` | `read:est` |
+| TSA | `/tsa-config` | `read:settings` |
 | CRL / OCSP | `/crl-ocsp` | `read:crl` |
 | Trust Store | `/truststore` | `read:truststore` |
-| Operations | `/operations` | `read:operations` |
-| Certificate Tools | `/tools` | `read:tools` |
+| Operations | `/operations` | admin (`AdminRoute`) |
+| Certificate Tools | `/tools` | *(any authenticated)* |
 | Policies | `/policies` | `read:policies` |
 | Approvals | `/approvals` | `read:approvals` |
-| Reports | `/reports` | `read:reports` |
-| Users & Groups | `/users` | `read:users` |
-| RBAC | `/rbac` | `admin:rbac` |
-| HSM | `/hsm` | `admin:hsm` |
+| Key Recovery | `/key-recovery` | `read:key_recovery` |
+| Reports | `/reports` | `read:audit` |
+| Discovery | `/discovery` | `read:certificates` |
+| SSH CAs / SSH Certificates | `/ssh/cas`, `/ssh/certificates` | `read:ssh_cas`, `read:ssh` |
+| Users & Groups | `/users` | admin (`AdminRoute`) |
+| RBAC | `/rbac` | admin (`AdminRoute`) |
+| HSM | `/hsm` | `read:hsm` |
 | Audit Logs | `/audit` | `read:audit` |
-| Settings | `/settings` | `admin:settings` |
+| System Logs | `/logs` | admin (`AdminRoute`) |
+| Settings | `/settings` | admin (`AdminRoute`) |
 | Account | `/account` | *(any authenticated)* |
-| User Certificates | `/my-certificates` | *(any authenticated)* |
 | Login | `/login` | *(public)* |
 | Forgot Password | `/forgot-password` | *(public)* |
 | Reset Password | `/reset-password` | *(public)* |
@@ -287,7 +297,7 @@ Five React Context providers (no Redux):
 
 ### Services Layer (`services/`)
 
-31 service files — thin wrappers over `apiClient` (custom fetch-based, **not** Axios):
+44 service files — thin wrappers over `apiClient` (custom fetch-based, **not** Axios):
 
 ```
 auth, account, certificates, cas, csrs, templates, dashboard,
@@ -342,10 +352,10 @@ All strings use `t()` from `react-i18next`. Interpolation variables are always E
 
 ### Migrations
 
-37 migration files in `backend/migrations/` (numbered `001_` through `037_`).
-Auto-run at startup by checking `migration_version` in the `system_config` table.
+`backend/migrations/` holds a baseline (`000_baseline_v252.py`) and numbered migrations (`001_` through `137_`).
+`migration_runner.py` runs them at startup and records each applied one in the `_migrations` table. A fresh database is built by `db.create_all()` and every migration is marked applied; a database with business tables but no `_migrations` gets the table and its pending migrations.
 
-Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
+Each migration exposes `upgrade(conn)`, and most a `downgrade(conn)`.
 
 ### Key Tables
 
@@ -378,7 +388,7 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 
 | Method | Mechanism | Notes |
 |--------|-----------|-------|
-| **Password** | PBKDF2-HMAC-SHA256 salted hash (600,000 iterations) | Account lockout after N failures |
+| **Password** | PBKDF2-HMAC-SHA256 salted hash (600,000 iterations) | Account lockout after N failures; a locked account gets the same 401 "Invalid credentials" as a wrong password |
 | **mTLS** | Client certificate auto-login | DN-to-user mapping, Gunicorn-level SSL |
 | **WebAuthn / FIDO2** | Public-key challenge-response | Multiple authenticators per user |
 | **TOTP 2FA** | Time-based one-time password | Optional second factor (a WebAuthn key can be the second factor since 2.243) |
@@ -393,7 +403,7 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 
 - **Transport**: HTTPS-only, HttpOnly, SameSite=Lax cookies
 - **Storage**: Filesystem (Redis via `REDIS_URL` is reserved for a future HA mode)
-- **Lifetime**: 8 hours of inactivity and 24 hours absolute by default (`session_timeout` and `session_max_lifetime`, set in Settings → Security)
+- **Lifetime**: 8 hours of inactivity and 24 hours absolute by default (`session_timeout` in Settings → General, `session_max_lifetime` in Settings → Security). A login issues a new session identifier (v2.252)
 - **CSRF**: token returned by every login response, sent back in the `X-CSRF-Token` header on state-changing requests (API-key requests are exempt)
 
 ### RBAC
@@ -403,9 +413,9 @@ Each migration exposes `upgrade(conn)` and `downgrade(conn)` functions.
 | Role | Scope |
 |------|-------|
 | `admin` | `['*']` — full access |
-| `operator` | 38 permissions: PKI read + write |
-| `auditor` | 20 permissions: read + audit access |
-| `viewer` | 7 permissions: read-only |
+| `operator` | 41 permissions: PKI read + write |
+| `auditor` | 21 permissions: read + audit access |
+| `viewer` | 8 permissions: read-only |
 | *(custom)* | Added to the built-in role since 2.243; cannot grant the permissions kept for administrators |
 
 **Effective permissions**: built-in role ∪ custom role (and the roles it inherits from) ∪ groups.
@@ -536,7 +546,7 @@ POST /ADCertificateService_CES_Kerberos/service.svc         → Enrollment/renew
 └──────────────────────────────────────┘
 ```
 
-Installed via `apt install ucm` or `dnf install ucm`.
+Installed from the downloaded package: `dpkg -i ucm_<version>_all.deb` or `dnf install ./ucm-<version>.noarch.rpm`.
 Managed by systemd: `ucm.service` + `ucm-watcher.path`.
 
 ### Docker (Multi-arch)

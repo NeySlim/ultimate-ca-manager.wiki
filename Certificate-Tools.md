@@ -10,12 +10,12 @@ Fetch and inspect the certificate a remote TLS server presents.
 1. Navigate to **Tools & Data** > **Certificate Tools** > **SSL Checker**
 2. Enter hostname (e.g., `example.com`)
 3. Enter port (default: 443)
-4. Click **Check**
+4. Click **Check SSL**
 
 ### Results Include
 - The server (leaf) certificate only: subject, issuer, SANs, validity dates and remaining days, key type and size, signature algorithm
 - Negotiated TLS version and cipher
-- Issues found: expired or not yet valid, hostname not in the SANs, self-signed, expiring within 30 days
+- Issues found: expired or not yet valid, hostname not in the DNS SANs (compared case-sensitively; an IP target is always reported as a mismatch), self-signed, expiring within 30 days
 
 The checker connects without verifying the chain (it must be able to show invalid certificates), so it does **not** tell you whether the chain is trusted.
 
@@ -46,7 +46,8 @@ Parse and display CSR (Certificate Signing Request) contents.
 - Public key algorithm and size
 - Requested SANs
 - Signature algorithm
-- Attributes and extensions
+
+Other attributes and extensions of the request are not shown.
 
 ### API
 ```bash
@@ -81,8 +82,6 @@ Parse and display certificate contents. Supports PEM, DER, PKCS7 (.p7b/.p7c), an
 - Key usage and extended key usage
 - SANs
 - Basic constraints
-- CRL Distribution Points
-- OCSP URLs
 - Authority/Subject Key Identifiers
 - Chain certificates (when decoding PKCS7/PKCS12 bundles)
 
@@ -104,7 +103,7 @@ Verify that a certificate (or CSR) matches a private key. The private key is sen
 1. Navigate to **Tools & Data** > **Certificate Tools** > **Key Matcher**
 2. Paste certificate in PEM format
 3. Paste private key in PEM format
-4. Click **Verify**
+4. Click **Match Keys**
 
 ### Result
 - ✅ **Match** - Certificate and key form a valid pair
@@ -142,10 +141,9 @@ JKS is an output format only; it is refused when UCM runs in FIPS mode.
 
 ### Usage
 1. Navigate to **Tools & Data** > **Certificate Tools** > **SSL Converter**
-2. Select source format
-3. Upload or paste input
-4. Select target format
-5. Enter password (for PKCS#12 or JKS)
+2. Upload or paste the input (any format: it is detected)
+3. Select target format
+4. Enter password (for PKCS#12 or JKS)
 6. Click **Convert**
 7. Download result
 

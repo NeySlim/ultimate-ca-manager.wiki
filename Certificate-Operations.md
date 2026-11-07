@@ -10,7 +10,7 @@ Complete guide to certificate lifecycle management in UCM.
 
 #### Step 1: Navigate to Certificates
 1. Click **"Certificates"** in sidebar
-2. Click **"+ Create Certificate"** button
+2. Click **"Issue Certificate"**
 
 #### Step 2: Configure Certificate
 
@@ -26,10 +26,11 @@ Complete guide to certificate lifecycle management in UCM.
 - **Issuer CA** - Select which CA will sign this certificate
 - **Validity Days** - Certificate lifetime (e.g., 365, 730)
 - **Key Type** - RSA 2048, RSA 4096, ECDSA P-256, etc.
-- **Hash Algorithm** - SHA-256 (recommended), SHA-384, SHA-512
+- **Certificate Type** - Server, Client, Server + Client, Code Signing, Email or Custom: it sets the Key Usage and Extended Key Usage
 
-**Extensions**:
-- **Key Usage** - Digital Signature, Key Encipherment, etc.
+The signature digest is not chosen on the form: it comes from the template, else from the CA key, as the policies allow.
+
+**Extensions** (from the certificate type or the template):
 - **Extended Key Usage**:
   - `Server Authentication` - Web servers (HTTPS)
   - `Client Authentication` - VPN clients, user auth
@@ -42,7 +43,7 @@ Complete guide to certificate lifecycle management in UCM.
 
 #### Step 3: Generate Certificate
 1. Review all settings
-2. Click **"Create Certificate"**
+2. Click **"Issue Certificate"**
 3. Certificate is generated with private key
 4. Download or export as needed
 
@@ -81,7 +82,7 @@ When a public or third-party CA issues the certificate, keep the key in UCM and 
 
 The CSR moves from **Pending** to **History**. The match is made on the key pair, so it holds when the CA rewrites the subject (many public CAs keep only the CN). A key that arrives alongside the certificate is attached when the CSR was uploaded without one.
 
-To install the key elsewhere before the certificate comes back, **Download Private Key** on the pending CSR (or `GET /api/v2/csrs/<id>/export?format=key`; POST with a `password` for encrypted PKCS#8) provides it. Like every direct key export it requires the admin-only `read:private_keys` permission and is recorded in the audit log.
+To install the key elsewhere before the certificate comes back, **Download Private Key** on the pending CSR (or `GET /api/v2/csrs/<id>/export?format=key`; POST with a `password` for encrypted PKCS#8) provides it. It requires the `read:private_keys` permission (Admin among the built-in roles) and is recorded in the audit log as `csr_key_exported`.
 
 ---
 
@@ -103,7 +104,6 @@ To install the key elsewhere before the certificate comes back, **Download Priva
 **Technical Details**:
 - Key Type and Size
 - Hash Algorithm
-- Public Key (PEM format)
 - Fingerprints (SHA-256, SHA-1)
 - Subject Key Identifier
 - Authority Key Identifier
@@ -152,12 +152,12 @@ The **Lint** action on a certificate's detail panel runs it through standards li
   ```
   
 - **Certificate + Private Key**:
-  - Click **"Export → PEM (with key)"**
+  - Click **Export**, choose **PEM** and tick **Include private key**
   - ⚠️ Keep private key secure!
 
 - **Full Chain**:
   - Certificate + Intermediate CA(s); since v2.230 the self-signed Root CA is added only when **Include Root CA** is ticked (PEM, PKCS#7, PKCS#12 and JKS alike)
-  - Click **"Export → Chain (PEM)"**
+  - Click **Export**, choose **PEM** and tick **Include CA chain**
 
 #### 2. DER Format
 - Binary format
@@ -171,8 +171,7 @@ The **Lint** action on a certificate's detail panel runs it through standards li
 - Steps:
   1. Click **"Export → PKCS#12"**
   2. Enter password (8 to 256 characters; exporting a private key requires `read:private_keys`, held by administrators by default); tick **Compatibility mode** for older importers (see [Certificate Export](Certificate-Export))
-  3. Re-enter password
-  4. Download `.p12` file
+  3. Download `.p12` file
 
 #### 4. PKCS#7 (.p7b)
 - Certificate chain bundle format
@@ -226,7 +225,7 @@ Renewing a certificate (the **Renew** button, `POST /api/v2/certificates/<id>/re
 - the certificate's `id` and `refid` **never change** — API consumers and integrations keep their stored references across renewals
 - `created_at` keeps the original issuance date; `renewed_at` and `renewed_times` track the renewal history
 - a new serial number and validity window are issued; the **superseded serial stays published on the CRL** (reason `superseded`) and answers `revoked` over OCSP until the old certificate's original expiry, so relying parties that cached the old certificate see it invalidated
-- certificates whose private key UCM holds are **re-keyed** on renewal, with the same key family and curve (a DSA certificate cannot be renewed, v2.240). Since v2.228 a certificate whose private key the server does not hold (SCEP, EST, WSTEP and ACME enrolments, imports without a key) is **not renewed in place**: manual and bulk renewal refuse it with the reason, since the device renews through its own protocol
+- certificates whose private key UCM holds are **re-keyed** on a manual or bulk renewal, with the same key family and curve; the auto-renewal scheduler keeps the key (a DSA certificate cannot be renewed, v2.240). Since v2.228 a certificate whose private key the server does not hold (SCEP, EST, WSTEP and ACME enrolments, imports without a key) is **not renewed in place**: manual and bulk renewal refuse it with the reason, since the device renews through its own protocol
 - extensions are rebuilt from the CA's current configuration and the issuance rules (CRL Distribution Points, AIA, policies, Key Usage constrained to the key type, Certificate Transparency), not copied from the old certificate (since v2.228)
 - certificates bound to [deploy targets](Deploy-Hooks) are **automatically redeployed** after the renewal (files pushed again, reload command run)
 - a **revoked** certificate cannot be renewed (HTTP 409) — issue a new certificate instead
@@ -239,7 +238,7 @@ When a device re-enrols through SCEP, EST or ACME, the previous record is kept a
 ### Auto-Renewal
 - SCEP clients can auto-renew via SCEP protocol
 - EST clients can auto-renew via `/simplereenroll` (requires mTLS)
-- UCM includes a built-in auto-renewal scheduler that checks every 12 hours for certificates nearing expiration — it uses the same in-place renewal routine as manual and bulk renewal
+- UCM includes a built-in auto-renewal scheduler that checks every 12 hours for certificates nearing expiration — it uses the same in-place renewal routine as manual and bulk renewal, without changing the key
 - **Short-lived certificates (since v2.236)**: renewal never starts before the last third of a certificate's lifetime, whatever the configured window. A 27-day certificate is renewed with 9 days left instead of on every pass
 - **Run now** (Settings › Auto-renewal) also reports the expiring certificates it left alone and why: not yet in the last third of their lifetime, private key not held by the server, or source not selected (since v2.238)
 - **Sources** (Settings): the scheduler renews certificates whose private key the server holds. The default sources are `manual` (issued from the form or a signed request), `scep`, `acme` and `est` (enrolments with a server-generated key); devices holding their own key renew through their protocol (since v2.228)
@@ -297,7 +296,7 @@ If a certificate was revoked with the **Certificate Hold** reason, it can be res
 - ✅ Certificate status returns to **Valid**
 - ✅ CRL is regenerated for the issuing CA (certificate removed from revocation list)
 - ✅ OCSP cache is invalidated (next OCSP query returns "good")
-- ✅ Audit log entry created (`certificate.unheld`)
+- ✅ Audit log entry created (`certificate_unheld`)
 
 > 💡 **Certificate Hold** is useful for temporary suspensions — lost device, pending investigation, or administrative review. Unlike other revocation reasons, holds are reversible.
 
@@ -309,7 +308,7 @@ Since v2.251, deleting a revoked certificate that the ACME client obtained turns
 
 ### Compromised keys (since v2.251)
 
-Revoking a certificate with **Key Compromise** records the SHA-256 of its public key (SubjectPublicKeyInfo) in the `compromised_keys` table, whatever CA issued it: a CA held here, a CA of the ACME client such as Let's Encrypt, a Microsoft CA (revocations its CRL sync finds) or an external one. The record names neither the certificate row nor the CA, so deleting either never forgets the key. The ACME client refuses such a key for good: a CSR holding it is refused at the request (409), before a renewal opens any order, and at finalization, and a **Reuse key** renewal generates a new key instead.
+Revoking a certificate with **Key Compromise** records the SHA-256 of its public key (SubjectPublicKeyInfo) in the `compromised_keys` table, whatever CA issued it: a CA held here, a CA of the ACME client such as Let's Encrypt, a Microsoft CA (revocations its CRL sync finds) or an external one. The record keeps the certificate's refid and subject for reference, but no link to the certificate row or the CA, so deleting either never forgets the key. The ACME client refuses such a key for good: a CSR holding it is refused at the request (409), before a renewal opens any order, and at finalization, and a **Reuse key** renewal generates a new key instead.
 
 - **Upgrade**: migration 129 fills the table from the certificates revoked as compromised and from the revocation records that know such a key's digest (migration 128 adds that digest to the records). Records written before migration 128 carry no digest: they learn it when their certificate is deleted, and until then the certificate row itself answers
 - **Restore**: a replacing restore adds the archived keys and never removes one known here
@@ -336,7 +335,7 @@ The list also has a sortable **Created** column (the date the entry was added to
 - **RSA 4096**: Higher security, slightly larger
 - **ECDSA P-256**: Modern, efficient, smaller certificates
 
-> ⚠️ **Enforced minimum (since v2.204)**: RSA < 2048 bits, EC curves other than NIST P-256/P-384/P-521, and key types UCM cannot assess are **refused with an explicit error on every issuance path** — UI/API, Sign-CSR, ACME, EST, SCEP and renewals. This is a hard floor with no opt-out (not a recommendation): a weak-key CSR must be re-keyed on the requesting system. Ed25519/Ed448 are accepted.
+> ⚠️ **Enforced minimum (since v2.204)**: RSA < 2048 bits, EC curves other than NIST P-256/P-384/P-521, RSA keys above UCM's maximum size, and key types UCM cannot assess are **refused with an explicit error on every issuance path** — UI/API, Sign-CSR, ACME, EST, SCEP and renewals. This is a hard floor with no opt-out (not a recommendation): a weak-key CSR must be re-keyed on the requesting system. Ed25519/Ed448, Brainpool P256r1/P384r1/P512r1 and ML-DSA are accepted.
 
 ### Subject Alternative Names (SANs)
 Always include SANs for:
@@ -385,7 +384,6 @@ SANs:
 - ✅ Use a password of 8 to 256 characters (length is the only rule; prefer a long passphrase)
 - ✅ Check you hold `read:private_keys` (administrators by default)
 - ✅ Check private key is available
-- ✅ Verify certificate is not revoked
 
 ---
 

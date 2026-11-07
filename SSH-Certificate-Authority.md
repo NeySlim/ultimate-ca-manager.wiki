@@ -9,7 +9,7 @@ SSH certificates provide centralized trust for SSH connections:
 - **Host certificates** — Servers prove their identity to clients (no more "unknown host key" warnings)
 - **User certificates** — Users authenticate to servers without distributing public keys to every machine
 
-Unlike X.509 certificates, SSH certificates use OpenSSH's native format and are signed with `ssh-keygen`.
+Unlike X.509 certificates, SSH certificates use OpenSSH's native format. UCM signs them itself (Python `cryptography`); `ssh-keygen` is used only to build the KRL.
 
 ## Creating an SSH CA
 
@@ -17,8 +17,7 @@ Navigate to **SSH → SSH CAs** and click **Create SSH CA**.
 
 | Field | Description |
 |-------|-------------|
-| **Name** | Descriptive name (e.g., "Production Host CA") |
-| **Description** | Optional notes |
+| **Description** | Name shown for the CA (e.g., "Production Host CA") |
 | **Key Type** | `ed25519` (recommended), `rsa` (always 4096 bits; the size selector, which was ignored, is gone since 2.243), or `ecdsa` (256/384/521) |
 | **Default TTL** | Default certificate lifetime — accepts seconds or duration suffixes, e.g. `24h`, `7d`, `365d` (see below) |
 | **Max TTL** | Upper bound on any certificate lifetime signed by this CA |
@@ -44,13 +43,13 @@ sshd logs a certificate's key ID as the holder's identity. The CA sets it to `pr
 
 Click **Import SSH CA** to import an existing CA:
 
-- Paste or upload the **private key** (OpenSSH format)
-- Paste or upload the **public key**
-- Both must form a valid key pair
+- Paste the **private key** (OpenSSH format); the public key is derived from it
 
 ## Signing SSH Certificates
 
-From the SSH CAs page, click **Sign Certificate** on any CA. Since v2.207, the certificate type selector auto-syncs to the selected SSH CA (`user` CA → user certificate, `host` CA → host certificate).
+From the **SSH Certificates** page, click **Issue Certificate** and pick the CA. Since v2.207, the certificate type selector auto-syncs to the selected SSH CA (`user` CA → user certificate, `host` CA → host certificate).
+
+Certificates are valid from 5 minutes before issuance, so a server whose clock lags accepts them at once (v2.252).
 
 ### Host Certificates
 
@@ -71,6 +70,7 @@ From the SSH CAs page, click **Sign Certificate** on any CA. Since v2.207, the c
 | **Principals** | Usernames the certificate authorizes (e.g., `deploy`, `admin`) |
 | **Validity** | Preset lifetime: 1h, 8h, 24h, 7d, 30d, 90d, 365d, or a custom value |
 | **Key ID** | Set by the CA to `principals@CA name`; editable only where the CA allows it (e.g., `john.doe-ticket-42`) |
+| **Critical options** | User certificates only: `force-command`, `source-address` (addresses or CIDR networks, checked), `verify-required` and `name@domain` options; any other one is refused, and a host certificate carries none (v2.252) |
 
 ## Client Trust Setup
 
@@ -127,7 +127,7 @@ TrustedUserCAKeys /etc/ssh/user_ca.pub
 Click **Import Certificate** on the SSH Certificates page to import existing certificates:
 
 - Paste or upload the SSH certificate (`-cert.pub` file)
-- The certificate is parsed and validated
+- The certificate is parsed; its signature is computed but an invalid one does not stop the import
 - CA association is automatically detected if the signing CA exists in UCM
 
 ## RBAC Permissions
@@ -149,10 +149,7 @@ Groups (see [User-Groups](User-Groups)) and, since 2.243, custom roles (see [Use
 
 ## Dashboard Integration
 
-The Dashboard includes an **SSH Certificates** widget showing:
-- Total SSH certificates
-- Valid / Expired counts
-- Expiring soon (within 30 days)
+The Dashboard statistics include an **SSH Certificates** card with the total number of SSH certificates and of SSH CAs, shown once an SSH certificate exists.
 
 ## API Reference
 
@@ -180,7 +177,7 @@ The Dashboard includes an **SSH Certificates** widget showing:
 | GET | `/api/v2/ssh/certificates/:id` | Get certificate details |
 | GET | `/api/v2/ssh/certificates/:id/export` | Export certificate (OpenSSH format) |
 | POST | `/api/v2/ssh/certificates/:id/revoke` | Revoke certificate |
-| DELETE | `/api/v2/ssh/certificates/:id` | Delete certificate — since v2.213 a valid, non-revoked certificate returns 409: revoke it first so servers checking the KRL see the change |
+| DELETE | `/api/v2/ssh/certificates/:id` | Delete certificate. A certificate that has not expired returns 409, revoked or not: since v2.252 a revoked one stays until it expires, so that it stays in the KRL. Each KRL generation carries a higher version |
 | POST | `/api/v2/ssh/certificates/import` | Import SSH certificate |
 | POST | `/api/v2/ssh/certificates/verify` | Decode and verify a certificate |
 | GET | `/api/v2/ssh/stats` | SSH certificate statistics |
@@ -190,11 +187,12 @@ Full request/response contracts with all fields: [API Reference — SSH Endpoint
 ### Example: Create CA and Sign Certificate
 
 ```bash
-# Create an SSH host CA
+# Create an SSH host CA (since 2.245 a CA needs allowed principals, or allow_any_principal, to sign)
 curl -sk -X POST https://ucm:8443/api/v2/ssh/cas \
   -H "X-API-Key: ucm_ak_..." \
   -H "Content-Type: application/json" \
-  -d '{"descr": "Production Host CA", "ca_type": "host", "key_type": "ed25519"}'
+  -d '{"descr": "Production Host CA", "ca_type": "host", "key_type": "ed25519",
+       "allowed_principals": ["*.example.com"]}'
 
 # Sign a host certificate (validity in seconds — here 1 year)
 curl -sk -X POST https://ucm:8443/api/v2/ssh/certificates \
@@ -230,7 +228,7 @@ Notes:
 | Feature | X.509 (CAs page) | SSH (SSH CAs page) |
 |---------|-------------------|---------------------|
 | Format | ASN.1/DER/PEM | OpenSSH native |
-| Signing tool | OpenSSL | ssh-keygen |
+| Signing tool | Python `cryptography` | Python `cryptography` (KRL built with ssh-keygen) |
 | Chain of trust | CA hierarchy | Single CA per scope |
 | Revocation | CRL/OCSP | KRL (Key Revocation List) |
 | Use case | TLS, S/MIME, code signing | SSH authentication |
