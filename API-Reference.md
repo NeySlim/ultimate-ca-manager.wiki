@@ -1673,6 +1673,8 @@ The AD Connector (since v2.207) stores the single LDAP(S) connection UCM uses to
 
 The bind password is stored encrypted and is write-only: reads return `"***"` when one is set, never the value.
 
+Since v2.252 a server written with a port or a scheme, the Global Catalog ports 3268 and 3269, or a base DN without `DC=` components is refused with 400. The test with request-supplied settings applies the same server and port checks.
+
 ### Test Connection
 
 **Endpoints**: `POST /api/v2/ad-connector/test` (with request-supplied settings) and `POST /api/v2/ad-connector/test-saved` (with the stored configuration)

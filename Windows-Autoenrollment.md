@@ -131,14 +131,16 @@ Transport-level HTTP authentication per RFC 4559, exactly like IIS Windows Integ
 
 | Setting | Description |
 |---------|-------------|
-| Domain Controllers / Port | One domain controller per row, each by its own hostname, tried in order with failover (since v2.233); default port 389 |
+| Domain Controllers / Port | One domain controller per row, each by its own hostname, tried in order with failover (since v2.233); default port 389. Since v2.252 a server is a host name: one written with a port or a scheme (`dc1:389`, `ldap://dc1`) is refused with 400 `servers are host names; set the port in the port field`. The Global Catalog ports 3268 and 3269 are refused at save and on the inline test with 400 `the connector must reach a domain controller, not a global catalog`: use 389 or 636 |
 | LDAPS / Verify SSL | LDAP over SSL/TLS, with optional custom CA bundle. Naming each DC by its own hostname is what makes Verify SSL usable on a multi-DC domain: a DC certificate names only its own host |
-| Base DN | Search base, e.g. `DC=example,DC=com`. Its `DC=` components name the Kerberos realm; since v2.252 a base DN without one is refused at save (400) |
+| Base DN | Search base, e.g. `DC=example,DC=com`. Its `DC=` components, in capitals, name the Kerberos realm (`EXAMPLE.COM`); since v2.252 a base DN without one is refused at save with 400 `base_dn must name the domain with DC components, such as DC=corp,DC=example` |
 | Bind DN / Password | Service account for lookups — the bind password is **encrypted at rest**. Both are required while the connector is enabled (since v2.233) |
 | Health Check Interval | Seconds between real binds to each DC (default 120). An unreachable DC is skipped at enrollment time; the verdict shows on the settings row and against each DC, expires, and never rules out every DC |
 | Test Connection | Verifies connectivity and credentials before saving |
 
 Since 2.243 the saved bind password stays with the saved domain controllers, port, TLS settings and bind DN: changing one of them requires typing the password again, both to save and to test. Before, a test with the password left blank sent the saved password to the server typed in the request.
+
+> **Upgrade note (v2.252):** a connector saved on port 3268 or 3269, or with a port in a server name, must be moved to port 389 or 636 of a domain controller at its next save. An Enroll ACL group whose cn other groups share must be named by its DN.
 
 > **Upgrade note (v2.233):** an enabled connector saved without a bind password stops answering lookups until credentials are entered in the settings dialog, and an API client must send both when it enables one.
 
@@ -170,7 +172,7 @@ Three opt-in flags on [certificate templates](Certificate-Templates) (Templates 
 |------|--------|
 | **Allow autoenrollment** (`autoenroll_enabled`) | Advertises the template with `autoEnroll=true` in the XCEP policy — the Enroll vs. Autoenroll permission split real AD CS enforces. Without it, the template is offered for manual enrollment (`enroll=true`) but unattended GPO autoenrollment ignores it |
 | **Build subject from Active Directory** (`ad_derived_subject`) | Opts *user* enrollments into AD-derived subjects (see above). Machine subject derivation is always available |
-| **Restrict enrollment to AD group** (`allowed_ad_group`) | Per-template Enroll ACL: Kerberos-authenticated requesters must be a member of this AD group — **nested group membership counts** (resolved via the AD `LDAP_MATCHING_RULE_IN_CHAIN` matching rule). Non-members are refused with a fault |
+| **Restrict enrollment to AD group** (`allowed_ad_group`) | Per-template Enroll ACL: Kerberos-authenticated requesters must be a member of this AD group; **nested group membership counts** (resolved via the AD `LDAP_MATCHING_RULE_IN_CHAIN` matching rule). Non-members are refused with a fault. Since v2.252 a group name shared by several groups is refused with 500 `The directory could not be reached to check enrollment rights`: name the group by its DN |
 
 Which templates are advertised at all follows the CA's template pinning: templates pinned to the configured CA, or every active template when none are pinned.
 
@@ -217,14 +219,15 @@ Unlike the other AD Connector features this is **unconditional** (no per-templat
 
 | Case | Answer |
 |------|--------|
-| Principal of another realm than the connector's domain | 400 `The requester's realm is not served by the directory connector` |
+| Principal of another realm than the connector's domain, a child domain (`CHILD.CORP.EXAMPLE`) included | 400 `The requester's realm is not served by the directory connector` |
 | Malformed principal, naming no account | 400 `The requester's principal names no directory account` |
 | Account absent from the directory | 400 `The requester was not found in the directory` |
 | objectSid missing or malformed | 400 `The requester has no usable directory identity` |
 | Connector without a server, or without a base DN naming a realm (no `DC=` component) | 500 `Could not resolve requester identity for strong certificate mapping` |
 | No domain controller answers, or a search returns an LDAP error | 500, same message |
+| sAMAccountName found more than once (computer, user or SID lookup) | 500, same message |
 
-A 400 is an `s:Sender` fault, a 500 an `s:Receiver` one. The LDAP result code of each search is read: a busy or unavailable DC, a time limit, a base DN the DC does not hold or missing read rights counts as a directory failure, not as an account not found. A base DN written with spaces (`DC=corp, DC=example`) names its realm as Active Directory reads it.
+A 400 is an `s:Sender` fault, a 500 an `s:Receiver` one. The principal's realm is compared exactly (RFC 4120 §6.1) with the realm taken from the base DN's `DC=` components. The LDAP result code of each search is read: a busy or unavailable DC, a time limit, a base DN the DC does not hold or missing read rights counts as a directory failure, not as an account not found. A base DN written with spaces (`DC=corp, DC=example`) names its realm as Active Directory reads it.
 
 > **Upgrade note (v2.252):** users and computers of a trusted realm other than the connector's domain are now refused on the Kerberos binding. They can use the Username/Password binding, or a UCM whose connector points at their own domain.
 
