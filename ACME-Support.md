@@ -378,9 +378,22 @@ For example `.../acme/proxy/letsencrypt-staging/directory` and `.../acme/proxy/z
 - **Upstream errors are relayed**: the CA's problem type, status, subproblems and `Retry-After` reach the client, revocation and certificate download included. An error that concerns the proxy's own upstream account comes as `serverInternal`
 - **`profile`, `notBefore` and `notAfter` are passed upstream**; a profile the upstream CA does not offer is refused with `invalidProfile`. A retried request reuses a pending order only when it carries the same dates, profile and `replaces`
 - **A TXT record the DNS provider refuses** turns the order invalid without any upstream request, and its other challenges are not submitted; the TXT records of invalid or deactivated orders are removed
+- **The CSR must name exactly the order's identifiers**, in its CN or SAN: otherwise finalize answers `badCSR` without calling the upstream CA (RFC 8555 §7.4)
+- **`Link: rel="index"`** is set on every proxy response but the directory, problems included (RFC 8555 §7.1). A successful revocation answers 200 with no body and no media type (§7.6), on the proxy and the ACME server
 - **The challenge is read through its authorization**, never with a POST-as-GET that could start the validation upstream (RFC 8555 §7.5.1); a challenge none of the requesting account's orders lists answers 404
 - **`keyChange` is not advertised** in the proxy directory, which refuses it
 - Upstream requests carry a UCM `User-Agent`, and the `Retry-After` of orders, authorizations and finalizations is relayed (RFC 8555 §6.1)
+
+#### Failed challenge submission (v2.252)
+
+Once the TXT record is published, the proxy submits the challenge to the upstream CA. When that request fails:
+
+- **A 4xx answer or a connection timeout** is a refusal: the order turns invalid with the upstream error.
+- **A read timeout, a 5xx or another error** may hide a request the CA received. The proxy then reads the upstream authorization. A challenge shown as processing, valid or invalid, or an authorization valid or invalid, counts as submitted. Otherwise the order turns invalid with the upstream error.
+- **A local failure is final** (RFC 8555 §7.1.6): the order, its authorizations and its challenges read invalid, even when the upstream CA validates them later. Finalize answers `orderNotReady` without an upstream call.
+- **Retry**: the client's next order on the same names is validated again. When the upstream CA already validated the authorization, the new order reuses it and is `ready` at once, with no new validation.
+- **TXT records** of the failed order are removed, unless another pending order shares the authorization. The record of a challenge submitted, or whose submission is in flight or unconfirmed, goes two minutes later, since the CA may still read it. If a service stop lost that deletion, it runs at the next read of the order.
+- **badNonce**: an upstream `badNonce` answer is retried up to three times with the nonce it carries, by the proxy and by the ACME client (RFC 8555 §6.5).
 
 #### Authorization deactivation (v2.246)
 
@@ -440,7 +453,7 @@ certificatesResolvers:
 
 certbot works with `--manual` (press Enter when prompted, the record is already there) or non-interactively with `--manual --manual-auth-hook /bin/true`. acme.sh works as is.
 
-Orders placed through the proxy appear in the Let's Encrypt view for tracking only: the client answers the challenges, finalizes with its own key and downloads the certificate, so Verify / Finalize / Renew are not offered for them (v2.216). Re-run the client if an order was left pending.
+Orders placed through the proxy appear in the Let's Encrypt view for tracking only: the client answers the challenges, finalizes with its own key and downloads the certificate, so Verify / Finalize / Renew are not offered for them (v2.216). An order whose challenge failed turns invalid (see [Failed challenge submission](#failed-challenge-submission-v2252)): re-run the client, whose new order is validated again.
 
 #### How It Works
 

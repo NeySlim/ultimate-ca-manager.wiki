@@ -76,6 +76,8 @@ Since v2.240 the form offers only the key types and hashes the active [issuance 
 
 Since v2.228 name constraints are checked against every Common Name of a subject, URI names (by host), directory names and UPN names (by domain), on every issuance path.
 
+Since v2.252 the dotted CN of an S/MIME certificate (`john.doe`) is checked as a DNS name only when the certificate also carries serverAuth, anyExtendedKeyUsage or no EKU. This applies on the issue form, Sign CSR, WSTEP and approvals; SCEP always checks it.
+
 ### Step 3: Create CA
 
 1. Review all settings

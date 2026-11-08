@@ -67,6 +67,10 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
 
 A template describes end-entity certificates: the CA-only key usages `keyCertSign` and `cRLSign` are dropped (v2.228). Templates have no maximum validity: the field was removed in v2.236 because nothing stored it; a ceiling is set on an [issuance policy](Approval-Workflows), which caps issuance and renewal.
 
+**Names taken from the CN (v2.252).** On Sign CSR, EST and WSTEP, a request without SAN gets a DNS name from its CN only when the CN is in DNS name syntax. A one-label CN (`intranet`) gives one only on a host type: a server, device or combined certificate. A client or code signing certificate needs a dotted CN, and an S/MIME certificate or a sub-CA never gets one. A host-like server CN that gives no DNS name returns a notice.
+
+**S/MIME CN and name constraints (v2.252).** The dotted CN of an S/MIME certificate (`john.doe`) names a person. It is checked as a DNS name against the CA's [name constraints](CA-Management#advanced-constraints) only when the certificate also carries serverAuth, anyExtendedKeyUsage or no EKU. SCEP always checks it.
+
 ## qcStatements (ETSI EN 319 412-5)
 
 A template can add the qcStatements extension (RFC 3739, ETSI EN 319 412-5) and extra certificate policy OIDs. The editor has a **qcStatements and policy OIDs** block; every field is optional.

@@ -120,6 +120,7 @@ At Gunicorn startup (before workers fork), `_load_mtls_config()` reads the datab
    - User already has an active certificate session
    - User has an active non-certificate session (password/LDAP/WebAuthn — don't override)
    - mTLS is disabled globally
+   - Static file requests: a path outside `/api/` whose last segment holds a dot (favicon, bundle, font). Browsers fetch them without the session cookie, so they never open a session, and a page load logs in once (v2.252)
 2. **Extract certificate** via `_extract_certificate()`:
    - Tries `environ['peercert']` (native Gunicorn) first
    - Falls back to `X-SSL-Client-Verify` (Nginx) or `X-SSL-Client-S-DN` (Apache) headers — **works since v2.205 only**: earlier releases matched these header names case-sensitively against the title-cased names WSGI reconstructs, so proxy-header authentication silently never fired

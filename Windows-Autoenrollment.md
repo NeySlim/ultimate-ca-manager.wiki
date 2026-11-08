@@ -176,6 +176,23 @@ Which templates are advertised at all follows the CA's template pinning: templat
 
 > **Note:** since v2.252 the template a request names is issued: the Certificate Template extension (`1.3.6.1.4.1.311.21.7`, by OID) or the enrollment type name (`1.3.6.1.4.1.311.20.2`, by name). An unknown, inactive or conflicting template is refused, and a certificate issued under a template carries that template's EKUs, not those the request asks for. A request naming no template is matched by its requested EKUs, as before. Since v2.251 that match is made among the templates the request key fits (same curve, same ML-DSA set, an RSA key at least as long), not by EKU alone: a P-384 request is no longer issued under a P-256 template sharing its EKUs, and a request whose EKUs name only a template of another key is refused with the reason. A naked GPO CSR (no EKU extension) matches no template: in that case the Enroll ACL fails closed: the requester must satisfy **at least one** restricted template's group, rather than none of them. Since v2.252 the matched template is recorded on the issued or renewed certificate: it counts in the template's usage, the template cannot be deleted while in use, its [approval policies](Approval-Workflows) cover revocation and renewal, and an in-place renewal applies its SAN types, policy OIDs and custom extensions. Certificates issued before are left as they are.
 
+### Certificate profile by template (v2.252)
+
+A WSTEP certificate issued or renewed under a template takes its profile from the template's EKUs: the first matching row wins. The names taken from the CN apply to a request without SAN.
+
+| Template EKUs | Certificate issued |
+|---------------|--------------------|
+| serverAuth, or no EKU | Server: a CN in DNS syntax, one label included, becomes a DNS name |
+| emailProtection or EFS, without serverAuth | S/MIME: no DNS name is taken from the CN |
+| clientAuth without serverAuth (VPN Client included), or Smartcard Logon alone or with clientAuth | Client: a one-label CN (`jdoe`) gives no DNS name |
+| Any other set | Server |
+
+**Key Usage.** The certificate gets the Key Usage of the CSR. A CSR without one gets the Key Usage the template configures, else the default of its kind: digitalSignature and keyEncipherment for a server, digitalSignature, keyEncipherment and nonRepudiation for S/MIME, digitalSignature and keyEncipherment for Smartcard Logon, digitalSignature alone for clientAuth. The same rule applies at issuance and at renewal.
+
+**Templates no enrollee may hold.** OCSP Signing, Time Stamping and anyExtendedKeyUsage are never issued over WSTEP. A template whose EKUs are all among them, such as the built-in OCSP Signing template, is left out of the XCEP policy, and a request or renewal under it is refused: `Template '<name>' configures only Extended Key Usages this service does not issue`. On a template mixing them with other EKUs, they are dropped.
+
+> **Upgrade note (v2.252):** in 2.251 a request without Extended Key Usage (`openssl req -new` with a CN alone) was issued under the built-in OCSP Signing template, with its OCSP Signing and serverAuth EKUs. The renewal of such a certificate is now refused: enroll these clients again under another template.
+
 ### ECDSA templates (v2.251)
 
 A template with an ECDSA P-256, P-384 or P-521 key is announced as a schema 3 policy with the Microsoft Software Key Storage Provider, its curve as key algorithm (`ECDSA_P256`, `ECDSA_P384`, `ECDSA_P521`), keySpec AT_SIGNATURE (`2`) and a request hash: the stronger of the template digest and the curve's (SHA-384 for P-384, SHA-512 for P-521). Before v2.251 the curve was not announced, so Windows generated an RSA key and the enrollment failed. RSA templates stay schema 2 outside FIPS mode, MS-XCEP requiring the request hash of a schema 2 policy to be nil; Brainpool templates are not announced.
@@ -203,7 +220,9 @@ Unlike the other AD Connector features this is **unconditional** (no per-templat
 Details verified against real Windows clients:
 
 - **TLS 1.2 cap while WSTEP is enabled** — some schannel-based TLS 1.2-only clients abort the handshake against a TLS 1.3-capable server. UCM caps its TLS at 1.2 **only while WSTEP is enabled**; installs that never use Windows autoenrollment keep TLS 1.3. Toggling WSTEP automatically restarts the service so the cap tracks the setting (on Docker, restart the container when prompted).
-- **Microsoft Certificate Template extension** — issued certificates carry the Certificate Template extension with a stable per-(CA, template) policy OID; without it, `CX509Enrollment::Enroll` fails with `CERTSRV_E_PROPERTY_EMPTY`.
+- **Microsoft Certificate Template extension**: issued certificates carry the Certificate Template extension with a stable per-(CA, template) policy OID; without it, `CX509Enrollment::Enroll` fails with `CERTSRV_E_PROPERTY_EMPTY`. Since v2.252 the XCEP policy announces this extension (`1.3.6.1.4.1.311.21.7`, revision 100.0) in each template. CertEnroll copies it into the request, so the request names its template, and the issued certificate carries the same OID and revision.
+- **XCEP and WSTEP on two CAs** (v2.252): the certificate carries the template OID XCEP announced, not one derived from the WSTEP CA, so autoenrollment recognizes it. Its renewal is recognized under its template for an OID derived from any CA of this instance, also after the XCEP CA setting changes. An OID derived by another UCM instance names no template.
+- **SOAP faults** (v2.252), on XCEP and WSTEP: an error caused by the request is `s:Sender` with HTTP 400. It covers an unknown template, EKUs the template does not issue, failed authentication, a malformed message and a Kerberos requester missing from Active Directory. A failure on the server side is `s:Receiver` with HTTP 500: a signing error, an unreachable directory, an AD Connector enabled without a server or base DN, a CA with no template to issue under.
 - **CMC / full PKCS#7 requests** — Windows "Full PKCS#7" requests are unwrapped (CMC envelope → inner PKCS#10). Since v2.252 every request gets a CMC Full PKI Response, with CMCStatusInfoV2 under `id-cmc-statusInfoV2`, referencing the request's CMC body part, or body part 1 for a plain PKCS#10. The request format is read from its content, whatever the `ValueType` says (a PKCS#10 under `#PKCS7`, as in the MS-WSTEP example, is accepted).
 - **Request type and freshness** (v2.252): a request whose `wst:RequestType` is absent or other than Issue, or whose `wsu:Timestamp` expired (5 minutes of skew), gets a SOAP fault (`wsse:MessageExpired` for the latter) carrying `RelatesTo`.
 - **ECDSA request envelope**: CertEnroll signs the CMC envelope of an ECDSA request naming the key type (`id-ecPublicKey`) as signature algorithm. Since v2.251 UCM accepts it and verifies the signature with the digest the envelope declares.
@@ -281,7 +300,9 @@ GPO submitted a subject-less CSR but UCM could not derive a subject from AD. Che
 
 ### "Could not resolve requester identity for strong certificate mapping"
 
-The AD Connector is enabled but the SID lookup for the authenticated principal failed (account not found, LDAP unreachable). Issuance fails closed — fix connectivity or the account, or disable the connector if AD lookups are not wanted.
+The AD Connector is enabled but could not query the directory for the requester's SID: no domain controller answered, or the connector has no server or base DN. The fault is `s:Receiver` with HTTP 500 (v2.252). Issuance fails closed: fix connectivity or the connector settings, or disable the connector if AD lookups are not wanted.
+
+Since v2.252 an account the directory does not hold gets 400 `The requester was not found in the directory`, and an account whose objectSid is missing or malformed gets 400 `The requester has no usable directory identity`.
 
 ### Enrollment fails with `CERTSRV_E_PROPERTY_EMPTY`
 
