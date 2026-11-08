@@ -159,7 +159,7 @@ The local ACME server advertises a **`renewalInfo`** resource in its directory, 
 
 - **Endpoint:** `GET /acme/renewalInfo/<certID>` — unauthenticated (no account or JWS required, per RFC 9773 §4.1). The `<certID>` is `base64url(AKI keyIdentifier) "." base64url(serialNumber)`.
 - **Response:** a `suggestedWindow` with `start`/`end` (RFC 3339), centered before expiry so a fleet of clients does not all renew at once. A `Retry-After` header advises the re-poll cadence.
-- **Revocation:** a revoked certificate returns a window in the **past**, so compliant clients renew immediately.
+- **Revocation:** a revoked certificate returns a window in the **past**, so compliant clients renew immediately. Since v2.252 a revocation recorded on any stored row of the certificate counts, an imported copy included.
 - **Compatibility:** works with ARI-aware clients such as recent certbot and acme.sh.
 
 Example:
@@ -383,6 +383,8 @@ For example `.../acme/proxy/letsencrypt-staging/directory` and `.../acme/proxy/z
 - **The challenge is read through its authorization**, never with a POST-as-GET that could start the validation upstream (RFC 8555 §7.5.1); a challenge none of the requesting account's orders lists answers 404
 - **`keyChange` is not advertised** in the proxy directory, which refuses it
 - Upstream requests carry a UCM `User-Agent`, and the `Retry-After` of orders, authorizations and finalizations is relayed (RFC 8555 §6.1)
+- **renewalInfo is relayed** (RFC 9773): for a certificate obtained through the proxy, the client gets the upstream CA's window and its `Retry-After`, so an upstream revocation or incident brings the renewal forward. The answer is cached for its `Retry-After`, at least 60 seconds and at most one hour. The local window is served when the upstream directory announces no renewalInfo, gives no usable answer, or the certificate is revoked here
+- **An unknown URL or method under `/acme/`**, on the proxy and the ACME server, gets an `application/problem+json` document of type `urn:ietf:params:acme:error:malformed` with `Link: rel="index"` to the directory: 404, or 405 with `Allow` when another method is served there (RFC 8555 §6.3, §7.1)
 
 #### Failed challenge submission (v2.252)
 
@@ -392,12 +394,12 @@ Once the TXT record is published, the proxy submits the challenge to the upstrea
 - **A read timeout, a 5xx or another error** may hide a request the CA received. The proxy then reads the upstream authorization. A challenge shown as processing, valid or invalid, or an authorization valid or invalid, counts as submitted. Otherwise the order turns invalid with the upstream error.
 - **A local failure is final** (RFC 8555 §7.1.6): the order, its authorizations and its challenges read invalid, even when the upstream CA validates them later. Finalize answers `orderNotReady` without an upstream call.
 - **Retry**: the client's next order on the same names is validated again. When the upstream CA already validated the authorization, the new order reuses it and is `ready` at once, with no new validation.
-- **TXT records** of the failed order are removed, unless another pending order shares the authorization. The record of a challenge submitted, or whose submission is in flight or unconfirmed, goes two minutes later, since the CA may still read it. If a service stop lost that deletion, it runs at the next read of the order.
+- **TXT records** of the failed order are removed, unless another pending order shares the authorization. The record of a challenge submitted, or whose submission is in flight or unconfirmed, goes two minutes later, since the CA may still read it. If a service stop lost that deletion, it runs at the next read of the order. Since v2.252 the `acme_order_recovery` task, every 15 minutes, also deletes it when no client reads the order again, unless another pending order still needs the value.
 - **badNonce**: an upstream `badNonce` answer is retried up to three times with the nonce it carries, by the proxy and by the ACME client (RFC 8555 §6.5).
 
 #### Authorization deactivation (v2.246)
 
-A client can deactivate an authorization (RFC 8555 §7.5.2), as lego does after a failed validation, on the native server and through the proxy. The proxy deactivates the upstream authorization only when no other pending order shares it; otherwise only the requesting client's order sees it deactivated. Either way that order becomes invalid.
+A client can deactivate an authorization (RFC 8555 §7.5.2), as lego does after a failed validation, on the native server and through the proxy. The proxy deactivates the upstream authorization only when no other pending order shares it; otherwise only the requesting client's order sees it deactivated. Either way a pending order becomes invalid. An order the upstream CA already issued stays valid with its certificate, since valid is final (RFC 8555 §7.1.6).
 
 #### DNS UPDATE listener (v2.246)
 

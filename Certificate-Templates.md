@@ -69,7 +69,9 @@ A template describes end-entity certificates: the CA-only key usages `keyCertSig
 
 **Names taken from the CN (v2.252).** On Sign CSR, EST and WSTEP, a request without SAN gets a DNS name from its CN only when the CN is in DNS name syntax. A one-label CN (`intranet`) gives one only on a host type: a server, device or combined certificate. A client or code signing certificate needs a dotted CN, and an S/MIME certificate or a sub-CA never gets one. A host-like server CN that gives no DNS name returns a notice.
 
-**S/MIME CN and name constraints (v2.252).** The dotted CN of an S/MIME certificate (`john.doe`) names a person. It is checked as a DNS name against the CA's [name constraints](CA-Management#advanced-constraints) only when the certificate also carries serverAuth, anyExtendedKeyUsage or no EKU. SCEP always checks it.
+**S/MIME CN and name constraints (v2.252).** The dotted CN of an S/MIME certificate (`john.doe`) names a person. It is checked as a DNS name against the CA's [name constraints](CA-Management#advanced-constraints) only when the certificate also carries serverAuth, anyExtendedKeyUsage or no EKU. SCEP applies the same rule to the EKUs it issues.
+
+**Recorded certificate type (v2.252).** EST, WSTEP and SCEP certificates record the type they are signed as, shown in their details and in the API of a renewal approval request. EST records device. SCEP and WSTEP share one rule on the issued EKUs: serverAuth, anyExtendedKeyUsage or no EKU gives server; emailProtection or EFS gives email; clientAuth, or Smartcard Logon alone or with clientAuth, gives client; code signing alone gives code signing; any other set gives server. A WSTEP template with EFS alone, Smartcard Logon alone or code signing alone is therefore no longer issued as a server certificate. Certificates issued earlier keep their recorded type.
 
 ## qcStatements (ETSI EN 319 412-5)
 

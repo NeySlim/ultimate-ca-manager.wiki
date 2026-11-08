@@ -36,7 +36,7 @@ UCM can run in an existing schema other than `public`, selected by a `search_pat
 
 ### Errors and logs
 
-Database errors do not quote the values bound to a statement, in the logs or in API messages, since v2.249: an unencrypted private key could otherwise land there. Since v2.251, on PostgreSQL, the quoted statement, the refused row of a NOT NULL or CHECK violation and the input a data error quotes are removed as well; the error's first line, its other DETAIL lines (a duplicate key, for instance), HINT and SQLSTATE are kept.
+Database errors do not quote the values bound to a statement, in the logs or in API messages, since v2.249: an unencrypted private key could otherwise land there. Since v2.251, on PostgreSQL, the quoted statement, the refused row of a NOT NULL or CHECK violation and the input a data error quotes are removed as well; the error's first line, its other DETAIL lines (a duplicate key, for instance), HINT and SQLSTATE are kept. Since v2.252 the message is rebuilt from the error's fields, so the masking no longer depends on the server's language (`lc_messages`), and a data error keeps only its SQLSTATE.
 
 > **Admin lockout fix (v2.141)** — switching the active backend from PostgreSQL back to SQLite no longer locks out the admin account. The password hash from the SQLite source-of-truth is preserved across the swap and the in-process SQLAlchemy session pool is rebuilt before the next login attempt. Previously the swap could leave a stale connection pool pointing at the old backend, causing the next admin login to fail with `Invalid credentials`.
 

@@ -133,7 +133,7 @@ Transport-level HTTP authentication per RFC 4559, exactly like IIS Windows Integ
 |---------|-------------|
 | Domain Controllers / Port | One domain controller per row, each by its own hostname, tried in order with failover (since v2.233); default port 389 |
 | LDAPS / Verify SSL | LDAP over SSL/TLS, with optional custom CA bundle. Naming each DC by its own hostname is what makes Verify SSL usable on a multi-DC domain: a DC certificate names only its own host |
-| Base DN | Search base, e.g. `DC=example,DC=com` |
+| Base DN | Search base, e.g. `DC=example,DC=com`. Its `DC=` components name the Kerberos realm; since v2.252 a base DN without one is refused at save (400) |
 | Bind DN / Password | Service account for lookups — the bind password is **encrypted at rest**. Both are required while the connector is enabled (since v2.233) |
 | Health Check Interval | Seconds between real binds to each DC (default 120). An unreachable DC is skipped at enrollment time; the verdict shows on the settings row and against each DC, expires, and never rules out every DC |
 | Test Connection | Verifies connectivity and credentials before saving |
@@ -212,6 +212,21 @@ This gives a "hybrid subject template": organizational identity controlled centr
 On **Kerberos-bound issuance**, when the AD Connector is enabled, UCM embeds the authenticated requester's AD SID in the issued certificate as the **SID security extension** (`szOID_NTDS_CA_SECURITY_EXT`, OID `1.3.6.1.4.1.311.25.2`) — the same extension real AD CS adds automatically, and what domain controllers use for **strong certificate mapping** under [KB5014754](https://support.microsoft.com/topic/kb5014754-certificate-based-authentication-changes-on-windows-domain-controllers-ad2c23b0-15d8-4340-a468-4d4f3b188f16) (certificate-based authentication enforcement).
 
 Unlike the other AD Connector features this is **unconditional** (no per-template opt-in) and applies to naked and fully-populated Kerberos-bound CSRs alike. Fail-closed: if the connector is enabled but the SID lookup fails for a request, issuance is **refused** rather than issuing a weaker-mapped certificate. If the connector is not configured at all, the extension simply is not added. UsernamePassword-bound requests never get it — there is no per-request AD principal to resolve.
+
+**Fail-closed resolution (v2.252).** With the connector enabled, a Kerberos request is refused whenever the connector cannot resolve its principal, instead of being issued without the SID extension:
+
+| Case | Answer |
+|------|--------|
+| Principal of another realm than the connector's domain | 400 `The requester's realm is not served by the directory connector` |
+| Malformed principal, naming no account | 400 `The requester's principal names no directory account` |
+| Account absent from the directory | 400 `The requester was not found in the directory` |
+| objectSid missing or malformed | 400 `The requester has no usable directory identity` |
+| Connector without a server, or without a base DN naming a realm (no `DC=` component) | 500 `Could not resolve requester identity for strong certificate mapping` |
+| No domain controller answers, or a search returns an LDAP error | 500, same message |
+
+A 400 is an `s:Sender` fault, a 500 an `s:Receiver` one. The LDAP result code of each search is read: a busy or unavailable DC, a time limit, a base DN the DC does not hold or missing read rights counts as a directory failure, not as an account not found. A base DN written with spaces (`DC=corp, DC=example`) names its realm as Active Directory reads it.
+
+> **Upgrade note (v2.252):** users and computers of a trusted realm other than the connector's domain are now refused on the Kerberos binding. They can use the Username/Password binding, or a UCM whose connector points at their own domain.
 
 ---
 
@@ -300,9 +315,9 @@ GPO submitted a subject-less CSR but UCM could not derive a subject from AD. Che
 
 ### "Could not resolve requester identity for strong certificate mapping"
 
-The AD Connector is enabled but could not query the directory for the requester's SID: no domain controller answered, or the connector has no server or base DN. The fault is `s:Receiver` with HTTP 500 (v2.252). Issuance fails closed: fix connectivity or the connector settings, or disable the connector if AD lookups are not wanted.
+The AD Connector is enabled but could not query the directory for the requester's SID: no domain controller answered, a search returned an LDAP error, or the connector has no server or no base DN naming a realm. The fault is `s:Receiver` with HTTP 500 (v2.252). Issuance fails closed: fix connectivity or the connector settings, or disable the connector if AD lookups are not wanted.
 
-Since v2.252 an account the directory does not hold gets 400 `The requester was not found in the directory`, and an account whose objectSid is missing or malformed gets 400 `The requester has no usable directory identity`.
+Since v2.252 an account the directory does not hold gets 400 `The requester was not found in the directory`, and an account whose objectSid is missing or malformed gets 400 `The requester has no usable directory identity`. The other refusals are listed under [Strong Certificate Mapping](#strong-certificate-mapping-v2208-kb5014754).
 
 ### Enrollment fails with `CERTSRV_E_PROPERTY_EMPTY`
 

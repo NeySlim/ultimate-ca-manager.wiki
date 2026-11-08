@@ -117,8 +117,7 @@ At Gunicorn startup (before workers fork), `_load_mtls_config()` reads the datab
 `middleware/mtls_middleware.py` registers a `@app.before_request` handler (`process_client_certificate()`) that runs on **every request**:
 
 1. **Skip conditions:**
-   - User already has an active certificate session
-   - User has an active non-certificate session (password/LDAP/WebAuthn — don't override)
+   - A valid session of any method already exists (certificate, password, LDAP, WebAuthn): the client certificate is not checked, and a non-certificate session is never overridden
    - mTLS is disabled globally
    - Static file requests: a path outside `/api/` whose last segment holds a dot (favicon, bundle, font). Browsers fetch them without the session cookie, so they never open a session, and a page load logs in once (v2.252)
 2. **Extract certificate** via `_extract_certificate()`:
@@ -128,6 +127,8 @@ At Gunicorn startup (before workers fork), `_load_mtls_config()` reads the datab
 4. **Authenticate** via `MTLSAuthService.authenticate_certificate(cert_info)`
 5. **If matched:** Create session (`user_id`, `username`, `role`, `auth_method='certificate'`, `cert_serial`) and set `g.user`, `g.auth_cert`, `g.auth_method`
 6. **If not matched:** Store error in `g.cert_error` (non-blocking — other auth methods still work)
+
+**Expired session (v2.252).** When a session expires, opened by password or by certificate, the parallel calls still carrying its cookie share one new certificate session. The first call opens it; the others, presenting the same certificate within 60 seconds, join it. One `login_success` event is written instead of one per call. The web interface redirects to the login page once for a burst of 401 answers.
 
 ### Serial Number Matching
 

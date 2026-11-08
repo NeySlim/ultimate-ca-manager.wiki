@@ -608,7 +608,7 @@ sudo chmod 600 /etc/ucm/master.key /etc/ucm/ucm.env
 - All error responses use generic messages — internal details are never leaked to clients
 - Stack traces and detailed error information are logged server-side only (`/var/log/ucm/ucm.log`)
 - Database errors, file system errors, and third-party service failures all return safe, generic messages
-- Database errors do not quote the values bound to their statement, private keys included, in logs or API messages (since v2.249). On PostgreSQL the server's own message is cleaned too since v2.251: the quoted statement, the refused row of a NOT NULL or CHECK violation and the input a data error quotes are removed, while its first line, the other DETAIL lines (such as the key of a duplicate), HINT and SQLSTATE are kept
+- Database errors do not quote the values bound to their statement, private keys included, in logs or API messages (since v2.249). On PostgreSQL the server's own message is cleaned too since v2.251: the quoted statement, the refused row of a NOT NULL or CHECK violation and the input a data error quotes are removed, while its first line, the other DETAIL lines (such as the key of a duplicate), HINT and SQLSTATE are kept. Since v2.252 this no longer depends on the server's language, and a data error keeps only its SQLSTATE
 - Error responses follow a consistent format via centralized `error_response()` helper
 
 **Security Headers:**
