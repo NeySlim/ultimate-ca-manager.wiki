@@ -680,7 +680,31 @@ Since 2.243, when a revocation policy requires approval for the caller, the cert
 
 **Permission**: `write:certificates`
 
-Upload a certificate file (PEM, DER, or PKCS#12) as multipart form data, with optional private key.
+Upload a certificate (PEM, DER, PKCS#7 or PKCS#12) as multipart form data, with its private key if any.
+
+| Field | Description |
+|-------|-------------|
+| `file` | Certificate file (or `pem_content` with pasted PEM text) |
+| `password` | PKCS#12 or encrypted key password |
+| `name` | Display name (default: CN, then first DNS SAN) |
+| `ca_id` | Issuing CA (default: found from the certificate's AKI, then issuer DN) |
+| `import_key` | Store the private key (default `true`) |
+| `update_existing` | Replace a certificate already held (default `true`; `false` answers `409`) |
+
+To import a key in PEM, put it in the same file as the certificate. Only the first certificate of a PEM file is read: import the intermediates separately (a CA certificate is detected and stored as a key-less CA, which needs `write:cas`). A key that does not match the certificate is refused (`400`).
+
+**Replacing a certificate.** When a certificate with the same subject and issuer exists, it is updated in place and keeps its ID (`200`); otherwise a new one is created (`201`). A stored key that no longer matches is unbound unless the new key is sent. Several homonyms that the key cannot tell apart answer `409`. A certificate issued for a CSR pending in UCM completes that request instead.
+
+Renewing an externally issued certificate from a script:
+
+```bash
+cat cert.pem key.pem > bundle.pem
+curl -sS -H "X-API-Key: $UCM_API_KEY" \
+  -F file=@bundle.pem -F name=www.example.com \
+  https://ucm.example.com:8443/api/v2/certificates/import
+```
+
+The import does not trigger deploy bindings: push with `POST /api/v2/deploy/bindings/{id}/deploy` (see [Deploy Hooks Endpoints](#deploy-hooks-endpoints-since-v2215)).
 
 ### Upload Private Key
 
