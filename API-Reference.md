@@ -704,7 +704,7 @@ curl -sS -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com:8443/api/v2/certificates/import
 ```
 
-The import does not trigger deploy bindings: push with `POST /api/v2/deploy/bindings/{id}/deploy` (see [Deploy Hooks Endpoints](#deploy-hooks-endpoints-since-v2215)).
+Since v2.253, an import that replaces a certificate under a new serial number counts as a renewal and queues its deploy bindings (see [Deploy Hooks Endpoints](#deploy-hooks-endpoints-since-v2215)); re-importing the same serial queues nothing. Up to v2.252 the import does not trigger them: push with `POST /api/v2/deploy/bindings/{id}/deploy`.
 
 ### Upload Private Key
 
