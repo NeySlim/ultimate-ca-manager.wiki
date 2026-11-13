@@ -1,6 +1,6 @@
 # SSO Authentication
 
-**Version:** 2.252
+**Version:** 2.254
 
 UCM supports three Single Sign-On protocols, all configured from **Settings → SSO**:
 

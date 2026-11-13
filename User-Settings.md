@@ -1,6 +1,6 @@
 # User Settings
 
-**Version:** 2.252
+**Version:** 2.254
 
 ## My Account
 
