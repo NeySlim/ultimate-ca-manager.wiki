@@ -1,6 +1,6 @@
 # CRL & CDP Distribution Guide
 
-**Version:** 2.254  
+**Version:** 2.254.1  
 **Status:** ✅ Production Ready
 
 Complete guide to Certificate Revocation Lists (CRL), Delta CRLs, Distribution Points (CDP), and the HTTP Protocol Server in UCM.

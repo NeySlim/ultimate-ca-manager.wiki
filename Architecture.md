@@ -462,7 +462,7 @@ In Docker: no ucm-watcher — Gunicorn handles signals directly.
 ### Health Check
 
 ```
-GET /health  →  { "status": "ok", "version": "2.254" }
+GET /health  →  { "status": "ok", "version": "2.254.1" }
 ```
 
 No authentication required. Used by load balancers, Docker health checks, and the frontend reconnect loop.

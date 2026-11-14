@@ -1,5 +1,5 @@
 # Import from OPNsense
-**Version:** 2.254
+**Version:** 2.254.1
 
 ## Overview
 
