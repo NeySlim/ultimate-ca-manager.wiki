@@ -56,7 +56,7 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `INITIAL_ADMIN_EMAIL` | `admin@localhost` | First-run admin email |
 
 The Docker image reads `UCM_INITIAL_ADMIN_PASSWORD`, and since 2.243 `INITIAL_ADMIN_PASSWORD` too. With the Helm chart, set `initialAdminPassword`: before 2.243 it had no effect and every install started with `changeme123`.
-| `RATE_LIMIT_ENABLED` | `true` | Enable rate limiting |
+| `RATE_LIMIT_ENABLED` | `true` | Enable rate limiting. Write `true` or `false` exactly: `1`, `yes` and `on` are not read as `true` by every limiter and leave the route limits off |
 | `RATE_LIMIT_AUTH_RPM` / `RATE_LIMIT_AUTH_BURST` | `30` / `10` | Per-IP limit on login endpoints (requests per minute / burst); password login is also capped at 5 per minute per IP |
 | `RATE_LIMIT_STANDARD_RPM` / `RATE_LIMIT_STANDARD_BURST` | `600` / `100` | Per-IP limit on the API and the endpoints without a rule of their own; a client outside the LAN is also capped at 200 per minute and 2,000 per hour per route |
 | `RATE_LIMIT_HEAVY_RPM` / `RATE_LIMIT_HEAVY_BURST` | `60` / `15` | Per-IP limit on costly routes (certificate issuance, CSR signing, the CA endpoints; Smart Import and SSH imports get a fraction of it) |

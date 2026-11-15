@@ -593,7 +593,7 @@ sudo chmod 600 /etc/ucm/master.key /etc/ucm/ucm.env
 | `RATE_LIMIT_STANDARD_RPM` / `_BURST` | 600 / 100 | Other API routes, `/ca/`, `/tsa` |
 | `RATE_LIMIT_PROTOCOL_RPM` / `_BURST` | 500 / 100 | OCSP and CDP; ACME, SCEP and EST get half |
 | `RATE_LIMIT_WHITELIST` | `127.0.0.1,::1` | Never limited |
-| `RATE_LIMIT_ENABLED` | `true` | Set to `false` to disable rate limiting |
+| `RATE_LIMIT_ENABLED` | `true` | Set to `false` to disable rate limiting. Write `true` or `false` exactly: `1`, `yes` and `on` are not read as `true` by every limiter and leave the route limits off |
 | `RATE_LIMIT_TRUST_LAN` | `true` | Private, loopback and link-local clients bypass rate limiting |
 
 > ⚠️ **Rate limiting is bypassed by default for all private (RFC1918), loopback, and link-local source addresses** (`RATE_LIMIT_TRUST_LAN`, since v2.155). On LAN-only deployments it does not slow down local brute-force attempts unless you set `RATE_LIMIT_TRUST_LAN=0`. Account lockout is independent of the source IP and remains active.
