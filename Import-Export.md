@@ -1,5 +1,10 @@
 # Import & Export
-Comprehensive certificate and data import/export capabilities.
+
+**Version:** 3.0
+
+Certificate and data import and export. Imports and exports of the whole inventory are on the **Operations** page (`/operations`, in the **Administration** group of the **Modules** menu, or through the search), with its three sections **Import**, **Export** and **Bulk Actions** in a table of contents; `/operations?tab=export` or `?tab=bulk` opens a section, and the former `/import` address leads there.
+
+![Operations, Import](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/operations.png)
 
 ## Smart Import
 
@@ -7,7 +12,7 @@ UCM's intelligent import system automatically detects and processes various cert
 
 ### Accessing Import
 
-Navigate to **Operations** > **Import** tab. The Operations page is shown to administrators only; the import API itself needs `write:certificates` (plus `write:cas` when the content holds CA certificates).
+Open **Operations** › **Import** and click **Import files…**: Smart Import opens in its dialog. The Operations page is shown to administrators only; the import API itself needs `write:certificates` (plus `write:cas` when the content holds CA certificates). A certificate or a CA can also be imported from the Certificates and Authorities pages.
 
 ### Supported Formats
 
@@ -17,14 +22,16 @@ Navigate to **Operations** > **Import** tab. The Operations page is shown to adm
 | DER | .der, .cer | Binary format |
 | PKCS#12 | .pfx, .p12 | Certificate + private key |
 | PKCS#7 | .p7b, .p7c | Certificate chain without private key |
+| Private key | .key | Matched to its certificate |
+| CSR | .csr | Stored as a pending request |
 
 ### Import Process
 
-1. Click **Import** or drag-and-drop files
-2. UCM automatically detects format
-3. Review detected certificates
-4. Choose what to import (CAs, certificates, keys, CSRs) and whether to skip duplicates
-5. Click **Import**
+1. Drop files on the dialog or choose them, or paste PEM content; give the password of an encrypted file (one per file, or **Use same password for all files**)
+2. Click **Analyze**: UCM detects the format and lists the objects, the chains (Complete or Incomplete, linked to a managed CA or verified in the trust store) and the key pairs; nothing is imported at this step
+3. Tick the objects to import
+4. Under **Import Options**, choose what to import (CAs, certificates, keys, CSRs) and whether to skip duplicates
+5. Click **Import**; the result lists what was imported and what was skipped
 
 ### Chain Detection
 
@@ -32,7 +39,10 @@ UCM automatically:
 - Identifies certificate chains
 - Orders certificates correctly
 - Links to existing CAs if matching
-- Completes a pending CSR whose public key is the certificate's (since v2.225): the CSR record receives the certificate and keeps its private key, instead of a separate keyless record being created. This is the return path of a CSR generated in UCM and signed by an external CA — see [Certificate Operations](Certificate-Operations#for-a-certificate-from-an-external-ca-since-v2225)
+- Chains a CA under the stored CA whose key signed it, whatever the order of the files, rather than one of the same name; an issuer stored both as a root and as a cross certificate of the same key is taken as the self-signed root
+- Finds an issuer held in the trust store on every installation, PostgreSQL included
+- Leaves without a parent a CA whose parent signature cannot be verified here (a parent key type the server does not handle, such as SLH-DSA or GOST), and names its probable parent: confirm it on the CA page (`POST /api/v2/cas/{id}/parent-confirmation`)
+- Completes a pending CSR whose public key is the certificate's (since v2.225): the CSR record receives the certificate and keeps its private key, instead of a separate keyless record being created. This is the return path of a CSR generated in UCM and signed by an external CA, see [Certificate Operations](Certificate-Operations#for-a-certificate-from-an-external-ca-since-v2225)
 
 ### What Gets Imported
 
@@ -43,6 +53,16 @@ UCM automatically:
 - Cross-certificates (since v2.247): a CA certificate with the subject and key of a CA already in UCM, under another issuer, never replaces that CA's certificate. On a self-signed root it is attached as a cross-certificate; on an intermediate the import answers 409 and offers **Attach as cross certificate** or **Replace** (API `cross_mode` = `auto`, `attach`, `replace` or `refuse`; the 409 carries `details.code = "cross_certificate_detected"`, `details.ca_id` and `details.options`). A root rollover (same issuer name, new key) replaces the certificate as a renewal does. Smart Import attaches one found next to a held root (`cross_certificate_attached`) or leaves it out (`cross_certificate_skipped`) and keeps the root whatever the file order. See [CA Management](CA-Management#cross-signed-ca-certificates-since-v2247)
 - ✅ CSRs (stored as pending requests on the CSRs page, with their private key when the file contains it; API option `import_csrs`, on by default). Since 2.243 this includes Windows and Intune requests (Basic Constraints `CA:FALSE` with a path length)
 
+### What Is Refused (3.0)
+
+- A certificate whose extensions cannot be read (an extension repeated or malformed): refused with a per-item error naming the extension, on every import path
+- A CA whose RSA key is under 2048 bits, when it arrives with its private key (the same CA without its key is still imported, for chains); in a batch only that CA is skipped and named
+- A CSR signed with SHA-1 or MD5: "CSR signed with an unsupported hash algorithm"
+- In FIPS mode, a CA or certificate with an ML-DSA key unless the loaded FIPS module approves ML-DSA
+- UCM cannot read an ML-DSA key from a PKCS#12 file yet: import post-quantum keys as PEM or DER
+
+A new certificate imported, or one completing a pending CSR, fires `certificate.imported`; an imported CA announces `ca.created` and `ca.updated`, and an imported CSR `csr.submitted`. Replacing a certificate through `POST /api/v2/certificates/import` with a new serial fires the renewal event, so its deploy bindings, webhooks and HTTPS binding follow as after a renewal.
+
 ---
 
 ## Bulk Export
@@ -51,7 +71,11 @@ Export multiple certificates at once.
 
 ### Accessing Export
 
-Navigate to **Operations** > **Export** tab.
+Open **Operations** › **Export**: **Export All Certificates** and **Export All CAs**, each as a **PEM Bundle** or a **P7B Bundle**, one line each with its **Download** button.
+
+![Operations, Export](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/import-export.png)
+
+**Bulk Actions** exports a selection: tick certificates or CAs (filtered by status and issuing CA, with a search) and choose Export. The page announces the number of certificates actually exported (`X-Exported-Count`); an unreadable row is skipped and named (`X-Skipped-Certificates`, `X-Skipped-CAs`).
 
 ### Export Formats
 
@@ -60,7 +84,7 @@ Navigate to **Operations** > **Export** tab.
 | PEM Bundle | All certs in one file | General purpose |
 | PKCS#7 (P7B) | Certificate bundle | Chain validation |
 
-Bulk export never includes private keys. For DER, PKCS#12, or JKS (with private key), export certificates individually — see [Certificate Export](Certificate-Export).
+Bulk export never includes private keys. For DER, PKCS#12, or JKS (with private key), export certificates individually: see [Certificate Export](Certificate-Export). The Certificates page also exports its list as PEM, CSV or JSON.
 
 ---
 
@@ -106,16 +130,24 @@ curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem&include
 # Bulk export (all certificates, PEM or P7B)
 curl -X GET "https://ucm:8443/api/v2/certificates/export?format=pem" \
   -H "X-API-Key: $UCM_API_KEY"
+
+# Export of selected certificates
+curl -X POST "https://ucm:8443/api/v2/certificates/bulk/export" \
+  -H "X-API-Key: $UCM_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"ids": [1, 2, 3], "format": "pem"}'
 ```
+
+An export that carries a private key is a POST with a JSON body: a GET asking for a key answers `400` (see [Certificate Export](Certificate-Export)).
 
 ---
 
 ## Tips
 
-1. **Password protection** - Always use strong passwords for PKCS#12 exports
-2. **Chain inclusion** - Include CA chain for easier deployment
-3. **Regular exports** - Schedule periodic exports for backup
-4. **Format selection** - Match format to destination system requirements
+1. **Password protection**: always use strong passwords for PKCS#12 exports
+2. **Chain inclusion**: include the CA chain for easier deployment
+3. **Backups**: for a full copy of the data, use [Backup & Restore](Backup-Restore), not exports
+4. **Format selection**: match the format to the destination system
 
 ---
 

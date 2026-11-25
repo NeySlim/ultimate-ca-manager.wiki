@@ -10,31 +10,36 @@ Getting started with Ultimate Certificate Manager after installation.
 Access the web interface at: `https://your-server:8443`
 
 **Credentials:**
-- Username: `admin`
-- Password: `changeme123`
+- Username: `admin` (or the `INITIAL_ADMIN_USERNAME` you set)
+- Password: the one you provided at installation (`INITIAL_ADMIN_PASSWORD_FILE` or `INITIAL_ADMIN_PASSWORD`), or the one UCM generated at its first start:
+  ```bash
+  sudo cat /opt/ucm/data/initial-admin-password            # DEB or RPM
+  docker exec ucm cat /opt/ucm/data/initial-admin-password  # Docker
+  ```
 
-⚠️ **The first login must set a new password.** Until then the server refuses every other request of that session, API included.
+UCM has no default password. ⚠️ **A generated password must be changed at the first login.** Until then the server refuses every other request of that session, API and WebSocket included. See [First Access](Installation-Guide#first-access).
 
 ---
 
 ### 2. Change Admin Password
 
-After logging in for the first time:
+After logging in with a generated password:
 
 1. You'll be prompted to change your password
-2. Enter a strong password (minimum 12 characters recommended)
-3. Confirm the new password
-4. Click "Change Password"
+2. Enter a strong password that meets the password policy (**Settings** > **Security**)
+3. Confirm the new password and save: the `initial-admin-password` file is deleted
+
+To change it later, open **My Account** from the account menu (your initials, right end of the top bar), **Security** tab.
 
 ---
 
 ### 3. Configure Basic Settings
 
-Navigate to **Settings** (General, HTTPS and the other tabs)
+Open **Modules** > **Administration** > **Settings**: its sections (General, HTTPS, SMTP and the others) sit on one page, listed in a table of contents
 
 #### HTTPS Certificate
 - By default, UCM uses a self-signed certificate
-- Upload your own certificate for production use
+- Apply a certificate issued by UCM, or import your own, in the **HTTPS** section; the binding follows renewals
 - Or configure Let's Encrypt/ACME for automatic certificates
 
 #### SMTP Configuration (Email Notifications)
@@ -42,62 +47,62 @@ Navigate to **Settings** (General, HTTPS and the other tabs)
 - Test email delivery
 - Set notification thresholds
 
-#### Server FQDN
-- Set your server's fully qualified domain name
-- Used for SCEP, OCSP, and CRL URLs
-- Example: `ucm.example.com`
+#### Base URLs
+- Set the **Base URL** and the **Protocol Base URL** in the **General** section
+- Used for the web interface and for the SCEP, OCSP, CRL and AIA URLs
+- Example: `https://ucm.example.com:8443` and `http://ucm.example.com:8080`
 
 ---
 
 ### 4. Create Your First Certificate Authority
 
-Navigate to **Certificate Authorities** → **Create CA**
+Open **Authorities** in the top bar → **Create CA**
 
 **Basic Options:**
-- **CA Name**: Internal Root CA
-- **Key Type**: RSA 4096 or EC P-384
-- **Validity**: 10 years (3650 days) for root CA
-- **Subject DN**:
-  - CN: Internal Root CA
-  - O: Your Organization
-  - C: US
+- **Type**: Root CA (Self-signed)
+- **Common Name**: Internal Root CA
+- **Organization**, **Country**: Your Organization, US
+- **Key Algorithm** and **Key Size**: RSA 4096 or ECDSA P-384
+- **Validity Period**: 10 years or more for a root CA
 
 **Advanced Options:**
-- Enable CRL Distribution
-- Enable OCSP
-- Set key usage constraints
+- **Advanced Constraints (RFC 5280)**: path length, name constraints
+- **Certificate Profile (RFC 5280)**: signature digest, key usage and extended key usage
+- **Compliance profile** (ANSSI, BSI or EU) and **Key Storage** (local or HSM)
 
-Click **Create CA** to generate your root certificate authority.
+Click **Create CA** to generate your root certificate authority. CRL distribution and OCSP are set up per CA on the **CRL / OCSP** page (**Modules** > **Protocols**).
 
 ---
 
 ### 5. Issue Your First Certificate
 
-Navigate to **Certificates** → **Create Certificate**
+Open **Certificates** in the top bar → **Issue**
 
-**Certificate Details:**
-- **Common Name**: server.example.com
-- **Subject Alternative Names**: DNS:server.example.com
-- **Key Type**: RSA 2048 or EC P-256
-- **Validity**: 1 year (365 days)
+**Configure:**
+- **Template**: Web Server (TLS/SSL), or No template
+- **Authority**: the CA that signs it
+- **Common name**: server.example.com
+- **Alternative names (SAN)**: DNS server.example.com
+- **Key algorithm**: RSA 2048 or ECDSA P-256
+- **Validity in days**: 365
 
-**Usage:**
-- Select appropriate key usage (Server Authentication, Client Authentication, etc.)
-- Add any extended key usages needed
+**Advanced:**
+- **Certificate type** sets the key usages and the base extended key usages (Server Authentication, Client Authentication, etc.)
+- Add any other extended key usages needed
 
-Click **Issue Certificate** to create the certificate.
+Click **Review the request**, check it, then **Issue the certificate**. When a policy requires approval, the request waits in **Approvals** instead.
 
 ---
 
 ### 6. Download and Use Your Certificate
 
-After issuance:
+After issuance, click the certificate in the list: it opens in the inspector. **Export** offers:
 
 1. **Download formats:**
-   - PEM (certificate + key)
-   - PKCS#12 (.p12/.pfx) with password
-   - Certificate only
-   - Chain + Certificate
+   - PEM, with the certification chain and the private key as options
+   - DER
+   - PKCS#7 (certificates only)
+   - PKCS#12 (.p12) or JKS, with a password
 
 2. **Install on your server:**
    ```bash
@@ -126,8 +131,8 @@ After issuance:
 
 ### User Interface
 
-- **[Theme Customization](Themes)** - Choose from 6 theme variants
-- **[Dashboard Overview](Dashboard)** - Monitor your PKI
+- **[Themes](Themes)** - Atelier or Aurore, each dark, light or following the system
+- **[Overview (Dashboard)](Dashboard)** - Monitor your PKI
 
 ---
 
@@ -147,15 +152,18 @@ After issuance:
 
 | Task | Location |
 |------|----------|
-| Create CA | Certificate Authorities → Create CA |
-| Issue Certificate | Certificates → Create Certificate |
-| Revoke Certificate | Certificates → [Certificate] → Revoke |
-| View CRL | CRL & OCSP |
-| SCEP URL | Protocols → SCEP → Info |
-| OCSP URL | CRL & OCSP |
-| Change Password | My Account (user menu) |
-| Add User | Administration → Users |
-| System Logs | Administration → System Logs |
+| Create CA | Authorities → Create CA |
+| Issue Certificate | Certificates → Issue |
+| Revoke Certificate | Certificates → [Certificate] → ⋯ → Revoke the certificate… |
+| Compare Certificates | Certificates → tick 2 to 4 rows → Compare |
+| View CRL | Modules → Protocols → CRL / OCSP |
+| SCEP URL | Modules → Protocols → SCEP → Configuration |
+| OCSP URL | Modules → Protocols → CRL / OCSP |
+| Change Password | My Account (account menu) → Security |
+| Lock the session | Account menu → Lock (Alt+Shift+L) |
+| Add User | Modules → Administration → Users |
+| System Logs | Modules → Administration → System Logs |
+| Audit Log | Activity |
 
 ---
 
@@ -182,7 +190,7 @@ sudo journalctl -u ucm -n 50
 
 ### SCEP Not Working
 
-- Verify SCEP is enabled in Protocols → SCEP → Config
+- Verify SCEP is enabled in Modules → Protocols → SCEP, Configuration view
 - Check SCEP URL is accessible
 - Review SCEP server logs
 
@@ -190,8 +198,8 @@ sudo journalctl -u ucm -n 50
 
 ## Tips & Tricks
 
-- Use **keyboard shortcuts** for quick navigation
-- **Favorite CAs** for quick access
+- Press **Ctrl K** to search pages, actions and objects, and **?** for the help of the current page
+- **Pin** up to three modules in the top bar from the **Modules** menu
 - Use **filters** to find certificates quickly
 - Set up **email notifications** for expiring certificates
 - Use **certificate templates** for common certificate types
@@ -201,5 +209,5 @@ sudo journalctl -u ucm -n 50
 
 **Need Help?** Check [Troubleshooting](Troubleshooting) or [FAQ](FAQ)
 
-**Last Updated**: 2026-10-19  
-**Version**: 2.244
+**Last Updated**: 2026-11-25  
+**Version**: 3.0

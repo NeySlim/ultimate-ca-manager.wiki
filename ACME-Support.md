@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 2.254.1  
+**Version:** 3.0  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -61,13 +61,13 @@ Connect to any RFC 8555-compliant CA:
 ### External Account Binding (EAB)
 Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4), UCM supports EAB on **both sides**:
 
-**As a client** — UCM connects to a CA that requires EAB:
+**As a client**: UCM connects to a CA that requires EAB:
 - ZeroSSL, HARICA, Google Trust Services, and most enterprise CAs
 - Configure **EAB Key ID** and **HMAC Key** in client settings
 - HMAC key is base64url-encoded (as provided by the CA)
 
-**As a server (v2.139+)** — UCM issues EAB credentials of its own:
-- Manage credentials under **ACME → EAB Credentials** (issue, list, edit notes and allowed domains, revoke `kid` / `hmac` pairs); to rotate, issue a new pair and revoke the old one
+**As a server (v2.139+)**: UCM issues EAB credentials of its own:
+- Manage credentials under **ACME → EAB credentials** (issue, list, edit notes and allowed domains, revoke `kid` / `hmac` pairs); to rotate, issue a new pair and revoke the old one
 - Distribute the `kid` + HMAC to clients (cert-manager, certbot, acme.sh)
 - Clients sign a JWS over the MAC key on `newAccount` to bind their account
 - Revoking a `kid` refuses new bindings; existing bound accounts continue to work
@@ -77,17 +77,17 @@ Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3
 - Brings UCM in line with public ACME CAs (Let's Encrypt EAB, ZeroSSL, Google Trust Services)
 - Backup/restore round-trips `acme_eab_credentials` alongside `acme_accounts`
 
-**Per-credential domain restrictions (since v2.204)** — each EAB credential can be limited to the domains it may request certificates for:
+**Per-credential domain restrictions (since v2.204)**: each EAB credential can be limited to the domains it may request certificates for:
 
 | Pattern | Meaning |
 |---------|---------|
-| `*` | Any domain (the default — existing credentials stay unrestricted after upgrade, new ones default to unrestricted) |
+| `*` | Any domain (the default: existing credentials stay unrestricted after upgrade, new ones default to unrestricted) |
 | `*.example.com` | All sub-domains of `example.com` |
 | Explicit list | Only the listed names |
 | Empty list | Blocks issuance entirely |
 
-- Enforced on **new-order and new-authz**, on both the built-in ACME server and the ACME proxy — non-matching identifiers are refused with `rejectedIdentifier`
-- Restrictions are only meaningful when EAB is **required** (`acme_eab_required`) — otherwise clients can simply register without a credential
+- Enforced on **new-order and new-authz**, on both the built-in ACME server and the ACME proxy; non-matching identifiers are refused with `rejectedIdentifier`
+- Restrictions are only meaningful when EAB is **required** (`acme_eab_required`); otherwise clients can simply register without a credential
 
 ### Custom DNS Resolvers (DNS-01, v2.139+)
 Resolvers used to check `_acme-challenge` TXT records, for the client, the proxy and the ACME server (SystemConfig `acme.dns01_nameservers`, comma-separated):
@@ -95,11 +95,11 @@ Resolvers used to check `_acme-challenge` TXT records, for the client, the proxy
 - Useful when the authoritative server is internal and not reachable from public resolvers
 - Avoids public-resolver caching during fast automated renewals
 - Entries accept `host:port` (since v2.205) for resolvers not listening on port 53, e.g. a loopback-only BIND or a dnsmasq instance on an alternate port; since v2.239 each entry keeps its own port and `[ipv6]:port` is accepted
-- **Resolver mode (v2.239)**, under ACME → Let's Encrypt → *DNS-01 resolvers* (`acme.dns01_resolver_mode`): **Automatic** (listed resolvers, then the zone's authoritative servers, then 9.9.9.9 / 8.8.8.8 / 1.1.1.1, then the system resolver), **System resolver only**, or **Listed resolvers only**. The restricted modes never contact public resolvers, for networks that block them; the public-endpoints preflight skips its public DNS check too
+- **Resolver mode (v2.239)**, under **ACME → Client settings → DNS-01 resolvers** (`acme.dns01_resolver_mode`): **Automatic** (listed resolvers, then the zone's authoritative servers, then 9.9.9.9 / 8.8.8.8 / 1.1.1.1, then the system resolver), **System resolver only**, or **Listed resolvers only**. The restricted modes never contact public resolvers, for networks that block them; the public-endpoints preflight skips its public DNS check too
 
 ### ACME on Internal / Private IPs (v2.139+)
-HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `.lan` / `.local` / `.corp` targets — UCM's primary deployment model:
-- Controlled by **Allow private and internal addresses** under **ACME → Local ACME → Challenge targets** (default: on; since 2.243, before which it could only be changed in the database)
+HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `.lan` / `.local` / `.corp` targets, UCM's primary deployment model:
+- Controlled by **Allow private and internal addresses** under **ACME → Server settings → Challenge targets** (default: on; since 2.243, before which it could only be changed in the database)
 - Cloud metadata IPs (`169.254.169.254`, `fd00:ec2::254`, etc.) are blocked unconditionally regardless of this setting
 - Turn it off to force public-only validation
 
@@ -118,7 +118,7 @@ HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `
 - Supports multiple domains
 
 #### DNS-PERSIST-01 Challenge (draft-ietf-acme-dns-persist)
-- Validation via a **persistent** TXT record bound to the ACME account — clients renew without writing DNS records
+- Validation via a **persistent** TXT record bound to the ACME account: clients renew without writing DNS records
 - Create `_validation-persist.<domain>` with RFC 8659 issue-value syntax:
   ```
   _validation-persist.app.example.com. IN TXT "ca.example.com; accounturi=https://ca.example.com/acme/acct/<id>"
@@ -126,13 +126,13 @@ HTTP-01 and TLS-ALPN-01 validation works out of the box for RFC1918, loopback, `
 - The challenge object advertises the expected `accounturi` and `issuer-domain-names` (derived from the configured CAA identifiers, or the ACME public hostname)
 - Append `policy=wildcard` to also authorize **wildcard certificates** and **subdomains** of the validated name (a record on a parent domain then covers its children)
 - Optional `persistUntil=<unix-timestamp>` stops new validation attempts after that time
-- **Opt-in, off by default** (ACME → Local ACME tab): the record grants issuance capability to the ACME account key for as long as it exists; delete the TXT record to revoke it
+- **Opt-in, off by default** (**ACME → Server settings → Persistent DNS Validation (dns-persist-01)**): the record grants issuance capability to the ACME account key for as long as it exists; delete the TXT record to revoke it
 
 ### IP Address Certificates (RFC 8738)
 
 **RFC:** [RFC 8738](https://datatracker.ietf.org/doc/html/rfc8738)
 
-The local ACME server can issue certificates for **IPv4 and IPv6 addresses**, not just DNS names — useful for internal services, appliances, and hosts addressed directly by IP.
+The local ACME server can issue certificates for **IPv4 and IPv6 addresses**, not just DNS names, useful for internal services, appliances, and hosts addressed directly by IP.
 
 Use the `ip` identifier type in the order:
 
@@ -157,7 +157,7 @@ Use the `ip` identifier type in the order:
 
 The local ACME server advertises a **`renewalInfo`** resource in its directory, letting clients learn the ideal moment to renew each certificate and spread renewals over time.
 
-- **Endpoint:** `GET /acme/renewalInfo/<certID>` — unauthenticated (no account or JWS required, per RFC 9773 §4.1). The `<certID>` is `base64url(AKI keyIdentifier) "." base64url(serialNumber)`.
+- **Endpoint:** `GET /acme/renewalInfo/<certID>`, unauthenticated (no account or JWS required, per RFC 9773 §4.1). The `<certID>` is `base64url(AKI keyIdentifier) "." base64url(serialNumber)`.
 - **Response:** a `suggestedWindow` with `start`/`end` (RFC 3339), centered before expiry so a fleet of clients does not all renew at once. A `Retry-After` header advises the re-poll cadence.
 - **Revocation:** a revoked certificate returns a window in the **past**, so compliant clients renew immediately. Since v2.252 a revocation recorded on any stored row of the certificate counts, an imported copy included.
 - **Compatibility:** works with ARI-aware clients such as recent certbot and acme.sh.
@@ -174,7 +174,9 @@ The ACME client also asks its CA for the ARI window of each certificate it renew
 
 ## Architecture
 
-UCM ACME is organized into two distinct sections:
+The **ACME** module (**Modules → Protocols → ACME** in the top bar) opens on the accounts of the local server. Its views are tabs under the page head, in three groups: the local ACME server, the ACME client, and the issued certificates. Each tab counts what its view lists, the address keeps the view (`/acme?tab=…`, the names of 2.x unchanged), and the command palette (Ctrl K) finds each view by its name. **Copy the directory URL**, in the page head, copies the URL ACME clients point at. A row opens its detail in the inspector beside the list.
+
+![ACME accounts view](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/acme.png)
 
 ### ACME Client
 
@@ -182,12 +184,13 @@ For requesting certificates from **any RFC 8555-compliant CA**:
 
 | Tab | Description |
 |-----|-------------|
-| **Let's Encrypt** | Client configuration: external CA accounts (environment, custom directory URL, EAB), key type, account algorithm, **Auto-Renewal** and **Days before expiry** (both applied since 2.243), ACME Proxy section |
-| **Let's Encrypt orders** | Orders placed by the client (and proxy orders, for tracking) |
-| **DNS Providers** | Configure DNS providers (Cloudflare, Route53, Azure, GCP, Tencent Cloud DNSPod, OVH, inwx, BookMyName, Plesk since 2.243, and more, plus a Custom Command escape hatch since v2.205) for DNS-01 challenges. Plesk uses its XML API; TLS verification can be turned off for a panel with a self-signed certificate, and a propagation delay added before validation |
-| **Domains** | Map domains to DNS providers for automated validation. **Allow Wildcard Certificates** (per domain, on by default): since 2.243, when off, the ACME server and the ACME proxy refuse `*.` identifiers for that domain (`rejectedIdentifier`); before, the switch had no effect |
+| **Client settings** | One form in three sections: **Client settings** (environment, contact e-mail, **Auto-Renewal** and **Days before expiry**, DNS waits, **DNS-01 resolvers**, key type, account key algorithm, TLS-ALPN port), **ACME Proxy**, and the **DNS UPDATE listener port**. **Request Certificate** sits in the page head |
+| **Client orders** | Orders placed by the client (and proxy orders, for tracking), with chips by state and the renewal failures on each row |
+| **Upstream CAs** | The external CA accounts, listed as **Certificate Authorities (CA)**: directory URL, EAB, registration, timing, proxy path, DNS UPDATE keys. **Add a CA** creates one |
+| **DNS providers** | Configure DNS providers (Cloudflare, Route53, Azure, GCP, Tencent Cloud DNSPod, OVH, inwx, BookMyName, Plesk since 2.243, and more, plus a Custom Command escape hatch since v2.205) for DNS-01 challenges. Plesk uses its XML API; TLS verification can be turned off for a panel with a self-signed certificate, and a propagation delay added before validation |
+| **Client domains** | Map domains to DNS providers for automated validation. **Allow Wildcard Certificates** (per domain, on by default): since 2.243, when off, the ACME server and the ACME proxy refuse `*.` identifiers for that domain (`rejectedIdentifier`); before, the switch had no effect |
 
-Since 2.243, editing a DNS provider so that its saved credentials would reach another server or account (any other credential field, such as an endpoint, account or key ID) requires typing the secret again; saving with it left blank is refused.
+Since 2.243, editing a DNS provider so that its saved credentials would reach another server or account (any other credential field, such as an endpoint, account or key ID) requires typing the secret again; saving with it left blank is refused. Since 3.0 a provider's credentials change only when entered again in full, every required field and the secret when the provider has one, in one request (an optional secret left out is then dropped), and a saved secret this node cannot decrypt is named as such by the provider's challenges, cleanups and tests.
 
 **Several TXT values on one name**: a certificate for `example.com` and `*.example.com` needs two values on `_acme-challenge.example.com`. Since v2.247 UCM reads the values already there and adds its own (Hetzner, Route 53, Azure, Gandi, deSEC, PowerDNS and NS1; GoDaddy since v2.248), and two writers of one name take turns. DuckDNS, Hurricane Electric and FreeDNS hold one value per name (DuckDNS: one per sub-name, whatever is under it): request the apex and the wildcard in two orders. Since v2.252 an order for a domain and its wildcard on these providers, or on DuckDNS two hosts under one sub-name, is refused at the request with a message naming the identifiers, before the CA is asked, in the client, renewal and proxy paths (the proxy answers `rejectedIdentifier`). Provider notes:
 
@@ -203,27 +206,27 @@ Since 2.243, editing a DNS provider so that its saved credentials would reach an
 
 **Preferred chain** (since v2.247): when a CA offers alternate chains, the client follows certbot's rule: it keeps the default chain when the issuer CN of its topmost certificate matches the preferred one, otherwise it takes the first alternate that matches, and falls back to the default chain.
 
-#### External CA Accounts (v2.181+)
+#### External CA accounts (v2.181+)
 
-The client manages **multiple external CA accounts** (Let's Encrypt staging/production, Actalis, ZeroSSL, Google Trust Services, HARICA, custom directory URLs) with per-account EAB credentials, registration status and a default selection. Each certificate request picks its CA; the order is **pinned** to that account so renewals stay on the same authority even if the default changes later. Per-account timing (order poll timeout/interval, HTTP timeout, v2.182) accommodates slow authorities.
+The client manages **multiple external CA accounts**, in **ACME → Upstream CAs** (Let's Encrypt staging/production, Actalis, ZeroSSL, Google Trust Services, HARICA, custom directory URLs) with per-account EAB credentials, registration status and a default selection. Each certificate request picks its CA; the order is **pinned** to that account so renewals stay on the same authority even if the default changes later. Per-account timing (order poll timeout/interval, HTTP timeout, v2.182) accommodates slow authorities.
 
-Since v2.210, **several accounts may share the same CA directory URL** (#276) — e.g. two Let's Encrypt production accounts with distinct contact emails for administrative separation (useful alongside dns-persist-01, where the `_validation-persist` TXT record binds a domain to one account URI). The account row — not the URL — is the identity, and URL-based lookups resolve to the default account. An **empty Directory URL** field creates a Let's Encrypt Production account.
+Since v2.210, **several accounts may share the same CA directory URL** (#276), e.g. two Let's Encrypt production accounts with distinct contact emails for administrative separation (useful alongside dns-persist-01, where the `_validation-persist` TXT record binds a domain to one account URI). The account row, not the URL, is the identity, and URL-based lookups resolve to the default account. An **empty Directory URL** field creates a Let's Encrypt Production account.
 
-Since v2.251 an account label is unique: a label already in use answers 409, on creation and on rename, and the upgrade renames duplicates to `name (2)`, `name (3)`, oldest first (migration 124). The same rule holds for DNS providers and webhooks. Deleting or deactivating an account is refused (409) while issued orders renew through it: turn off their automatic renewal in the order list, or delete them, first.
+Since v2.251 an account label is unique: a label already in use answers 409, on creation and on rename, and the upgrade renames duplicates to `name (2)`, `name (3)`, oldest first (migration 124). The same rule holds for DNS providers and webhooks. Deleting or deactivating an account is refused (409) while issued orders renew through it: turn off their automatic renewal in the order list, or delete them, first. Since 3.0, unticking *default* on the default account, or changing the key algorithm of an account that already has a key, answers 400 instead of a success that changed nothing, and the edit form disables both. In [FIPS mode](FIPS-Mode) a TSIG key shorter than 14 bytes (112 bits) is refused when saved, and an external EAB key or DNS provider secret that short fails when used, with the FIPS reason (SP 800-131A).
 
 #### Key Source (v2.184)
 
 Each request chooses where the private key comes from:
 
-- **Generate new key** *(default)* — a fresh key pair per order
-- **Reuse key on renewal** — the same private key across renewals (needed for DANE/TLSA and key pinning)
-- **Provide external CSR** — UCM submits your PEM CSR at finalize; the private key never enters UCM. CSR domains must exactly match the order identifiers
+- **Generate new key** *(default)*: a fresh key pair per order
+- **Reuse key on renewal**: the same private key across renewals (needed for DANE/TLSA and key pinning)
+- **Provide external CSR**: UCM submits your PEM CSR at finalize; the private key never enters UCM. CSR domains must exactly match the order identifiers
 
 A key revoked as compromised is never sent to a CA again. Since v2.249 a **Reuse key** renewal whose key was revoked as compromised generates a new key. Since v2.251 a CSR holding such a key is refused with a 409 when the request is made and before a renewal opens any order, whatever CA issued the revoked certificate and even once it is deleted (see [Compromised keys](Certificate-Operations#compromised-keys-since-v2251)).
 
 #### Preflight dry-run (v2.184)
 
-**Run Preflight** validates a request against the Let's Encrypt **staging** directory without consuming production rate limits: domain syntax, contact email, account/EAB, CA connectivity, and (in Full mode) a staging order with a preview of the exact `_acme-challenge` TXT records, plus optional DNS propagation verification. Custom CAs have no staging endpoint, so preflight validates configuration and connectivity only.
+**Run preflight** validates a request against the Let's Encrypt **staging** directory without consuming production rate limits: domain syntax, contact email, account/EAB, CA connectivity, and (in Full mode) a staging order with a preview of the exact `_acme-challenge` TXT records, plus optional DNS propagation verification. Custom CAs have no staging endpoint, so preflight validates configuration and connectivity only. Since 3.0 the preflight also checks the key type: one the request would refuse (unknown, or not allowed in FIPS mode) answers 400.
 
 #### HTTP-01 hosting (v2.239)
 
@@ -235,11 +238,11 @@ location /.well-known/acme-challenge/ {
 }
 ```
 
-With Docker, `-p 80:8080` also works. **Verify Challenge** fetches the URL first and does not submit when the file is not served (a failed CA validation invalidates the order); **Force verification** submits anyway, for split-horizon setups where UCM and the CA see the domain differently. HTTP-01 orders renew automatically; when the URL does not answer, the renewal stops before reaching the CA and the new order stays pending with the reason; the next attempt reuses it.
+With Docker, `-p 80:8080` also works. **Verify Challenge** fetches the URL first and does not submit when the file is not served (a failed CA validation invalidates the order); **Force Verify** submits anyway, for split-horizon setups where UCM and the CA see the domain differently. HTTP-01 orders renew automatically; when the URL does not answer, the renewal stops before reaching the CA and the new order stays pending with the reason; the next attempt reuses it.
 
 #### Order renewal (v2.249+)
 
-Issued orders renew under the CA account they were issued under, when the CA's ARI window opens or **Days before expiry** is reached. Since v2.251 each order's automatic renewal can be turned off from **Let's Encrypt orders** (`PATCH /api/v2/acme/client/orders/<id>` with `{"renewal_enabled": false}`).
+Issued orders renew under the CA account they were issued under, when the CA's ARI window opens or **Days before expiry** is reached. Since v2.251 each order's automatic renewal can be turned off from **Client orders** (`PATCH /api/v2/acme/client/orders/<id>` with `{"renewal_enabled": false}`).
 
 - **In place** (v2.251+): the renewal writes the new certificate into the existing certificate record, which keeps its id and refid, so the HTTPS binding, deployment bindings and webhooks follow it, and `certificate.renewed` is emitted. Certificates that earlier renewals imported as new rows stay in the inventory: archive or delete them by hand
 - **One at a time** (v2.251+): a renewal or finalization holds a lease on its order, so a manual and a scheduled renewal never both obtain a certificate. A second one gets a 409, the scheduler skips the order, and a stopped process leaves the lease for 10 minutes
@@ -284,10 +287,10 @@ Since v2.251 these drivers follow their provider's documented API, where they ca
 
 #### Custom Command DNS provider (v2.205)
 
-For DNS providers UCM ships no native driver for, the `custom_command` provider type runs **admin-configured local commands** to create and delete the DNS-01 TXT record — the escape hatch for any provider reachable from a script (e.g. a small wrapper around one of lego's drivers; lego itself exposes no record-level CLI, so a wrapper is required).
+For DNS providers UCM ships no native driver for, the `custom_command` provider type runs **admin-configured local commands** to create and delete the DNS-01 TXT record: the escape hatch for any provider reachable from a script (e.g. a small wrapper around one of lego's drivers; lego itself exposes no record-level CLI, so a wrapper is required).
 
 - Record details are passed through **environment variables**: `DOMAIN`, `RECORD_NAME`, `RECORD_VALUE`, `TTL`, and `ACTION` (`create` or `delete`)
-- Commands run **without a shell** (argv split — no pipes, no expansion) and the binary must be an **absolute path** to an existing executable
+- Commands run **without a shell** (argv split: no pipes, no expansion) and the binary must be an **absolute path** to an existing executable
 - Hard timeout, 5–300 s (default 60), configurable per provider; command output is truncated in error reports
 - Credentials: `create_command` (required), `delete_command`, `timeout_seconds`, `working_directory` (optional)
 - The provider **Test** verifies the configured binaries exist and are executable
@@ -300,7 +303,7 @@ Example wrapper (`/usr/local/bin/ucm-dns-hook.sh`):
 your-dns-cli txt "$ACTION" "$RECORD_NAME" "$RECORD_VALUE" --ttl "$TTL"
 ```
 
-> **Security note:** a command provider executes local code as the UCM service account — configuring one requires the `write:acme` permission, and only absolute paths to existing executables are accepted.
+> **Security note:** a command provider executes local code as the UCM service account; configuring one requires the `write:acme` permission, and only absolute paths to existing executables are accepted.
 
 ### Local ACME (ACME Server)
 
@@ -308,12 +311,12 @@ For running your **own ACME server** with internal CAs:
 
 | Tab | Description |
 |-----|-------------|
-| **Local ACME** | Server configuration, default CA, challenge settings |
-| **Local Domains** | Map domains to specific CAs for multi-CA issuance |
-| **Local orders** | Orders received by the local ACME server |
-| **Accounts** | Manage ACME client accounts |
-| **EAB Credentials** | Create EAB credentials and require EAB for new accounts |
-| **History** | View order and certificate history |
+| **Accounts** | The ACME client accounts registered with the server, the view the page opens on |
+| **Orders** | Orders received by the local ACME server |
+| **Domains** | Map domains to specific CAs for multi-CA issuance |
+| **EAB credentials** | Create EAB credentials and require EAB for new accounts |
+| **Server settings** | Server switch and default issuing CA, certificate profiles, renewal policy, challenge targets, CAA checking, dns-persist-01, terms of service, endpoints |
+| **Issued certificates** | Certificates issued over ACME (the **History** group), paged and sorted by the server |
 
 Since 2.243 the ACME server also finalizes orders whose CSR has the Windows shape (Basic Constraints `CA:FALSE` with a path length).
 
@@ -341,9 +344,9 @@ ACME Proxy lets internal clients request certificates from a **public CA** (Let'
 
 #### Configuration
 
-1. Navigate to **ACME** → **Let's Encrypt** tab → **ACME Proxy** section
-2. Select the **Upstream CA account** among the External CA Accounts: it serves the default proxy path. The upstream (directory URL, credentials, EAB) lives on the CA account (since v2.185)
-3. To give a CA account its own path, turn on **Expose via ACME proxy** on that account (see [Per-CA proxy endpoints](#per-ca-proxy-endpoints-v2185))
+1. Navigate to **ACME** → **Client settings** → **ACME Proxy** section
+2. Select the **Upstream CA account** among the accounts of **ACME → Upstream CAs**: it serves the default proxy path. The upstream (directory URL, credentials, EAB) lives on the CA account (since v2.185)
+3. To give a CA account its own path, turn on **Expose via ACME proxy** on that account in **Upstream CAs** (see [Per-CA proxy endpoints](#per-ca-proxy-endpoints-v2185))
 4. Click **Test Connection**, then register the upstream account if needed. Registering it from this page needs a contact e-mail (400 otherwise); only the automatic registration at the first proxied request goes without one, where the CA allows it
 
 To stop a proxy endpoint, turn off **Expose via ACME proxy** on its CA account, or clear the account selected for the default path. The global "Enable ACME proxy" switch, which never stopped the proxy, was removed in 2.243.
@@ -368,10 +371,10 @@ For example `.../acme/proxy/letsencrypt-staging/directory` and `.../acme/proxy/z
 
 #### Proxy hardening (v2.213)
 
-- **`new-order` requires a kid** (RFC 8555 §6.2): jwk-signed new-orders are refused, every order is bound to its account's RFC 7638 thumbprint, and deactivated **and revoked** accounts are refused. ⚠️ **Upgrade note**: a *pending* proxy order created before v2.213 through a jwk-signed new-order becomes inaccessible and must be re-created — ACME automation self-heals on its next run; already-issued certificates are unaffected
+- **`new-order` requires a kid** (RFC 8555 §6.2): jwk-signed new-orders are refused, every order is bound to its account's RFC 7638 thumbprint, and deactivated **and revoked** accounts are refused. ⚠️ **Upgrade note**: a *pending* proxy order created before v2.213 through a jwk-signed new-order becomes inaccessible and must be re-created; ACME automation self-heals on its next run; already-issued certificates are unaffected
 - Resource access (authz, challenge, order, certificate) requires a **positive owner match**; challenge-to-order resolution has no approximate fallback and fails closed when the identifier cannot be determined
 - An authorization the upstream CA already reports as valid (a pre-validated or onboarded domain, typically on an EAB-bound account) is passed through untouched, so the client goes straight to finalize (since v2.220); a pending authorization without a dns-01 challenge is still refused, since the proxy automates dns-01 only
-- Proxied calls **cache the upstream directory, finalize URLs, challenge mappings and pool `Replay-Nonce` values** — fewer upstream round-trips per request; all caches are advisory (a miss falls back to the upstream)
+- Proxied calls **cache the upstream directory, finalize URLs, challenge mappings and pool `Replay-Nonce` values**: fewer upstream round-trips per request; all caches are advisory (a miss falls back to the upstream)
 
 #### Upstream fidelity (v2.252)
 
@@ -405,8 +408,8 @@ A client can deactivate an authorization (RFC 8555 §7.5.2), as lego does after 
 
 Standard DNS-01 solvers that speak RFC 2136 (cert-manager `rfc2136`, lego, certbot, acme.sh, win-acme, Posh-ACME) can answer their challenge by sending a TSIG-signed DNS UPDATE to UCM, with no DNS API token of their own. UCM checks the TXT value against the client's pending proxy order and publishes the record itself through its DNS provider (ACME → Domains); the update only proves the client holds the right value.
 
-- **Off by default.** Enable it with `UCM_DNS_UPDATE_PORT=8053` (or the `dns_update_port` setting) and restart. UDP and TCP on the same port, 1024 to 65535; map port 53 to it with a firewall redirect, `-p 53:8053/udp -p 53:8053/tcp` in Docker, or `dnsUpdate.enabled=true` in the Helm chart
-- **Keys per proxy account.** Create a TSIG key (`hmac-sha256` by default) on the CA account (**DNS UPDATE keys**); the secret is shown once
+- **Off by default.** Enable it with `UCM_DNS_UPDATE_PORT=8053`, or the **DNS UPDATE listener port** of **ACME → Client settings** (`dns_update_port`), and restart. UDP and TCP on the same port, 1024 to 65535; map port 53 to it with a firewall redirect, `-p 53:8053/udp -p 53:8053/tcp` in Docker, or `dnsUpdate.enabled=true` in the Helm chart
+- **Keys per proxy account.** Create a TSIG key (`hmac-sha256` by default) on the CA account (**ACME → Upstream CAs**, **DNS UPDATE keys (RFC 2136)**); the secret is shown once. A key can be linked to an EAB credential, and then works only for orders of the ACME account registered with it
 - **Internal network only.** The listener answers unsigned SOA queries for pending names: bind it to an internal address with `UCM_DNS_UPDATE_HOST` and a firewall
 
 Details: [Admin Guide, DNS UPDATE listener](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/ADMIN_GUIDE.md#acme-proxy-dns-update-listener-rfc-2136), per-client settings in [acme-proxy-dns-update.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/acme-proxy-dns-update.md), and clients without DNS access in [acme-proxy-clients.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/acme-proxy-clients.md).
@@ -423,13 +426,13 @@ certbot certonly \
 
 #### Local server order management (v2.217)
 
-The built-in ACME server's orders now have their own view (**ACME → Local orders**): status filter, per-order delete, and a purge action. A scheduled task also purges expired non-issued orders (with their authorizations and challenges) every 6 hours; orders that reached `valid` are kept as history. Retrying clients get their still-pending order back on the proxy instead of opening a new upstream order each time, and once an authorization is validated the unused sibling challenges are deprovisioned (RFC 8555 §7.1.6), so clients like Caddy only see the validated challenge.
+The built-in ACME server's orders have their own view (**ACME → Orders**, under the local ACME group): status filter, per-order delete, and a purge action. A scheduled task also purges expired non-issued orders (with their authorizations and challenges) every 6 hours; orders that reached `valid` are kept as history. Retrying clients get their still-pending order back on the proxy instead of opening a new upstream order each time, and once an authorization is validated the unused sibling challenges are deprovisioned (RFC 8555 §7.1.6), so clients like Caddy only see the validated challenge.
 
-Since v2.218 the purge (scheduled and button) also removes leftover pending sibling challenges of authorizations that were validated before 2.217, cleaning up pre-existing data. Since v2.219 the client orders live in their own sidebar tab, **Let's Encrypt orders**, with a visible/total count, a status filter and the same presentation as Local orders.
+Since v2.218 the purge (scheduled and button) also removes leftover pending sibling challenges of authorizations that were validated before 2.217, cleaning up pre-existing data. The client orders have their own view, **ACME → Client orders**, with a count, chips by state and the same presentation as the server's orders.
 
 #### Local account e-mail (v2.218)
 
-The contact e-mail of a local ACME account can be edited from its detail panel (**ACME → Accounts**). Per RFC 8555 the `contact` field belongs to the ACME client, so the client's next account update may overwrite a server-side edit; the form spells that caveat out. The value is not validated on input ("tag only" contacts are fine): invalid addresses are simply skipped at e-mail send time.
+The contact e-mail of a local ACME account can be edited from its detail in the inspector (**ACME → Accounts**). Per RFC 8555 the `contact` field belongs to the ACME client, so the client's next account update may overwrite a server-side edit; the form spells that caveat out. The value is not validated on input ("tag only" contacts are fine): invalid addresses are simply skipped at e-mail send time.
 
 #### Client configuration notes
 
@@ -455,7 +458,7 @@ certificatesResolvers:
 
 certbot works with `--manual` (press Enter when prompted, the record is already there) or non-interactively with `--manual --manual-auth-hook /bin/true`. acme.sh works as is.
 
-Orders placed through the proxy appear in the Let's Encrypt view for tracking only: the client answers the challenges, finalizes with its own key and downloads the certificate, so Verify / Finalize / Renew are not offered for them (v2.216). An order whose challenge failed turns invalid (see [Failed challenge submission](#failed-challenge-submission-v2252)): re-run the client, whose new order is validated again.
+Orders placed through the proxy appear in **Client orders** for tracking only: the client answers the challenges, finalizes with its own key and downloads the certificate, so Verify / Finalize / Renew are not offered for them (v2.216). An order whose challenge failed turns invalid (see [Failed challenge submission](#failed-challenge-submission-v2252)): re-run the client, whose new order is validated again.
 
 #### How It Works
 
@@ -465,7 +468,7 @@ Orders placed through the proxy appear in the Let's Encrypt view for tracking on
 4. Certificate is issued by the upstream CA and returned to the client
 5. All operations are logged in UCM's audit trail
 
-> **Note:** The upstream EAB is stored on the selected External CA account and authenticates UCM with the upstream CA. Whether your internal clients must present EAB to the proxy follows UCM's own EAB requirement (**EAB Credentials** tab), which the proxy directory advertises as `externalAccountRequired`.
+> **Note:** The upstream EAB is stored on the selected CA account (**Upstream CAs**) and authenticates UCM with the upstream CA. Whether your internal clients must present EAB to the proxy follows UCM's own EAB requirement (**EAB credentials** view), which the proxy directory advertises as `externalAccountRequired`.
 
 > **Important:** Proxy mode requires at least one DNS provider configured in UCM for challenge resolution.
 
@@ -477,7 +480,7 @@ Renewals through the proxy import a new certificate on every cycle, so the inven
 - Certificates **not issued through the proxy** are never touched
 - **Off by default**
 
-(The proxy never stores the client's private key in the first place — keys stay client-side by design of ACME CSRs.)
+(The proxy never stores the client's private key in the first place: keys stay client-side by design of ACME CSRs.)
 
 #### Proxy API Endpoints
 
@@ -494,7 +497,20 @@ Renewals through the proxy import a new certificate on every cycle, so the inven
 
 ### Orders held for approval (3.0)
 
-When a policy that requires approval covers the order's CA or names, finalize answers 200 with the order in `processing` and a `Retry-After` of 300 seconds (RFC 8555 §7.4). The order stays `processing` while the request waits in **Approvals**; a second finalize gets `orderNotReady`. Once approved the order becomes `valid` with its certificate; once rejected or expired it becomes `invalid` with an `unauthorized` error.
+When a policy that requires approval covers the order's CA or names, finalize answers 200 with the order in `processing` and a `Retry-After` of 300 seconds (RFC 8555 §7.4). The order stays `processing` while the request waits in **Approvals** (see [Approval Workflows](Approval-Workflows)); a second finalize gets `orderNotReady`. Once approved the order becomes `valid` with its certificate; once rejected or expired it becomes `invalid` with an `unauthorized` error. In 2.x such a policy did not hold ACME orders: before upgrading, review its scope and check that your clients poll the order.
+
+### Failed finalize (3.0)
+
+Finalize follows RFC 8555 §7.1.6 and §7.4:
+
+- **A failure on the server** once the order is `processing` (issuing CA offline or outside its signing window, signing key unavailable, CAA lookup error) leaves the order `invalid` with a `serverInternal` error. The client places a new order, which reuses its valid authorizations. 2.x put the order back to `ready`
+- **A CSR refused for itself** (identifiers, policy, subject already taken) answers `badCSR` and leaves the order `ready`, so the client can finalize again with an amended CSR
+- **A requested window longer than a policy allows** answers `malformed`, a profile withdrawn since the order `invalidProfile`, and a template or policy refusing the identifier types or their number `rejectedIdentifier`; these leave the order `invalid`. A DNS name carried by the CN alone counts in that number
+- **An issuing CA without a private key** (a domain mapping or the default issuing CA) refuses the order as a server error, and nothing is issued; UCM no longer falls back to another CA
+
+### Revocation at the client's CA (3.0)
+
+Revoking a certificate obtained by the ACME client (in the interface or the API, alone, in bulk, after an approval, as a user certificate, with its mTLS enrolment or user, or as the related member of a pair) also revokes it at the ACME CA that issued it (RFC 8555 §7.6), with reason 1, 3, 4, 5 or 9 when the local reason is one of these. A revocation the CA does not confirm is sent again by the scheduler until it does, and the answer says when it stayed local (`acme_local_only`); a hold stays in UCM, ACME having none. 2.x revoked such a certificate in UCM only: keep the network access and the ACME account the certificate was ordered with.
 
 ## Multi-CA Support
 
@@ -506,18 +522,18 @@ UCM supports issuing certificates from **multiple CAs** based on the requested d
 
 When a certificate is requested, UCM determines which CA signs it:
 
-1. **Local Domain Mapping** — Check `acme_local_domains` for a domain → CA mapping
-2. **DNS Domain Mapping** — Check `acme_domains` for a domain-specific `issuing_ca_id`
-3. **Global Default** — Use the default CA configured in ACME server settings
-4. **First Available** — Fall back to the first CA with a private key
+1. **Local Domain Mapping**: check `acme_local_domains` for a domain → CA mapping
+2. **DNS Domain Mapping**: check `acme_domains` for a domain-specific `issuing_ca_id`
+3. **Global Default**: use the default CA configured in ACME server settings
+4. **First Available**: fall back to the first CA with a private key
 
 ### Configuring Local Domain Mappings
 
-1. Navigate to **ACME** → **Local Domains** tab
-2. Click **+ Add Domain**
-3. Enter the domain (e.g., `example.com`) — subdomains are matched automatically
-4. Select the **Issuing CA** — only CAs with private keys are shown
-5. Optionally enable **Auto-approve** for automatic certificate issuance
+1. Navigate to **ACME** → **Domains** (local ACME group)
+2. Click **Add Domain** in the page head
+3. Enter the domain (e.g., `example.com`): subdomains are matched automatically
+4. Select the **Issuing CA**: only CAs with private keys are shown
+5. Optionally enable **Auto-Approve** for automatic certificate issuance
 
 > **Note:** Both root CAs and intermediate CAs can sign certificates, as long as they have a private key.
 
@@ -532,7 +548,7 @@ When a client reuses a valid authorization of the same account, the new authoriz
 | `internal.corp.com` | Corp Root CA | Internal services |
 | `dev.corp.com` | Dev Intermediate CA | Development environment |
 | `iot.corp.com` | IoT Root CA | IoT devices |
-| `local` | Lab Root CA | Bare private TLD (since v2.212) — covers all `*.local` subdomains |
+| `local` | Lab Root CA | Bare private TLD (since v2.212), covers all `*.local` subdomains |
 
 > Bare private TLDs (e.g. `local`, `internal`, `lan`) can be registered directly (since v2.212); they cover all their subdomains through the existing parent matching.
 
@@ -542,14 +558,14 @@ When a client reuses a valid authorization of the same account, the new authoriz
 
 ### Enable ACME Server
 
-1. **Navigate to ACME** → **Local ACME** tab
+1. **Navigate to ACME** → **Server settings**, section **Local ACME Server**
 2. **Enable ACME**
    ```
-   ☑ Enable ACME Server
+   ☑ Enable Local ACME Server
    Directory URL: https://your-ucm:8443/acme/directory
    ```
 3. **Configure Defaults**
-   - Default CA for ACME certificates (it must be able to sign: certificate present, private key present, online, not revoked)
+   - **Default Issuing CA** for ACME certificates (it must be able to sign: certificate present, private key present, online, not revoked). Deleting the CA this setting names is refused (409) until another CA, or none, is chosen
 
 Orders and authorizations expire 7 days after creation. There is no ACME-specific rate-limit setting: the global per-IP limiter allows 250 requests per minute on `/acme/` by default (`RATE_LIMIT_PROTOCOL_RPM` / 2), and private, loopback and link-local client addresses are exempt unless `RATE_LIMIT_TRUST_LAN=false`.
 
@@ -559,7 +575,7 @@ While the ACME server is switched off, every endpoint of the local server under 
 
 When enabled, UCM automatically revokes previous certificates with reason `superseded` when a new certificate is issued for the same ACME account and identifiers (domains). This keeps your certificate inventory clean during automated renewals.
 
-- **Setting**: **Revoke old certificate after renewal**, in the Renewal Policy section of the ACME settings
+- **Setting**: **Revoke old certificate after renewal**, in the **Renewal Policy** section of **ACME → Server settings**
 - **Behavior**: After a new certificate is finalized, UCM finds all previous orders for the same account + domains and revokes their certificates
 - **Revocation reason**: `superseded` (RFC 5280)
 - **Non-blocking**: Errors during supersede are logged as warnings and never fail the new certificate issuance
@@ -570,7 +586,7 @@ The same setting (`revoke_on_renewal`) applies to [ACME client renewals](#order-
 
 UCM implements the [ACME Profiles Extension](https://datatracker.ietf.org/doc/draft-ietf-acme-profiles/) (`draft-ietf-acme-profiles`, also deployed by Let's Encrypt). A **profile** is a named issuance policy: the server advertises the profiles it offers, and a client picks one when placing an order.
 
-**Configure** in **ACME → Local ACME → Certificate profiles**. Each profile has:
+**Configure** in **ACME → Server settings → Certificate profiles**. Each profile has:
 
 | Field | Meaning |
 |-------|---------|
@@ -582,7 +598,7 @@ UCM implements the [ACME Profiles Extension](https://datatracker.ietf.org/doc/dr
 
 Since v2.217 a **default signing digest** (same section) applies to orders that select no profile, and to profiles that omit their own digest; the default stays `sha256`.
 
-**Opt-in.** With no profiles configured, the directory advertises none and issuance keeps its previous defaults (90 days, SHA-256) — existing clients are unaffected.
+**Opt-in.** With no profiles configured, the directory advertises none and issuance keeps its previous defaults (90 days, SHA-256): existing clients are unaffected.
 
 Once configured, the directory advertises them:
 
@@ -788,14 +804,11 @@ acme.sh --cron --server $ACME_SERVER
 
 ### View ACME Accounts
 
-Navigate to: **ACME** → **Accounts** tab
+Navigate to: **ACME** → **Accounts** (the view the page opens on)
 
-Shows:
-- Email address
-- Status (active/deactivated)
-- Created date
+The list shows chips by state, then for each account its contact, creation date, state and number of orders; it sorts from its headers and is paged by the server (`page`, `per_page`, `sort_by`, total in `meta`, 100 accounts per page by default). An account opens in the inspector on **Account**, **Orders** and **Challenges**, with **Disable the account…** (final, RFC 8555 §7.3.6) and **Delete**.
 
-The detail panel adds the account ID and its number of orders.
+A local account is refused only for an e-mail another account already uses, compared whole and ignoring case.
 
 ### Deactivate Account
 
@@ -812,7 +825,7 @@ certbot unregister --server $ACME_DIR
 
 ### View Orders
 
-**ACME** → **Local orders** tab shows:
+**ACME** → **Orders** shows:
 - Domain(s) requested
 - Status (pending, processing, valid, invalid)
 - Challenge type
@@ -820,7 +833,7 @@ certbot unregister --server $ACME_DIR
 
 An order past its expiry, or one whose valid authorization has expired, can no longer be finalized: finalize answers 403 `orderNotReady` and the order becomes invalid (v2.252).
 
-**ACME** → **Let's Encrypt orders** lists the client's orders. Since v2.251 it shows each order's renewal failures and last error, and no longer stops at the 100 newest: the API pages the orders (`page`, `per_page`, 100 per page at most) and the page loads them all, four pages at a time, up to 5,000. A page answered 429 is retried after its `Retry-After`, and a page still missing leaves the orders already loaded with a notice saying the list is partial.
+**ACME** → **Client orders** lists the client's orders. Since v2.251 it shows each order's renewal failures and last error, and no longer stops at the 100 newest: the API pages the orders (`page`, `per_page`, 100 per page at most) and the page loads them all, four pages at a time, up to 5,000. A page answered 429 is retried after its `Retry-After`, and a page still missing leaves the orders already loaded with a notice saying the list is partial.
 
 ### Order Lifecycle
 
@@ -839,7 +852,7 @@ An order past its expiry, or one whose valid authorization has expired, can no l
 ### Certificate Request Failed
 
 **Check order status in UCM:**
-- Go to **ACME** → **Local orders** (or **Let's Encrypt orders** for the client)
+- Go to **ACME** → **Orders** (or **Client orders** for the client)
 - Find your order
 - Check challenge status
 
@@ -907,11 +920,11 @@ sudo update-ca-certificates
 
 ### CSR Validation at Finalize (since v2.204)
 
-The CSR submitted at finalize is checked against the identifiers the order actually validated — every SAN entry **and** the CSR subject:
+The CSR submitted at finalize is checked against the identifiers the order actually validated: every SAN entry **and** the CSR subject:
 
-- Each SAN `dNSName` / `iPAddress` must be a validated order identifier; any other general-name type (`rfc822Name`, `otherName`/UPN, URI, …) is refused outright — no ACME challenge can prove control of those identities
+- Each SAN `dNSName` / `iPAddress` must be a validated order identifier; any other general-name type (`rfc822Name`, `otherName`/UPN, URI, …) is refused outright, since no ACME challenge can prove control of those identities
 - Every subject `commonName` (not just the first) must be a validated order identifier, and any `emailAddress` attribute in the subject is refused
-- Violations fail the order with a `badCSR` error
+- Violations answer `badCSR` and leave the order `ready` for an amended CSR (3.0; 2.x made the order `invalid`)
 
 ---
 
@@ -975,7 +988,7 @@ POST   /api/v2/acme/client/proxy/unregister  # Unregister proxy account
 }
 ```
 
-`renewal_enabled` is the **Auto-Renewal** switch of the Let's Encrypt tab; since 2.243 turning it off stops scheduled renewals. `renewal_days` (**Days before expiry**, 1 to 60, default 30) applies since 2.243 when the CA gives no ARI window. `proxy_eab_kid` and `proxy_eab_hmac_key` write the CA account selected for the proxy, and are refused when none is selected (since 2.243).
+`renewal_enabled` is the **Auto-Renewal** switch of **ACME → Client settings**; since 2.243 turning it off stops scheduled renewals. `renewal_days` (**Days before expiry**, 1 to 60, default 30) applies since 2.243 when the CA gives no ARI window. `proxy_eab_kid` and `proxy_eab_hmac_key` write the CA account selected for the proxy, and are refused when none is selected (since 2.243).
 
 #### ACME Client Orders
 ```
@@ -987,13 +1000,30 @@ DELETE /api/v2/acme/client/orders/:id          # Delete the order and its TXT re
 
 #### ACME Accounts
 ```
-GET    /api/v2/acme/accounts          # List accounts
+GET    /api/v2/acme/accounts          # List accounts (page, per_page, sort_by; total in meta)
 GET    /api/v2/acme/accounts/:id      # Get account details
 POST   /api/v2/acme/accounts/:id/deactivate  # Deactivate account
 DELETE /api/v2/acme/accounts/:id      # Delete account (removes its orders and authorizations)
 ```
 
-#### DNS Domains (Let's Encrypt)
+#### Local ACME Orders
+```
+GET    /api/v2/acme/orders            # List the server's orders (paged, sort_by)
+DELETE /api/v2/acme/orders/:id        # Delete an order
+POST   /api/v2/acme/orders/purge      # Purge expired non-issued orders
+```
+
+#### EAB Credentials
+```
+GET    /api/v2/acme/eab-credentials       # List credentials (page, per_page, sort_by; total in meta)
+POST   /api/v2/acme/eab-credentials       # Issue a kid and HMAC key (the key is shown once)
+PATCH  /api/v2/acme/eab-credentials/:id   # Edit notes and allowed domains
+DELETE /api/v2/acme/eab-credentials/:id   # Revoke an active credential; delete a used or revoked one
+GET    /api/v2/acme/eab-required          # Read the EAB requirement
+PATCH  /api/v2/acme/eab-required          # Require EAB for new accounts
+```
+
+#### DNS Domains (ACME client)
 ```
 GET    /api/v2/acme/domains           # List domain mappings
 POST   /api/v2/acme/domains           # Create domain mapping
@@ -1035,7 +1065,7 @@ Since v2.205 the provider types include `custom_command` (see [Custom Command DN
 
 #### History
 ```
-GET    /api/v2/acme/history           # ACME order/certificate history
+GET    /api/v2/acme/history           # Issued certificates (paged; sort_by common_name, source, valid_to, created_at)
 ```
 
 ---
@@ -1083,10 +1113,10 @@ certbot certonly --server $ACME_DIR \
 
 - ✅ **RFC 8555** - ACME Protocol
 - ✅ **RFC 8738** - ACME IP Identifier Validation
-- ✅ **RFC 7515** - JSON Web Signature (JWS) — RS256, ES256, ES384
-- ✅ **RFC 7517** - JSON Web Key (JWK) — RSA and EC key representation
-- ✅ **RFC 7518** - JWA — ECDSA r‖s signature encoding (§3.4)
-- ✅ **RFC 7638** - JWK Thumbprint — RSA and EC key thumbprints
+- ✅ **RFC 7515** - JSON Web Signature (JWS): RS256, ES256, ES384
+- ✅ **RFC 7517** - JSON Web Key (JWK): RSA and EC key representation
+- ✅ **RFC 7518** - JWA: ECDSA r‖s signature encoding (§3.4)
+- ✅ **RFC 7638** - JWK Thumbprint: RSA and EC key thumbprints
 - ✅ **RFC 8555 §7.3.4** - External Account Binding (EAB)
 - ✅ **RFC 9773** - Renewal Information (ARI)
 - 🚧 **draft-ietf-acme-profiles** - Certificate Profiles Extension (IETF draft)

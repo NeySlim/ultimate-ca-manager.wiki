@@ -1,13 +1,13 @@
 # mTLS Authentication
 
-**Version:** 2.254.1  
-**Status:** Experimental (the mTLS settings block carries an Experimental badge in the UI)
+**Version:** 3.0  
+**Status:** Experimental (the mTLS settings block and the Client Certificates (mTLS) section of My Account carry an Experimental badge in the UI)
 
 ---
 
 ## Overview
 
-**Mutual TLS (mTLS)** enables certificate-based authentication in UCM. When a user presents a client certificate during the TLS handshake, UCM can automatically log them in — zero interaction required.
+**Mutual TLS (mTLS)** enables certificate-based authentication in UCM. When a user presents a client certificate during the TLS handshake, UCM can automatically log them in: zero interaction required.
 
 mTLS is **off by default**. Once enabled, it supports three certificate sources:
 - **Native mode**: Gunicorn handles mTLS directly
@@ -19,9 +19,9 @@ mTLS is **off by default**. Once enabled, it supports three certificate sources:
 1. Browser presents client certificate during TLS handshake
 2. UCM extracts the certificate and looks it up in the `auth_certificates` table
 3. If the certificate is enrolled, valid, and enabled → session created automatically
-4. Frontend detects the active session → user redirected to dashboard
+4. Frontend detects the active session → the console opens on the page that was asked for (the Overview by default)
 
-No login form, no password, no interaction.
+No login form, no password, no interaction. The sign-in page also offers **Client certificate (mTLS)** among its other ways in, and the lock screen offers the client certificate to unlock a locked session.
 
 ---
 
@@ -48,10 +48,10 @@ Flask: mTLS Middleware (before_request)
   ▼
 Frontend: AuthContext.checkSession()
   │  GET /api/v2/auth/verify → authenticated=true
-  │  Redirect to dashboard
+  │  Open the requested page
   │
   ▼
-Dashboard (auto-logged in)
+Console (auto-logged in)
 ```
 
 ### Key Components
@@ -69,7 +69,7 @@ Dashboard (auto-logged in)
 | Auth Methods API | `backend/api/v2/auth_methods.py` | Login page detection + manual mTLS login |
 | DB Model | `backend/models/auth_certificate.py` | `auth_certificates` table |
 
-### Gunicorn Worker — Certificate Extraction
+### Gunicorn Worker: Certificate Extraction
 
 `MTLSGeventWebSocketWorker` (in `workers.py`) uses a custom `MTLSWebSocketHandler` that overrides `get_environ()`:
 
@@ -100,33 +100,37 @@ ssl_ctx_ptr = ctypes.c_void_p.from_address(id(ctx) + 16).value  # CPython intern
 SSL_CTX_set_client_CA_list(ssl_ctx_ptr, ca_stack)
 ```
 
-If `libssl.so.3` is unavailable, this fails gracefully — mTLS still works but browsers may not auto-prompt for certificates.
+If `libssl.so.3` is unavailable, this fails gracefully: mTLS still works but browsers may not auto-prompt for certificates.
 
 ### mTLS Config Bootstrap
 
-At Gunicorn startup (before workers fork), `_load_mtls_config()` reads the database directly via `sqlite3`:
+At Gunicorn startup and at each listener reload (before workers fork), `_load_mtls_config()` reads the stored settings directly from the database:
 
 1. Queries `system_config` for `mtls_enabled`, `mtls_required`, `mtls_trusted_ca_id`
 2. Fetches the trusted CA certificate from `certificate_authorities` table
 3. Decodes base64, validates PEM format
-4. Writes the trusted CA certificate alone, without its ancestors, atomically to `/data/mtls_ca.pem` (temp file + rename, perms `0640`)
-5. Sets Gunicorn's `cert_reqs` (1 = OPTIONAL, 2 = REQUIRED) and `ca_certs` path, with partial chain verification so that CA is the only trust anchor (v2.252)
+4. Writes the trusted CA certificate alone, without its ancestors (plus the former CAs of Windows enrollment profiles, trusted for WSTEP renewal only), atomically to `/data/mtls_ca.pem` (temp file + rename, perms `0640`)
+5. Sets Gunicorn's `cert_reqs` (1 = OPTIONAL, 2 = REQUIRED) and `ca_certs` path, with partial chain verification so that CA is the only trust anchor
+
+When the settings cannot be read at a start, the listener keeps the mode of the previous start rather than silently turning mTLS off.
 
 ### mTLS Middleware
 
 `middleware/mtls_middleware.py` registers a `@app.before_request` handler (`process_client_certificate()`) that runs on **every request**:
 
 1. **Skip conditions:**
+   - The protocol and probe paths (ACME, SCEP, EST, OCSP, CRL, XCEP/WSTEP, health), which read client certificates themselves
+   - A locked session: a client certificate never reopens it; only its own account unlocks it, from the lock screen (password, client certificate or passkey)
    - A valid session of any method already exists (certificate, password, LDAP, WebAuthn): the client certificate is not checked, and a non-certificate session is never overridden
    - mTLS is disabled globally
    - Static file requests: a path outside `/api/` whose last segment holds a dot (favicon, bundle, font). Browsers fetch them without the session cookie, so they never open a session, and a page load logs in once (v2.252)
 2. **Extract certificate** via `_extract_certificate()`:
    - Tries `environ['peercert']` (native Gunicorn) first
-   - Falls back to `X-SSL-Client-Verify` (Nginx) or `X-SSL-Client-S-DN` (Apache) headers — **works since v2.205 only**: earlier releases matched these header names case-sensitively against the title-cased names WSGI reconstructs, so proxy-header authentication silently never fired
+   - Falls back to `X-SSL-Client-Verify` (Nginx) or `X-SSL-Client-S-DN` (Apache) headers, read only from trusted proxies
 3. **Parse** with `CertificateParser` → serial, fingerprint, subject, expiry
 4. **Authenticate** via `MTLSAuthService.authenticate_certificate(cert_info)`
 5. **If matched:** Create session (`user_id`, `username`, `role`, `auth_method='certificate'`, `cert_serial`) and set `g.user`, `g.auth_cert`, `g.auth_method`
-6. **If not matched:** Store error in `g.cert_error` (non-blocking — other auth methods still work)
+6. **If not matched:** Store error in `g.cert_error` (non-blocking: other auth methods still work)
 
 **Expired session (v2.252).** When a session expires, opened by password or by certificate, the parallel calls still carrying its cookie share one new certificate session. The first call opens it; the others, presenting the same certificate within 60 seconds, join it. One `login_success` event is written instead of one per call. The web interface redirects to the login page once for a burst of 401 answers.
 
@@ -157,13 +161,13 @@ The service performs three lookups:
 
 ### Frontend Auto-Login
 
-`AuthContext` calls `checkSession()` on mount (including on the `/login` page). If the middleware already created a session, `checkSession()` returns `authenticated=true` and the app redirects to the dashboard — the login form never renders.
+`AuthContext` calls `checkSession()` on mount (including on the `/login` page). If the middleware already created a session, `checkSession()` returns `authenticated=true` and the app opens the console: the login form never renders.
 
 The login page also calls `GET /api/v2/auth/methods` to detect certificate presence:
 
 | `mtls_status` | Meaning |
 |---------------|---------|
-| `auto_logged_in` | Certificate matched, session created — redirect to dashboard |
+| `auto_logged_in` | Certificate matched, session created: the console opens |
 | `present_not_enrolled` | Certificate presented but not enrolled to any user |
 | `enrolled` | Certificate matched but manual login needed (middleware skipped) |
 | `not_present` | No client certificate in request |
@@ -173,7 +177,7 @@ The login page also calls `GET /api/v2/auth/methods` to detect certificate prese
 
 ## Configuration
 
-### Behind a reverse proxy (since v2.142; reliable since v2.205)
+### Behind a reverse proxy
 
 If you terminate TLS on a reverse proxy (Nginx, Traefik, HAProxy, NPM) and forward the client certificate to UCM through `X-SSL-Client-*` (or equivalent) headers, two environment settings work together:
 
@@ -192,7 +196,7 @@ Never set `UCM_TRUSTED_PROXIES=*`: it trusts every peer, so any client can send 
 **2. Enable `X-Forwarded-*` handling** so UCM sees the original client IP/protocol behind the proxy:
 
 ```bash
-# Opt in to Werkzeug ProxyFix (off by default — a spoofable X-Forwarded-For
+# Opt in to Werkzeug ProxyFix (off by default: a spoofable X-Forwarded-For
 # would otherwise let any client rotate its apparent IP)
 UCM_BEHIND_PROXY=1
 
@@ -203,9 +207,9 @@ UCM_TRUSTED_PROXY_HOPS=1
 
 Any mTLS login request whose **real TCP peer** is not in the `UCM_TRUSTED_PROXIES` list has its proxy-injected client cert headers **ignored** and is rejected. This prevents an attacker on the LAN from forging an mTLS identity by setting the `X-SSL-Client-*` headers themselves.
 
-> **Since v2.205, the trust decision is made on the real TCP peer** — the address that actually opened the connection, preserved even after ProxyFix rewrites `REMOTE_ADDR` from `X-Forwarded-For`. Before v2.205, combining `UCM_BEHIND_PROXY=1` with the trusted-proxy gate was broken in both directions: legitimate proxied requests were 403'd, and a direct attacker could pass the gate by sending `X-Forwarded-For: 127.0.0.1`. v2.205 also fixed a header-name case bug that made `X-SSL-Client-*` authentication silently inoperative — **proxy-forwarded client-certificate headers only work from v2.205 onwards**.
+> **The trust decision is made on the real TCP peer**: the address that actually opened the connection, preserved even after ProxyFix rewrites `REMOTE_ADDR` from `X-Forwarded-For`. A direct client cannot pass the gate by sending `X-Forwarded-For: 127.0.0.1`.
 
-Direct deployments (UCM terminates TLS itself with `cert_reqs=OPTIONAL` or `REQUIRED`) need no change — the certificate comes from the TLS handshake, not from headers, and both variables can stay unset.
+Direct deployments (UCM terminates TLS itself with `cert_reqs=OPTIONAL` or `REQUIRED`) need no change: the certificate comes from the TLS handshake, not from headers, and both variables can stay unset.
 
 The same gate applies to EST (`/.well-known/est/*`) and SCEP (`/scep/*`) when used with mTLS.
 
@@ -217,7 +221,11 @@ Requires `admin:system`.
 2. Turn on **Enable client certificate authentication**
 3. **Trusted Certificate Authority**: select a CA managed by UCM. It is the trust anchor of client certificates at login, and the default issuer when a user generates one. Since v2.248 any CA whose certificate is not revoked can be chosen, keyless or offline included; such a CA issues nothing, so its users upload certificates issued elsewhere (**Import** below). It is the only trust anchor of the HTTPS port: a client certificate issued by its parent or by a sibling CA is refused at the TLS handshake, so choose the root to accept its whole hierarchy (v2.252)
 4. Optionally turn on **Require client certificate (no password fallback)**. UCM refuses this while no active admin has an enrolled certificate.
-5. Click **Save Changes**. On DEB/RPM installs UCM restarts to apply the TLS change; in Docker, restart the container yourself.
+5. Save with the page's save bar. UCM reloads the TLS listener to apply the change (the gunicorn master replaces its workers, without stopping the service or the container); in [High Availability](High-Availability) the nodes restart in turn. The API answer carries `listener_reload` (`reloading`, `restarting`, `rolling`, or `failed` with the reason).
+
+A CA named as the mTLS trusted CA cannot be deleted (409).
+
+**Former CAs of Windows enrollment profiles.** With mTLS on, the listener also trusts, for WSTEP renewal only, the former issuing CAs that [Windows enrollment profiles](Windows-Autoenrollment#renewal) list. A client certificate let through on such a CA alone serves WSTEP renewal: certificate login, EST and the other routes do not see it. While a former CA is trusted, the same holds for any client certificate whose issuer is not a CA of UCM under the mTLS CA. Behind a reverse proxy that terminates TLS, nothing is set aside: add such a CA to the proxy's trust only for the WSTEP renewal path.
 
 ### Verification Modes
 
@@ -248,19 +256,21 @@ Requires `admin:system`.
 
 ### User Self-Enrollment
 
-1. Navigate to **My Account → Client Certificates (mTLS)**
-2. Choose one of:
-   - **Import**: paste or upload a PEM certificate
+1. Navigate to **My Account → Security → Client Certificates (mTLS)** and click **Add Certificate**
+2. Choose the **Certificate source**:
+   - **Import**: paste or upload a certificate (PEM, or a binary `.cer` / `.crt`)
    - **Assign Existing**: pick a certificate already in UCM that was issued to you
-   - **Generate**: issue a new cert from a CA managed by UCM. Since v2.251 its key takes the CA's strength instead of RSA-2048 always: RSA under an RSA CA (RSA-2048, or RSA-3072 under a CA of 3072 bits or more), a NIST curve otherwise (P-256, or P-384 under a stronger CA), moved to the closest type the [issuance policies](Approval-Workflows) allow
+   - **Generate**: issue a new cert from a CA managed by UCM (the trusted CA by default; another CA needs `write:cas`). The dialog shows the certificate and key once, with a PKCS#12 download. Its key takes the CA's strength: RSA under an RSA CA (RSA-2048, or RSA-3072 under a CA of 3072 bits or more), a NIST curve otherwise (P-256, or P-384 under a stronger CA), moved to the closest type the [issuance policies](Approval-Workflows) allow
    - **Enroll presented certificate**: enroll the certificate currently presented in the TLS session. This is an API operation (`POST /api/v2/mtls/enroll`, see [API Endpoints](#api-endpoints)); the page has no button for it
-3. Certificate is stored in the `auth_certificates` table
+3. Certificate is stored in the `auth_certificates` table. A certificate past its end shows **Expired**, in red, whatever its switch
 
 ### Admin Enrollment
 
-1. Navigate to **Users → [select user] → mTLS Certificates**
-2. Same options: upload, generate, or import
+1. Navigate to **Users**, open the user in the inspector, section **mTLS Certificates**
+2. Same options: generate, import, or assign an existing certificate. A generated certificate carries the user's name as CN
 3. Admin can manage certificates for any user
+
+Deleting a user, alone or in bulk, revokes (`cessationOfOperation`) and deletes the certificates they enrolled; one that cannot be revoked does not block the deletion and is named in the answer and the audit log.
 
 ### What Gets Stored
 
@@ -275,7 +285,7 @@ The `auth_certificates` table stores:
 | `cert_issuer` | Issuer DN |
 | `cert_pem` | Full PEM certificate (for re-download) |
 | `name` | User-friendly display name |
-| `enabled` | Boolean — set to `false` to revoke |
+| `enabled` | Boolean: `false` disables the enrollment |
 | `valid_from` | Not-before date |
 | `valid_until` | Not-after date |
 | `last_used_at` | Updated on each successful authentication |
@@ -289,14 +299,14 @@ The `auth_certificates` table stores:
 | Method | Endpoint | Permission | Description |
 |--------|----------|------------|-------------|
 | `GET` | `/api/v2/mtls/settings` | `read:settings` | Get mTLS configuration |
-| `PUT` | `/api/v2/mtls/settings` | `admin:system` | Update mTLS settings (triggers restart) |
+| `PUT` | `/api/v2/mtls/settings` | `admin:system` | Update mTLS settings (reloads the TLS listener, `listener_reload` in the answer) |
 
 ### User Certificate Management (self-service)
 
 | Method | Endpoint | Permission | Description |
 |--------|----------|------------|-------------|
 | `GET` | `/api/v2/mtls/certificates` | authenticated | List own enrolled mTLS certificates |
-| `POST` | `/api/v2/mtls/certificates` | `write:user_certificates` (admin, operator) | Generate new mTLS certificate + auto-enroll |
+| `POST` | `/api/v2/mtls/certificates` | `write:user_certificates`, interactive session (another CA than the trusted one also needs `write:cas`) | Generate new mTLS certificate + auto-enroll |
 | `DELETE` | `/api/v2/mtls/certificates/<id>` | interactive session | Revoke and delete enrolled certificate |
 | `GET` | `/api/v2/mtls/certificates/<id>/download` | interactive session | Export as PEM or PKCS#12 |
 | `POST` | `/api/v2/mtls/enroll` | interactive session | Enroll the certificate currently in the TLS session. Since v2.252 it answers 400 when the issuer is missing (no `X-SSL-Client-I-DN` or `X-SSL-Client-Cert`) or cannot be read, with a distinct message for each |
@@ -308,11 +318,11 @@ The `auth_certificates` table stores:
 
 | Method | Endpoint | Permission | Description |
 |--------|----------|------------|-------------|
-| `GET` | `/api/v2/user-certificates` | `read:user_certificates` | List certs (pagination, search, filtering) |
+| `GET` | `/api/v2/user-certificates` | `read:user_certificates` | List certs (pagination, search, `status` filter, `sort_by` / `sort_order`) |
 | `GET` | `/api/v2/user-certificates/stats` | `read:user_certificates` | Certificate statistics |
 | `GET` | `/api/v2/user-certificates/<id>` | `read:user_certificates` | Get single cert detail |
-| `GET` | `/api/v2/user-certificates/<id>/export` | `read:user_certificates` | Export PEM/PKCS#12 (not for auditors) |
-| `POST` | `/api/v2/user-certificates/<id>/revoke` | `write:user_certificates` | Revoke certificate (soft disable) |
+| `GET`/`POST` | `/api/v2/user-certificates/<id>/export` | `read:user_certificates` | Export PEM, DER, P7B, PKCS#12 or the key alone (not for auditors). A private key needs a POST with a JSON body; an unknown option answers 400 |
+| `POST` | `/api/v2/user-certificates/<id>/revoke` | `write:user_certificates` | Revoke certificate |
 | `DELETE` | `/api/v2/user-certificates/<id>` | `delete:user_certificates` | Revoke and delete certificate (refused if it cannot be revoked) |
 
 ### Admin Certificate Management
@@ -328,7 +338,7 @@ The `auth_certificates` table stores:
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET/POST` | `/api/v2/auth/methods` | Returns `mtls_status` field for login page detection |
-| `POST` | `/api/v2/auth/login/mtls` | Explicit mTLS login (legacy — auto-login preferred) |
+| `POST` | `/api/v2/auth/login/mtls` | Explicit mTLS login (legacy: auto-login preferred) |
 
 ---
 
@@ -352,15 +362,15 @@ curl -sk --cert client.pem --key client.key \
   https://ucm.example.com:8443/api/v2/auth/methods | jq '.data.mtls_status'
 
 # Expected responses:
-# "auto_logged_in"        — cert matched, session created
-# "present_not_enrolled"  — cert valid but not in auth_certificates
-# "not_present"           — TLS handshake didn't include a client cert
+# "auto_logged_in"       : cert matched, session created
+# "present_not_enrolled" : cert valid but not in auth_certificates
+# "not_present"          : TLS handshake didn't include a client cert
 ```
 
 ### Auto-Login via mTLS
 
 ```bash
-# Present cert + follow session cookie — should auto-login
+# Present cert + follow session cookie: should auto-login
 curl -sk --cert client.pem --key client.key \
   -c cookies.txt \
   https://ucm.example.com:8443/api/v2/auth/verify
@@ -373,7 +383,7 @@ curl -sk -b cookies.txt \
 ### Explicit mTLS Login (Legacy)
 
 ```bash
-# Manual login endpoint — cert must be presented in TLS handshake
+# Manual login endpoint: cert must be presented in TLS handshake
 curl -sk --cert client.pem --key client.key \
   -X POST \
   https://ucm.example.com:8443/api/v2/auth/login/mtls | jq .
@@ -431,8 +441,8 @@ curl -s -H "X-API-Key: $UCM_API_KEY" \
 
 ### Obtaining a Client Certificate
 
-1. **From UCM**: generate via My Account → Client Certificates (mTLS), or have an admin generate one via the Users page
-2. **External CA** — Issue a cert with **Extended Key Usage: Client Authentication** (`1.3.6.1.5.5.7.3.2`), then import the PEM into UCM
+1. **From UCM**: generate via My Account → Security → Client Certificates (mTLS), or have an admin generate one via the Users page
+2. **External CA**: Issue a cert with **Extended Key Usage: Client Authentication** (`1.3.6.1.5.5.7.3.2`), then import the PEM into UCM
 
 ### Browser Installation
 
@@ -467,7 +477,7 @@ curl -sk --cert client.pem --key client.key \
 
 UCM auto-detects the certificate source. When behind a reverse proxy, the proxy must forward certificate details via headers.
 
-> **Requires v2.205+.** Earlier releases never honoured the `X-SSL-Client-*` headers (case-sensitivity bug — see [Behind a reverse proxy](#behind-a-reverse-proxy-since-v2142-reliable-since-v2205)). Also set `UCM_TRUSTED_PROXIES` to the proxy IP and `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS`) as described in that section.
+> Also set `UCM_TRUSTED_PROXIES` to the proxy IP and `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS`) as described in [Behind a reverse proxy](#behind-a-reverse-proxy).
 
 ### Nginx
 
@@ -520,9 +530,7 @@ server {
 
 **Issuer formats (since v2.252).** `X-SSL-Client-I-DN` is read in RFC 4514, RFC 1779 (quoted values, spaces around separators), OpenSSL one-line and legacy `/C=../O=..` forms (nginx `$ssl_client_i_dn_legacy`, Apache `LegacyDNStringFormat`), including the `\+` and `\/` escapes of OpenSSL 3.
 
-> **Upgrade note (2.252):** a proxy that forwards the serial number without `X-SSL-Client-I-DN` (nginx `$ssl_client_i_dn`, Apache `SSL_CLIENT_I_DN`) or `X-SSL-Client-Cert` must now forward one of them, or certificate login fails with a warning in the log.
-
-**Certificate header encodings (since 2.243).** `X-SSL-Client-Cert` is read as raw PEM, URL-encoded PEM (nginx `$ssl_client_escaped_cert`) or PEM folded on spaces (Apache `%{SSL_CLIENT_CERT}s`), still only from trusted proxies. Before 2.243 the URL-encoded form shown above could not be read.
+**Certificate header encodings.** `X-SSL-Client-Cert` is read as raw PEM, URL-encoded PEM (nginx `$ssl_client_escaped_cert`) or PEM folded on spaces (Apache `%{SSL_CLIENT_CERT}s`), still only from trusted proxies.
 
 > **Note:** Behind a reverse proxy, keep **Enable client certificate authentication** on in UCM: when it is off, UCM ignores the forwarded `X-SSL-Client-*` headers entirely. The proxy performs the TLS verification; UCM trusts the headers only from addresses listed in `UCM_TRUSTED_PROXIES`.
 
@@ -536,7 +544,7 @@ server {
 
 **Check:**
 ```bash
-# Verify the ctypes hack is active — look for this in startup logs:
+# Verify the ctypes hack is active: look for this in startup logs:
 journalctl -u ucm --no-pager | grep "mTLS:"
 # Should see: "mTLS: client CA names will be sent in CertificateRequest"
 # If not: "mTLS: could not set client CA list (non-fatal): ..."
@@ -545,7 +553,7 @@ journalctl -u ucm --no-pager | grep "mTLS:"
 **Fix:**
 - Ensure `libssl.so.3` is installed (standard on modern distros)
 - Verify the trusted CA is configured in Settings → Security → mTLS
-- Restart UCM after changing the trusted CA
+- Save the mTLS settings again: the TLS listener reloads and reads the trusted CA
 
 ### Certificate Presented but Login Fails
 
@@ -566,7 +574,7 @@ sqlite3 /opt/ucm/data/ucm.db \
 # May show decimal: 112234500848847116953245132130949628484470588717
 ```
 
-The middleware tries hex, decimal, and fingerprint fallback automatically. If it still fails, the certificate may not be enrolled — check `auth_certificates`.
+The middleware tries hex, decimal, and fingerprint fallback automatically. If it still fails, the certificate may not be enrolled: check `auth_certificates`.
 
 ### Certificate Enrolled but Shows "present_not_enrolled"
 
@@ -583,7 +591,7 @@ sqlite3 /opt/ucm/data/ucm.db \
 **Common causes:**
 - Certificate was revoked (`enabled = 0`)
 - Certificate expired (`valid_until` in the past)
-- Serial stored in different format — try re-enrolling
+- Serial stored in different format: try re-enrolling
 
 ### mTLS Enabled but Not Working After Restart
 
@@ -594,7 +602,7 @@ journalctl -u ucm --no-pager -n 30 | grep "mTLS:"
 
 **Expected messages:**
 ```
-mTLS: OPTIONAL — trusted CA: My Root CA
+mTLS: OPTIONAL, trusted CA: My Root CA
 mTLS: client CA names will be sent in CertificateRequest
 ```
 
@@ -606,7 +614,7 @@ mTLS: client CA names will be sent in CertificateRequest
 ### "Certificate not enrolled" in Logs
 
 The user's certificate was presented and parsed successfully, but no matching record exists in `auth_certificates`. The user needs to enroll their certificate first:
-- Self-service: My Account → Client Certificates (mTLS) → Import
+- Self-service: My Account → Security → Client Certificates (mTLS) → Add Certificate → Import
 - Admin: Users → [user] → mTLS Certificates → Import/Generate
 
 ### Testing with openssl s_client
@@ -624,22 +632,23 @@ If "Acceptable client certificate CA names" is empty, the ctypes CA list fix isn
 
 ## Security Considerations
 
-- **Audit logging** — All mTLS operations (enroll, revoke, delete, login) are logged via `AuditService`
-- **Atomic CA file writes** — CA certificate written via temp file + rename with `0640` permissions
-- **Session isolation** — mTLS middleware won't override existing password/LDAP/WebAuthn sessions
-- **Soft revocation** — Revoking sets `enabled=false` on the enrollment; the underlying certificate is not deleted
-- **PKCS#12 export** — Requires minimum 8-character password
-- **Access control** — Regular users see only their own certificates; admin/operator see all; auditors cannot export
+- **Audit logging**: All mTLS operations (enroll, revoke, delete, login) are logged via `AuditService`
+- **Atomic CA file writes**: CA certificate written via temp file + rename with `0640` permissions
+- **Session isolation**: mTLS middleware won't override existing password/LDAP/WebAuthn sessions, nor reopen a locked one
+- **Failed attempts**: a certificate login does not reset the password's failed attempt count, which belongs to the password and the LDAP bind alone
+- **Disabling an enrollment** sets `enabled=false`; removing it revokes the certificate (`cessationOfOperation`) and deletes it
+- **PKCS#12 export**: Requires minimum 8-character password
+- **Access control**: Regular users see only their own certificates; admin/operator see all; auditors cannot export
 
 ---
 
 ## Related Documentation
 
-- [Certificate Operations](Certificate-Operations) — Create and manage certificates
-- [CA Management](CA-Management) — Manage Certificate Authorities
-- [User Management](User-Management) — Manage users and authentication
-- [Authentication](Security) — All authentication methods
-- [Security Settings](Security) — System security configuration
+- [Certificate Operations](Certificate-Operations): Create and manage certificates
+- [CA Management](CA-Management): Manage Certificate Authorities
+- [User Management](User-Management): Manage users and authentication
+- [Authentication](Security): All authentication methods
+- [Security Settings](Security): System security configuration
 
 ---
 

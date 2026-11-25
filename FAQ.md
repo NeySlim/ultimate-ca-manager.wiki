@@ -127,15 +127,16 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 
 2. **URL with IP instead of FQDN**
    ```
-   ❌ https://192.168.1.100:8443/scep/pkiclient.exe
+   ❌ https://192.0.2.100:8443/scep/pkiclient.exe
    ✅ https://pki.example.com:8443/scep/pkiclient.exe
    ```
 
 3. **Incorrect challenge password**
    ```
-   The challenge is generated per CA in Protocols → SCEP, Challenges tab.
-   Copy it from there — it is not free-text, and it is
-   regenerated (invalidating the previous one) on demand.
+   The challenge is generated per CA in Modules → Protocols → SCEP,
+   "Challenges of the authorities" view. Copy it from there: it is not
+   free-text, and it is regenerated (invalidating the previous one)
+   on demand.
    ```
 
 4. **HTTPS port not accessible**
@@ -149,7 +150,7 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 ### SCEP automatic renewal doesn't work
 
 **Checklist**:
-- [ ] SCEP is enabled and a CA is selected (Protocols → SCEP, Config tab)
+- [ ] SCEP is enabled and a CA is selected (Modules → Protocols → SCEP, Configuration view)
 - [ ] The challenge password on the device is still valid (it expires)
 - [ ] Device has network access to UCM
 - [ ] UCM HTTPS certificate still valid
@@ -172,15 +173,17 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 - ✅ Simple installation, zero configuration
 - ✅ No separate server needed
 - ✅ Perfect for most deployments
-- ✅ Database at `/opt/ucm/data/ucm.db`
-- ❌ Write locks in concurrent access
+- ✅ Database at `/opt/ucm/data/ucm.db`, in WAL mode since 3.0: reads never wait for a write
+- ❌ One writer at a time: a write that meets another waits up to 5 seconds, then answers `503` with `Retry-After`
+- ❌ Not for a network filesystem (NFS), nor for high availability
 
 **PostgreSQL** (optional):
 - ✅ High performance
 - ✅ Concurrent writes
 - ✅ Scalable (>100k certificates)
 - ✅ Replication, advanced backups
-- ❌ Separate server required
+- ✅ Required for high availability (two or more nodes)
+- ❌ Separate server required, with a UTF8 database
 
 **Configuration** (`/etc/ucm/ucm.env`):
 ```bash
@@ -194,7 +197,7 @@ DATABASE_URL=postgresql://user:pass@localhost:5432/ucm
 **Recommendation**:
 - Dev/Test: SQLite
 - Single-node install, moderate volume: SQLite is fine (the default)
-- High write concurrency, or you already run PostgreSQL: use PostgreSQL
+- High write concurrency, high availability, or you already run PostgreSQL: use PostgreSQL
 - Note: UCM enforces no certificate-count limit on either backend
 
 ---
@@ -202,7 +205,7 @@ DATABASE_URL=postgresql://user:pass@localhost:5432/ucm
 ### How to migrate from SQLite to PostgreSQL?
 
 From the UI: **Settings → Database**. Enter your PostgreSQL URL, use
-**Test**, then **Migrate data and switch** — UCM copies the data across and
+**Test**, then **Migrate data and switch**: UCM copies the data across and
 switches the active backend. Full procedure in [Database Backend](Database-Backend).
 
 There is no automatic detection: the backend is whichever `DATABASE_URL` is
@@ -229,10 +232,11 @@ configured, and the data migration is an explicit action you trigger.
 # Scheduled backups are written to:
 /opt/ucm/data/backups/ucm_backup_YYYYMMDD_HHMMSS_<microseconds>_<random>.ucmbkp
 
-# Configure the schedule and retention in Settings → Backup
+# Configure the schedule, retention and an optional size ceiling in Settings → Backup
+# In HA mode the archives are stored in PostgreSQL, shared by every node
 ```
 
-Backups are **encrypted archives**, not plain database copies — the password you
+Backups are **encrypted archives**, not plain database copies: the password you
 set is required to restore them, so store it somewhere you will still have if the
 server is gone. See [Backup & Restore](Backup-Restore).
 
@@ -242,7 +246,7 @@ server is gone. See [Backup & Restore](Backup-Restore).
 
 ### Which port to use: 8443 or 443?
 
-**8443** (UCM default — HTTPS):
+**8443** (UCM default, HTTPS):
 - ✅ No root required
 - ✅ Can coexist with other web server
 - ✅ HTTPS by default (self-signed cert on first run)
@@ -391,7 +395,7 @@ pki.example.com {
 
 > 💡 Instead of skipping backend TLS verification (Traefik `insecureSkipVerify`, Caddy `tls_insecure_skip_verify`, Apache `SSLProxyVerify none`), you can install a UCM-issued certificate on the backend and trust its CA on the proxy.
 
-**UCM configuration** (add the reverse proxy origin for CORS/WebSocket — same for every proxy):
+**UCM configuration** (add the reverse proxy origin for CORS/WebSocket, same for every proxy):
 ```bash
 # /etc/ucm/ucm.env (native), or the container's environment (Docker:
 # environment: or -e; the entrypoint rewrites /opt/ucm/.env at each start)
@@ -399,7 +403,7 @@ CORS_EXTRA_ORIGINS=https://pki.example.com
 UCM_BEHIND_PROXY=1
 ```
 
-> **⚠️ Important:** Without `CORS_EXTRA_ORIGINS`, WebSocket connections from the proxy domain will be rejected by CORS policy. The value must match exactly the origin users access (including protocol, no trailing slash).
+> **⚠️ Important:** The WebSocket accepts the origin of the admin **Base URL** (Settings → General), of the host itself and those listed in `CORS_EXTRA_ORIGINS`, and refuses any other with 403 and a warning in the log (since 3.0, a default port making no difference: `https://host:443` is `https://host`). When users reach UCM through a proxy name that is not the Base URL, list it in `CORS_EXTRA_ORIGINS`, exactly as they type it (including protocol, no trailing slash).
 
 > 💡 `X-Forwarded-*` headers are read only with `UCM_BEHIND_PROXY=1` (or `UCM_TRUSTED_PROXY_HOPS` set to the number of proxies). If the proxy runs on a different host than UCM, also add its IP or CIDR network to `UCM_TRUSTED_PROXIES`. Since v2.224 `X-Forwarded-*` headers from a peer outside that list are dropped, so without it client IPs are logged as the proxy's address and rate limits apply to the proxy; it was already required to forward client certificates for mTLS (see [mTLS Authentication](MTLS-Authentication)).
 
@@ -434,16 +438,27 @@ map $http_upgrade $connection_upgrade {
 
 ### Can UCM be deployed in high availability (HA)?
 
-**Not yet.** UCM runs as a single instance: its built-in scheduler (CRL refresh, auto-renewal, webhook delivery, scheduled backups) would run every task twice on a second instance, even on a shared PostgreSQL database. A high-availability mode is planned.
+**Yes, since UCM 3.0 Phare.** With `UCM_HA=1`, two or more nodes share one PostgreSQL database: one elected node runs the scheduled tasks (CRL refresh, auto-renewal, webhook delivery, scheduled backups), so each runs once; sessions, locks and real-time events are shared; settings, encryption and HTTPS certificate changes reach every node; backups and restores work from any node; and DEB and RPM nodes are updated one at a time. It works with Docker, Docker Compose (`docker-compose.ha.yml`), the DEB and RPM packages and the Helm chart (`ha.enabled`). A single instance stays the default.
 
-**What you can do today**:
-- Put the database on PostgreSQL, which you can replicate and back up with your usual tools
-- Keep regular encrypted backups (**Settings → Backup**) and test a restore
-- Place a caching reverse proxy in front of `GET /ocsp`: responses follow RFC 5019 §6.2, cacheable for at most one hour and never past their nextUpdate, with `Expires`, `Last-Modified` and `ETag`
+Requirements: PostgreSQL, the same `SECRET_KEY`, `KEY_ENCRYPTION_KEY` and `UCM_DB_ENCRYPTION_KEY` on every node, synchronised clocks and a load balancer that probes `/health/ready` and passes the WebSocket upgrade. Only the Kerberos enrollment endpoints need source-address affinity. See [High Availability](High-Availability).
+
+You can also place a caching reverse proxy in front of `GET /ocsp`: responses follow RFC 5019 §6.2, cacheable for at most one hour and never past their nextUpdate, with `Expires`, `Last-Modified` and `ETag`.
 
 ### Why does UCM run an extra process since 2.251?
 
-The scheduled tasks (CRL refresh, auto-renewal, webhook delivery, scheduled backups) now run in a process of their own, `scheduler_main`, started and restarted by the Gunicorn master, so a long task no longer delays requests. It adds about 150 MB of memory: the Helm chart's memory request rose from 256Mi to 512Mi, and its 1Gi limit, like the 2 GiB of `docker-compose.yml`, leaves room for it. See [Architecture](Architecture#scheduler-process-v2251).
+The scheduled tasks (CRL refresh, auto-renewal, webhook delivery, scheduled backups) now run in a process of their own, `scheduler_main`, started and restarted by the Gunicorn master, so a long task no longer delays requests. Since 3.0 backups, restores and the audit chain check also run there, as background jobs. In HA mode each node has this process, and only the elected leader runs the scheduled tasks. It adds about 150 MB of memory: the Helm chart's memory request rose from 256Mi to 512Mi, and its 1Gi limit, like the 2 GiB of `docker-compose.yml`, leaves room for it. See [Architecture](Architecture#scheduler-process).
+
+---
+
+### How do I upgrade from 2.x to UCM 3.0?
+
+Bring the installation to **2.254** first (any 2.254.N) and start it once: UCM 3.0 upgrades a database last started by 2.254, nothing older, and its packages refuse to install over an older UCM. Back up before the upgrade (SQLite is copied to `ucm.db.2.254-before-3.0` automatically; run `pg_dump` for PostgreSQL). A Docker container waits for `UCM_ACCEPT_MAJOR_UPGRADE=3` before upgrading a 2.254 database; the tag `2` stays on 2.x. Review your approval policies: in 3.0 they also hold ACME, EST, SCEP and WSTEP requests. See [Upgrading from Previous Versions](Installation-Guide#from-2x-to-30) and [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md#upgrading-to-v30).
+
+---
+
+### What is the default admin password?
+
+There is none since 3.0. The first administrator's password is the one you provided at installation (`INITIAL_ADMIN_PASSWORD_FILE` or `INITIAL_ADMIN_PASSWORD`), or one generated at the first start into `/opt/ucm/data/initial-admin-password` (`docker exec ucm cat /opt/ucm/data/initial-admin-password` in a container), which must be changed at first login. An installation upgraded from 2.x keeps its administrator and password. See [First Access](Installation-Guide#first-access).
 
 ---
 
@@ -454,8 +469,8 @@ The scheduled tasks (CRL refresh, auto-renewal, webhook delivery, scheduled back
 **Via UI** (recommended):
 ```
 1. Certificates → Search (serial or CN)
-2. Actions → Revoke
-3. Reason: Key Compromise
+2. Open the certificate in the inspector → ⋯ → Revoke the certificate…
+3. Reason: Key compromise
 4. Confirm
 
 Immediate effect:
@@ -477,7 +492,7 @@ curl -X POST -H "X-API-Key: $UCM_API_KEY" \
 
 **Options**:
 
-1. **Delta CRL** — enable it per CA on the CRL/OCSP page (CDP must be enabled first); clients with a recent base CRL then only download the small delta from `/cdp/{ca_refid}-delta.crl`. See [CRL & CDP — Delta CRL Support](CRL-CDP#delta-crl-support-rfc-5280-524)
+1. **Delta CRL**: enable it per CA on the CRL / OCSP page (Modules → Protocols; CDP must be enabled first); clients with a recent base CRL then only download the small delta from `/cdp/{ca_refid}-delta.crl`. See [CRL & CDP, Delta CRL Support](CRL-CDP#delta-crl-support-rfc-5280-524)
 
 2. **Purge old revocations**
    ```
@@ -577,7 +592,7 @@ openssl crl -in crl.der -inform DER -text -noout
 
 ### How do I export the logs?
 
-Use **Settings → About → Diagnostic → Download** (requires the `admin:system` permission). You get a ZIP with the application log, the Gunicorn log, the access log, the systemd journal and a short system summary — already truncated to a size you can attach to an issue.
+Use **Settings → About → Diagnostic → Download** (requires the `admin:system` permission). You get a ZIP with the application log, the Gunicorn log, the access log, the systemd journal and a short system summary, already truncated to a size you can attach to an issue.
 
 Credentials are redacted automatically (authorization headers, tokens, passwords, private keys). Identifiers are **not**: the bundle still contains your hostname, internal IPs and certificate names, so give it a look before posting it publicly.
 
@@ -598,11 +613,11 @@ Prefer reading them directly? `/var/log/ucm/ucm.log` holds application errors an
 **GitHub Issues**: https://github.com/NeySlim/ultimate-ca-manager/issues
 
 **Include**:
-- The **diagnostic bundle** — *Settings → About → Diagnostic → Download*. It already contains the version, deployment type, logs and system state, so it replaces most of the list below.
+- The **diagnostic bundle**: *Settings → About → Diagnostic → Download*. It already contains the version, deployment type, logs and system state, so it replaces most of the list below.
 - Steps to reproduce
 - Screenshots if relevant
 
-If you cannot use the bundle, state the UCM version (About page), the OS and deployment type (DEB / RPM / Docker), and attach the relevant part of `/var/log/ucm/ucm.log`.
+If you cannot use the bundle, state the UCM version (About section of Settings, or the status bar), the OS and deployment type (DEB / RPM / Docker / Helm, single node or HA), and attach the relevant part of `/var/log/ucm/ucm.log`.
 
 ---
 

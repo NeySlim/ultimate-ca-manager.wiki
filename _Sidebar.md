@@ -56,11 +56,12 @@
 **Operations**
 - [System Configuration](System-Config)
 - [Database Backend](Database-Backend)
+- [High Availability](High-Availability)
 - [Backup and Restore](Backup-Restore)
 - [Monitoring](Monitoring)
 - [Notifications](Notifications)
 - [Reports](Reports)
-- [Dashboard](Dashboard)
+- [Overview (Dashboard)](Dashboard)
 - [Themes](Themes)
 - [User Settings](User-Settings)
 

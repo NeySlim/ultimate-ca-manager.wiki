@@ -1,9 +1,12 @@
 # Import from OPNsense
-**Version:** 2.254.1
+
+**Version:** 3.0
 
 ## Overview
 
-UCM can import certificates and CAs directly from OPNsense firewalls.
+UCM can import certificates and CAs directly from OPNsense firewalls, once per run (there is no ongoing sync).
+
+![Operations, Import, OPNsense Connection](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/operations.png)
 
 ## Prerequisites
 
@@ -22,8 +25,8 @@ UCM can import certificates and CAs directly from OPNsense firewalls.
    - Save key and secret
 
 2. **Configure in UCM**
-   - Navigate to **Tools & Data → Operations**, **Import** tab
-   - **OPNsense Connection** section
+   - Open **Operations** (in the **Administration** group of the **Modules** menu, or through the search), section **Import**
+   - **OPNsense Connection** group
    - Enter:
      - Host / IP: opnsense.example.com
      - Port: 443
@@ -32,20 +35,20 @@ UCM can import certificates and CAs directly from OPNsense firewalls.
      - Leave **Ignore SSL certificate (self-signed)** unchecked, so the OPNsense certificate is verified (see below)
 
 3. **Test Connection**
-   - Click "Test Connection"
-   - Should show "Connected successfully" and the list of CAs and certificates found
+   - Click **Test Connection**: it tests the values typed and imports nothing
+   - The line beside the button shows "Connected: CAs N, certificates N." and the CAs and certificates found are listed under it
 
-Saving the configuration in the form stores the host, API key **and API secret** in the browser's session storage (cleared when the tab or browser closes). Do not save it on a shared workstation.
+A successful test keeps the host, API key **and API secret** in the browser's session storage (cleared when the tab or browser closes), to fill the form again. Do not run it on a shared workstation.
 
 ## TLS Verification
 
-Since **v2.204**, `verify_ssl` defaults to **`true`**: UCM verifies the OPNsense TLS certificate before sending API credentials.
+`verify_ssl` defaults to **`true`**: UCM verifies the OPNsense TLS certificate before sending API credentials.
 
-- **UI**: the **Ignore SSL certificate (self-signed)** checkbox is unchecked by default, so the certificate is verified, as with the API default. If your OPNsense serves a self-signed certificate, either give it a certificate from a CA the UCM host trusts (recommended) or tick the box knowingly.
-- **API** — this is a **breaking change** for API callers that relied on the old non-verifying default: pass `"verify_ssl": false` explicitly to keep the previous behaviour. Disabling verification sends your API credentials over a MITM-able channel and is logged with a warning.
+- **UI**: the **Ignore SSL certificate (self-signed)** checkbox is unchecked by default, so the certificate is verified, as with the API default. If your OPNsense serves a self-signed certificate, either give it a certificate from a CA the UCM host trusts (recommended) or tick the box knowingly: the form then warns that the connection is open to man-in-the-middle attacks.
+- **API**: pass `"verify_ssl": false` explicitly to skip the verification. It sends your API credentials over a channel open to man-in-the-middle attacks and is logged with a warning.
 
 ```bash
-# Test the connection via API (verify_ssl defaults to true since v2.204)
+# Test the connection via API (verify_ssl defaults to true)
 curl -X POST "https://ucm:8443/api/v2/import/opnsense/test" \
   -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
@@ -63,11 +66,13 @@ curl -X POST "https://ucm:8443/api/v2/import/opnsense/test" \
 1. **Test the connection** (see above): the CAs and certificates found are listed
 
 2. **Select Items**
-   - Tick the items to import, or **Select all**
+   - Every item found is ticked; untick those to leave out, or use **Select all**
 
 3. **Import**
    - Click **Import N selected**
    - A summary is displayed
+
+The import is `POST /api/v2/import/opnsense/import` with the same connection fields and `items`, the identifiers the test returned.
 
 Private keys are always imported when OPNsense returns them; there is no option to leave them out. They are stored encrypted like any other key in UCM.
 
@@ -77,7 +82,14 @@ Private keys are always imported when OPNsense returns them; there is no option 
 - Server certificates
 - Client certificates
 - Private keys (if exported from OPNsense)
-- Certificate chains
+- Certificate chains: a CA is chained under the stored CA whose key signed it, whatever the order of the batch, rather than a CA of the same name; a CA whose parent signature cannot be verified here (SLH-DSA, GOST) is imported without a parent and names its probable parent, to confirm on the CA page
+
+Each new certificate fires `certificate.imported` (webhooks and live updates) once the import is committed.
+
+## What Is Refused
+
+- A certificate whose extensions cannot be read (repeated or malformed): a per-item error names the extension
+- A CA whose RSA key is under 2048 bits, imported with its private key: that CA alone is skipped and named
 
 ## Limitations
 

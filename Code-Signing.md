@@ -1,18 +1,18 @@
 # Code Signing
 
-UCM issues and manages **code-signing certificates** — for Windows Authenticode, Java JARs and macOS. UCM is the CA/lifecycle side: it issues the certificate (with the right key usages and EKUs), exports it as PKCS#12, and can **timestamp** signatures via its built-in RFC 3161 TSA. The actual artifact signing is done by the standard platform tools (`osslsigncode`, `jarsigner`, `codesign`), which consume the certificate UCM issues.
+UCM issues and manages **code-signing certificates** for Windows Authenticode, Java JARs and macOS. UCM is the CA/lifecycle side: it issues the certificate (with the right key usages and EKUs), exports it as PKCS#12, and can **timestamp** signatures via its built-in RFC 3161 TSA. The actual artifact signing is done by the standard platform tools (`osslsigncode`, `jarsigner`, `codesign`), which consume the certificate UCM issues.
 
 ## 1. Issue a code-signing certificate
 
-**Option A — built-in template.** Certificates → Issue → template type **Code Signing**. This sets:
+**Option A: built-in template.** Open **Certificates** in the top bar, click **Issue** and pick the **Code Signing** template (or sign a CSR with it). This sets:
 - Key Usage: `digitalSignature`
 - Extended Key Usage: `codeSigning` (`1.3.6.1.5.5.7.3.3`)
 
-**Option B — add platform-specific EKUs.** On the issue form (or CSR signing), use **Extra EKUs** (RFC 5280 §4.2.1.12) to add purpose OIDs on top of `codeSigning`. UCM ships these well-known code-signing EKUs in the picker:
+**Option B: add platform-specific EKUs.** In the advanced part of the issue form (**Extended key usages (EKU)**), or when signing a CSR (**Extended Key Usages (EKU)**, **Add a well-known EKU…**), add purpose OIDs on top of `codeSigning` (RFC 5280 §4.2.1.12). UCM ships these well-known code-signing EKUs in the picker:
 
 | Name | OID | Use |
 |------|-----|-----|
-| `codeSigning` | `1.3.6.1.5.5.7.3.3` | Base — Authenticode, JAR, generic |
+| `codeSigning` | `1.3.6.1.5.5.7.3.3` | Base: Authenticode, JAR, generic |
 | `msIndividualCodeSigning` | `1.3.6.1.4.1.311.2.1.21` | Authenticode (individual) |
 | `msCommercialCodeSigning` | `1.3.6.1.4.1.311.2.1.22` | Authenticode (commercial) |
 | `msLifetimeSigning` | `1.3.6.1.4.1.311.10.3.13` | Binds signature validity to the cert lifetime |
@@ -22,11 +22,11 @@ UCM issues and manages **code-signing certificates** — for Windows Authenticod
 
 > Up to 16 EKUs per certificate. `anyExtendedKeyUsage` (`2.5.29.37.0`) is rejected.
 
-**Export** the issued certificate as **PKCS#12** (`.p12`/`.pfx`) — it bundles the leaf, private key and chain, which all three signing tools accept.
+**Export** the issued certificate as **PKCS#12** (`.p12`/`.pfx`) from its inspector (**Export**): it bundles the leaf, private key and chain, which all three signing tools accept. Exporting the private key needs `read:private_keys` (administrators); other roles go through [Key Recovery](Key-Recovery). Tick **Compatibility mode (3DES/SHA-1)** only for a tool that cannot read the modern encryption.
 
 ## 2. Sign with it
 
-### Windows — Authenticode (`osslsigncode`)
+### Windows: Authenticode (`osslsigncode`)
 
 ```bash
 osslsigncode sign \
@@ -38,7 +38,7 @@ osslsigncode sign \
 
 `-ts` points at UCM's RFC 3161 timestamp authority so the signature stays valid after the certificate expires. `/tsa` is served over HTTPS only (port 8443), so the signing host must trust the CA that issued UCM's HTTPS certificate.
 
-### Java — JAR (`jarsigner`)
+### Java: JAR (`jarsigner`)
 
 `jarsigner` needs a keystore. Convert the PKCS#12 (it *is* a PKCS#12 keystore) and sign:
 
@@ -61,12 +61,12 @@ codesign --sign "<common-name>" --timestamp=https://your-ucm-host:8443/tsa app.b
 codesign --verify --verbose app.bundle
 ```
 
-> macOS Gatekeeper only trusts certificates chaining to Apple's roots. A UCM-issued certificate works for **internal distribution** (enterprise machines that trust your CA) — not for public notarized distribution.
+> macOS Gatekeeper only trusts certificates chaining to Apple's roots. A UCM-issued certificate works for **internal distribution** (enterprise machines that trust your CA), not for public notarized distribution.
 
 ## 3. Timestamping (TSA)
 
-The examples above use UCM's own **RFC 3161 Time-Stamp Authority** at `https://<host>:8443/tsa`. The plain HTTP protocol port (8080) does not serve `/tsa`. A bare `codesign --timestamp` uses Apple's timestamp service, not UCM's. jarsigner (and `openssl ts -verify`) refuse a token signed by the CA certificate ("Certificate is not valid for timestamping"): configure a dedicated signing certificate on the TSA page first (**Generate a signing certificate**). Timestamping is what keeps a signature valid after the signing certificate expires. See [TSA: Timestamp Authority](TSA-Timestamp-Authority).
+The examples above use UCM's own **RFC 3161 Time-Stamp Authority** at `https://<host>:8443/tsa`. The plain HTTP protocol port (8080) does not serve `/tsa`. A bare `codesign --timestamp` uses Apple's timestamp service, not UCM's. jarsigner (and `openssl ts -verify`) refuse a token signed by the CA certificate ("Certificate is not valid for timestamping"): since 3.0 the TSA requires a dedicated signing certificate by default (**Require a dedicated TSA certificate**), so set one up on the TSA page first (**Generate a signing certificate**). An installation upgraded from 2.x whose TSA signed with its CA keeps doing so, flagged as a warning on the Overview, until you turn that setting on. Timestamping is what keeps a signature valid after the signing certificate expires. See [TSA: Timestamp Authority](TSA-Timestamp-Authority).
 
 ## Scope
 
-UCM **issues, tracks, renews and revokes** code-signing certificates and **timestamps** signatures. It does not itself run `osslsigncode`/`jarsigner`/`codesign` against your artifacts — that stays in your build pipeline, consuming the certificate UCM provides.
+UCM **issues, tracks, renews and revokes** code-signing certificates and **timestamps** signatures. It does not itself run `osslsigncode`/`jarsigner`/`codesign` against your artifacts: that stays in your build pipeline, consuming the certificate UCM provides.

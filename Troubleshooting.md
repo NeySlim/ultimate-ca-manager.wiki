@@ -8,14 +8,16 @@ Troubleshooting guide to resolve common issues.
 
 1. [Quick Diagnostics](#quick-diagnostics)
 2. [Installation](#installation)
-3. [Login and Authentication](#login-and-authentication)
-4. [mTLS Issues](#mtls-issues)
-5. [SCEP](#scep)
-6. [Performance](#performance)
-7. [Database](#database)
-8. [Docker](#docker)
-9. [General Debugging](#general-debugging)
-10. [Getting Help](#getting-help)
+3. [Upgrading to 3.0](#upgrading-to-30)
+4. [Login and Authentication](#login-and-authentication)
+5. [mTLS Issues](#mtls-issues)
+6. [SCEP](#scep)
+7. [Performance](#performance)
+8. [Database](#database)
+9. [Docker](#docker)
+10. [High Availability](#high-availability)
+11. [General Debugging](#general-debugging)
+12. [Getting Help](#getting-help)
 
 ---
 
@@ -23,14 +25,14 @@ Troubleshooting guide to resolve common issues.
 
 ### Exporting logs (support bundle)
 
-The fastest way to collect everything needed for a bug report — no SSH required.
+The fastest way to collect everything needed for a bug report, with no SSH required.
 
 **Settings → About → Diagnostic → Download** produces a ZIP containing:
 
 | File | Contents |
 |------|----------|
-| `ucm.log` | Application log — **Python tracebacks land here** (last ~2 MB) |
-| `error.log` | Gunicorn process log — startup failures, worker crashes (last ~2 MB) |
+| `ucm.log` | Application log: **Python tracebacks land here** (last ~2 MB) |
+| `error.log` | Gunicorn process log: startup failures, worker crashes (last ~2 MB) |
 | `access.log` | HTTP access log, when present (last ~1 MB) |
 | `journal.log` | Last 2000 lines of `journalctl -u ucm` (systemd installs only) |
 | `system.txt` | Version, deployment type, DB backend, migration version, service status |
@@ -39,9 +41,9 @@ Requires the **`admin:system`** permission. Each file is truncated to its most r
 
 **Secrets are redacted** before the archive is written: `Authorization` headers and bearer tokens, `password=` / `secret=` / `token=` / `api_key=` assignments and the prefixed names UCM uses (`client_secret`, `challenge_password`...) in query-string, JSON and quoted forms, cookies, passwords in URLs, JWT-like strings, and whole PEM private-key blocks.
 
-Administrators can also read and filter these logs in the interface under **System Logs** (v2.232+); see [Monitoring](Monitoring#system-logs-viewer-v2232).
+Administrators can also read and filter these logs in the interface under **Modules** > **Administration** > **System Logs** (v2.232+); see [Monitoring](Monitoring#system-logs-viewer-v2232).
 
-> ⚠️ **Review before posting publicly.** Redaction covers credentials, not identifiers: the bundle still contains your **hostname**, internal IP addresses, certificate subjects and domain names. That is exactly what makes it useful for diagnosis — but check it before attaching to a public GitHub issue, or send it privately instead.
+> ⚠️ **Review before posting publicly.** Redaction covers credentials, not identifiers: the bundle still contains your **hostname**, internal IP addresses, certificate subjects and domain names. That is exactly what makes it useful for diagnosis, but check it before attaching to a public GitHub issue, or send it privately instead.
 
 **From the API** (headless hosts, automation):
 
@@ -55,10 +57,10 @@ curl -k -H "X-API-Key: ucm_ak_..." \
 
 **DEB / RPM (systemd):**
 ```bash
-# Application log — start here for Python tracebacks and request errors
+# Application log: start here for Python tracebacks and request errors
 tail -50 /var/log/ucm/ucm.log
 
-# Gunicorn — boot failures, worker crashes, "service won't start"
+# Gunicorn: boot failures, worker crashes, "service won't start"
 tail -50 /var/log/ucm/error.log
 
 # Systemd journal (unit-level: start/stop, dependency failures)
@@ -77,11 +79,12 @@ docker exec <container_id> tail -50 /opt/ucm/data/ucm.log   # application log in
 |---------|---------|
 | HTTP 500 on a page or API call | `ucm.log` |
 | Service won't start / restarts in a loop | `error.log`, then `journalctl -u ucm` |
+| Service stopped with exit code 78 | `journalctl -u ucm`: a start refused on purpose (database UCM cannot upgrade, failed upgrade, invalid setting), not restarted until fixed |
 | Boot stops on a migration | `ucm.log` (migration lines are logged at startup) |
 | Slow responses, timeouts | `access.log` (durations) + `ucm.log` |
-| Protocol client failing (ACME/EST/SCEP) | `ucm.log` — protocol handlers log the rejection reason |
+| Protocol client failing (ACME/EST/SCEP) | `ucm.log`: protocol handlers log the rejection reason |
 
-**More detail** — raise the log level temporarily:
+**More detail**: raise the log level temporarily:
 
 ```bash
 # /etc/ucm/ucm.env
@@ -127,8 +130,9 @@ cat /etc/os-release
 
 # Packaged distributions:
 # - Debian 13 and Ubuntu 24.04 or later (DEB)
-# - RHEL/Rocky/Alma 9 (el9 RPM)
+# - RHEL/Rocky/Alma 9 (el9 RPM) and 10 (el10 RPM)
 # - Fedora 43 (fc43 RPM)
+# Kubernetes: the Helm chart
 # Anything else: run the Docker image
 ```
 
@@ -146,6 +150,8 @@ The DEB depends on the distribution's own `python3 (>= 3.12)`, so a separately i
 ```bash
 sudo dnf install python3.12
 ```
+
+**RHEL/Rocky/Alma 10**: use the el10 RPM (`ucm-el10-<version>-1.el10.noarch.rpm`), which runs on the system `python3` (3.12).
 
 ### Issue: Port 8443 already in use
 
@@ -169,7 +175,59 @@ sudo systemctl restart ucm
 
 ---
 
+## Upgrading to 3.0
+
+### Issue: the package refuses to install
+
+**Symptoms**: installing the 3.0 DEB or RPM stops before writing any file, naming the installed version.
+
+**Cause**: the installed UCM is older than 2.254. The installed version keeps running.
+
+**Solution**: install 2.254 (the latest 2.254.N), start it once so it completes its migrations, then install 3.0.
+
+### Issue: "This database was last started by a release older than 2.254"
+
+**Symptoms**: the service (`journalctl -u ucm`) or the container (`docker logs <container>`) stops with this message, which counts the missing migrations of 2.254. A database without a migration registry gives the same message with `it has no migration registry`.
+
+**Cause**: 3.0 upgrades only a database last started by 2.254. Nothing was written: 2.254 still starts on this database.
+
+**Solution**: put 2.254 back (the 2.254 package, or the 2.254 image on the same volume), start it once, then upgrade to 3.0 again. A database copied from SQLite to PostgreSQL must itself have been started by 2.254.
+
+### Issue: the Docker container exits with code 78 after pulling `latest`
+
+**Cause**: `latest` now points to 3.0, and the 3.x image started on a 2.254 database stops before writing anything until you agree to the major upgrade.
+
+**Solution**: back up the volumes (and run `pg_dump` on a PostgreSQL database), then set `UCM_ACCEPT_MAJOR_UPGRADE=3` and start again. To stay on 2.x, use the image tag `2` instead of `latest`.
+
+### Issue: going back to 2.254
+
+The first 3.0 start copies a SQLite database to `ucm.db.2.254-before-3.0`, next to it: stop UCM, put that copy back as `ucm.db`, and reinstall 2.254. A PostgreSQL database is not copied: restore the `pg_dump` taken before the upgrade. 2.254 cannot read the backup archives 3.0 writes, so keep an archive taken by 2.254. See [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md#upgrading-to-v30).
+
+### Issue: protocol enrollments stay pending after the upgrade
+
+**Cause**: in 3.0 a policy that requires approval also holds ACME, EST, SCEP and WSTEP requests. Each client is told the request is pending in its own protocol's terms (ACME `processing`, EST 202 with Retry-After, SCEP PENDING, WSTEP pending).
+
+**Solution**: decide them in **Modules** > **Governance** > **Approvals**, or narrow the policy's scope. See [Approval Workflows](Approval-Workflows).
+
+---
+
 ## Login and Authentication
+
+### Issue: where is the admin password?
+
+UCM has no default password since 3.0 (`changeme123` is gone). Unless you provided one at installation, the first start generated it into a file readable only on the host:
+
+```bash
+sudo cat /opt/ucm/data/initial-admin-password            # DEB or RPM
+docker exec ucm cat /opt/ucm/data/initial-admin-password  # Docker
+kubectl -n ucm get secret ucm-secrets -o jsonpath='{.data.UCM_INITIAL_ADMIN_PASSWORD}' | base64 -d; echo   # Helm
+```
+
+The file disappears once the password is changed. In HA mode only the node that created the administrator holds it, and every node's log names that node. If the file was lost before anyone logged in, start again from an empty database: stop UCM, remove `/opt/ucm/data/ucm.db` (with PostgreSQL, drop and recreate the database), start UCM. See [First Access](Installation-Guide#first-access).
+
+### Issue: the session is locked
+
+**Lock** in the account menu, or Alt+Shift+L outside a text field, locks every tab of the session; the screen also locks at the end of the inactivity timeout. The server keeps the session locked until the same account unlocks it with its password (then its second factor), its client certificate or its passkey, all offered on the lock screen. Switching to another account from the lock screen signs the locked session out first.
 
 ### Issue: "Certificate not trusted" in browser
 
@@ -196,7 +254,7 @@ sudo systemctl restart ucm
 
 ### Issue: Forgotten password
 
-If another administrator can log in, reset the password from **Users**. If the only admin account is lost, reset it from the host, as the `ucm` user, with the service environment loaded:
+If another administrator can log in, reset the password from **Modules** > **Administration** > **Users** (**Reset Password**). If the only admin account is lost, reset it from the host, as the `ucm` user, with the service environment loaded:
 
 ```bash
 cd /opt/ucm/backend && sudo -u ucm bash -c 'set -a; . /etc/ucm/ucm.env; set +a; /opt/ucm/venv/bin/python3 -c "
@@ -217,7 +275,7 @@ Loading `/etc/ucm/ucm.env` first gives the script the same database, `SECRET_KEY
 
 ### Issue: "Account locked"
 
-**Cause**: Too many failed login attempts (5 by default, then locked for 15 minutes; both are set in **Settings → General**). The lock is stored in the database, so restarting UCM does not clear it.
+**Cause**: Too many failed login attempts (5 by default, then locked for 15 minutes; both are set in **Settings** > **General**). The lock is stored in the database, so restarting UCM does not clear it.
 
 **Solution**:
 - Wait for the lockout period to end; the next login after that resets the counter.
@@ -250,7 +308,7 @@ openssl s_client -connect your-server:8443 -showcerts 2>&1 | grep -A5 "Acceptabl
 # Ensure client certificate serial number format matches what UCM expects
 openssl x509 -in client.pem -noout -serial
 
-# UCM stores serials in hex format — verify consistency
+# The API returns serial_number in decimal since 3.0: compare the values, not their spelling
 ```
 
 ### Issue: Browser not showing certificate selection dialog
@@ -308,11 +366,13 @@ notAfter=Jan  1 00:00:00 2024 GMT  # ← EXPIRED!
 
 **Solution**:
 ```
-1. UCM → Certificates → Select certificate
-2. Actions → Renew
-3. Choose new validity (e.g., 365 days)
+1. UCM → Certificates → click the certificate (inspector)
+2. Renew
+3. Choose new validity (e.g., 365 days), Review, then Renew the certificate
 4. Export and redeploy
 ```
+
+A certificate whose key UCM does not hold (enrolled by a device, or imported without its key) is renewed through its enrollment protocol, by signing a new request, or by issuing a new certificate.
 
 ### Issue: "unable to get local issuer certificate"
 
@@ -323,8 +383,9 @@ notAfter=Jan  1 00:00:00 2024 GMT  # ← EXPIRED!
 # Verify chain
 openssl verify -CAfile root-ca.pem intermediate-ca.pem
 
-# Export full chain from UCM
-Export → Full chain (PEM)
+# Export the chain from UCM
+Inspector → Export → PEM, with "Include the certification chain"
+(add "Include Root CA" if the target needs the root)
 
 # Chain should contain:
 # 1. Server certificate
@@ -383,11 +444,12 @@ openssl pkcs12 -in cert.pfx -out cert.pem -nodes
 
 **Verification**:
 ```
-1. Global endpoint: Protocols → SCEP → Challenges tab, challenge of the issuing CA
-   Profile endpoint: the profile's own challenge (Profiles tab)
+1. Global endpoint: Modules → Protocols → SCEP, "Challenges of the authorities"
+   view, challenge of the issuing CA
+   Profile endpoint: the profile's own challenge (Profiles view)
 2. Copy-paste exactly (watch for spaces); the challenge goes in the
    CSR challengePassword attribute
-3. The challenge expires after "Challenge Password Validity" (Config tab,
+3. The challenge expires after its validity (Configuration view,
    default 24 hours): "Challenge password has expired" in the log means
    it must be regenerated and redistributed
 ```
@@ -400,16 +462,16 @@ Intune profiles use Intune's per-device challenge instead, validated against Int
 
 **Solution**:
 ```
-1. Protocols → SCEP → Config tab (or the profile, for a profile URL)
+1. Modules → Protocols → SCEP, Configuration view (or the profile, for a profile URL)
 2. Auto-approve requests: ✅ Enabled
 3. Save
 
 OR manually:
-1. Protocols → SCEP → Requests tab
-2. Review → Approve
+1. Modules → Protocols → SCEP, Requests view
+2. Open the request → Approve
 ```
 
-Auto-approval is refused when no challenge password is configured: such requests stay pending.
+Auto-approval is refused when no challenge password is configured: such requests stay pending. Since 3.0 a policy that requires approval also holds SCEP requests, even on an auto-approving profile: decide them in **Approvals**.
 
 ### Issue: Automatic renewal doesn't work
 
@@ -455,8 +517,8 @@ ps aux | grep gunicorn
 # Slow requests show their duration in the access log
 tail -f /var/log/ucm/access.log
 
-# Database contention (SQLite) — consider the PostgreSQL backend
-grep -i "database is locked" /var/log/ucm/ucm.log
+# Database contention (SQLite): requests answered 503 database-busy
+grep -i "database is locked\|database-busy" /var/log/ucm/ucm.log /var/log/ucm/access.log
 ```
 
 ### Issue: Database slow
@@ -473,15 +535,17 @@ Timeout when listing certificates
 sudo -u ucm sqlite3 /opt/ucm/data/ucm.db "VACUUM; REINDEX;"
 ```
 
+**Built-in**: **Settings** > **Database** > **Optimize Database** refreshes the planner statistics (a scheduled task also does it every hour).
+
 **Migration to PostgreSQL**: UCM migrates the data for you from
-**Settings → Database** (Switch / migrate database) — point it at your PostgreSQL URL and run the
+**Settings** > **Database** (Switch / migrate database): point it at your PostgreSQL URL and run the
 migration from the UI. See [Database Backend](Database-Backend).
 
 ### Issue: Scheduled tasks stop, or the Scheduler page says the status may be out of date
 
 **Cause**: since v2.251 the scheduled tasks run in a separate process,
 `scheduler_main`, which the Gunicorn master starts and restarts (see
-[Architecture](Architecture#scheduler-process-v2251)). **Settings → Scheduler**
+[Architecture](Architecture#scheduler-process)). **Settings → Scheduler**
 shows what that process last wrote to `scheduler_state.json`, and warns once
 it has missed two passes.
 
@@ -493,6 +557,8 @@ ps aux | grep scheduler_main
 # Its start, exit and restart messages (Docker: docker logs ucm)
 grep -i "scheduler process" /var/log/ucm/error.log /var/log/ucm/ucm.log
 ```
+
+In HA mode every node runs this process, but only the elected leader runs the scheduled tasks: the status bar names the node and whether it is the leader, and [High Availability](High-Availability#checking-the-cluster) explains how to check the cluster.
 
 A process that keeps exiting is restarted after 1 second, then 2, 4 and so on
 up to 60 seconds, and the reason is in those logs. It needs write access to
@@ -509,18 +575,20 @@ limit was tight before 2.251 needs that much more.
 
 ## Database
 
-### Issue: "database is locked"
+### Issue: "database is locked" or "the server is busy"
 
-**Cause**: SQLite accepts one writer at a time. A long write, or another process holding the database file (an open `sqlite3` shell, a copy or backup tool), makes other writes wait and then fail.
+**Cause**: SQLite accepts one writer at a time. Since 3.0 it runs in WAL mode, so reads never wait; a write that meets another one waits up to 5 seconds, then answers `503` with `Retry-After` (problem type `urn:ucm:problem:database-busy`), and the interface says the server is busy and to try again in a few seconds. A long write, or another process holding the database file (an open `sqlite3` shell, a copy or backup tool), causes it. During a restore every write answers `503` until it ends.
 
-**Immediate solution**:
+**Immediate solution**: retry after a few seconds; if it persists, close the other process holding the file, or:
 ```bash
 # Restart UCM
 sudo systemctl restart ucm
 ```
 
+Keep the database on a local disk: WAL does not work over a network filesystem such as NFS.
+
 **Permanent solution**: switch to the PostgreSQL backend from
-**Settings → Database Backend** (see [Database Backend](Database-Backend)).
+**Settings** > **Database** (see [Database Backend](Database-Backend)).
 
 ### Issue: Corrupted database
 
@@ -531,10 +599,10 @@ sqlite3.DatabaseError: database disk image is malformed
 
 **Recovery**:
 ```bash
-# Stop the service, then copy the database AND its journal if one exists
+# Stop the service, then copy the database AND its WAL if one exists
 sudo systemctl stop ucm
 sudo cp -a /opt/ucm/data/ucm.db /opt/ucm/data/ucm.db.backup
-[ -f /opt/ucm/data/ucm.db-journal ] && sudo cp -a /opt/ucm/data/ucm.db-journal /opt/ucm/data/ucm.db-journal.backup
+[ -f /opt/ucm/data/ucm.db-wal ] && sudo cp -a /opt/ucm/data/ucm.db-wal /opt/ucm/data/ucm.db.backup-wal
 
 # Attempt repair, as the ucm user so the files keep their owner
 cd /opt/ucm/data
@@ -543,7 +611,8 @@ sudo -u ucm sqlite3 ucm.db "PRAGMA integrity_check;"
 # If errors:
 sudo -u ucm sh -c 'sqlite3 ucm.db ".recover" | sqlite3 ucm_recovered.db'
 sudo -u ucm mv ucm.db ucm.db.corrupted
-[ -f ucm.db-journal ] && sudo -u ucm mv ucm.db-journal ucm.db.corrupted-journal
+[ -f ucm.db-wal ] && sudo -u ucm mv ucm.db-wal ucm.db.corrupted-wal
+[ -f ucm.db-shm ] && sudo -u ucm mv ucm.db-shm ucm.db.corrupted-shm
 sudo -u ucm mv ucm_recovered.db ucm.db
 
 sudo systemctl start ucm
@@ -556,8 +625,9 @@ sudo systemctl start ucm
 ls -lh /opt/ucm/data/backups/
 
 # Restore most recent
-# Backups are encrypted archives (.ucmbkp) — restore them from
-# Settings → Backup (upload + password), not by copying a file.
+# Backups are encrypted archives (.ucmbkp): restore them from
+# Settings > Backup (upload + password), not by copying a file.
+# The restore runs in the background and ends with a report.
 sudo systemctl restart ucm
 ```
 
@@ -620,8 +690,8 @@ docker compose up -d
 
 **Recommended**: move UCM with an encrypted backup, not by copying files.
 
-1. On the old host, create a backup in **Settings → Backup & Restore** and download the `.ucmbkp` file
-2. On the new host, install the same UCM version (or a newer one) and restore the archive from **Settings → Backup & Restore**
+1. On the old host, create a backup in **Settings** > **Backup** and download the `.ucmbkp` file
+2. On the new host, install the same UCM version (or a newer one) and restore the archive from **Settings** > **Backup**
 
 The archive carries the private keys and the integration secrets and re-encrypts them with the new server's keys. See [Backup & Restore](Backup-Restore).
 
@@ -645,6 +715,22 @@ docker run --rm -v ucm-data:/data -v ucm-config:/config -v "$PWD":/backup \
 - The `ucm-config` volume (`/etc/ucm`) holds `master.key`. Without it the CA and certificate private keys are unrecoverable.
 - Integration secrets (DNS provider, LDAP, SMTP, SSO, webhook, EAB and HSM credentials) are encrypted with `UCM_DB_ENCRYPTION_KEY` when it is set: give the new container the same value. When it is not set, the key is derived from the machine id the container sees (`/etc/machine-id` or `/var/lib/dbus/machine-id`), or else from `/opt/ucm/data/.machine-key` in the data volume. Since 2.243 an empty machine-id file is skipped; before, a container with an empty `/etc/machine-id` derived a new key at every start and lost those secrets after a restart. If the new host yields a different one, those secrets read back empty and must be entered again.
 - With PostgreSQL, the database is not in these volumes: move it with `pg_dump`/`pg_restore`, or use the encrypted backup.
+
+---
+
+## High Availability
+
+### Issue: a node refuses to start in HA mode
+
+Read its log: a node with `UCM_HA=1` refuses to start on SQLite, without `SECRET_KEY`, `KEY_ENCRYPTION_KEY` or `UCM_DB_ENCRYPTION_KEY`, or with the `UCM_NODE_ID` of a live node (two cloned VMs keep the same host name: set it explicitly). A node whose key-encryption key differs from the database's runs in safe mode, refusing writes.
+
+### Issue: the status bar says a node is late or the cluster is degraded
+
+Click the node count in the status bar: the **Cluster nodes** dialog lists each node with its state, version and last heartbeat, the leader marked **Active**. A node that stopped sending heartbeats, or runs another version during a rolling update, shows there. See [High Availability](High-Availability#checking-the-cluster).
+
+### Issue: writes answer 503 on every node
+
+A restore or another cluster maintenance holds the writes on every node until it ends, and a banner says so; reads, OCSP, CRLs and health checks are still served.
 
 ---
 
@@ -694,9 +780,9 @@ If the problem persists:
 1. **Consult the [FAQ](FAQ)**
 2. **Search in [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)**
 3. **Create a new issue** with:
-   - UCM version and deployment type (DEB / RPM / Docker)
+   - UCM version and deployment type (DEB / RPM / Docker / Helm, single node or HA)
    - Steps to reproduce
-   - The **diagnostic bundle** (Settings → About → Diagnostic → Download) — it already carries the version, logs and system state, so there is nothing else to gather by hand. Review it first (see the warning in [Exporting logs](#exporting-logs-support-bundle)), or send it privately if you prefer.
+   - The **diagnostic bundle** (Settings → About → Diagnostic → Download): it already carries the version, logs and system state, so there is nothing else to gather by hand. Review it first (see the warning in [Exporting logs](#exporting-logs-support-bundle)), or send it privately if you prefer.
 
 ---
 

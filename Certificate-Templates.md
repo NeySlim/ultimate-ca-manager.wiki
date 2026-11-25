@@ -1,6 +1,8 @@
 # Certificate Templates
 Templates provide predefined configurations for common certificate types.
 
+![Templates](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/templates.png)
+
 ## Overview
 
 Instead of manually configuring each certificate, use templates for:
@@ -8,9 +10,11 @@ Instead of manually configuring each certificate, use templates for:
 - Faster certificate issuance
 - Reduced configuration errors
 
-**Permissions.** Every built-in role can read and use templates (`read:templates`). Creating, editing, duplicating and importing need `write:templates`, deleting needs `delete:templates`: among the built-in roles only Admin holds them (Operator has `read:templates` only). Pinning a template to a CA needs both `write:cas` and `write:templates`.
+**Permissions.** Every built-in role can read and use templates (`read:templates`). Creating, editing, copying and importing need `write:templates`, deleting needs `delete:templates`: among the built-in roles only Admin holds them (Operator has `read:templates` only). Pinning a template to a CA needs both `write:cas` and `write:templates`.
 
 ## Built-in Templates
+
+A new installation and an upgrade seed the same eight system templates (since 3.0; a fresh 2.x installation seeded an older list of seven).
 
 | Template | Purpose | Key Usage | EKU |
 |----------|---------|-----------|-----|
@@ -19,6 +23,7 @@ Instead of manually configuring each certificate, use templates for:
 | **VPN Server** | OpenVPN, IPsec, WireGuard servers | Digital Signature, Key Encipherment | Server Auth, IPsec End System |
 | **VPN Client** | VPN user authentication | Digital Signature, Key Encipherment | Client Auth, IPsec User |
 | **Code Signing** | Software signing | Digital Signature | Code Signing |
+| **OCSP Signing** | Delegated OCSP responder certificate (RFC 6960), 90 days | Digital Signature | OCSP Signing |
 | **Client Authentication** | User/device authentication (802.1X, mTLS) | Digital Signature, Key Encipherment | Client Auth |
 | **Smartcard Logon** (since v2.224) | Windows smartcard / PKINIT logon to Active Directory | Digital Signature, Key Encipherment | Client Auth, Microsoft Smartcard Logon (`1.3.6.1.4.1.311.20.2.2`), with the user's UPN as an otherName SAN |
 
@@ -30,33 +35,33 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
 
 ### When Issuing Certificates
 
-1. Go to **Certificates** > **Issue Certificate**
-2. Select a **Template** from the dropdown
-3. Template settings are applied automatically
+1. Open **Certificates** in the top bar and click **Issue** (or **Issue with this CA** in a CA's panel)
+2. In the **Configure** step, select the CA and a **Template** from the dropdown
+3. Template settings are applied automatically; the column beside the form says what the template and the CA's policies impose
 4. Override any settings as needed
 5. Fill in the subject (CN, SANs, etc.)
-6. Click **Issue**
+6. Go to **Review**, which shows the exact request, and issue it there
 
 ### Template Settings Applied
 
 - **Validity Period** - Default certificate lifetime
 - **Key Type & Size** - RSA/ECDSA and key size
 - **Digest Algorithm** - SHA256, SHA384, SHA512
-- A template saved without a key type takes the default issue key: RSA-2048, or RSA-3072 when the compliance profile in scope refuses RSA-2048.
+- A template saved without a key type (**Server default**) takes the default issue key: RSA-2048, or the first type the policies and the compliance profile in scope accept (RSA-3072, EC-P256, EC-P384); the same default applies on every issuance path since 3.0.
 - **Key Usage** - What the key can be used for
 - **Extended Key Usage** - Specific purposes (TLS, signing, etc.)
 - **Subject DN Template** - Default subject fields
 
 ## Creating Custom Templates
 
-1. Navigate to **Templates** in the sidebar
-2. Click **Create Template**
+1. Open **Modules** > **PKI** > **Templates**
+2. Click **Create Template** (or open a template and choose **Copy** in its ⋯ menu to start from it)
 3. Configure:
    - **Name** - Template identifier
    - **Description** - Purpose description
    - **Type** - Template type (`web_server`, `email`, `vpn_server`, `vpn_client`, `code_signing`, `client_auth`, `ocsp_signing`, `smartcard_logon`, `piv`, `custom`)
    - **Validity Days** - Default lifetime
-   - **Key Type** - Combined type and size: `RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`, `EC-P521`, `EC-BP256`, `EC-BP384`, `EC-BP512` and `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`. `ED25519` is refused since v2.222 (the issuance path cannot generate an Edwards key); key types are stored under these canonical labels, a legacy spelling such as `ec:p384` being converted at upgrade (v2.240)
+   - **Key Type** - **Server default**, or a combined type and size: `RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`, `EC-P521`, `EC-BP256`, `EC-BP384`, `EC-BP512` and `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`. `ED25519` is refused since v2.222 (the issuance path cannot generate an Edwards key); key types are stored under these canonical labels, a legacy spelling such as `ec:p384` being converted at upgrade (v2.240)
    - **Digest** - Hash algorithm (sha256, sha384, sha512). Since v2.251 it is a preference on the issue form, Sign CSR, SCEP profiles, WSTEP and approvals: raised to the digest matching the CA key when weaker (SHA-384 under a P-384 CA, SHA-512 under P-521), and moved to the closest stronger one the [issuance policies](Approval-Workflows) allow when a policy forbids it. The issue form and approvals then show a notice (`Signature digest SHA256 replaced by SHA384 by policy "..."`) instead of failing with 400. An ACME profile keeps its own digest
    - **Key Usage** - Select applicable usages
    - **Extended Key Usage** - Select purposes
@@ -64,7 +69,8 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
    - **Enforce the allowed SAN types** (since 2.243) - When on, the issue form, Sign CSR, ACME profiles, SCEP, WSTEP, renewals and approvals refuse a request carrying another name type, naming it. On for new templates; templates created before 2.243 and the built-in ones accept every type until it is turned on. Before 2.243 the SAN types were never enforced
    - **DN Template** - Default subject fields, including a subject **Email** (v2.234) that Issue Certificate fills in when the template is chosen; on email and combined certificates it also becomes an email SAN
    - **Custom extensions** (since v2.251) - X.509 extensions UCM does not model, see [Custom extensions](#custom-extensions-since-v2251)
-4. Click **Save**
+   - **Common name pattern (Windows enrollment)** (since 3.0) - see [Common name pattern](#common-name-pattern-windows-enrollment-since-30)
+4. Click **Create** (**Update** when editing)
 
 A template describes end-entity certificates: the CA-only key usages `keyCertSign` and `cRLSign` are dropped (v2.228). Templates have no maximum validity: the field was removed in v2.236 because nothing stored it; a ceiling is set on an [issuance policy](Approval-Workflows), which caps issuance and renewal.
 
@@ -73,6 +79,15 @@ A template describes end-entity certificates: the CA-only key usages `keyCertSig
 **S/MIME CN and name constraints (v2.252).** The dotted CN of an S/MIME certificate (`john.doe`) names a person. It is checked as a DNS name against the CA's [name constraints](CA-Management#advanced-constraints) only when the certificate also carries serverAuth, anyExtendedKeyUsage or no EKU. SCEP applies the same rule to the EKUs it issues.
 
 **Recorded certificate type (v2.252).** EST, WSTEP and SCEP certificates record the type they are signed as, shown in their details and in the API of a renewal approval request. EST records device. SCEP and WSTEP share one rule on the issued EKUs: serverAuth, anyExtendedKeyUsage or no EKU gives server; emailProtection or EFS gives email; clientAuth, or Smartcard Logon alone or with clientAuth, gives client; code signing alone gives code signing; any other set gives server. A WSTEP template with EFS alone, Smartcard Logon alone or code signing alone is therefore no longer issued as a server certificate. Certificates issued earlier keep their recorded type.
+
+## Common name pattern (Windows enrollment, since 3.0)
+
+A template whose subject UCM builds (a computer template, or a user template with **Build subject from Active Directory** on) can set the CN of the certificates issued through [Windows enrollment](Windows-Autoenrollment) from fixed text and directory variables in braces, for example `{hostname}-WiFi`, `{username}` or `{displayName}` ([#442](https://github.com/NeySlim/ultimate-ca-manager/issues/442)). The editor lists the variables the template offers. Empty keeps the built-in subject; write `{{` or `}}` for a literal brace.
+
+- **Keep the directory path** adds the object's directory path (its DN after its own name) after the CN; unchecked, the subject is the CN alone, plus the pinned subject fields.
+- Only the CN changes: the SAN and the SID extension stay those of the directory.
+- A request whose directory object leaves a variable empty, or whose CN would exceed 64 characters, is refused.
+- A subject the pattern builds is refused at issuance, renewal and approval when a certificate of the same CA, whatever its status, carries it (compared per RFC 5280, case and extra spaces ignored) without the requester's SID: a second `John Smith` under `{displayName}` is refused, the first one renews. The editor warns when the variables chosen may be shared by several accounts.
 
 ## qcStatements (ETSI EN 319 412-5)
 
@@ -121,24 +136,27 @@ The certificate and CA details list the extensions UCM has no section for, with 
 
 ## Managing Templates
 
-### System and custom templates
-The list's type column says **System** (built in) or **Custom** (since v2.233). A system template cannot be edited or deleted: both actions are greyed with the reason, while **Duplicate** (to make an editable copy) and **Export** stay available. The **Show system** toggle hides the built-in templates; it is remembered and forced on while no custom template exists.
+### The Templates page
+The list shows each template's name, **Source**, validity, default key, uses (the certificates issued from it) and state. The tabs filter by state (**All**, **Active**, **Inactive**), and the source filter offers **All sources**, **System** or **Custom**. A template opens in the inspector, with the sections **Overview**, **Subject**, **Extensions** and **Enrollment**, the **Export** and **Edit** buttons, and a ⋯ menu: **Detailed preview**, **Copy**, **Deactivate** or **Activate**, and **Delete**.
 
-Since 2.248 **Deactivate**, in the details of any template, system ones included, takes it out of use: the Issue Certificate form and Windows autoenrollment no longer offer it, and the list shows an **Inactive** badge. **Activate** brings it back. It is the one change a system template accepts (`PUT /api/v2/templates/<id>` with `{"is_active": false}` alone); to change anything else, duplicate it.
+### System and custom templates
+The **Source** column says **System** (built in) or **Custom** (since v2.233). A system template cannot be edited or deleted: **Edit** is greyed with the reason ("System templates cannot be edited. Copy it to make a custom version.") and **Delete** is not offered, while **Copy** (to make an editable copy) and **Export** stay available.
+
+Since 2.248 **Deactivate**, in the ⋯ menu of any template, system ones included, takes it out of use: the Issue Certificate form and Windows autoenrollment no longer offer it, and the list shows it as **Inactive**. **Activate** brings it back. It is the one change a system template accepts (`PUT /api/v2/templates/<id>` with `{"is_active": false}` alone); to change anything else, copy it.
 
 ### Edit Template
-Click on a template to view/edit its settings.
+Open a template and click **Edit**.
 
 Since 2.243 a disabled template is refused by the issue form, CSR signing, approvals and new SCEP and ACME profile bindings, as Windows enrollment already did.
 
 ### Export Templates
-Click **Export** on a template to download it as JSON. `GET /api/v2/templates/export` returns every non-system template at once, for backup or migration.
+Click **Export** in a template's inspector to download it as JSON. `GET /api/v2/templates/export` returns every non-system template at once, for backup or migration.
 
 ### Import Templates
-Click **Import** to load templates from a JSON file or pasted JSON; one file can hold several templates (v2.234), and the result reports what was imported, updated or skipped. Subject fields, key usage, extended key usage, the AD-derived subject, autoenrollment, allowed AD group, pinned subject fields and, since v2.251, custom extensions survive an export and import round trip. Since v2.249 the switches `is_active`, `enforce_san_types`, `ad_derived_subject` and `autoenroll_enabled` take only `true` or `false`: the API answers 400 for anything else (`"false"`, `0`, `1`), and an import skips only that template, with the reason.
+Click **Import** at the top of the page to load templates from a JSON file or pasted JSON; one file can hold several templates (v2.234), and the result reports what was imported, updated or skipped. Subject fields, key usage, extended key usage, the AD-derived subject, autoenrollment, allowed AD group, pinned subject fields and, since v2.251, custom extensions survive an export and import round trip. Since v2.249 the switches `is_active`, `enforce_san_types`, `ad_derived_subject` and `autoenroll_enabled` take only `true` or `false`: the API answers 400 for anything else (`"false"`, `0`, `1`), and an import skips only that template, with the reason.
 
 ### Delete Template
-Built-in templates cannot be deleted. Custom templates can be deleted if not in use; a template bound to an ACME profile or a SCEP profile must be unbound first. Since v2.252 certificates issued or renewed through [WSTEP](Windows-Autoenrollment) record the template they matched, so they count in the template's usage and keep it from being deleted; certificates issued before are unchanged.
+Built-in templates cannot be deleted. Custom templates can be deleted if not in use: a template used by certificates or policies, bound to a SCEP profile or an ACME profile, or offered by a Windows enrollment profile is refused, with the reason. Since v2.252 certificates issued or renewed through [WSTEP](Windows-Autoenrollment) record the template they matched, so they count in the template's usage and keep it from being deleted; certificates issued before are unchanged.
 
 ### Templates bound to protocols
 An [ACME profile](ACME-Support) or a [SCEP profile](SCEP-Server) can bind a template, whose key usage and extended key usage then govern the certificates issued there. Templates granting OCSP signing, timestamping, any purpose or Smartcard Logon are refused for ACME profiles, as are CA templates (since v2.221), and for SCEP profiles, where Smartcard Logon is allowed only with Intune validation (since v2.228).
@@ -155,26 +173,26 @@ Pin templates to specific CAs for quick access during certificate issuance.
 
 ### How to Pin Templates
 
-1. Open the CA's floating detail window (click on a CA)
-2. Click **Manage Pins** in the action bar
-3. In the modal, click a template to pin or unpin it: each click applies at once
+1. Open **Authorities** in the top bar and select the CA
+2. Click **Other actions** > **Manage CA Pins** (needs `write:cas` and `write:templates`)
+3. In the dialog, click **Pin to CA** or **Unpin from CA** on a template: each click applies at once, and the dialog counts the templates pinned
 4. Click **Close**
 
 ### Using Pinned Templates
 
 When issuing a certificate from a CA with pinned templates:
 
-1. Go to **Certificates** > **Issue Certificate**
+1. Open **Certificates** and click **Issue**
 2. Select the CA
 3. Pinned templates appear at the top with a pushpin icon
-4. Click **Show all templates** to see the full list
+4. Click **Show all N templates** to see the full list (**Show pinned only** goes back)
 5. Select your template and proceed as normal
 
 ### Managing Pins
 
-- **Pin**: Select a template in the Manage Pins modal
-- **Unpin**: Deselect a pinned template in the modal
-- **View All**: Use the "Show all X templates" toggle in the dropdown
+- **Pin**: **Pin to CA** in the Manage CA Pins dialog
+- **Unpin**: **Unpin from CA** in the dialog
+- **View All**: **Show all N templates** under the template field of the issue form
 
 ### API Access
 
@@ -218,16 +236,16 @@ curl -X POST "https://ucm:8443/api/v2/templates" \
 
 ## Template Inheritance via the API (since v2.204)
 
-An issuance request that carries a `template_id` but no `key_type` / `validity_days` inherits them from the template — the UI already prefilled them, and the API now behaves the same. Explicit request values still win.
+An issuance request that carries a `template_id` but no `key_type` / `validity_days` inherits them from the template: the UI already prefilled them, and the API now behaves the same. Explicit request values still win.
 
 ## Divergence Tracking (since v2.205)
 
 Key type and validity are template *defaults* that a request may legitimately override (the digest cannot be chosen by a request). Certificates issued from a template keep their template link and record **which of those fields were explicitly overridden**:
 
-- The certificate detail shows the template name with a **"modified from template"** indicator listing the divergent fields
-- The certificate list has a **Template filter** to find diverged certificates (API: `?template_modified=true` on `GET /api/v2/certificates`)
+- The certificate's overview shows the template name with a **Modified from template** indicator listing the divergent fields
+- The **Filters** dialog of the certificate list offers **Template: Modified from template** to find diverged certificates (API: `?template_modified=true` on `GET /api/v2/certificates`)
 - The record is exposed as `template_overrides` (a list of field names) in the certificate API responses
-- It is written at issuance and **frozen** — editing the template later does not rewrite history, and renewals at par keep it
+- It is written at issuance and **frozen**: editing the template later does not rewrite history, and renewals at par keep it
 
 ## Active Directory Autoenrollment Flags (since v2.207)
 
@@ -235,12 +253,13 @@ Templates carry opt-in flags used by Windows autoenrollment (XCEP/WSTEP):
 
 | Flag | Effect |
 |------|--------|
-| `autoenroll_enabled` | Advertise the template with `autoEnroll=true` in XCEP policy — the Enroll/Autoenroll split real AD CS enforces |
-| `ad_derived_subject` | Derive the subject of deliberately-empty autoenrollment CSRs from Active Directory via the AD Connector |
+| `autoenroll_enabled` | Advertise the template with `autoEnroll=true` in XCEP policy: the Enroll/Autoenroll split real AD CS enforces |
+| `ad_derived_subject` | Derive the subject of deliberately-empty autoenrollment CSRs from Active Directory via the AD connector of the Windows enrollment profile |
 | `allowed_ad_group` | Restrict enrollment to members of an AD group (nested groups included) |
-| `pinned_subject_fields` (v2.208) | Pin C/ST/L/O/OU subject values — CSR/AD-supplied values are overridden, while CN and SANs stay dynamic |
+| `pinned_subject_fields` (v2.208) | Pin C/ST/L/O/OU subject values: CSR/AD-supplied values are overridden, while CN and SANs stay dynamic |
+| `subject_cn_pattern`, `subject_cn_keep_path` (3.0) | [Common name pattern](#common-name-pattern-windows-enrollment-since-30) and whether the directory path follows it |
 
-See [Windows Autoenrollment](Windows-Autoenrollment) for the full setup.
+In 3.0 the templates a Windows client is offered are chosen per [Windows enrollment profile](Windows-Autoenrollment) (one per realm), each with its own CA, connector and AD group. See [Windows Autoenrollment](Windows-Autoenrollment) for the full setup.
 
 ---
 

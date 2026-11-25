@@ -1,6 +1,6 @@
 # EST Protocol
 
-**Version:** 2.254.1  
+**Version:** 3.0  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
 
@@ -14,7 +14,7 @@
 
 | Feature | EST | SCEP |
 |---------|-----|------|
-| Transport | HTTPS (TLS) | HTTP or HTTPS (HTTPS only in UCM) |
+| Transport | HTTPS (TLS) | HTTP or HTTPS (HTTPS in UCM, plain HTTP as an option) |
 | Authentication | mTLS + Basic Auth | Challenge password |
 | Standard | RFC 7030 (2013) | RFC 8894 (2020, but legacy protocol) |
 | Key generation | Server-side option | Client-only |
@@ -36,19 +36,19 @@
 Since 2.243 re-enrolment and server key generation also accept a Windows-shaped request (Basic Constraints `CA:FALSE` with a path length).
 
 ### Authentication
-- **Mutual TLS (mTLS)** — Client certificate authentication (strongest)
-- **HTTP Basic Auth** — Username/password fallback over HTTPS
+- **Mutual TLS (mTLS)**: client certificate authentication (strongest)
+- **HTTP Basic Auth**: username/password fallback over HTTPS
 
-> **Since v2.142 — proxy-injected mTLS is gated.** EST mTLS client certificates passed via `X-SSL-Client-*` (or equivalent) headers are only honoured when the request originates from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated IP addresses or, since v2.224, CIDR networks; defaults to loopback). Direct hits without TLS termination by UCM no longer accept proxy-injected client cert headers. Direct deployments (UCM terminates TLS itself) are unaffected.
+> **Since v2.142, proxy-injected mTLS is gated.** EST mTLS client certificates passed via `X-SSL-Client-*` (or equivalent) headers are only honoured when the request originates from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated IP addresses or, since v2.224, CIDR networks; defaults to loopback). Direct hits without TLS termination by UCM no longer accept proxy-injected client cert headers. Direct deployments (UCM terminates TLS itself) are unaffected.
 
 ### Per-request enable check (since v2.142)
 
-Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeygen`, `/csrattrs`) enforces the `est_enabled` flag on each request. If EST is disabled, the endpoint returns `503 EST disabled` instead of falling through to the SPA — clients now get a deterministic protocol-level error instead of an HTML page. The `/serverkeygen` request body is also size-capped and stricter about content negotiation.
+Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeygen`, `/csrattrs`) enforces the `est_enabled` flag on each request. If EST is disabled, the endpoint returns `503 EST disabled` instead of falling through to the SPA: clients get a deterministic protocol-level error instead of an HTML page. The `/serverkeygen` request body is also size-capped and stricter about content negotiation.
 
 ### Monitoring
-- Enrollment statistics in the EST Endpoints tab
+- Enrollment statistics in the detail of each endpoint (**Endpoints** tab)
 - Audit log integration for all EST operations
-- Dashboard system status includes EST state
+- The automation health card of the overview charts EST enrollments per day
 
 ---
 
@@ -56,8 +56,8 @@ Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeyg
 
 ### Navigate to EST
 
-1. Click **EST** in the sidebar (under Protocols section)
-2. Go to the **Settings** tab
+1. Open **Modules → Protocols → EST** in the top bar. The page opens on **Endpoints**: the default endpoint and one row per CA label, with its CA, authentication and state; a row opens its URLs and enrollment counts in the inspector
+2. Go to the **Configuration** tab. It holds three sections: **Server Settings**, **CA labels** and **HTTP Basic Authentication**
 
 ### Enable EST
 
@@ -72,13 +72,13 @@ Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeyg
 
 ### Steps
 
-1. **Enable EST** — Toggle the switch on
-2. **Select Issuing CA**: Choose a CA with a private key
-3. **Configure Authentication** — Set username and password for Basic Auth
-4. **Set Validity** — Default certificate lifetime in days
+1. **Enable EST**: toggle **Enable EST Server** on
+2. **Select Issuing CA**: choose a CA with a private key
+3. **Configure Authentication**: set username and password under **HTTP Basic Authentication**
+4. **Set Validity**: default certificate lifetime in days
 5. **Click Save**
 
-> ⚠️ The signing CA must have a private key. CAs without private keys (imported cert-only) cannot sign EST certificates.
+> ⚠️ The signing CA must have a private key. CAs without private keys (imported cert-only) cannot sign EST certificates. Deleting the CA chosen as **Issuing CA**, or reached through a CA label, is refused (409) until the setting names another CA or none.
 
 ---
 
@@ -86,7 +86,7 @@ Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeyg
 
 All EST endpoints are served under `/.well-known/est/`.
 
-### CA labels — serving several CAs
+### CA labels: serving several CAs
 
 Per RFC 7030 §3.2.2, every operation is **also** available under an arbitrary path label, which selects a specific CA:
 
@@ -98,7 +98,7 @@ Per RFC 7030 §3.2.2, every operation is **also** available under an arbitrary p
 /.well-known/est/<label>/serverkeygen
 ```
 
-Configure the mapping in **EST → Settings → CA labels**: each row is a label plus the CA it serves. Label names accept letters, digits, dot, dash and underscore (max 64 characters). An operation name (`cacerts`, `simpleenroll`, `simplereenroll`, `fullcmc`, `serverkeygen`, `csrattrs`) is refused as a label; one already stored is ignored, left out of `GET /api/v2/est/config` and dropped on the next save (v2.252).
+Configure the mapping in **EST → Configuration → CA labels**: each row is a label plus the CA it serves. Label names accept letters, digits, dot, dash and underscore (max 64 characters). An operation name (`cacerts`, `simpleenroll`, `simplereenroll`, `fullcmc`, `serverkeygen`, `csrattrs`) is refused as a label; one already stored is ignored, left out of `GET /api/v2/est/config` and dropped on the next save (v2.252).
 
 ```bash
 # Enroll against the CA published under the "branch-office" label
@@ -108,7 +108,7 @@ curl -k --user est-user:est-password \
   https://your-server:8443/.well-known/est/branch-office/simpleenroll
 ```
 
-**Opt-in and closed by default.** Only CAs explicitly listed are reachable — the feature never exposes every CA in the system to enrollment. A label that is not configured returns **404** and *never* falls back to the default CA, so a client can never be enrolled by an authority it did not address. With no labels configured, only the unlabelled endpoints exist and behaviour is unchanged.
+**Opt-in and closed by default.** Only CAs explicitly listed are reachable: the feature never exposes every CA in the system to enrollment. A label that is not configured returns **404** and *never* falls back to the default CA, so a client can never be enrolled by an authority it did not address. With no labels configured, only the unlabelled endpoints exist and behaviour is unchanged.
 
 The unlabelled paths keep serving the single CA chosen in **Issuing CA**.
 
@@ -118,7 +118,7 @@ Retrieve the complete CA certificate hierarchy in PKCS#7 format. **No authentica
 
 The response includes all certificates in the chain from the signing CA up to the root CA, allowing clients to build the complete trust path.
 
-Use this to bootstrap trust — clients fetch the CA certificate before enrollment.
+Use this to bootstrap trust: clients fetch the CA certificate before enrollment.
 
 ```bash
 # Fetch and decode CA certs (returns full chain: signing CA → intermediates → root)
@@ -146,7 +146,9 @@ curl -k --user est-user:est-password \
 
 Renew an existing certificate. Returns the renewed certificate in a PKCS#7 response, like `/simpleenroll`. **Requires mTLS**: the client must present the certificate being renewed during the TLS handshake.
 
-Since v2.228 the presented certificate must be one this CA issued and still holds, byte for byte, neither revoked (even after deletion) nor expired; a certificate from another CA with the same names is refused. A CSR with another subject or other Subject Alternative Names is refused with 403; a CSR without SubjectAltName renews the certificate's own SAN, or none when it had none (v2.252). The renewed record is archived, and a renewal webhook is sent. Without a client certificate the answer is 403.
+Since v2.228 the presented certificate must be one this CA issued and still holds, byte for byte, neither revoked (even after deletion) nor expired; a certificate from another CA with the same names is refused. A CSR with another subject or other Subject Alternative Names is refused with 403; a CSR without SubjectAltName renews the certificate's own SAN, or none when it had none (v2.252). The renewed record is archived, and a renewal webhook is sent. Without a client certificate the answer is 403. A certificate of a [Windows enrollment](Windows-Autoenrollment) profile is refused with 403 (audited `windows_enrollment.refused`): it renews over WSTEP.
+
+Since 3.0 the deploy bindings of the renewed certificate move to the new one and the renewal is deployed. A binding that sends the private key, and the HTTPS listener binding, stay on the previous certificate while UCM holds no key for the new one: they are flagged (`needs_attention`, the bell, the overview queue and the `certificate.binding_left_behind` event) until the key is imported or the binding is set again (see [Deploy Hooks](Deploy-Hooks)). A re-enrollment that waited behind an in-place renewal of the same certificate is refused.
 
 ```bash
 # Re-enroll with mTLS
@@ -191,17 +193,17 @@ The CSR subject must contain a non-empty CN (400 otherwise). The subject and req
 
 ## Requests held for approval (3.0)
 
-When a policy that requires approval covers the request, `simpleenroll`, `simplereenroll` and `serverkeygen` answer **202 Accepted** with `Retry-After` (300 seconds, setting `est_retry_after_seconds`), as RFC 7030 §4.2.3 describes. The client sends the same request again: the same CSR from the same identity finds its pending request, and gets the certificate once it is approved, or 403 once it is rejected. After an expiry the next request starts a new one.
+When a policy that requires approval covers the request, `simpleenroll`, `simplereenroll` and `serverkeygen` answer **202 Accepted** with `Retry-After` (300 seconds, setting `est_retry_after_seconds`), as RFC 7030 §4.2.3 describes. The request waits in **Approvals** (see [Approval Workflows](Approval-Workflows)). The client sends the same request again: the same CSR from the same identity finds its pending request, and gets the certificate once it is approved, or 403 once it is rejected. After an expiry the next request starts a new one. In 2.x such a policy did not hold EST requests: before upgrading, check that your clients retry on 202.
 
 ## CA Chain in Enrollment Responses
 
-As RFC 7030 §4.2.3 specifies, `/simpleenroll` and `/simplereenroll` return only the issued certificate by default; clients get the CA chain from `/cacerts`. Turning on **Include CA chain in enroll responses** in EST → Settings appends the issuing CA chain to those two responses. The `/serverkeygen` certificate part always holds the issued certificate only.
+As RFC 7030 §4.2.3 specifies, `/simpleenroll` and `/simplereenroll` return only the issued certificate by default; clients get the CA chain from `/cacerts`. Turning on **Include CA chain in enroll responses** in **EST → Configuration → Server Settings** appends the issuing CA chain to those two responses. The `/serverkeygen` certificate part always holds the issued certificate only.
 
 ---
 
 ## Authentication
 
-### Mutual TLS (mTLS) — Recommended
+### Mutual TLS (mTLS): Recommended
 
 The client presents a certificate during the TLS handshake:
 
@@ -217,7 +219,7 @@ The client presents a certificate during the TLS handshake:
 - **tls-unique** (RFC 7030 §3.5): a CSR that carries a `challengePassword` must hold the `tls-unique` value of its TLS 1.2 connection to UCM, and is refused with 400 when the value differs or cannot be checked (TLS 1.3, a proxy in front). A client that puts a password there instead keeps enrolling with `{"ignore_challenge_password": true}` on `PATCH /api/v2/est/config`
 - A CSR whose key was revoked as compromised is refused with 400, and enrollment refusals come as `text/plain` with the reason (RFC 8951 §5)
 
-### HTTP Basic Auth — Fallback
+### HTTP Basic Auth: Fallback
 
 Username and password over HTTPS:
 
@@ -226,7 +228,7 @@ Username and password over HTTPS:
 3. Only works for `/simpleenroll` and `/serverkeygen`
 4. With `{"allow_empty_username": true}` on `PATCH /api/v2/est/config`, an empty username with the password alone is accepted (RFC 7030 §3.2.3, v2.252)
 
-Configure credentials in **EST → Settings**.
+Configure credentials in **EST → Configuration → HTTP Basic Authentication**.
 
 ---
 
@@ -278,20 +280,23 @@ Windows has no built-in EST client: `certutil -enrollmentServerURL` registers a 
 
 ---
 
-## Information Tab
+## Endpoints Tab
 
-The **EST Endpoints** tab of the EST page shows:
+The **Endpoints** tab of the EST page lists the default endpoint and each CA label. A row opens in the inspector with:
 
-- **Endpoint URLs**: copy-paste ready URLs for each EST operation
-- **Statistics**: total, successful and failed enrollments
+- **Properties**: CA, authentication, state and certificate validity
+- **Endpoints**: copy-paste ready URLs for each EST operation
+- **Summary**: total, successful and failed enrollments (also shown above the list)
+
+![EST endpoints](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/est.png)
 
 ---
 
 ## Monitoring
 
-### Dashboard
+### Overview
 
-The Dashboard System Status widget shows an **EST** badge, online once EST is enabled and a CA is configured. It does not check that CA: when it no longer exists, `/cacerts` answers 503 while the badge stays online.
+The automation health card of the overview charts the EST enrollments of each day, succeeded and failed. `GET /api/v2/dashboard/system-status` reports `est` online once EST is enabled and a CA is configured; it does not check that CA.
 
 ### Audit Logs
 
@@ -333,18 +338,18 @@ server {
         proxy_pass https://127.0.0.1:8443;
         # The full client certificate (PEM), not just the subject DN
         proxy_set_header X-SSL-Client-Cert   $ssl_client_escaped_cert;
-        # REQUIRED since v2.204: explicit verification result — without
+        # REQUIRED since v2.204: explicit verification result; without
         # "SUCCESS" here, the forwarded certificate is ignored (fail-closed)
         proxy_set_header X-SSL-Client-Verify $ssl_client_verify;
     }
 }
 ```
 
-> ⚠️ **Fail-closed verification (since v2.204).** When EST runs behind a TLS-terminating reverse proxy, UCM requires an **explicit verification-success header**: the forwarded client certificate is only honoured when `X-SSL-Client-Verify` (or the `SSL_CLIENT_VERIFY` WSGI variable) is `SUCCESS`. A missing or non-`SUCCESS` value is **not** treated as verified — the certificate is refused and the client falls back to HTTP Basic authentication. Proxies that forward the certificate but not the verify result therefore stop authenticating clients via mTLS after upgrading to v2.204: add the `X-SSL-Client-Verify` header shown above.
+> ⚠️ **Fail-closed verification (since v2.204).** When EST runs behind a TLS-terminating reverse proxy, UCM requires an **explicit verification-success header**: the forwarded client certificate is only honoured when `X-SSL-Client-Verify` (or the `SSL_CLIENT_VERIFY` WSGI variable) is `SUCCESS`. A missing or non-`SUCCESS` value is **not** treated as verified: the certificate is refused and the client falls back to HTTP Basic authentication. Proxies that forward the certificate but not the verify result therefore stop authenticating clients via mTLS after upgrading to v2.204: add the `X-SSL-Client-Verify` header shown above.
 >
 > Since 2.243 the forwarded certificate may be raw PEM, URL-encoded PEM (`$ssl_client_escaped_cert`), PEM folded on spaces (Apache) or bare base64 DER. Before 2.243 the URL-encoded form shown above could not be read.
 >
-> The proxy's IP (or its network as a CIDR, since v2.224) must also be listed in `UCM_TRUSTED_PROXIES` (see the gate above) — client-cert headers from any other peer are ignored and logged as a spoof attempt.
+> The proxy's IP (or its network as a CIDR, since v2.224) must also be listed in `UCM_TRUSTED_PROXIES` (see the gate above); client-cert headers from any other peer are ignored and logged as a spoof attempt.
 
 ### Gunicorn (Direct)
 
@@ -362,7 +367,7 @@ When clients connect to UCM directly, UCM's own TLS listener (port 8443) handles
 - `404 Unknown EST label`: the path uses a CA label that is not configured
 
 **Fix:**
-1. Navigate to EST → Settings
+1. Navigate to **EST → Configuration**
 2. Enable EST and select an Issuing CA (or add the label under CA labels)
 3. Save configuration
 
@@ -375,7 +380,7 @@ When clients connect to UCM directly, UCM's own TLS listener (port 8443) handles
 - Behind a reverse proxy: proxy IP not listed in `UCM_TRUSTED_PROXIES`
 
 **Fix:**
-- Verify credentials in EST Settings
+- Verify credentials in **EST → Configuration → HTTP Basic Authentication**
 - Check that client cert is issued by a trusted CA
 - Verify the reverse proxy forwards **both** the client certificate and `X-SSL-Client-Verify: $ssl_client_verify` (see [Reverse Proxy (Nginx)](#reverse-proxy-nginx))
 - Add the proxy IP (or CIDR network) to `UCM_TRUSTED_PROXIES`
@@ -383,7 +388,7 @@ When clients connect to UCM directly, UCM's own TLS listener (port 8443) handles
 
 ### simplereenroll Fails
 
-**Cause:** Re-enrollment requires mTLS — the client must present its current certificate.
+**Cause:** Re-enrollment requires mTLS: the client must present its current certificate.
 
 **Fix:**
 ```bash
@@ -398,7 +403,7 @@ curl -k --cert client.pem --key client.key \
 
 **Cause:** Wrong signing CA configured.
 
-**Fix:** Go to EST → Settings and verify the Issuing CA selection (or the CA mapped to the label the client uses).
+**Fix:** Go to **EST → Configuration** and verify the Issuing CA selection (or the CA mapped to the label the client uses).
 
 ---
 
@@ -413,7 +418,7 @@ EST operates exclusively over HTTPS. All communication is encrypted and authenti
 - Re-enrollment always requires mTLS (by design)
 
 ### CSR-Supplied Extensions Are Capped (since v2.204)
-Extended Key Usages carried in an enrollment CSR are **capped to the profile of the resolved certificate type** — an EST enrollee can request fewer EKUs than the profile allows, but never additional ones (e.g. no code-signing EKU through an EST device enrollment). `anyExtendedKeyUsage` and Smartcard Logon are never honoured from a CSR, and a CSR whose EKUs are all disallowed still receives the profile's EKU extension rather than a certificate with no EKU restriction at all. The RSA ≥ 2048 / NIST P-256+ key-strength floor applies to every EST enrollment as well.
+Extended Key Usages carried in an enrollment CSR are **capped to the profile of the resolved certificate type**: an EST enrollee can request fewer EKUs than the profile allows, but never additional ones (e.g. no code-signing EKU through an EST device enrollment). `anyExtendedKeyUsage` and Smartcard Logon are never honoured from a CSR, and a CSR whose EKUs are all disallowed still receives the profile's EKU extension rather than a certificate with no EKU restriction at all. The RSA ≥ 2048 / NIST P-256+ key-strength floor applies to every EST enrollment as well.
 
 ### Credential Storage
 - Basic Auth credentials are stored in UCM's system configuration
@@ -423,19 +428,19 @@ Extended Key Usages carried in an enrollment CSR are **capped to the profile of 
 
 ## Related Documentation
 
-- [SCEP Server](SCEP-Server) — Legacy enrollment protocol
-- [ACME Support](ACME-Support) — ACME protocol for automated enrollment
-- [Certificate Operations](Certificate-Operations) — Certificate lifecycle management
-- [CA Management](CA-Management) — Configure signing CAs
-- [mTLS Authentication](MTLS-Authentication) — Mutual TLS setup guide
-- [Security](Security) — Security features overview
+- [SCEP Server](SCEP-Server): legacy enrollment protocol
+- [ACME Support](ACME-Support): ACME protocol for automated enrollment
+- [Certificate Operations](Certificate-Operations): certificate lifecycle management
+- [CA Management](CA-Management): configure signing CAs
+- [mTLS Authentication](MTLS-Authentication): mutual TLS setup guide
+- [Security](Security): security features overview
 
 ---
 
 ## Standards Compliance
 
-- ✅ **RFC 7030** — Enrollment over Secure Transport (incl. §3.2.2 CA labels, §4.4 server-side key generation)
-- ✅ **RFC 2986** — PKCS#10 (Certificate Request Syntax)
+- ✅ **RFC 7030**: Enrollment over Secure Transport (incl. §3.2.2 CA labels, §4.4 server-side key generation)
+- ✅ **RFC 2986**: PKCS#10 (Certificate Request Syntax)
 
 ---
 

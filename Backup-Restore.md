@@ -1,12 +1,8 @@
 # Backup & Restore
 
-**Version:** 2.254.1  
-**Status:** ✅ Production Ready
+**Version:** 3.0
 
-## Current Status
-
-✅ **Backup:** Available via web UI and API  
-✅ **Restore:** Available via web UI and API
+Backups and restores are made from **Settings → Backup** or the API. Since UCM 3.0 Phare both run in the background: the screen follows their progress, can cancel them and shows a report when a restore ends. In a [high-availability cluster](High-Availability) they work from any node and the archives are stored in the database.
 
 ---
 
@@ -28,7 +24,7 @@ What a backup carries is declared in a single manifest, and every column of ever
 Every section the manifest declares is now restored, not only carried. If a future archive holds a section this version does not know, the restore names it in its answer and in the server log rather than reporting a complete success.
 
 **Encryption:**
-- **AES-256-GCM** authenticated encryption — tampered archives are rejected
+- **AES-256-GCM** authenticated encryption: tampered archives are rejected
 - The archive's entire header is covered by that authentication: its format version, backup type, UCM version, creation date and key-derivation profile cannot be edited without the archive being refused. Archives written before this change are still restored, and are recognised by their format version
 - Key derived from your password with **Argon2id** (or PBKDF2-SHA256 with 600,000 iterations when Argon2 is unavailable, or when asked for with `"kdf": "pbkdf2"` at creation since v2.241: such an archive can be restored on a [FIPS-mode](FIPS-Mode) instance, which refuses Argon2id). Only the profiles UCM emits are accepted on restore, within fixed ranges, so an archive cannot ask the server for an unreasonable amount of memory or work before its password has been verified
 - Since 3.0 an archive is written as format v4: a sequence of chunks of at most 8 MB, each one gzip-compressed JSON (a whole section, or a run of a large section's rows) sealed with AES-256-GCM on its own. Each chunk's nonce carries its position, and its authentication covers the header, that position and whether it is the last one, so a chunk removed, repeated, reordered or cut off is refused. The last chunk lists every section with its SHA-256, part count and row count, checked before anything is written. A backup is created and restored section by section, never held whole in memory
@@ -36,6 +32,7 @@ Every section the manifest declares is now restored, not only carried. If a futu
 - The archive records the schema it was written with, the database dialect the source was running, the sections it carries with their row counts, and the sections excluded on purpose. A restore refuses an archive written by a newer version of UCM, or one whose sections are short of the counts it announces, before changing anything
 - A **password of at least 12 characters is required**, using at least 8 distinct characters (6 once the password reaches 16 characters), so a repeated pattern cannot stand in for a passphrase; without it the backup cannot be decrypted, and **there is no recovery if the password is lost**
 - A refused password is answered with the rule it failed, and the dialog applies the same rule before submitting (since v2.227)
+- **2.254 cannot read the archives 3.0 writes** (`Unsupported backup format version: 4`), and 3.0 has no setting to write an older format. Before upgrading from 2.254, keep an archive taken by 2.254, with its password, out of the retention: going back needs it, or a copy of the database taken before the upgrade
 
 Because the export is read through the ORM, the same backup works regardless of the active database backend (SQLite or PostgreSQL).
 
@@ -46,15 +43,18 @@ Because the export is read through the ORM, the same backup works regardless of 
 ### Via Web UI
 
 1. Go to **Settings → Backup**
-2. Enter an encryption password and click **Create Backup**
-3. Backup is created in: `/opt/ucm/data/backups/`
-4. Filename: `ucm_backup_YYYYMMDD_HHMMSS_<microseconds>_<12 hex>.ucmbkp`
+2. Click **Create Backup** and enter an encryption password
+3. Download the `.ucmbkp` archive once it is ready
 
-Existing backups are listed on the same page with **Download** and **Delete** actions.
+The backup runs in the background, in the scheduler process. A backup done within 25 seconds downloads at once; a longer one keeps its dialog open with the part of the database being exported, a **Cancel the backup** button (nothing is kept) and, once the archive is ready, a **Download** button. Closing the dialog or reloading the page does not stop it: **Create Backup** shows it again. One manual backup runs at a time; a second one answers 409 and names the one running. A backup whose process stops before the end (service restart) fails and is not started again on its own.
+
+On a single node the archive is written to `/opt/ucm/data/backups/`, named `ucm_backup_YYYYMMDD_HHMMSS_<microseconds>_<12 hex>.ucmbkp`. In HA mode it is stored in PostgreSQL (see [In a cluster](#in-a-cluster)). Existing backups are listed on the same page with **Download** and **Delete** actions.
 
 From v2.251 to 2.x, creating an archive that this server's restore would refuse as too large warned, naming `BACKUP_MAX_UPLOAD_MB`. Since 3.0 archives are v4, which that ceiling does not bound, and the warning is gone.
 
 ### Via API
+
+The route waits up to 25 seconds: a backup finished by then answers as before, a longer one answers `202` with a job to follow at `GET /api/v2/system/jobs/<id>` (the `Location` header); `Prefer: respond-async` answers `202` at once.
 
 ```bash
 # Create an encrypted backup (password: min 12 characters)
@@ -79,6 +79,8 @@ sudo tar czf /var/backups/ucm-backup-$(date +%Y%m%d).tar.gz \
   /opt/ucm/data/ /etc/ucm/
 sudo systemctl start ucm
 ```
+
+Since 3.0 the SQLite database runs in WAL mode: the last writes can be in `ucm.db-wal` only, so a copy of `ucm.db` alone may lack them. The archive of the whole directory above holds both. To put a copy back, stop UCM, remove `ucm.db-wal` and `ucm.db-shm`, then copy the `.db` file and its `-wal`, if any; never delete these two files otherwise.
 
 A snapshot is only usable with the two keys that encrypt what it contains:
 
@@ -122,16 +124,16 @@ The same two keys apply: the `ucm-config` volume holds `master.key`, and if you 
 > Every session open before a restore is revoked, including your own, and the
 > service is asked to restart: sign in again once it is back.
 >
-> A restore is decided before it writes. The archive is validated whole, each
+> A restore is decided before it writes. The archive is validated, each
 > archived row is matched to the row here by a stable identity (a username, a
 > reference, a fingerprint) rather than by the number it carried on the source,
-> and only then is anything applied, in a single transaction. Files (the key
-> mirrors, the server's HTTPS pair) are staged while that transaction runs and
-> published once it has committed, putting back what they replaced if a
-> publication fails partway: the database and the files on disk can never
-> disagree about whether the restore happened. Since v2.251 the key files of
-> the rows a replacement removes are deleted with the commit too, and a failed
-> restore leaves none of the files of the rows it rolled back.
+> and only then is anything applied, in a single transaction: on any error
+> nothing is changed. Since 3.0 the restore itself writes no file: the
+> certificate, CSR and key files under the data directory are copies of the
+> database for external tools, and each node rewrites them from the committed
+> rows afterwards (missing or different files written, those of removed rows
+> deleted). The HTTPS certificate and key of the archive are stored in the
+> database and served from the next start.
 >
 > Links between rows travel as the identity of the row they name, not as the
 > number it happened to hold on the source, so a certificate keeps its
@@ -147,7 +149,7 @@ The same two keys apply: the `ucm-config` volume holds `master.key`, and if you 
 > leaves a credential readable in the database that the instance kept
 > encrypted before it.
 
-> ⚠️ **Trust model — a backup is a root-level secret.** A restore *replaces*
+> ⚠️ **Trust model: a backup is a root-level secret.** A restore *replaces*
 > the entire instance: users, roles, password hashes, CA and certificate
 > private keys, API keys, and stored SSO/SMTP secrets all come from the archive.
 > Anyone who chooses a backup's password can craft an archive that implants a
@@ -156,8 +158,17 @@ The same two keys apply: the `ucm-config` volume holds `master.key`, and if you 
 > Treat backup files (and their passwords) with the same care as the CA private
 > keys they contain. UCM restricts creating, listing, downloading and
 > restoring a backup to `admin:system`, encrypts backups
-> with AES-256-GCM and an Argon2id-derived key, and rejects tampered archives —
+> with AES-256-GCM and an Argon2id-derived key, and rejects tampered archives,
 > but no encryption protects you from restoring an archive an attacker authored.
+
+### While a restore runs (3.0)
+
+The restore runs in the background, in the scheduler process. A restore done within 25 seconds answers at once; a longer one keeps its dialog open with its progress and a **Cancel the restore** button, which rolls it back until the restore commits. Closing the dialog does not stop it.
+
+- Every write is refused with `503` and `Retry-After`, sign-ins included, on a single node as in HA. Scheduled tasks wait. Reads, OCSP, CRLs and health checks are served. On a single node with SQLite, the restore's transaction holds the database while it writes: during that part only the health checks and the restore job itself are served, and an OCSP request gets `tryLater`.
+- The restore ends by signing every session out, the page's own included: the dialog then offers **Sign in again**, and the report shows once signed in. The sign-in page waits out a `503` by itself.
+- When the server had something to warn about, a report stays on screen until closed: what was restored, then a **To do** list with one line per item (sections not restored, CAs whose CRL could not be signed, secrets to enter again, deploy bindings reset to the automatic chain...). Without warnings the page reloads by itself.
+- One restore runs at a time, and no backup or audit chain verification runs beside it (409 naming the running job). A restore whose process stops before its commit restores nothing; one that stops after it is finished at the next start of the scheduler process.
 
 ### What a restore reports
 
@@ -252,18 +263,20 @@ certificate given up, still valid at the CA.
 
 ### Restore locking (v2.251+)
 
-Backups and restores share one lock, so an archive never reads half of a
-restore. A restore is refused with a 409 while a backup runs, as it is while
-a backend migration or another restore runs. A manual backup waits up to 30
-seconds for a restore to finish, then answers 409. A scheduled backup that
-finds the lock taken is skipped for that pass and is still due at the next.
+Backups, retention and restores share one lock, so an archive never reads half
+of a restore. A restore is refused with a 409 while a backup runs, as it is
+while a backend migration or another restore runs. A manual backup started
+meanwhile waits up to 15 seconds, then answers 409; the scheduled one runs at
+the next minute.
 
 ### Via Web UI
 
-1. Go to **Settings → Backup → Restore from Backup**
-2. Select (upload) the `.ucmbkp` backup file
+1. Go to **Settings → Backup → Restore from Backup** and click **Restore Backup**
+2. Choose the `.ucmbkp` backup file; the upload shows its progress
 3. Enter the backup password in the confirmation dialog
-4. Confirm. UCM revokes every session and restarts itself; sign in again once it is back
+4. Confirm. Follow the progress, then **Sign in again** once the restore has signed every session out, and read its report
+
+The file picker accepts the sizes the server accepts (see [Restore size limits](#restore-size-limits-v2251)) and refuses a larger file naming the ceiling, where 2.x stopped at 10 MB.
 
 ### Via API
 
@@ -276,7 +289,7 @@ curl -X POST https://your-ucm-server:8443/api/v2/system/restore \
   -F "password=a-strong-backup-password"
 ```
 
-The response reports `restart_requested`. When it is `false`, restart the service yourself:
+Like a backup, the route answers `202` with a job to follow when the restore takes longer than 25 seconds; the job's result holds the report (`data.todo` lists what is left to do). The result reports `restart_requested`. When it is `false`, restart the service yourself:
 
 ```bash
 sudo systemctl restart ucm    # DEB/RPM
@@ -329,11 +342,11 @@ docker start ucm
 
 UCM can run unattended encrypted backups with no external tooling. Configure them in **Settings → Backup**:
 
-- **Frequency** — daily, weekly or monthly. This is an interval since the last run, not a time of day: "daily" means a backup is taken once twenty-four hours have passed since the previous one, so the hour drifts with restarts. There is no schedule by clock time
+- **Frequency**: daily, weekly or monthly (or off, not recommended). This is an interval since the last run, not a time of day: "daily" means a backup is taken once twenty-four hours have passed since the previous one, so the hour drifts with restarts. There is no schedule by clock time
 - **Key derivation**: Auto, PBKDF2-HMAC-SHA256 (since v2.241, for archives a FIPS-mode instance can restore) or Argon2id
-- **Backup password** — required; scheduled backups are encrypted with it. The screen shows whether one is set; saving with the field blank keeps the stored password (before v2.234, saving any settings section erased it), and an API client clears it with `"clear_backup_password": true`
-- **Retention** — backups older than the configured number of days are pruned automatically, with three limits on what pruning may take away. The most recent archive whose bytes still match what UCM recorded when it wrote them is always kept, whatever its age, so a run of failed backups cannot leave you without a restore point. A minimum number of archives is kept for the same reason (two by default, `backup_min_keep`), and archives created before UCM recorded these digests count towards it. An archive proven to differ from what was written is not protected by either rule
-- **Size ceiling** — `backup_max_total_mb` caps the room the archives may take (unset by default). Above it, the oldest go first, and the ceiling is never enforced to the point of removing the last restore point: daily backups of a growing instance used to fill the filesystem without ever tripping a retention date
+- **Backup password**: required; scheduled backups are encrypted with it. The screen shows whether one is set; saving with the field blank keeps the stored password (before v2.234, saving any settings section erased it), and an API client clears it with `"clear_backup_password": true`
+- **Retention**: backups older than the configured number of days are pruned automatically, with three limits on what pruning may take away. The most recent archive whose bytes still match what UCM recorded when it wrote them is always kept, whatever its age, so a run of failed backups cannot leave you without a restore point. A minimum number of archives is kept for the same reason (two by default, `backup_min_keep`), and archives created before UCM recorded these digests count towards it. An archive proven to differ from what was written is not protected by either rule
+- **Size ceiling**: Settings → Backup shows the space the archives take and sets a ceiling for all of them, in MiB (0, the default, for none; `max_total_mb` on `PATCH /api/v2/settings/backup/schedule`, `backup_max_total_mb` in General settings). Above it, retention removes the oldest archives and audits each removal by name, but never an archive it protects, so the total can stay above the ceiling, which the screen, the log and the retention response report. A manual backup removes nothing: its response carries a `warning` when the total is then above the ceiling
 
 Every archive is read back after it is written and recorded with its size and
 its digest. That record is what retention trusts: an archive whose bytes no
@@ -341,11 +354,10 @@ longer match it is not a restore point and does not protect anything, and a
 backup that does not read back as it was written is reported as a failed
 backup instead of being listed as one more restore point.
 
-Only one backup operation touches the archive directory at a time, across
-every worker: creating, validating, deleting and pruning take the same lock,
-so two runs cannot pick the same filename or delete what the other is still
-reading back. Since v2.251 restores take that lock too (see
-[Restore locking](#restore-locking-v2251)).
+Only one backup operation touches the archives at a time: creating,
+validating, deleting and pruning take the same lock, so two runs cannot pick
+the same filename or delete what the other is still reading back. Restores
+take that lock too (see [Restore locking](#restore-locking-v2251)).
 
 Retention can also be applied on demand via the API (`POST /api/v2/system/backups/run-retention`).
 
@@ -355,10 +367,20 @@ The backup schedule (frequency, retention and the backup password) is an adminis
 
 ---
 
+## In a cluster
+
+In [HA mode](High-Availability), scheduled and manual archives are stored in PostgreSQL, with the node that wrote them, their size and SHA-256. Every node lists the same archives (the list shows the **Node** column) and downloads any of them, also once the node that wrote it is gone; retention runs once, on the leader, and keeps the `backup_min_keep` newest archives. A manual backup is made by the leader, whichever node receives the request.
+
+An archive kept in the database does not survive the loss of that database: download the archives you keep to a place outside the cluster, and back PostgreSQL up with its own tools. Archives a node kept on its disk before HA are no longer listed.
+
+A restore runs from any node. Every node first acknowledges a cluster maintenance (within 30 seconds, or the restore is refused naming the silent nodes), refuses writes and leaves `/health/ready` for its duration, then restarts in turn after the commit. Details: [docs/HA.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/HA.md#restoring-a-backup).
+
+---
+
 ## API Endpoints
 
 ```
-POST   /api/v2/system/backup                        # Create a new backup ({"password": "..."}, min 12 chars)
+POST   /api/v2/system/backup                        # Create a new backup ({"password": "..."}, min 12 chars); 202 + job past 25 s
 POST   /api/v2/system/backup/create                 # Alias of the above
 GET    /api/v2/system/backups                       # List backups (paginated, searchable, sortable)
 GET    /api/v2/system/backup/list                   # Alias of the above
@@ -368,6 +390,9 @@ POST   /api/v2/system/backups/bulk-delete           # Delete several backups ({"
 POST   /api/v2/system/backups/run-retention         # Apply retention now
 POST   /api/v2/system/restore                       # Restore (multipart: file + password)
 POST   /api/v2/system/backup/restore                # Alias of the above
+GET    /api/v2/system/jobs                          # Background jobs (backups, restores, audit verifications)
+GET    /api/v2/system/jobs/<id>                     # Follow one job, its result once done
+POST   /api/v2/system/jobs/<id>/cancel              # Cancel a job (a restore until it commits)
 ```
 
 Additional endpoints via Settings:
@@ -388,7 +413,7 @@ GET    /api/v2/settings/backup/history              # Backup history
 
 ✅ **Do:**
 - Create backups before major changes and upgrades
-- Store the backup password in a password manager — it cannot be recovered
+- Store the backup password in a password manager: it cannot be recovered
 - Test restore process quarterly
 - Keep multiple backup versions
 - Store backups offsite (they are encrypted)
@@ -424,7 +449,8 @@ sudo chown -R ucm:ucm /opt/ucm/data/
 
 - Wrong password or corrupted/tampered archive → decryption is rejected. Verify the password and re-download the file.
 - An archive written before 3.0 larger than `BACKUP_MAX_UPLOAD_MB` (512 MB by default), or a v4 larger than `BACKUP_MAX_ARCHIVE_MB` when set, is refused with a 413 naming the setting; raise it on the server that restores.
-- `409`: a backup, a backend migration or another restore is running. Retry once it has finished.
+- `409`: a backup, an audit chain verification, a backend migration or another restore is running; the answer names the running job. Retry once it has finished.
+- `503` with `Retry-After` in HA: a cluster maintenance is in progress, no background job starts until it ends.
 - `400` naming a table, a row and a column (PostgreSQL): a value is longer than its column (v2.251+; a bare 500 before).
 - Only `.ucmbkp` (and legacy `.enc`) files are accepted.
 

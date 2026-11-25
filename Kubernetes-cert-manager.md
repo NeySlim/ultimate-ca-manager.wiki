@@ -2,7 +2,7 @@
 
 UCM acts as a private ACME server (RFC 8555). Combined with
 [cert-manager](https://cert-manager.io/), it issues, auto-renews and
-rotates TLS certificates for any workload running in Kubernetes —
+rotates TLS certificates for any workload running in Kubernetes,
 including wildcards, internal `.lan` / `.local` hosts, and RFC1918 IPs.
 
 This guide walks through both challenge types and the EAB workflow.
@@ -15,8 +15,8 @@ Reference manifests live in
 
 - [Overview](#overview)
 - [Prerequisites](#prerequisites)
-- [Quick Start — HTTP-01 (no EAB)](#quick-start--http-01-no-eab)
-- [Quick Start — DNS-01 + EAB (wildcards / internal-only)](#quick-start--dns-01--eab-wildcards--internal-only)
+- [Quick Start: HTTP-01 (no EAB)](#quick-start-http-01-no-eab)
+- [Quick Start: DNS-01 + EAB (wildcards / internal-only)](#quick-start-dns-01--eab-wildcards--internal-only)
 - [External Account Binding (EAB)](#external-account-binding-eab)
 - [Trusting UCM's TLS certificate](#trusting-ucms-tls-certificate)
 - [Multi-SAN and wildcards](#multi-san-and-wildcards)
@@ -41,7 +41,7 @@ Reference manifests live in
 
 UCM is on-prem PKI by design. Internal domains (`*.lan`, `*.local`,
 `*.corp`) and RFC1918 IPs are valid HTTP-01 / TLS-ALPN-01 targets by
-default (**Allow private and internal addresses** under ACME → Local ACME → Challenge targets, on by default; since 2.243).
+default (**Allow private and internal addresses** under **ACME → Server settings → Challenge targets**, on by default; since 2.243).
 Cloud metadata addresses are always refused, and an EAB credential can
 restrict the domains its account may order (`allowed_domains`).
 
@@ -57,14 +57,18 @@ restrict the domains its account may order (`allowed_domains`).
     -n cert-manager --create-namespace \
     --set crds.enabled=true
   ```
-- UCM ≥ **2.140** (for `delete:acme` operator permission and
-  `acme.dns01_nameservers` SystemConfig).
+- UCM 3.0 (this guide also holds for 2.x from **2.140**, which added the
+  `delete:acme` operator permission and `acme.dns01_nameservers`).
 - Network reachability from cluster pods to UCM's HTTPS port
   (default `8443`).
-- If UCM itself runs in the cluster from its Helm chart (`charts/ucm`), the
-  pod requests 512Mi of memory since v2.251 (256Mi before), for the
-  scheduler process that now runs the background tasks (about 150 MB); the
-  1Gi limit is unchanged.
+- If UCM itself runs in the cluster, install it from the published Helm
+  chart, `oci://ghcr.io/neyslim/charts/ucm` (UCM 3.0 is chart `3.0.0`):
+  the pod requests 512Mi of memory with a 1Gi limit, a startup probe on
+  `/health/live` (360 s by default) covers a long first start, and
+  `ha.enabled` runs several nodes on one PostgreSQL database (see
+  [High Availability](High-Availability)). Backups and restores run in
+  the pod's scheduler process: raise `resources.limits.memory` for a
+  large inventory (see the comments of the chart's `values.yaml`).
 
 For DNS-01 only:
 - An authoritative DNS server accepting **RFC 2136** dynamic updates
@@ -75,7 +79,7 @@ For DNS-01 only:
 
 ---
 
-## Quick Start — HTTP-01 (no EAB)
+## Quick Start: HTTP-01 (no EAB)
 
 Use HTTP-01 when your workloads are exposed via an Ingress controller
 that UCM can reach on TCP/80.
@@ -134,11 +138,11 @@ The TLS material lands in the `app-tls` Secret (`tls.crt`, `tls.key`,
 
 ---
 
-## Quick Start — DNS-01 + EAB (wildcards / internal-only)
+## Quick Start: DNS-01 + EAB (wildcards / internal-only)
 
 Use DNS-01 when:
 
-- You need wildcards (`*.example.lan`) — only DNS-01 supports them.
+- You need wildcards (`*.example.lan`): only DNS-01 supports them.
 - Workloads are not reachable on port 80 from UCM (Ingress-less,
   internal-only, mTLS, etc.).
 - You want UCM admins to gate ACME account creation behind a
@@ -146,8 +150,8 @@ Use DNS-01 when:
 
 ### 1. Issue an EAB credential in UCM
 
-1. Log in as **admin** → **ACME → EAB Credentials** → enable **Require External Account Binding**.
-2. Open **ACME → EAB Credentials → Create**. UCM returns once:
+1. Log in as **admin** → **ACME → EAB credentials** → tick **Require External Account Binding**.
+2. Click **New EAB** in the page head (dialog **Generate EAB Credential**, with an optional label and expiry; the allowed domains are edited on the credential afterwards). UCM returns once:
    ```
    kid:  XPD3ZsFCbGrWWib9pWYIMw
    hmac: sVbRLYu-AHNZz52yq69Leld02zVMU68GIIkLjHbVzlM
@@ -238,7 +242,7 @@ spec:
 ```
 
 cert-manager will create one Order, one Authorization per dnsName, and
-one DNS-01 Challenge per dnsName — all validated in parallel.
+one DNS-01 Challenge per dnsName, all validated in parallel.
 
 ---
 
@@ -308,7 +312,7 @@ Authorization and Challenge. cert-manager processes them in parallel.
 Verified scenarios:
 
 - 3 separate non-wildcard SANs (`a.dns01.test`, `b.dns01.test`,
-  `c.dns01.test`) — issued with all 3 SANs in `X509v3 Subject Alternative Name`.
+  `c.dns01.test`), issued with all 3 SANs in `X509v3 Subject Alternative Name`.
 - Wildcard + apex + named hosts (`example.lan`, `*.example.lan`,
   `api.example.lan`).
 - Mixed internal domains (`api.dev.lan`, `admin.staging.local`).
@@ -317,8 +321,20 @@ UCM does **not** require the DNS names to share a common suffix and
 enforces no SAN count cap of its own. Since 2.243 an issuance policy with
 **Max SANs** applies to ACME orders like to any other request: a policy
 saved from the Policies page carries a 50-name maximum by default, and an
-order with more names then fails at finalize (`badCSR`). A wildcard
-requires **Allow Wildcard Certificates** on the domain (on by default).
+order with more names then fails at finalize with `rejectedIdentifier`
+and turns invalid (3.0; `badCSR` in 2.x). A DNS name carried by the CN
+alone counts too. A wildcard requires **Allow Wildcard Certificates** on
+the domain (on by default).
+
+A Certificate with a `duration` makes cert-manager send `notBefore` and
+`notAfter` in the order: UCM issues the certificate with exactly those
+dates, or refuses the order (`malformed`) when the window is longer than
+the profile's validity or outside the issuing CA's (see
+[Certificate Profiles](ACME-Support#certificate-profiles)).
+
+When an issuance policy requires approval, the order stays `processing`
+until an approver decides in **Approvals**; cert-manager keeps polling
+it (see [Orders held for approval](ACME-Support#orders-held-for-approval-30)).
 
 ---
 
@@ -326,7 +342,7 @@ requires **Allow Wildcard Certificates** on the domain (on by default).
 
 | Trigger | UCM behaviour |
 |---|---|
-| `renewBefore` reached | cert-manager creates a new Order. Same ACME account. No EAB consumed. UCM issues a new certificate; the previous one is **not** revoked unless `revoke_on_renewal` is enabled in UCM under ACME → Local ACME ("Revoke old certificate after renewal"). |
+| `renewBefore` reached | cert-manager creates a new Order. Same ACME account. No EAB consumed. UCM issues a new certificate; the previous one is **not** revoked unless `revoke_on_renewal` is enabled in UCM under **ACME → Server settings → Renewal Policy** (**Revoke old certificate after renewal**). |
 | Account key compromise | Issuer's `key-change` (RFC 8555 §7.3.5) is supported and audited. Or rotate the EAB and force re-registration (see above). |
 | EAB revoked mid-life | Existing certs keep working. cert-manager renews fine (it doesn't re-present the EAB). New ACME account creation will fail until you issue a new EAB. |
 
@@ -348,14 +364,14 @@ Permissions touching the ACME machinery:
 | `delete:acme` | admin, operator | Revoke EAB credentials |
 
 The public ACME RFC 8555 endpoints (`/acme/*`) are unauthenticated by
-design — they're protected by the JWS signature + (optional) EAB. They
+design: they're protected by the JWS signature + (optional) EAB. They
 are exempt from the auth middleware, CSRF, and the SPA catch-all.
 
 ---
 
 ## Audit log
 
-UCM writes audit entries (Administration → Audit Logs; protocol-side
+UCM writes audit entries (**Activity** in the top bar; protocol-side
 entries carry the user `acme`) for every meaningful state transition:
 
 | Action | When |
@@ -375,16 +391,18 @@ Filter by user `acme` to follow a cert-manager session end to end.
 
 ## Backup & restore
 
-UCM's encrypted backup (`*.ucmbkp`, AES-256-GCM + Argon2id) includes:
+UCM's encrypted backup (`*.ucmbkp`, AES-256-GCM, key derived with Argon2id, or PBKDF2 in FIPS mode) includes:
 
-- `acme_accounts` — JWK, thumbprint, contact, status, EAB binding
-- `acme_eab_credentials` — kid + HMAC (plaintext inside the encrypted
+- `acme_accounts`: JWK, thumbprint, contact, status, EAB binding
+- `acme_eab_credentials`: kid + HMAC (plaintext inside the encrypted
   container) + lifecycle state
 
 In-flight ACME orders, authorizations and challenges are not carried:
 cert-manager opens a new order for a certificate it was still obtaining.
 Since v2.251 a replacing restore removes those pointing at a row it removes
-(see [Backup & Restore](Backup-Restore#replace-or-merge-v2251)).
+(see [Backup & Restore](Backup-Restore#replace-or-merge-v2251)), and since
+3.0 it also removes the authorizations and challenges of an ACME account
+the archive does not hold.
 
 After restore on a fresh UCM instance, cert-manager keeps working with
 the same account keys (no re-registration required) as long as the
@@ -417,13 +435,13 @@ sudo tail -200 /var/log/ucm/error.log | grep -i acme   # python tracebacks land 
 |---|---|
 | `externalAccountRequired` | UCM has EAB ON but the Issuer has no `externalAccountBinding` |
 | `unauthorized` (during register) | Wrong `kid`/`hmac`, HMAC re-used, or HMAC base64 corrupted |
-| `EAB credential not usable (status=used)` | Same EAB used twice — issue a new one |
-| `EAB credential not usable (status=revoked)` | Admin revoked it — issue a new one |
+| `EAB credential not usable (status=used)` | Same EAB used twice: issue a new one |
+| `EAB credential not usable (status=revoked)` | Admin revoked it: issue a new one |
 | `x509: certificate signed by unknown authority` | UCM's TLS cert isn't trusted: put the issuing CA in the Issuer's `caBundle` |
 | `TSIG: bad key` | Mismatch on TSIG name / algorithm / secret with the DNS server |
-| `DNS-01 self-check failed` | Recursive resolver doesn't see the TXT record yet — set `--dns01-recursive-nameservers-only=192.168.1.10:53` on cert-manager |
-| Cert stuck `pending` 4h+ | Old Challenge holds finalizers — force-delete and recreate the Certificate |
-| `error cleaning up challenge: data entry with key "secret" not found` | Stale Challenge from a deleted TSIG secret — delete the Challenge, leave the new ones |
+| `DNS-01 self-check failed` | Recursive resolver doesn't see the TXT record yet: set `--dns01-recursive-nameservers-only=192.168.1.10:53` on cert-manager |
+| Cert stuck `pending` 4h+ | Old Challenge holds finalizers: force-delete and recreate the Certificate |
+| `error cleaning up challenge: data entry with key "secret" not found` | Stale Challenge from a deleted TSIG secret: delete the Challenge, leave the new ones |
 
 ---
 
@@ -431,8 +449,8 @@ sudo tail -200 /var/log/ucm/error.log | grep -i acme   # python tracebacks land 
 
 - Reference manifests: [`examples/kubernetes/cert-manager/`](https://github.com/NeySlim/ultimate-ca-manager/tree/main/examples/kubernetes/cert-manager)
 - [ACME Protocol Support](ACME-Support) (UCM-side ACME server documentation)
-- [cert-manager docs — ACME issuer](https://cert-manager.io/docs/configuration/acme/)
-- [cert-manager docs — RFC 2136 / TSIG solver](https://cert-manager.io/docs/configuration/acme/dns01/rfc2136/)
-- [RFC 8555 — ACME](https://datatracker.ietf.org/doc/html/rfc8555)
-- [RFC 8555 §7.3.4 — External Account Binding](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4)
-- [RFC 2136 — DNS UPDATE](https://datatracker.ietf.org/doc/html/rfc2136)
+- [cert-manager docs: ACME issuer](https://cert-manager.io/docs/configuration/acme/)
+- [cert-manager docs: RFC 2136 / TSIG solver](https://cert-manager.io/docs/configuration/acme/dns01/rfc2136/)
+- [RFC 8555: ACME](https://datatracker.ietf.org/doc/html/rfc8555)
+- [RFC 8555 §7.3.4: External Account Binding](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4)
+- [RFC 2136: DNS UPDATE](https://datatracker.ietf.org/doc/html/rfc2136)

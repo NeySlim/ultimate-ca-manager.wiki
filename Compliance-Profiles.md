@@ -2,7 +2,7 @@
 
 > Policies in code, aligned with a versioned European reference text, attached to a certificate authority.
 
-**Version:** 2.254.1 (dev)
+**Version:** 3.0
 
 ---
 
@@ -57,6 +57,7 @@ Notes:
 - A policy whose allowed key types are all unknown to UCM now refuses issuance, instead of silently allowing everything. The preflight reports it.
 - For the HSM rule, a key in a PKCS#11 module or AWS CloudHSM counts as HSM-held. SoftHSM, recognised by its module path or its provider name, is refused. An OpenBao transit key is a software key and is refused. An Azure Key Vault key counts when its type is RSA-HSM or EC-HSM, a Google Cloud KMS key when its protection level is HSM; UCM records this when it creates or syncs the key, so sync the provider keys of an older key before attaching `eu-acm`. A key whose protection UCM has not recorded is refused.
 - Under `eu-acm`, a CA key on an HSM also needs an accepted certification declared on its HSM provider (see [HSM Support](HSM-Support#declared-certification)). Common Criteria EAL 4+ and EUCC (high assurance) are accepted without an end date; FIPS 140-3 level 3 is accepted until 2030-12-31 (Implementing Regulation (EU) 2025/1943); FIPS 140-2 level 3, Other and no declaration are refused. UCM does not verify the declaration.
+- A request that names no key type gets the first type the policies and the profile accept: RSA-2048, else RSA-3072, EC-P256 or EC-P384 (the same default on every issuance path since 3.0); `400` when none is accepted.
 - ML-DSA alone is refused under every profile; an ML-DSA certificate issued as the post-quantum member of a related pair (RFC 9763) is accepted.
 - Brainpool curves (`EC-BP256`, `EC-BP384`, `EC-BP512`) are accepted by every profile. Under `bsi` they are the preferred curves and the NIST curves get a notice. Under `anssi` they get a notice: the guide lists them among its curves but not among its signature mechanisms. Brainpool is refused in FIPS mode, and most browsers, Go, rustls and Java without Bouncy Castle do not accept it in TLS: see [Brainpool curves](CA-Management#brainpool-curves) before using it for TLS certificates.
 
@@ -76,7 +77,7 @@ If the request names no profile, the instance default applies. Set it in **Setti
 
 ## Attaching a profile to an existing CA
 
-In the CA details, **Attach a profile** (or **Change profile**) runs the [preflight](#preflight) for the chosen profile on that CA, shows its findings, and asks for confirmation; **Remove profile** takes it off. In the interface, attaching or changing needs `write:cas` and `admin:system` (the preflight requires it); removing needs `write:cas`. The API takes the change with `write:cas` alone and runs no preflight: run it first.
+In the CA's panel (**Authorities**, select the CA, **Issuance** section), **Attach a profile** (or **Change profile**) runs the [preflight](#preflight) for the chosen profile on that CA, shows its findings, and asks for confirmation; **Remove profile** takes it off. In the interface, attaching or changing needs `write:cas` and `admin:system` (the preflight requires it); removing needs `write:cas`. The API takes the change with `write:cas` alone and runs no preflight: run it first.
 
 1. Run the [preflight](#preflight) for the profile and that CA.
 2. Read what it reports: blockers are what the profile would refuse from now on, warnings are what it would advise against.
@@ -114,13 +115,13 @@ The database is opened read-only. Exit codes:
 
 ## Interaction with FIPS mode
 
-A profile and [FIPS mode](FIPS-Mode) are cumulative: both policies apply and the result is their **intersection**. For example, FIPS plus `bsi` leaves NIST curves, RSA at 3072 bits or more, RSA-PSS and ECDSA. `GET /api/v2/policies/effective` returns the combined result for a CA.
+A profile and [FIPS mode](FIPS-Mode) are cumulative: both policies apply and the result is their **intersection**. Since 3.0 FIPS mode allows ML-DSA, Ed25519 and Ed448 when the loaded FIPS module approves them; the profiles' own rules on these keys still apply. For example, FIPS plus `bsi` leaves NIST curves, RSA at 3072 bits or more, RSA-PSS and ECDSA. `GET /api/v2/policies/effective` returns the combined result for a CA.
 
 ---
 
 ## Timestamping
 
-Timestamp tokens are always signed with RSA PKCS#1 v1.5 (or ECDSA for an EC signer). Under `bsi`, a TSA signer with an RSA key is refused and the message asks for an EC signer; under `anssi` and `eu-acm` an EC signer is advised. See [TSA](TSA-Timestamp-Authority).
+Timestamp tokens are signed with RSA PKCS#1 v1.5 by an RSA signer, whatever the CA's scheme (ECDSA for an EC signer). Since 3.0 the TSA signs only with a dedicated signing certificate by default. Under `bsi`, a TSA signer with an RSA key is refused and the message asks for an EC signer; under `anssi` and `eu-acm` an EC signer is advised. See [TSA](TSA-Timestamp-Authority).
 
 ---
 

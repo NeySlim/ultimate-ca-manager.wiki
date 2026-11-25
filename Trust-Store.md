@@ -1,6 +1,8 @@
 # Trust Store
 Manage trusted root and intermediate CA certificates.
 
+![Trust Store](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/truststore.png)
+
 ## Overview
 
 The Trust Store is a catalogue of external CA certificates (roots and intermediates) kept next to the CAs UCM manages. UCM uses it to:
@@ -11,19 +13,25 @@ Smart Import also reads it to qualify the chain of what it analyses. Nothing els
 
 ## Accessing Trust Store
 
-Navigate to **Tools & Data → Trust Store**. Viewing needs `read:truststore` (every built-in role); adding, importing and syncing need `write:truststore` (Admin and Operator).
+Open **Modules** > **PKI** > **Trust Store**. Viewing needs `read:truststore` (every built-in role); adding, importing and syncing need `write:truststore` (Admin and Operator).
+
+The list shows each entry's name, subject, usage (its description), type, expiry and state. The tabs filter by state (**All**, **Valid**, **Expiring soon**, **Expired**, as present), the type filter by purpose (**All purposes**, root, intermediate, system...), and the search field matches the name, subject, issuer, purpose and description. The header offers **Export Bundle**, **Sync**, **Import** and **Add**.
+
+Trust store certificates that expire within 90 days (warning) and those already expired (critical) are listed in the **To handle** card of the Overview and in the notification bell, for accounts that may read the trust store.
 
 ## Adding Certificates
 
 ### From managed CAs
 1. Click **Add**
-2. Pick CAs managed by UCM (**Add from Managed CAs**)
+2. In **Add from Managed CAs**, tick the CAs managed by UCM to add (those already in the trust store are marked)
 
 ### From the system store
-**Sync from System** adds the operating system's trusted roots.
+**Sync** opens **Sync from system**, which adds the operating system's trusted roots (**Maximum certificates to import**, 1000 at most).
 
 ### External certificates (API)
 An external certificate is added with `POST /api/v2/truststore` (name, PEM, purpose, description) or a PEM or DER file with `POST /api/v2/truststore/import`. The page's **Import** button opens Smart Import, which creates CAs and certificates, not trust store entries.
+
+The trust store keeps certificates only. Since 3.0 an entry that carries a private key (a `server.pem` holding the key) is refused, no export hands out anything but certificate blocks, and the upgrade to 3.0 and a restore remove a key already stored, audited (see [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md)). A certificate whose extensions cannot be read (a repeated or malformed extension) is refused with `400`.
 
 ## Trust Store Contents
 
@@ -41,11 +49,12 @@ CAs managed in UCM are added with **Add from Managed CAs**.
 
 ## Certificate Details
 
-Click any certificate to view:
-- Subject and Issuer
-- Validity period
-- Fingerprints (SHA-1, SHA-256)
-- Key information
+Click any certificate to open it in the inspector (the address keeps it as `?item=<id>`; the former `/truststore/<id>` links still open it):
+- **Overview**: subject, usage, type, expiry, state and notes
+- **Details**: issuer, serial number, key type, signature algorithm, validity, fingerprints (SHA-256, SHA-1) and metadata (added at, added by). The serial and fingerprints sit in chips with a copy button
+- **PEM**
+
+**Export** in the inspector downloads that certificate; its ⋯ menu holds **Delete**.
 
 ## Managing Trust
 
@@ -53,10 +62,10 @@ Click any certificate to view:
 Remove a certificate from the trust store.
 
 ### Bulk removal (v2.238+)
-Select several rows and use **Delete selected**, for instance the system CAs filtered as expired. Only the rows the current filters show are removed. API: `POST /api/v2/truststore/bulk/delete` with `{"ids": [...]}` (100 per request, `delete:truststore`).
+Tick several rows and use **Delete selected** in the selection bar, for instance the system CAs filtered as expired. Only the rows the current filters show are removed. API: `POST /api/v2/truststore/bulk/delete` with `{"ids": [...]}` (100 per request, `delete:truststore`).
 
 ### Export
-Download one certificate in PEM format, or the whole store with **Export bundle** (`GET /api/v2/truststore/export?format=pem|p7b&purpose=root_ca|intermediate_ca|system|all`).
+Download one certificate in PEM format, or the store with **Export Bundle** (one PEM file). Since 3.0 the bundle holds what the table lists: the purpose and the state selected on screen. API: `GET /api/v2/truststore/export?format=pem|p7b&purpose=...&expiry=...`, where `purpose` (`root_ca`, `intermediate_ca`, `system`, `custom`, `code_signing`, `email` or `all`) and `expiry` (`expired`, `expiring`, `valid`) may be repeated. An unreadable entry is left out of the bundle and logged; the response then lists its id in `X-Skipped-Certificates`, the page shows a warning with their number, and `404` answers when no entry is readable.
 
 ## Chain Status
 

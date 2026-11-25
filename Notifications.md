@@ -1,4 +1,6 @@
-# Notifications — Email & Webhooks
+# Notifications: Email & Webhooks
+
+**Version:** 3.0
 
 UCM can notify operators (and external systems) when meaningful events happen: a certificate is about to expire, a certificate is revoked, a CSR is submitted for approval, etc.
 
@@ -6,30 +8,36 @@ Two delivery channels are supported:
 
 | Channel | Use case | Configured in |
 |---|---|---|
-| **Email (SMTP)** | Human notifications, expiry alerts, scheduled reports | Settings → Email |
+| **Email (SMTP)** | Human notifications, expiry alerts, scheduled reports | Settings → SMTP |
 | **Webhooks** | Machine notifications to Slack, Teams, Mattermost, Jenkins, n8n, Home Assistant, custom backends | Settings → Webhooks |
 
-Both channels coexist — you can route the same event to email *and* a webhook.
+Both channels coexist: you can route the same event to email *and* a webhook.
+
+The console has a third, in-app channel: the bell of the top bar lists what needs attention (pending approvals, CRLs due, failed ACME renewals, deployments a renewal left on the previous certificate...), and the status bar links what is pending or running. In a [high-availability cluster](High-Availability), expiry e-mails and webhooks, scheduled reports and the other scheduled notifications go out once, from the leader, even during a change of leader.
 
 ---
 
 ## Email (SMTP)
 
-UCM supports both classic password-based SMTP and OAuth2 (presets for Google, Microsoft, Microsoft 365, and a custom provider).
+UCM supports both classic password-based SMTP and OAuth2 (presets for Gmail, Outlook.com, Microsoft 365, and a custom provider), or no authentication. The settings are in **Settings → SMTP → Mail relay**.
+
+![Settings, SMTP: mail relay, e-mail template and expiry alerts](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/notifications.png)
 
 ### SMTP with password
 
 | Field | Notes |
 |---|---|
-| Host / Port | e.g. `smtp.gmail.com:587` |
+| SMTP Server / Port | e.g. `smtp.gmail.com`, `587` |
 | Encryption | `None`, `STARTTLS` (usually port 587) or `SSL/TLS`, implicit TLS (usually port 465). Before v2.236 only STARTTLS could be turned on, so a port 465 server timed out |
-| Username | Full mailbox address |
-| Password | App password recommended for Gmail / Outlook |
-| From address | Must match (or be allowed as alias of) the authenticated mailbox |
+| Authentication method | `Password`, `OAuth2 (XOAUTH2)` or `None` |
+| SMTP Username | Full mailbox address |
+| SMTP Password | App password recommended for Gmail / Outlook |
+| Sender | Must match (or be allowed as alias of) the authenticated mailbox |
+| Email format | HTML, Plain text or Both; **Edit Template** customizes the HTML template |
 
-Use **Test Connection** in the SMTP card to send a probe email before saving. The test recipient defaults to the signed-in user's email and stays filled in after a save (v2.238).
+**Test sending by SMTP** sends a probe email to the saved server and shows the result beside its button: save your changes first. The **Test recipient** defaults to the signed-in user's email and stays filled in after a save (v2.238).
 
-**Changing the server (since 2.243).** A saved password goes only to the server it was saved for: saving a new host, port, encryption or username with the password left blank is refused until it is typed again. The same holds for the OAuth2 client secret and its tenant, client ID, endpoints and provider. A move also drops the saved secret the chosen method does not use and the OAuth2 refresh token, so OAuth2 needs a new **Connect**.
+**Changing the server (since 2.243).** A saved password goes only to the server it was saved for: saving a new host, port, encryption or username with the password left blank is refused until it is typed again. The same holds for the OAuth2 client secret and its tenant, client ID, endpoints and provider. A move also drops the saved secret the chosen method does not use and the OAuth2 refresh token, so OAuth2 needs a new authorization. Since 3.0, choosing **None** after OAuth2 erases the saved OAuth2 client secret, client ID and refresh token, and a saved secret that the database key cannot decrypt stops the sending with an error naming it instead of sending without the login.
 
 ### SMTP with OAuth2 (Microsoft 365)
 
@@ -37,9 +45,9 @@ For Exchange Online tenants that disabled Basic Auth, configure OAuth2 instead:
 
 1. Register an Entra ID app with **SMTP.Send** API permission (delegated)
 2. Grant admin consent
-3. In UCM: Settings → Email → choose **OAuth2 / Microsoft 365**
-4. Enter Tenant ID, Client ID, Client Secret, From address
-5. Click **Connect** to complete the OAuth flow
+3. In UCM: **Settings → SMTP**, set **Authentication method** to **OAuth2 (XOAUTH2)** and **Provider** to **Microsoft 365 (work/school)**
+4. Enter Tenant ID, Client ID, Client secret and Sender
+5. Click **Save & Authorize** to complete the OAuth flow in the consent window
 
 UCM stores the refresh token encrypted and renews access tokens automatically.
 
@@ -51,7 +59,7 @@ A webhook is just an HTTP POST to a URL you control. UCM sends a JSON payload de
 
 ### Adding a webhook
 
-Settings → Webhooks → **Add Webhook**
+**Settings → Webhooks → Add Webhook**
 
 Creating and editing webhooks needs `write:settings`, which the built-in Operator role holds as well as Admin.
 
@@ -59,7 +67,7 @@ Creating and editing webhooks needs `write:settings`, which the built-in Operato
 |---|---|
 | Name | Display label |
 | URL | Target endpoint (HTTP or HTTPS); LAN addresses are accepted, loopback and cloud metadata addresses are refused |
-| Secret | Optional — used to compute the `X-UCM-Signature` HMAC-SHA256 header |
+| Secret | Optional: used to compute the `X-UCM-Signature` HMAC-SHA256 header. In [FIPS mode](FIPS-Mode) it must be at least 14 bytes |
 | Events | Subscribe to one or more event types (see table below) |
 | Headers | Optional extra HTTP headers (e.g. `Authorization: Bearer …`) |
 | Enabled | Turn delivery on/off without deleting the webhook |
@@ -72,9 +80,11 @@ Since 2.243, changing the URL of a webhook that has a saved authentication token
 |---|---|
 | `certificate.issued` | A new cert is signed (a form request issued after approval sends none) |
 | `certificate.revoked` | A cert is revoked (any reason) |
-| `certificate.renewed` | A cert is renewed |
+| `certificate.unheld` | A certificate hold is lifted (3.0) |
+| `certificate.renewed` | A cert is renewed; since 3.0 also a certificate replaced through import with a new serial |
+| `certificate.binding_left_behind` | An EST, SCEP or WSTEP renewal left a deployment or the HTTPS binding on the previous certificate, because UCM does not hold the new key (3.0) |
 | `certificate.expiring` | Daily, for every non-revoked certificate expiring within 30 days (independent of the e-mail thresholds, see below) |
-| `certificate.expired` | Daily, for certificates that expired in the last 24 hours |
+| `certificate.expired` | Daily, for certificates that expired since the last pass, at most 30 days back (the last 24 hours before 3.0) |
 | `certificate.imported` | A cert is imported through Smart Import (the other import routes send none) |
 | `certificate.deleted` | A cert is deleted |
 | `ca.created` / `ca.updated` / `ca.deleted` | CA lifecycle |
@@ -82,10 +92,10 @@ Since 2.243, changing the URL of a webhook that has a saved authentication token
 | `template.created` / `template.updated` | Offered for subscription; template changes made in the interface or the API do not emit them |
 | `acme.preflight` | ACME client preflight check |
 | `acme_order.renewal_failed` / `acme_order.revocation_failed` | An ACME client order failed to renew or to revoke |
-| `system.update_available` | A new UCM version is available on the configured channel (once per version) |
-| `system.update_initiated` | An update was checksum-verified and its install trigger written — the privileged watcher performs the actual install on restart |
-| `system.update_installed` | The watcher installed the update and the installed package version was verified against the target — emitted after the post-install restart |
-| `system.update_failed` | The watcher could not complete the install (package manager error, version mismatch, …) — carries the failing step and a bounded error message |
+| `system.update_available` | A new UCM version is available on the configured channel (once per version). The next major version is announced once too, with `major_upgrade: true` in its `update` object; in HA only one node emits it |
+| `system.update_initiated` | An update was checksum-verified and its install trigger written: the privileged watcher performs the actual install on restart |
+| `system.update_installed` | The watcher installed the update and the installed package version was verified against the target; emitted after the post-install restart |
+| `system.update_failed` | The watcher could not complete the install (package manager error, version mismatch, …); carries the failing step and a bounded error message |
 
 ### Payload format
 
@@ -131,7 +141,7 @@ ok = hmac.compare_digest(expected, request_headers["X-UCM-Signature"])
 
 ### LAN / on-prem targets
 
-UCM is designed for on-prem deployments. Webhooks to RFC1918 addresses, `.lan` / `.local` / `.corp` hostnames are **allowed by design** — Slack/Mattermost/Jenkins/Gitea/n8n/Home Assistant on your LAN all work out of the box.
+UCM is designed for on-prem deployments. Webhooks to RFC1918 addresses, `.lan` / `.local` / `.corp` hostnames are **allowed by design**: Slack/Mattermost/Jenkins/Gitea/n8n/Home Assistant on your LAN all work out of the box.
 
 Cloud metadata IPs (`169.254.169.254` and the AWS/GCP/Azure/Oracle/Scaleway equivalents, including IPv4 written as IPv6) are blocked to prevent SSRF abuse. Every redirect hop is checked again, and since v2.230 a hop to another origin is followed as a bare GET: the body, the query and every header but a small harmless set (so no `Authorization`) are left behind.
 
@@ -145,27 +155,28 @@ With v2.142 the second resolution is checked again against the cloud-metadata bl
 
 ### Delivery, retries and logs
 
-- Webhooks are dispatched **asynchronously** from a **durable delivery queue** (since v2.170) — the UI action that triggered the event is not blocked, and queued deliveries survive a restart
-- Each delivery is recorded in the **Webhook delivery history** (Settings → Webhooks → row → **History** ⏱). The modal shows the event, status (`pending` / `delivered` / `failed`), attempt count, last HTTP code and error, filterable by status
+- Webhooks are dispatched **asynchronously** from a **durable delivery queue** (since v2.170): the UI action that triggered the event is not blocked, and queued deliveries survive a restart
+- Each delivery is recorded in the webhook's delivery history (**Settings → Webhooks**, the clock button of the row, **Deliveries**). The list pages over every delivery and shows the event, status (`pending` / `delivered` / `failed`), attempt count, last HTTP code and error, filterable by status
 - Failed deliveries (HTTP non-2xx, connection error, timeout) are retried automatically with exponential backoff (up to **5 attempts**)
 - Any delivery can be **re-queued manually** with the **Retry** button in the history modal
-- After the final failure, the webhook stays enabled — only that single event is marked `failed`
+- After the final failure, the webhook stays enabled: only that single event is marked `failed`
+- **Send a test event** on a row sends a test delivery to the webhook
+- In HA mode a delivery is claimed by one node at a time, on the database server's clock, so it is sent once
 - Delivery history is pruned (v2.231+): delivered rows after **30 days**, failed rows after **90 days**; a delivery still pending or awaiting a retry is never removed, and deleting a webhook removes its history. The windows are the system settings `deliveries.retention.succeeded_days` and `deliveries.retention.failed_days` (0 keeps that kind for ever); deployment deliveries and the notification log follow the same rule
 
 ---
 
 ## Expiry alerts
 
-Independent of the channels above, UCM has a dedicated **expiry alert** scheduler:
-
-Settings → Email
+Independent of the channels above, UCM has a dedicated **expiry alert** scheduler, in **Settings → SMTP → Expiry Alerts** (it needs an SMTP server; **Check Now** runs it at once):
 
 | Setting | Default |
 |---|---|
-| Thresholds (days) | 30, 14, 7, 1 (any of 90, 60, 30, 14, 7, 3, 1) |
+| Enable certificate expiry email alerts | Off |
+| Alert Days Before Expiry | 30, 14, 7, 1 (any of 90, 60, 30, 14, 7, 3, 1) |
 | Include revoked certificates | Off |
 | Skip certificates issued over ACME | Off (v2.238+): their ACME clients renew them |
-| Recipients (email) | The addresses that receive the alerts (certificate contacts are not mailed) |
+| Alert Recipients | The addresses that receive the alerts (certificate contacts are not mailed) |
 | Webhook event | Not tied to these thresholds: `certificate.expiring` is emitted every day for each certificate within 30 days of expiry, so receivers should de-duplicate |
 
 The scheduled check runs **daily**. Since v2.220 every selected threshold is stored and fires **once per validity period** (and again after a renewal); before, only the largest threshold was kept and a reminder went out every day inside it. API: `GET`/`PUT /api/v2/system/alerts/expiry` (`alert_days`, `include_revoked`, `exclude_acme`).

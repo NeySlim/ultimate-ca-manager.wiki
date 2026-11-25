@@ -31,10 +31,10 @@ Both OCSP and CA Issuers are part of the same AIA extension (OID 1.3.6.1.5.5.7.1
 
 ### Via UI
 
-1. Navigate to **Protocols → CRL & OCSP** in the sidebar
-2. Find the CA in the table
-3. Switch on its **CA Issuers** toggle (disabled for CAs without a private key)
-4. Select the CA: the **AIA CA Issuers** section of the detail panel shows the status and the generated URL, with a copy button
+1. Navigate to **Modules → Protocols → CRL / OCSP** in the top bar
+2. Click the CA's row: it opens in the inspector
+3. In its **Distribution Points** section, part **AIA CA Issuers**, tick **CA Issuers** (unavailable for CAs without a private key)
+4. The same part lists the **CA Issuers URL** entries, generated from the FQDN or the **Protocol Base URL** (**Settings → General**), and lets you add or remove one
 5. All **new** certificates issued by this CA will include the AIA CA Issuers extension
 
 ### Via API
@@ -66,7 +66,7 @@ GET /ca/{ca_refid}.cer
 ```
 
 - **Content-Type**: `application/pkix-cert`
-- **Cache-Control**: `public, max-age=86400`
+- **Cache-Control**: `public, max-age=86400, must-revalidate`
 - Preferred format for AIA extension
 
 ```bash
@@ -81,7 +81,7 @@ GET /ca/{ca_refid}.pem
 ```
 
 - **Content-Type**: `application/x-pem-file`
-- **Cache-Control**: `public, max-age=86400`
+- **Cache-Control**: `public, max-age=86400, must-revalidate`
 
 ```bash
 curl http://your-server:8080/ca/550e8400-e29b-41d4-a716-446655440000.pem -o ca.pem
@@ -96,14 +96,14 @@ GET /ca/{ca_refid}.p7c
 GET /ca/{ca_refid}/cross/{xid}.cer
 ```
 
-- `.p7c` (`application/pkcs7-mime`): a certs-only bundle holding the CA certificate and its servable cross-certificates, the format RFC 5280 §4.2.2.1 allows for several certificates
+- `.p7c` (`application/pkcs7-mime`): a certs-only bundle holding the CA certificate and its servable cross-certificates, the format RFC 5280 §4.2.2.1 allows for several certificates. Since 3.0 a stored certificate that cannot be read is left out of the bundle and logged, and the answer is 404 when none is readable (it was a 500)
 - `/cross/{xid}.cer`: one cross-certificate; a revoked, expired or not yet valid one answers 404
 
 Responses are cached for 24 hours, so serving another cross-certificate reaches clients after that delay.
 
-### Legacy Numeric ID
+### Named URLs and legacy numeric ID
 
-Both endpoints also accept the legacy numeric CA ID:
+A CA with [named URLs](CRL-CDP#manual-cdp-configuration) also answers under its slug (`/ca/my-issuing-ca.cer`). Both endpoints also accept the legacy numeric CA ID:
 
 ```bash
 curl http://your-server:8080/ca/1.cer
@@ -114,14 +114,14 @@ curl http://your-server:8080/ca/1.pem
 
 ## HTTP Protocol Server
 
-AIA CA Issuers URLs should use **HTTP** (not HTTPS) to avoid circular TLS dependencies. UCM serves these via the HTTP protocol server on port 8080 (same server used for CDP and OCSP).
+AIA CA Issuers URLs should use **HTTP** (not HTTPS) to avoid circular TLS dependencies. UCM serves these via the HTTP protocol server on port 8080 (same server used for CDP and OCSP). During a restore, and in [High Availability](High-Availability) mode while a node is in maintenance, AIA keeps answering from the state before the restore.
 
 ```
 http://your-server:8080/ca/{ca_refid}.cer    ← Recommended
 https://your-server:8443/ca/{ca_refid}.cer   ← Also works
 ```
 
-See [CRL & CDP — HTTP Protocol Server](CRL-CDP#http-protocol-server) for configuration details.
+See [CRL & CDP: HTTP Protocol Server](CRL-CDP#http-protocol-server) for configuration details.
 
 ---
 
@@ -184,7 +184,7 @@ openssl verify -CAfile root-ca.pem -untrusted issuer.cer cert.pem
 
 - ✅ AIA CA Issuers must be enabled **before** certificate issuance
 - ✅ Existing certificates don't get AIA extension (reissue required)
-- ✅ Verify in the CA detail panel: CRL & OCSP → AIA CA Issuers → Enabled
+- ✅ Verify on the **CRL / OCSP** page: the CA → **Distribution Points** → **AIA CA Issuers**, **CA Issuers** ticked and a URL listed
 
 ### Downloaded CA Certificate Is Invalid
 
@@ -204,4 +204,4 @@ openssl verify -CAfile root-ca.pem -untrusted issuer.cer cert.pem
 
 ---
 
-**Last Updated**: 2026-03-26
+**Last Updated**: 2026-11-25

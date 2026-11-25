@@ -1,6 +1,8 @@
 # REST API Reference
 
-Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route. Each instance also serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, whose specification describes only the WebSocket events route, not the REST routes.
+**Version:** 3.0
+
+Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: [docs/API_REFERENCE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md) in the repository describes them all. Each instance also serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, whose specification describes only the WebSocket events route, not the REST routes.
 
 ---
 
@@ -19,9 +21,10 @@ Guide to the most used routes of the Ultimate Certificate Manager REST API. It d
 11. [SCEP Endpoints](#scep-endpoints)
 12. [SSH Endpoints](#ssh-endpoints)
 13. [Group Endpoints](#group-endpoints)
-14. [AD Connector Endpoints](#ad-connector-endpoints)
-15. [Error Codes](#error-codes)
-16. [Examples](#examples)
+14. [Windows Enrollment Profiles and AD Connectors](#windows-enrollment-profiles-and-ad-connectors)
+15. [Background Jobs, Maintenance and Health](#background-jobs-maintenance-and-health)
+16. [Error Codes](#error-codes)
+17. [Examples](#examples)
 
 ---
 
@@ -39,8 +42,12 @@ https://<your-server>:8443/api/v2
 - **Response**: JSON
 - **Encoding**: UTF-8
 - **Bulk routes** (`.../bulk/*`) take `{"ids": [...]}` and accept at most **100** identifiers per request (since v2.230); the interface splits a larger selection
-- **Listing routes** clamp the page size at both ends (since v2.230). An unrecognised `status` filter is refused (400) on the certificate, SSH certificate and user certificate lists; the other lists (discovery, SCEP requests, approvals, ACME orders, EAB credentials, key recovery) ignore it and return no item
+- **Listing routes** clamp the page size at both ends. An unrecognised `status` filter is refused (400) on the certificate, SSH certificate, user certificate and SCEP request lists; the other lists (discovery, approvals, ACME orders, EAB credentials, key recovery) ignore it and return no item. ACME accounts, EAB credentials and key recovery requests are paged since 3.0 (`page`, `per_page`, `total` in `meta`)
+- **Sorting** (since 3.0): the server-paged lists that sort take `sort_by` and `sort_order` (`asc` or `desc`), compare text alike on SQLite and PostgreSQL, put absent values last and settle ties by `id`. An unknown key answers `400` with the keys allowed in `details.allowed_sort_by`, instead of falling back in silence
 - **Success responses** carry `data`, plus `meta` on paginated lists and `message` on some actions; there is no `success` key
+- **Long operations** (backup, restore, audit chain verification) answer `202` with a job to follow when they last more than 25 seconds: see [Background Jobs](#background-jobs-maintenance-and-health)
+- **Busy or in maintenance**: a write that meets a busy SQLite database, a restore in progress or an HA cluster maintenance answers `503` with `Retry-After`; send it again after that delay
+- **Serial numbers**: `serial_number` of certificates and revocations is decimal on every path since 3.0; the interface shows it in colon hex, and the search finds a serial typed in hex
 
 ### Required Headers
 
@@ -48,7 +55,7 @@ https://<your-server>:8443/api/v2
 Content-Type: application/json
 ```
 
-Authentication is handled via **session cookies** (set automatically on login) or **API keys** (`X-API-Key` header, or `Authorization: Bearer ucm_ak_...` since 2.243). Since 2.243 a key that fails is refused (`401`) even when a session cookie is present. A bearer token counts as an API key only when it starts with `ucm_ak_`; any other bearer token (an IdP token relayed by an authenticating proxy, for instance) is ignored and the session applies.
+Authentication is handled via **session cookies** (set automatically on login) or **API keys** (`X-API-Key` header, or `Authorization: Bearer ucm_ak_...`). A key that fails is refused (`401`) even when a session cookie is present. A bearer token counts as an API key only when it starts with `ucm_ak_`; any other bearer token (an IdP token relayed by an authenticating proxy, for instance) is ignored and the session applies.
 
 ---
 
@@ -85,7 +92,7 @@ UCM uses session-based authentication. On successful login, the server sets an H
 }
 ```
 
-**Forced password change.** While `force_password_change` is `true` (the first-boot `admin` account, for instance), the session may only set a new password with `POST /api/v2/account/password` and `{"new_password": "..."}`, or log out. Every other call answers `403` with `"must_change_password": true`. API keys are not affected: creating one already needs a session past the change.
+**Forced password change.** While `force_password_change` is `true` (the first administrator signed in with the password UCM generated into `DATA_DIR/initial-admin-password`, for instance: UCM 3.0 has no default password), the session may only set a new password with `POST /api/v2/account/password` and `{"new_password": "..."}`, or log out. Every other call answers `403` with `"must_change_password": true`. API keys are not affected: creating one already needs a session past the change.
 
 ### mTLS Login
 
@@ -99,15 +106,30 @@ Authenticate using a client certificate presented during the TLS handshake.
 
 Complete two-factor authentication after the password login with a TOTP code or a recovery code (`{"code": "123456"}`).
 
-When the password login answers `"requires_2fa": true`, its `methods` list names the second factors the account has: `totp` and/or, since 2.243, `webauthn` (a registered security key). A key answers with `POST /api/v2/auth/login/2fa/webauthn/options`, then `POST /api/v2/auth/login/2fa/webauthn/verify` with `{"response": {...}}` from `navigator.credentials.get()`, one attempt per challenge. Failures with either factor count toward the same 2FA lockout. See [WebAuthn Support](WebAuthn-Support#second-factor-after-a-password).
+When the password login answers `"requires_2fa": true`, its `methods` list names the second factors the account has: `totp` and/or `webauthn` (a registered security key). A key answers with `POST /api/v2/auth/login/2fa/webauthn/options`, then `POST /api/v2/auth/login/2fa/webauthn/verify` with `{"response": {...}}` from `navigator.credentials.get()`, one attempt per challenge. Failures with either factor count toward the same 2FA lockout. See [WebAuthn Support](WebAuthn-Support#second-factor-after-a-password).
 
-Since 2.243 an administrator (`write:users`) manages another user's keys with `GET /api/v2/users/{id}/webauthn`, `PATCH /api/v2/users/{id}/webauthn/{key_id}` (`{"enabled": false}`) and `DELETE /api/v2/users/{id}/webauthn/{key_id}`. Removing or disabling the last second factor of an account whose 2FA is required answers `409` (`reason: last_second_factor`) until repeated with `?confirm=last_factor`; the user then enrols a factor again at the next login. Each change is audited.
+An administrator (`write:users`) manages another user's keys with `GET /api/v2/users/{id}/webauthn`, `PATCH /api/v2/users/{id}/webauthn/{key_id}` (`{"enabled": false}`) and `DELETE /api/v2/users/{id}/webauthn/{key_id}`. Removing or disabling the last second factor of an account whose 2FA is required answers `409` (`reason: last_second_factor`) until repeated with `?confirm=last_factor`; the user then enrols a factor again at the next login. Each change is audited.
 
 ### Verify Session
 
 **Endpoint**: `GET /api/v2/auth/verify`
 
-Check if the current session is valid.
+Check if the current session is valid. Since 3.0 the answer also names the sign-in method and its provider (`auth_method`, `auth_provider`), the second factors (`mfa`), when the session ends (`session`) and `user.full_name`.
+
+### Lock and Unlock a Session (since 3.0)
+
+**Lock**: `POST /api/v2/auth/lock` locks the session at once, in every tab of the browser (audited `session_locked`). Until its own account unlocks it, every route answers `401` with the problem type `urn:ucm:problem:session-locked`, and its WebSocket connections are closed on every node. A lock the session store did not take answers `409` `urn:ucm:problem:session-lock-not-stored`: send it again.
+
+**Unlock**, with the account's own credentials, audited and rate limited as the sign-in:
+
+```http
+POST /api/v2/auth/unlock/password                 # then /api/v2/auth/unlock/2fa when a second factor is due
+POST /api/v2/auth/unlock/2fa/webauthn/options
+POST /api/v2/auth/unlock/2fa/webauthn/verify
+POST /api/v2/auth/unlock/certificate              # the client certificate of the account
+POST /api/v2/auth/unlock/webauthn/options         # a passkey
+POST /api/v2/auth/unlock/webauthn/verify
+```
 
 ### Available Auth Methods
 
@@ -125,6 +147,8 @@ Detect which authentication methods are enabled on the server.
 
 **Endpoint**: `POST /api/v2/auth/logout`
 
+Ends the session and closes its WebSocket connections on every node.
+
 ### Using Session Cookies
 
 ```bash
@@ -139,7 +163,7 @@ curl -sk -b cookies.txt \
      https://localhost:8443/api/v2/cas
 ```
 
-**CSRF token.** With a session cookie, every `POST`, `PUT`, `PATCH` and `DELETE` must also carry the `csrf_token` returned by the login response in an `X-CSRF-Token` header, or the server answers `403 CSRF validation failed`. The token is valid for 24 hours. Requests authenticated with an API key (`X-API-Key`, or `Authorization: Bearer` since 2.243) are exempt, which is why API keys are the simpler choice for scripts.
+**CSRF token.** With a session cookie, every `POST`, `PUT`, `PATCH` and `DELETE` must also carry the `csrf_token` returned by the login response in an `X-CSRF-Token` header, or the server answers `403 CSRF validation failed`. The token is valid for 24 hours. Requests authenticated with an API key (`X-API-Key`, or `Authorization: Bearer`) are exempt, which is why API keys are the simpler choice for scripts.
 
 ```bash
 # Login, keep the cookie and the CSRF token
@@ -156,7 +180,7 @@ curl -sk -X POST https://localhost:8443/api/v2/crl/1/regenerate \
 
 ### Using API Keys
 
-For automation, create an API key in Account → API Keys and pass it as `X-API-Key: ucm_ak_...` header. No login or session management is required.
+For automation, create an API key in **My Account → API Keys** (`/account?tab=api-keys`) and pass it as `X-API-Key: ucm_ak_...` header. No login or session management is required.
 
 ```bash
 curl -sk https://localhost:8443/api/v2/cas \
@@ -277,7 +301,9 @@ Without `page` or `per_page`, every CA is returned in one response.
 }
 ```
 
-`keyAlgo` is `RSA`, `ECDSA` or `EC` (case-insensitive) with an optional `keySize`, or a full label such as `RSA-4096` or `EC-P384`. Anything else is refused with a 400 (v2.240; earlier versions silently fell back to RSA-2048).
+`keyAlgo` is `RSA`, `ECDSA` or `EC` (case-insensitive) with an optional `keySize`, or a full label such as `RSA-4096` or `EC-P384`. Anything else is refused with a 400. Without them the key follows the issuance default: RSA-2048 with SHA-256, or the first type a policy accepts; a new intermediate CA never takes a hash below its parent's key or its own.
+
+`parentCAId` is required for `"type": "intermediate"`: without it the request answers `400` (2.x created a self-signed root). A CA on an HSM key (`hsm_key_id`, or `hsm_provider_id` for a new key) needs `read:hsm` besides `write:cas` since 3.0, and one HSM key backs one authority.
 
 **Response**: `201` with the new CA object (same shape as `GET /api/v2/cas/{id}`) in `data`.
 
@@ -285,7 +311,7 @@ Without `page` or `per_page`, every CA is returned in one response.
 
 **Endpoint**: `GET` or `POST /api/v2/cas/{id}/export`
 
-**Permission**: `read:cas` for the certificate; exporting the CA **private key** (`include_key`, `pkcs12`, `pfx`, `key`, `jks`) also needs `write:cas` and, since 2.243, `read:private_keys`, which only Admin holds among the built-in roles (a custom role can grant it). Before 2.243 `write:cas` was enough. Each key export is recorded in the audit log (`private_key_exported`, since 2.243). A CA whose key is in an HSM cannot export it (409).
+**Permission**: `read:cas` for the certificate; exporting the CA **private key** (`include_key`, `pkcs12`, `pfx`, `key`, `jks`) also needs `write:cas` and `read:private_keys`, which only Admin holds among the built-in roles (a custom role can grant it). Each key export is recorded in the audit log (`private_key_exported`). A CA whose key is in an HSM cannot export it (409).
 
 **Parameters** (query string for `GET`, JSON body for `POST`):
 ```
@@ -296,7 +322,7 @@ password=...          # protects pkcs12/pfx, or encrypts the PEM key
 chain_variant=auto    # auto, primary or cross:<id> (since v2.247)
 ```
 
-A password, a key-bearing format or `include_key=true` is refused on `GET` (400): send those requests as `POST` with a JSON body.
+A password, a key-bearing format or `include_key=true` is refused on `GET` (400): send those requests as `POST` with a JSON body. Since 3.0 the route reads only the options it lists, from the query string of a `GET` or the JSON object body of a `POST`, and answers `400` to anything else (a name given twice included). `include_key` and `include_chain` are strict booleans (`"false"` in JSON or `1` in a query string answer `400`), and `include_key` with `der`, `p7b` or `pkcs7` answers `400` instead of a file without the key. A PEM key exported with a password is PKCS#8 encrypted with it.
 
 **Response**: the file itself (`Content-Disposition: attachment`), not JSON: `.crt` / `.pem` for PEM, `.der`, `.p7b`, `.p12`, `.key`.
 
@@ -356,7 +382,15 @@ Since 2.243, when a revocation policy requires approval (policies of the parent 
 
 **Response**: `204 No Content`
 
-> A CA cannot be deleted (409) while it has intermediate CAs, issued certificates (revoked ones included: delete them), a SCEP profile or another service bound to it; the message names the blocker.
+> A CA cannot be deleted (409) while it has intermediate CAs, issued certificates (revoked ones included: delete them), a SCEP profile or another service bound to it, or while a setting names it (the default ACME issuing, SCEP, EST, TSA or mTLS CA, an EST label); the message names the blocker.
+
+### Confirm a Parent (since 3.0)
+
+**Endpoint**: `POST /api/v2/cas/{id}/parent-confirmation` with `{"parent_id": 12, "confirm": true}`, `DELETE` on the same route to withdraw it
+
+**Permission**: `write:cas`
+
+A CA whose parent's signature UCM cannot verify (SLH-DSA, GOST) is left without a parent and names its probable parent in the import response and its details. The confirmation links it after checking everything again, audited with who and when.
 
 ### Import a CA
 
@@ -395,17 +429,17 @@ At most one cross-certificate per CA is served. Revoking one publishes its seria
 
 CAs created with `"type": "external"` on `POST /api/v2/cas` hold their key pair in UCM but are signed by an external CA. See [CA Management](CA-Management#externally-signed-cas-csr-mode).
 
-**Download the CSR**: `GET /api/v2/cas/{id}/csr` — permission `read:cas`, returns the PEM CSR (404 when no CSR is outstanding).
+**Download the CSR**: `GET /api/v2/cas/{id}/csr`, permission `read:cas`, returns the PEM CSR (404 when no CSR is outstanding).
 
-**Install the signed certificate**: `POST /api/v2/cas/{id}/certificate` — permission `write:cas`. Multipart `file` (PEM or DER) or JSON `{"pem_content": "..."}`. Activates a pending CA, or installs a renewal on an active one; the certificate's public key must match the CA's stored private key (400 otherwise). Response includes a `warnings` array (unknown issuer, subject rewritten by the signer, …).
+**Install the signed certificate**: `POST /api/v2/cas/{id}/certificate`, permission `write:cas`. Multipart `file` (PEM or DER) or JSON `{"pem_content": "..."}`. Activates a pending CA, or installs a renewal on an active one; the certificate's public key must match the CA's stored private key (400 otherwise). Response includes a `warnings` array (unknown issuer, subject rewritten by the signer, …).
 
-**Re-issue a CSR from the same key**: `POST /api/v2/cas/{id}/renew-csr` — permission `write:cas`, optional body `{"digest": "sha256|sha384|sha512"}`. 409 when the CA is offline.
+**Re-issue a CSR from the same key**: `POST /api/v2/cas/{id}/renew-csr`, permission `write:cas`, optional body `{"digest": "sha256|sha384|sha512"}`. 409 when the CA is offline.
 
 ### Externally-signed CRL upload (since v2.215)
 
-**Endpoint**: `POST /api/v2/cas/{id}/crl` — permission `write:crl`. Multipart `file` (PEM or DER) or JSON `{"pem_content": "..."}`.
+**Endpoint**: `POST /api/v2/cas/{id}/crl`, permission `write:crl`. Multipart `file` (PEM or DER) or JSON `{"pem_content": "..."}`.
 
-Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or offline CA); CAs UCM holds a usable key for keep generating their own CRLs (409). The CRL must be a complete (non-delta) CRL whose signature verifies against the CA certificate and whose issuer matches the CA subject (400 otherwise), and it must be newer than the currently served one — CRL number and `thisUpdate` must not regress (409). The accepted CRL is served at the CA's existing CDP path and consulted by OCSP for that issuer. See [CRL & CDP](CRL-CDP#externally-signed-crls-for-offline--key-less-cas-since-v2215).
+Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or offline CA); CAs UCM holds a usable key for keep generating their own CRLs (409). The CRL must be a complete (non-delta) CRL whose signature verifies against the CA certificate and whose issuer matches the CA subject (400 otherwise), and it must be newer than the currently served one: CRL number and `thisUpdate` must not regress (409). The accepted CRL is served at the CA's existing CDP path and consulted by OCSP for that issuer. See [CRL & CDP](CRL-CDP#externally-signed-crls-for-offline--key-less-cas-since-v2215).
 
 ### Export All CAs
 
@@ -453,7 +487,7 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 }
 ```
 
-`format` is `pem` or `pkcs7` (`p7b`).
+`format` is `pem` or `pkcs7` (`p7b`). `X-Exported-Count` gives the number of CA certificates in the file; unreadable ones are named in `X-Skipped-CAs`.
 
 ---
 
@@ -467,13 +501,18 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 
 **Query Parameters**:
 ```
-?status=valid              # valid, revoked, expired, expiring
-?ca_id=1                   # Filter by CA ID
-&search=example.com        # CN, serial, subject, description
-&template_modified=true    # Only certificates diverging from their template (since v2.205)
+?status=valid              # valid, expiring, expired, revoked, orphan, archived (repeatable)
+?ca_id=1                   # Filter by CA ID (repeatable)
+&source=acme               # Filter by source (repeatable)
+&search=example.com        # CN, serial (decimal or hex), subject, description, comment
+&template_modified=true    # Only certificates diverging from their template
+&expires_from=2026-12-01   # Expiry interval, from (included) to (excluded), ISO 8601 (since 3.0)
+&expires_to=2027-01-01
+&created_from=...          # Creation interval, same forms (since 3.0)
+&created_to=...
 &page=1
 &per_page=20               # default: 20, max: 100
-&sort_by=subject           # subject, issuer, valid_to, valid_from, created_at, serial_number, key_algo, status
+&sort_by=subject           # subject, issuer, valid_to, valid_from, created_at, serial_number, descr, comment, key_algo, source, status, compliance_grade
 &sort_order=desc           # asc, desc
 ```
 
@@ -484,9 +523,10 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
     {
       "id": 123,
       "refid": "a1b2c3d4-e5f6-...",
-      "serial_number": "4F5E6D7C8B9A",
+      "serial_number": "87412365430426",
       "common_name": "www.example.com",
       "descr": "Production web server",
+      "comment": "",
       "cert_type": "server",
       "status": "valid",
       "caref": "f7e8d9c0-b1a2-...",
@@ -522,9 +562,10 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
   "data": {
     "id": 123,
     "refid": "a1b2c3d4-e5f6-...",
-    "serial_number": "4F5E6D7C8B9A",
+    "serial_number": "87412365430426",
     "common_name": "www.example.com",
     "descr": "Production web server",
+    "comment": "Owner: PKI team",
     "organization": "Example Inc.",
     "cert_type": "server",
     "status": "valid",
@@ -549,12 +590,14 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
     "pem": "-----BEGIN CERTIFICATE-----\n...",
     "revoked_at": null,
     "revoke_reason": null,
+    "windows_profile_id": null,
+    "windows_profile_name": null,
     "created_at": "2026-01-01T00:00:00Z"
   }
 }
 ```
 
-> `template_overrides` (since v2.205) lists the template default fields (`key_type`, `validity_days`, `digest`) the issuance request explicitly overrode — frozen at issuance and kept on at-par renewal. Filter diverged certificates with `?template_modified=true` on the list endpoint.
+> `template_overrides` lists the template default fields (`key_type`, `validity_days`, `digest`) the issuance request explicitly overrode, frozen at issuance and kept on at-par renewal. Filter diverged certificates with `?template_modified=true` on the list endpoint.
 
 ### Issue a Certificate
 
@@ -581,6 +624,8 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 }
 ```
 
+Without `key_type`, the key follows the issuance default for the CA and template (`default_key_type` in `GET /api/v2/policies/effective`): RSA-2048 with SHA-256, or the first type a profile or policy accepts. Under a CA whose *unique subject* option is on, a subject another entity already carries answers `409`; `"override_unique_subject": true` attests that it is the same entity (audited).
+
 **Response**: `201` with the new certificate object (same shape as `GET /api/v2/certificates/{id}`) in `data`. The private key is **not** returned: it stays in UCM, and is retrieved through the export endpoint (which needs `read:private_keys`).
 
 When an approval policy applies (requesters other than Admin), nothing is issued yet and the answer is `200` with:
@@ -600,7 +645,7 @@ When an approval policy applies (requesters other than Admin), nothing is issued
 
 **Endpoint**: `POST /api/v2/csrs/{id}/sign`
 
-**Permission**: `write:csrs` + `write:certificates` — signing as `intermediate_ca` additionally requires `write:cas` (since v2.204)
+**Permission**: `write:csrs` + `write:certificates`; signing as `intermediate_ca` additionally requires `write:cas`
 
 **Request**:
 ```json
@@ -613,13 +658,13 @@ When an approval policy applies (requesters other than Admin), nothing is issued
 
 **Response**: the signed certificate object in `data` (message `CSR signed successfully`), or an approval-pending answer as for issuance.
 
-> **Sub-CA constraints (since v2.204):** when `cert_type` is `intermediate_ca`, the resulting sub-CA's `pathLenConstraint` is clamped below the parent CA's, per RFC 5280 §4.2.1.9 — a parent with `pathLen` 0 refuses to issue a sub-CA outright. The same clamp applies to sub-CAs created via `POST /api/v2/cas`.
+> **Sub-CA constraints:** when `cert_type` is `intermediate_ca`, the resulting sub-CA's `pathLenConstraint` is clamped below the parent CA's, per RFC 5280 §4.2.1.9: a parent with `pathLen` 0 refuses to issue a sub-CA outright. The same clamp applies to sub-CAs created via `POST /api/v2/cas`.
 
 ### Export a Certificate
 
 **Endpoint**: `GET` or `POST /api/v2/certificates/{id}/export`
 
-**Permission**: `read:certificates`; exporting the **private key** (`include_key=true`, or a `pkcs12`/`pfx`/`key`/`jks` format) additionally requires the `read:private_keys` scope (since v2.204), held by the admin role or, since 2.243, granted by a custom role; roles without it must use the approval-gated [Key Recovery](Key-Recovery) flow. Since 2.243 each key export is recorded in the audit log (`private_key_exported`)
+**Permission**: `read:certificates`; exporting the **private key** (`include_key=true`, or a `pkcs12`/`pfx`/`key`/`jks` format) additionally requires the `read:private_keys` scope, held by the admin role or granted by a custom role; roles without it must use the approval-gated [Key Recovery](Key-Recovery) flow. Each key export is recorded in the audit log (`private_key_exported`)
 
 **Parameters** (query string for `GET`, JSON body for `POST`):
 ```
@@ -630,7 +675,7 @@ include_root=false     # true/false
 password=...           # required for pkcs12, pfx and jks (8 to 256 characters)
 ```
 
-A `password`, or a `pkcs12` / `pfx` / `jks` format, is refused on `GET` (400): send those as `POST` with a JSON body. The response is the file itself.
+A `password`, a request for the key, or a `pkcs12` / `pfx` / `jks` format, is refused on `GET` (400): send those as `POST` with a JSON body. Since 3.0 the route reads only the options it lists, from the query string of a `GET` or the JSON object body of a `POST`, and answers `400` to anything else; an option the format cannot carry (the key with DER or P7B, the chain with DER) answers `400` naming it. A PEM key exported with a password is PKCS#8 encrypted with it. The response is the file itself, named with an ASCII `filename` and an RFC 6266 `filename*` that keeps non-ASCII characters.
 
 ### Delete a Certificate
 
@@ -640,7 +685,7 @@ A `password`, or a `pkcs12` / `pfx` / `jks` format, is refused on `GET` (400): s
 
 **Response**: `204 No Content`
 
-> Since v2.214, a **valid, non-revoked** certificate returns `409 Conflict` — revoke it first so the revocation reaches CRL/OCSP. Expired or revoked certificates, and CSR-only records, delete normally.
+> A **valid, non-revoked** certificate returns `409 Conflict`: revoke it first so the revocation reaches CRL/OCSP. Expired or revoked certificates, and CSR-only records, delete normally. Since 3.0, a valid certificate of a CA held without its key (UCM signs no CRL or OCSP answer for it) is deleted without revocation; `revocation_published` in `GET /api/v2/certificates/{id}` says which case applies.
 
 ### Renew a Certificate
 
@@ -648,7 +693,7 @@ A `password`, or a `pkcs12` / `pfx` / `jks` format, is refused on `GET` (400): s
 
 **Permission**: `write:certificates`
 
-Since v2.214 renewal is **in-place**: the response carries the **same `id` and `refid`**, `created_at` is preserved, `renewed_at`/`renewed_times` track the history, and the superseded serial stays on the CRL (reason `superseded`) until the old expiry. UCM-held keys are re-keyed; protocol-enrolled certificates (SCEP/EST/ACME) are re-signed with their existing public key. A revoked certificate returns `409 Conflict`.
+Renewal is **in-place**: the response carries the **same `id` and `refid`**, `created_at` is preserved, `renewed_at`/`renewed_times` track the history, and the superseded serial stays on the CRL (reason `superseded`) until the old expiry. UCM-held keys are re-keyed; protocol-enrolled certificates (SCEP/EST/ACME) are re-signed with their existing public key. A revoked certificate returns `409 Conflict`, and so does a certificate whose stored copy cannot be decoded; a renewal overtaken by another one is refused as renewed by another request.
 
 ### Revoke a Certificate
 
@@ -666,13 +711,33 @@ Since v2.214 renewal is **in-place**: the response carries the **same `id` and `
 
 `reason` takes the same RFC 5280 names as [CA revocation](#revoke-a-ca); `invalidity_date` is optional.
 
-Since 2.243, when a revocation policy requires approval for the caller, the certificate is not revoked yet: the answer carries `approval_required: true`, the `approval_id`, `request_type: "revocation"`, `policy_name` and `status: "pending_approval"`. The same applies to `POST /api/v2/user-certificates/{id}/revoke`. Administrators bypass the queue.
+When a revocation policy requires approval for the caller, the certificate is not revoked yet: the answer carries `approval_required: true`, the `approval_id`, `request_type: "revocation"`, `policy_name` and `status: "pending_approval"`. The same applies to `POST /api/v2/user-certificates/{id}/revoke`. Administrators bypass the queue.
+
+A certificate obtained from an ACME CA is also revoked at that CA (RFC 8555 §7.6); the answer carries `acme_local_only` when the revocation stayed local.
 
 ### Remove Certificate Hold
 
 **Endpoint**: `POST /api/v2/certificates/{id}/unhold`
 
 **Permission**: `write:certificates`
+
+Lifting the hold on a member of a related pair also lifts the other member's hold unless `unhold_related` is `false` (reported as `related_unheld`), and emits `certificate.unheld`. A body that is not a JSON object answers `400` (or `415`).
+
+### Update a Certificate (display name, comment)
+
+**Endpoint**: `PATCH /api/v2/certificates/{id}` with `{"descr": "Web server", "comment": "Owner: PKI team"}`
+
+**Permission**: `write:certificates`
+
+Since 3.0 each certificate carries a plain-text `comment` of up to 4,000 characters, line breaks kept; `""`, `null` or blanks only removes it, and a text direction control answers `400`. The certificate list and the global search find it, and webhook events carry it. A changed comment is audited by its length only.
+
+### Lift a Local Revocation (since 3.0)
+
+**Endpoint**: `POST /api/v2/certificates/{id}/lift-local-revocation` with `{"confirm": true}`
+
+**Permission**: `admin:system`
+
+Lifts a revocation no relying party ever saw: one made under a CA held in UCM without its key, which never signed a CRL or OCSP answer carrying it. A revocation that was published, or that has no record, answers `409`; a `certificateHold` still lifts through unhold. Audited `certificate_local_revocation_lifted`; a key revoked as compromised stays refused.
 
 ### Import Certificate
 
@@ -704,7 +769,7 @@ curl -sS -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com:8443/api/v2/certificates/import
 ```
 
-Since v2.253, an import that replaces a certificate under a new serial number counts as a renewal and queues its deploy bindings (see [Deploy Hooks Endpoints](#deploy-hooks-endpoints-since-v2215)); re-importing the same serial queues nothing. Up to v2.252 the import does not trigger them: push with `POST /api/v2/deploy/bindings/{id}/deploy`.
+An import that replaces a certificate under a new serial number counts as a renewal: it fires the renewal event, so its deploy bindings (see [Deploy Hooks Endpoints](#deploy-hooks-endpoints-since-v2215)), webhooks and HTTPS binding follow; re-importing the same serial stays silent. A certificate whose extensions cannot be read (a repeated or malformed extension) is refused with `400` naming the extension.
 
 ### Upload Private Key
 
@@ -739,13 +804,15 @@ Upload a private key file for an existing certificate.
 
 **Permission**: `read:certificates`
 
+Scores, in SQL, the active certificates (issued, not revoked, not archived, not expired, named in `population`): `average_score`, the grade `distribution` (`A+` to `F`) and `total`, the same figures as `/dashboard/compliance`.
+
 ### Bulk Export Certificates
 
 **Endpoint**: `GET` or `POST /api/v2/certificates/export`
 
 **Permission**: `read:certificates`
 
-**Parameters**: `format=pem` (`pem` or `pkcs7` / `p7b`), `include_chain=true`. Certificates only, no private keys.
+**Parameters**: `format=pem` (`pem` or `pkcs7` / `p7b`), `include_chain=true`. Certificates only, no private keys. An unreadable certificate is skipped and named in `X-Skipped-Certificates` (first 100 ids, total in `X-Skipped-Certificates-Count`); `404` when none is readable.
 
 ### Bulk Revoke Certificates
 
@@ -761,7 +828,7 @@ Upload a private key file for an existing certificate.
 }
 ```
 
-Since 2.243, certificates whose revocation a policy holds for approval are listed under `pending_approval` (`id`, `approval_id`, `policy_name`) instead of being revoked.
+Certificates whose revocation a policy holds for approval are listed under `pending_approval` (`id`, `approval_id`, `policy_name`) instead of being revoked.
 
 ### Bulk Renew Certificates
 
@@ -803,7 +870,7 @@ Since 2.243, certificates whose revocation a policy holds for approval are liste
 }
 ```
 
-`format` is `pem` or `pkcs7` (`p7b`).
+`format` is `pem` or `pkcs7` (`p7b`). `X-Exported-Count` gives the number of certificates in the file; unreadable ones are named in `X-Skipped-Certificates`.
 
 ---
 
@@ -877,6 +944,8 @@ Since 2.243, certificates whose revocation a policy holds for approval are liste
 
 **Query Parameters**: `?limit=20`
 
+A database failure answers `500`, never an empty list.
+
 ### Certificate Trend
 
 **Endpoint**: `GET /api/v2/dashboard/certificate-trend`
@@ -890,6 +959,23 @@ Since 2.243, certificates whose revocation a policy holds for approval are liste
 **Endpoint**: `GET /api/v2/dashboard/system-status`
 
 **Permission**: any authenticated user (session or API key); no specific permission
+
+Each service is a `{status, message}` pair. Since 3.0, `smtp`, `webhooks` and `auto_renewal` are returned only to a caller holding `read:settings`, and `key_encryption` only to `admin:system`: add `read:settings` to API keys that read them.
+
+### Overview Aggregates (since 3.0)
+
+**Permission**: `read:dashboard`, held by every built-in role and grantable to groups
+
+```http
+GET /api/v2/dashboard/queue?limit=100           # the work queue: what needs action, by kind
+GET /api/v2/dashboard/health?days=7             # per-protocol health per UTC day (1 to 30)
+GET /api/v2/dashboard/compliance                # compliance counters, average score, grades
+GET /api/v2/dashboard/issuance?days=7           # issuances and in-place renewals per CA, day and source (1 to 90)
+GET /api/v2/dashboard/expirations?days=90       # certificates expiring per UTC day (1 to 365)
+GET /api/v2/dashboard/revocation?limit=10       # CRL state of the active CAs
+```
+
+Computed in SQL. Each counter carries a `filter_hint`: query parameters of `GET /api/v2/certificates` that reproduce it exactly. A `days` outside its range answers `400`.
 
 ---
 
@@ -988,37 +1074,37 @@ Returns the latest base CRL per CA with delta CRL info.
 
 ## Deploy Hooks Endpoints (since v2.215)
 
-Push certificates and CRLs to remote hosts over SSH/SFTP, with a fixed reload command per binding, or to an HTTP API (`kind: "http"`: URL, method, encrypted headers and a body template) — see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource — `read:deploy` for reads, `write:deploy` for create/update/test/deploy/retry, `delete:deploy` for the DELETE routes; API keys can be scoped to them.
+Push certificates and CRLs to remote hosts over SSH/SFTP, with a fixed reload command per binding, or to an HTTP API (`kind: "http"`: URL, method, encrypted headers and a body template): see [Deploy Hooks](Deploy-Hooks). All endpoints require the **admin-only** `deploy` resource: `read:deploy` for reads, `write:deploy` for create/update/test/deploy/retry, `delete:deploy` for the DELETE routes; API keys can be scoped to them.
 
 ### Targets
 
 **List / create**: `GET | POST /api/v2/deploy/targets`
 
-Create body: `{"name", "host", "port"?, "username", "private_key"?}` (since v2.233 the reload command belongs to each binding) — without `private_key`, UCM generates an ed25519 keypair and returns the `public_key` to install on the target. The private key is stored encrypted and never returned.
+Create body: `{"name", "host", "port"?, "username", "private_key"?}` (since v2.233 the reload command belongs to each binding). Without `private_key`, UCM generates an ed25519 keypair and returns the `public_key` to install on the target. The private key is stored encrypted and never returned.
 
-**Get / update / delete**: `GET | PATCH | DELETE /api/v2/deploy/targets/{id}` — PATCH accepts the same fields plus `enabled` and `reset_host_key: true` (changing `host`/`port` also resets the pinned host key). DELETE removes the target's bindings and delivery history.
+**Get / update / delete**: `GET | PATCH | DELETE /api/v2/deploy/targets/{id}`: PATCH accepts the same fields plus `enabled` and `reset_host_key: true` (changing `host`/`port` also resets the pinned host key). DELETE removes the target's bindings and delivery history.
 
-**Test connection**: `POST /api/v2/deploy/targets/{id}/test` — SSH + SFTP handshake without writing anything; pins the host key on a first successful connect and returns its SHA256 fingerprint. `409` on a host-key mismatch, `502` on connection/auth failure.
+**Test connection**: `POST /api/v2/deploy/targets/{id}/test`: SSH + SFTP handshake without writing anything; pins the host key on a first successful connect and returns its SHA256 fingerprint. `409` on a host-key mismatch, `502` on connection/auth failure.
 
 ### Bindings
 
-**List / create**: `GET | POST /api/v2/deploy/bindings` — list filters: `?certificate_id=` or `?target_id=` (each row includes the latest delivery). Create body: `{"target_id", "certificate_id", "cert_path"?, "key_path"?, "fullchain_path"?, "include_root"?, "reload_command"?, "enabled"?}` — absolute, mutually distinct file paths on the target, at least one required; `key_path` is refused when UCM does not hold the certificate's private key. One binding per (target, certificate) pair (`409` on duplicate). Creating a binding **queues the initial deployment** right away.
+**List / create**: `GET | POST /api/v2/deploy/bindings`. List filters: `?certificate_id=` or `?target_id=` (each row includes the latest delivery). Create body: `{"target_id", "certificate_id", "cert_path"?, "key_path"?, "fullchain_path"?, "include_root"?, "reload_command"?, "enabled"?}`: absolute, mutually distinct file paths on the target, at least one required; `key_path` is refused when UCM does not hold the certificate's private key. One binding per (target, certificate) pair (`409` on duplicate). Creating a binding **queues the initial deployment** right away.
 
 **Update / delete**: `PATCH | DELETE /api/v2/deploy/bindings/{id}`
 
-**Deploy now**: `POST /api/v2/deploy/bindings/{id}/deploy` — synchronous manual push; returns the delivery record (`502` with the error when the push fails; manual runs don't background-retry).
+**Deploy now**: `POST /api/v2/deploy/bindings/{id}/deploy`: synchronous manual push; returns the delivery record (`502` with the error when the push fails; manual runs don't background-retry).
 
 ### CRL bindings (since v2.233)
 
-**List / create**: `GET | POST /api/v2/deploy/crl-bindings` — create body: `{"target_id", "ca_id", "crl_path", "format"? ("pem" or "der"), "include_parent_crls"? (PEM only), "reload_command"?, "enabled"?}`. Creating one queues the initial push; every new complete CRL of the CA is pushed again.
+**List / create**: `GET | POST /api/v2/deploy/crl-bindings`: create body: `{"target_id", "ca_id", "crl_path", "format"? ("pem" or "der"), "include_parent_crls"? (PEM only), "reload_command"?, "enabled"?}`. Creating one queues the initial push; every new complete CRL of the CA is pushed again.
 
 **Update / delete / deploy now**: `PATCH | DELETE /api/v2/deploy/crl-bindings/{id}`, `POST /api/v2/deploy/crl-bindings/{id}/deploy`
 
 ### Deliveries
 
-**List**: `GET /api/v2/deploy/deliveries` — filters `?binding_id=` or `?certificate_id=`, `?limit=` (max 200). Each delivery carries `status` (`pending`/`delivered`/`failed`), `attempts`, `last_error` and a `detail` object (pushed paths, reload exit code/stderr).
+**List**: `GET /api/v2/deploy/deliveries`: filters `?binding_id=` or `?certificate_id=`, `?limit=` (max 200). Each delivery carries `status` (`pending`/`delivered`/`failed`), `attempts`, `last_error` and a `detail` object (pushed paths, reload exit code/stderr).
 
-**Retry**: `POST /api/v2/deploy/deliveries/{id}/retry` — requeues a `failed` delivery.
+**Retry**: `POST /api/v2/deploy/deliveries/{id}/retry`: requeues a `failed` delivery.
 
 Automatic deliveries are queued on `certificate.issued` / `certificate.renewed` and drained by a scheduler task every 30 s with exponential backoff (5 attempts).
 
@@ -1032,7 +1118,7 @@ Public endpoints for downloading CA certificates (RFC 5280 §4.2.2.1). No authen
 
 **Endpoint**: `GET /ca/{ca_refid}.cer`
 
-**Response**: `application/pkix-cert` — DER-encoded X.509 certificate
+**Response**: `application/pkix-cert`, DER-encoded X.509 certificate
 
 Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
@@ -1040,11 +1126,11 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 **Endpoint**: `GET /ca/{ca_refid}.pem`
 
-**Response**: `application/x-pem-file` — PEM-encoded X.509 certificate
+**Response**: `application/x-pem-file`, PEM-encoded X.509 certificate
 
 ### Notes
 
-- No authentication — public access for certificate chain building
+- No authentication: public access for certificate chain building
 - Available on both HTTPS (8443) and HTTP protocol server (8080)
 - Cache-Control: `public, max-age=86400`
 - Returns `404` if CA not found or has no certificate
@@ -1059,7 +1145,7 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 **Permission**: `read:certificates`
 
-**Query Parameters**: `?limit=50&offset=0&profile_id=1&status=managed` (`managed`, `unmanaged`, `error`; another value returns no item)
+**Query Parameters**: `?page=1&per_page=50` (or `limit` and `offset`), `profile_id=1`, `status=managed` (`managed`, `unmanaged`, `error`, repeatable; another value returns no item), `search`, `sort_by` (`last_seen` by default, `first_seen`, `not_after`, `target`, `issuer`, `subject`, `status`) and `sort_order`. The answer is `{"items": [...], "total": N}` in `data`.
 
 ### Discovery Statistics
 
@@ -1095,7 +1181,7 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 **Permission**: `read:certificates`
 
-**Query Parameters**: `?format=csv` (csv, json), `&profile_id=1`, `&status=managed`
+**Query Parameters**: `?format=csv` (csv, json), `&profile_id=1`, `&status=managed`, `&search=...`: the file holds what the list filters to. A cell starting with `=`, `+`, `-` or `@` is written with a leading `'`.
 
 ### Bulk Resolve DNS
 
@@ -1105,9 +1191,9 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 ### Scan Profiles
 
-**List profiles**: `GET /api/v2/discovery/profiles` — Permission: `read:certificates`
+**List profiles**: `GET /api/v2/discovery/profiles`, permission `read:certificates`
 
-**Create profile**: `POST /api/v2/discovery/profiles` — Permission: `admin:system`
+**Create profile**: `POST /api/v2/discovery/profiles`, permission `admin:system`
 
 **Request**:
 ```json
@@ -1121,17 +1207,17 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 }
 ```
 
-**Get profile**: `GET /api/v2/discovery/profiles/{id}` — Permission: `read:certificates`
+**Get profile**: `GET /api/v2/discovery/profiles/{id}`, permission `read:certificates`
 
-**Update profile**: `PUT /api/v2/discovery/profiles/{id}` — Permission: `admin:system`
+**Update profile**: `PUT /api/v2/discovery/profiles/{id}`, permission `admin:system`
 
-**Delete profile**: `DELETE /api/v2/discovery/profiles/{id}` — Permission: `admin:system`
+**Delete profile**: `DELETE /api/v2/discovery/profiles/{id}`, permission `admin:system`
 
 ### Trigger Scans
 
-**Profile scan**: `POST /api/v2/discovery/profiles/{id}/scan` — Permission: `admin:system`
+**Profile scan**: `POST /api/v2/discovery/profiles/{id}/scan`, permission `admin:system`
 
-**Ad-hoc scan**: `POST /api/v2/discovery/scan` — Permission: `admin:system`
+**Ad-hoc scan**: `POST /api/v2/discovery/scan`, permission `admin:system`
 
 **Request**:
 ```json
@@ -1146,11 +1232,11 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 ### Scan History
 
-**List runs**: `GET /api/v2/discovery/runs` — Permission: `read:certificates`
+**List runs**: `GET /api/v2/discovery/runs`, permission `read:certificates`
 
 **Query Parameters**: `?limit=20&offset=0&profile_id=1`
 
-**Get run details**: `GET /api/v2/discovery/runs/{id}` — Permission: `read:certificates`
+**Get run details**: `GET /api/v2/discovery/runs/{id}`, permission `read:certificates`
 
 ---
 
@@ -1178,7 +1264,7 @@ Returns all available report types.
 }
 ```
 
-`revoked_certificates` is new in 2.243. The schedule also accepts `pdf_<template>` keys (`pdf_executive`, `pdf_certificate_inventory`, `pdf_compliance`, `pdf_ca_overview`, `pdf_security_audit`) and the older `executive_pdf`. Generating and downloading reports needs `export:audit` in addition to `read:audit`; among the built-in roles only Admin holds `export:audit`, and since 2.243 a custom role can grant it. See [Reports](Reports).
+The schedule also accepts `pdf_<template>` keys (`pdf_executive`, `pdf_certificate_inventory`, `pdf_compliance`, `pdf_ca_overview`, `pdf_security_audit`) and the older `executive_pdf`. Generating and downloading reports needs `export:audit` in addition to `read:audit`; among the built-in roles only Admin holds `export:audit`, and a custom role can grant it. See [Reports](Reports).
 
 ### Generate Report
 
@@ -1363,7 +1449,9 @@ curl -sk -b cookies.txt \
 
 **Permission**: `read:scep`
 
-**Query Parameters**: `?status=pending` (optional)
+**Query Parameters**: `?status=pending` (optional: `pending`, `approved` or `rejected`, repeatable; another value answers `400`), `search`, `page`, `per_page` (50 by default), `sort_by`, `sort_order`
+
+When a policy requires approval, SCEP requests wait in the approval queue as well, even on an auto-approving profile, and the client is answered `PENDING`.
 
 ### Approve SCEP Request
 
@@ -1402,11 +1490,19 @@ curl -sk -b cookies.txt \
 }
 ```
 
+### List SCEP Challenges (since 3.0)
+
+**Endpoint**: `GET /api/v2/scep/challenges`
+
+**Permission**: `read:scep`
+
+Lists each CA challenge's state and age, without its secret.
+
 ### Get SCEP Challenge
 
 **Endpoint**: `GET /api/v2/scep/challenge/{ca_id}`
 
-**Permission**: `write:scep` — possessing the challenge password grants the ability to enroll certificates, which is operationally equivalent to write access
+**Permission**: `write:scep`: possessing the challenge password grants the ability to enroll certificates, which is operationally equivalent to write access. Each read is audited; the interface reads a secret only on **Show** or **Copy**.
 
 ### Regenerate SCEP Challenge
 
@@ -1420,7 +1516,7 @@ curl -sk -b cookies.txt \
 
 **Permission**: `read:scep` / `write:scep`
 
-SCEP profiles (since v2.204) are named enrollment endpoints served at `/scep/<url_slug>/pkiclient.exe`, each bound to its own CA, optional certificate template, challenge password and approval policy — see [SCEP Server](SCEP-Server#scep-profiles-multiple-endpoints). Challenge secrets are stored encrypted and **never returned** by read endpoints.
+SCEP profiles are named enrollment endpoints served at `/scep/<url_slug>/pkiclient.exe`, each bound to its own CA, optional certificate template, challenge password and approval policy: see [SCEP Server](SCEP-Server#scep-profiles-multiple-endpoints). Challenge secrets are stored encrypted and **never returned** by read endpoints.
 
 **Create request**:
 ```json
@@ -1464,6 +1560,8 @@ SSH CAs and certificates are managed separately from X.509. SSH CA routes use th
 
 **Permission**: `read:ssh_cas`
 
+Returns every SSH CA, unless `page` or `per_page` asks for a page (20 by default). Filters: `search` (in the name), `type` (`user`, `host`, repeatable).
+
 ### Create SSH CA
 
 **Endpoint**: `POST /api/v2/ssh/cas`
@@ -1485,7 +1583,7 @@ SSH CAs and certificates are managed separately from X.509. SSH CA routes use th
 }
 ```
 
-`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. `default_ttl`/`max_ttl` accept plain numbers (seconds) or, since v2.205, duration strings with `s`/`m`/`h`/`d`/`w`/`y` suffixes (`"24h"`, `"7d"`, `"365d"`); the same formats apply on update and import (`max_ttl: 0` = no cap). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time. Since 2.245, a CA without a list signs nothing unless `allow_any_principal` (a boolean, also accepted on update and import) is `true`. Since 2.249, `allow_custom_key_id` (a boolean, same places, `false` by default) lets requesters choose the certificates' key ID.
+`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended, the default unless FIPS mode refuses it, then `ecdsa-p256`), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. Since 3.0, `hsm_key_id` creates the CA on an RSA or NIST ECDSA key of an HSM provider instead (needs `read:hsm`; the key type follows the HSM key). `default_ttl`/`max_ttl` accept plain numbers (seconds) or duration strings with `s`/`m`/`h`/`d`/`w`/`y` suffixes (`"24h"`, `"7d"`, `"365d"`); the same formats apply on update and import (`max_ttl: 0` = no cap, and `null` on update clears either field). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time. A CA without a list signs nothing unless `allow_any_principal` (a boolean, also accepted on update and import) is `true`. `allow_custom_key_id` (a boolean, same places, `false` by default) lets requesters choose the certificates' key ID.
 
 ### Get / Update / Delete SSH CA
 
@@ -1507,7 +1605,7 @@ SSH CAs and certificates are managed separately from X.509. SSH CA routes use th
 
 **Permission**: `read:ssh_cas`
 
-Returns the CA public key in OpenSSH format (plain text attachment) — the value for `TrustedUserCAKeys` (user CAs) or the `@cert-authority` line in `ssh_known_hosts` (host CAs).
+Returns the CA public key in OpenSSH format (plain text attachment): the value for `TrustedUserCAKeys` (user CAs) or the `@cert-authority` line in `ssh_known_hosts` (host CAs).
 
 ### Get Trust Setup Script
 
@@ -1542,6 +1640,8 @@ Returns the CA's Key Revocation List in OpenSSH KRL binary format, for `RevokedK
 **Endpoint**: `GET /api/v2/ssh/certificates`
 
 **Permission**: `read:ssh`
+
+Sorted on the server with `sort_by` and `sort_order`, by every column but the principals. An unknown `status` answers `400`. Each certificate carries `serial_shared_with`: the other certificates of its CA holding the same serial, which a KRL entry revokes with it.
 
 ### Sign an SSH Certificate
 
@@ -1582,10 +1682,11 @@ Returns the CA's Key Revocation List in OpenSSH KRL binary format, for `RevokedK
 Notes:
 
 - `cert_type` (`user` or `host`) must match the CA's type.
-- `principals` accepts a list or a comma-separated string; at least one is required, and since 2.249 none may contain a comma. The CA's allowed-principals patterns are enforced.
-- `validity_seconds` is optional (60s to 10 years): defaults to the CA's default TTL (86400 if unset), capped by the CA's max TTL.
-- `key_id`: the CA sets it to `<principals>@<CA name>`. Since 2.249 another value is refused with 400 unless the CA has `allow_custom_key_id`. `extensions` (list or map) and `critical_options` (map) are optional; when omitted, the CA's default extensions apply.
-- `critical_options` is accepted on **user** certificates only, and only `force-command`, `source-address` (addresses or CIDR networks, checked), `verify-required` and `name@domain` options; any other option, or any option on a host certificate, is refused with 400 (v2.252).
+- `principals` accepts a list or a comma-separated string; at least one is required, and none may contain a comma. The CA's allowed-principals patterns are enforced.
+- `validity_seconds` is optional (60s to 10 years): defaults to the CA's default TTL (24 hours for a user CA, 365 days for a host CA when it has none), capped by the CA's max TTL.
+- `valid_from` and `valid_to` (ISO 8601, UTC without an offset) set an explicit range instead, since 3.0: `valid_to` is required with `valid_from` and cannot be combined with `validity_seconds`; a range longer than the CA's max TTL answers `400`.
+- `key_id`: the CA sets it to `<principals>@<CA name>`. Another value is refused with 400 unless the CA has `allow_custom_key_id`. `extensions` (list or map) and `critical_options` (map) are optional; when omitted, the CA's default extensions apply.
+- `critical_options` is accepted on **user** certificates only, and only `force-command`, `source-address` (addresses or CIDR networks, checked), `verify-required` and `name@domain` options; any other option, or any option on a host certificate, is refused with 400.
 - Save the `certificate` field next to the key, e.g. `/etc/ssh/ssh_host_ed25519_key-cert.pub` plus a `HostCertificate` directive for hosts, or `~/.ssh/id_ed25519-cert.pub` for users.
 
 ### Generate Key Pair + Certificate
@@ -1594,7 +1695,7 @@ Notes:
 
 **Permission**: `write:ssh`
 
-Same body as **Sign** but without `public_key`, plus an optional `key_type` (`ed25519` default). The response additionally contains `private_key` — returned **once**, never stored.
+Same body as **Sign** but without `public_key`, plus an optional `key_type` (`ed25519` default). The response additionally contains `private_key`, returned **once**, never stored.
 
 ### Get SSH Certificate
 
@@ -1616,7 +1717,7 @@ Returns the certificate in OpenSSH format (`certificate` field), ready to write 
 
 **Permission**: `write:ssh`
 
-Revoked certificates appear in the CA's KRL — re-download it on servers that enforce `RevokedKeys`.
+Revoked certificates appear in the CA's KRL: re-download it on servers that enforce `RevokedKeys`. The KRL revokes by serial, so every certificate of the CA sharing that serial is revoked with it (`revoked_with` in the answer). A second revocation of the same certificate is refused.
 
 ### Delete SSH Certificate
 
@@ -1638,7 +1739,7 @@ Revoked certificates appear in the CA's KRL — re-download it on servers that e
 
 **Permission**: `read:ssh`
 
-**Request**: `{"certificate": "ssh-ed25519-cert-v01@openssh.com AAAA..."}` — returns the decoded fields (type, key id, principals, validity, signing CA match).
+**Request**: `{"certificate": "ssh-ed25519-cert-v01@openssh.com AAAA..."}`: returns the decoded fields (type, key id, principals, validity, signing CA match).
 
 ### SSH Statistics
 
@@ -1650,7 +1751,7 @@ Revoked certificates appear in the CA's KRL — re-download it on servers that e
 
 ## Group Endpoints
 
-User groups can carry **permissions**: a member's effective permissions are their role's unioned with those of their groups (enforced since v2.201; UI permission picker since v2.204).
+User groups can carry **permissions**: a member's effective permissions are their role's unioned with those of their groups.
 
 ### List / Create Groups
 
@@ -1681,29 +1782,82 @@ The `permissions` field is validated against the grantable set on create and upd
 
 **Permission**: `read:groups`
 
-Returns the sorted list of permissions a group may grant (since v2.204) — derived from the scopes the API actually enforces, minus `admin:*` / `*`: group membership is never a path to administrator.
+Returns the sorted list of permissions a group may grant, derived from the scopes the API actually enforces, minus `admin:*` / `*`: group membership is never a path to administrator.
 
 ---
 
-## AD Connector Endpoints
+## Windows Enrollment Profiles and AD Connectors
 
-The AD Connector (since v2.207) stores the single LDAP(S) connection UCM uses to query Active Directory for Windows autoenrollment — subject derivation for empty CSRs and per-template AD group ACLs. It is deliberately separate from SSO's own LDAP providers. See [Windows Autoenrollment](Windows-Autoenrollment).
+UCM 3.0 replaces the single-row routes of 2.x (`/api/v2/xcep/config`, `/api/v2/wstep/config`, `/api/v2/kerberos/config`, `/api/v2/kerberos/keytab` and `/api/v2/ad-connector`, with `/test` and `/test-saved`): Windows enrollment has one profile per Active Directory realm, and each forest or domain its own connector. An upgrade from 2.254 turns the 2.x settings into the profile `default`, with the same policy ID and template OIDs. See [Windows Autoenrollment](Windows-Autoenrollment).
 
-### Get / Update Configuration
+### Windows Enrollment Profiles
 
-**Endpoints**: `GET | PUT /api/v2/ad-connector`
+**Permission**: `read:xcep` to read, `write:xcep` to change (plus `write:kerberos` for a keytab)
 
-**Permission**: `read:ad_connector` / `write:ad_connector`
+```http
+GET    /api/v2/windows-profiles?q=corp&state=keytab_missing&page=1&per_page=25
+GET    /api/v2/windows-profiles/{id}
+POST   /api/v2/windows-profiles
+PUT    /api/v2/windows-profiles/{id}          # PUT and PATCH: partial update
+PATCH  /api/v2/windows-profiles/{id}
+DELETE /api/v2/windows-profiles/{id}
+POST   /api/v2/windows-profiles/{id}/keytab   # multipart file; dry_run=1 lists its entries
+GET    /api/v2/windows-profiles/settings      # switches and SPN shared by every profile
+PATCH  /api/v2/windows-profiles/settings
+```
 
-The bind password is stored encrypted and is write-only: reads return `"***"` when one is set, never the value.
+- A profile holds its `realm`, issuing and policy CAs (`issuing_ca_refid`, `policy_ca_refid`), templates (`template_ids`), AD connector (`connector_id`), `allowed_ad_group`, keytab and `validity_days`; `policy_id` and `policy_oid_root` are read-only and never change with the CA.
+- `state` filters on `complete`, `keytab_missing`, `connector_failing` or `disabled`; `sort_by` takes `name`, `realm`, `created_at`, `status`.
+- One profile is the default (`is_default`), which alone serves the UsernamePassword binding and takes `xcep_username`, `xcep_password`, `wstep_username` and `wstep_password`. It cannot be deleted, and neither can a profile through which valid certificates were issued (409): disable it instead.
+- Each keytab entry must be `HTTP/<SPN host>@<realm of the profile>`; a keytab merged for several realms is refused. UCM composes the file the Kerberos acceptor reads from every profile's keytab.
+- Passwords and keytabs are never returned, only `*_password_set` and `keytab_set`.
 
-Since v2.252 a server written with a port or a scheme, the Global Catalog ports 3268 and 3269, or a base DN without `DC=` components is refused with 400. The test with request-supplied settings applies the same server and port checks.
+### AD Connectors
 
-### Test Connection
+**Permission**: `read:ad_connector` to read, `write:ad_connector` to change and test
 
-**Endpoints**: `POST /api/v2/ad-connector/test` (with request-supplied settings) and `POST /api/v2/ad-connector/test-saved` (with the stored configuration)
+```http
+GET    /api/v2/ad-connectors
+GET    /api/v2/ad-connectors/{id}
+POST   /api/v2/ad-connectors
+PUT    /api/v2/ad-connectors/{id}
+DELETE /api/v2/ad-connectors/{id}
+POST   /api/v2/ad-connectors/{id}/test       # the saved connector
+POST   /api/v2/ad-connectors/test            # submitted values, nothing saved
+```
 
-**Permission**: `write:ad_connector`
+Fields: `name`, `servers`, `port` (389 by default; the Global Catalog ports 3268 and 3269 are refused), `use_ssl`, `verify_ssl`, `ca_bundle`, `base_dn` (with `DC=` components; its domain is the connector's realm), `bind_dn`, `bind_password`, `enabled`, `health_probe_interval`. Read-only: `domain_sid`, `realm`, `health`, `last_test_at`, `last_test_result`. The bind password is write-only: it reads back as `***`, and sending `***` keeps the saved one. A connector used by a profile cannot be deleted (409, `details.profiles`), and a change of its domain moves the realm of the keytab-less profiles that held the old one, or answers 409 naming the others.
+
+---
+
+## Background Jobs, Maintenance and Health
+
+### Background Jobs (since 3.0)
+
+A manual backup, a restore and the audit chain verification (`POST /api/v2/audit/verify`) run in the scheduler process. Their route waits at most 25 seconds: finished by then, it answers as before; otherwise `202 Accepted` with a `Location: /api/v2/system/jobs/<id>` header and the job in `data.job`. `Prefer: respond-async` answers `202` at once. A second start while the job's slot is taken answers `409` naming the active job.
+
+```http
+GET  /api/v2/system/jobs                  # ?kind=backup|audit_verify&state=active|final&limit=20
+GET  /api/v2/system/jobs/<id>             # state, phase, progress, result
+POST /api/v2/system/jobs/<id>/cancel
+```
+
+Each job is read and cancelled with its own permission (`admin:system` for backups and restores, `read:audit` for the verification).
+
+### Cluster Maintenance and Service Status
+
+```http
+GET    /api/v2/system/maintenance         # the HA cluster maintenance, if any
+POST   /api/v2/system/maintenance         # set it by hand, around a restore with PostgreSQL's own tools
+DELETE /api/v2/system/maintenance         # lift it
+GET    /api/v2/system/service/status      # every node, with its heartbeat and version
+```
+
+During a maintenance (and on a single node during a restore) every write answers `503` with `Retry-After`; reads, OCSP, CRLs and health checks are served. See [High Availability](High-Availability).
+
+### Health
+
+No authentication. `GET /health` (also `/api/health`, `/api/v2/health`) answers `status`, `version`, `started_at`, `websocket`, `fips_active`, `ha`, `node_id` and `leader`, plus `cluster` and `maintenance` in HA. `GET /health/ready` answers `503` while the node cannot serve (database down, maintenance, safe mode in HA, node not registered yet). `GET /health/live` reads nothing from the database.
 
 ---
 
@@ -1713,16 +1867,18 @@ Since v2.252 a server written with a port or a scheme, the Global Catalog ports 
 |------|---------|-------------|
 | 200 | OK | Success |
 | 201 | Created | Resource created |
-| 400 | Bad Request | Invalid parameters |
-| 401 | Unauthorized | Missing/invalid session or API key |
-| 403 | Forbidden | Permission denied |
+| 202 | Accepted | A background job was started: follow it at the `Location` given |
+| 400 | Bad Request | Invalid parameters (an unknown option, sort key or status included) |
+| 401 | Unauthorized | Missing/invalid session or API key, or a locked session (`urn:ucm:problem:session-locked`) |
+| 403 | Forbidden | Permission denied, or an address outside the admin access allowlist |
 | 404 | Not Found | Resource not found |
-| 409 | Conflict | Conflict (e.g., serial exists, FK dependency) |
+| 409 | Conflict | Conflict (e.g., serial exists, FK dependency, a job already running); `code: ha_mode` for an operation HA mode refuses |
 | 422 | Unprocessable Entity | Validation failed |
 | 429 | Too Many Requests | Rate limit exceeded |
 | 500 | Internal Server Error | Server error |
+| 503 | Service Unavailable | Busy SQLite database (`urn:ucm:problem:database-busy`), restore or HA cluster maintenance in progress: retry after `Retry-After` |
 
-**Error Format** — errors are [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) problem details, served as `Content-Type: application/problem+json`:
+**Error Format**: errors are [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) problem details, served as `Content-Type: application/problem+json`:
 
 ```json
 {
@@ -1740,8 +1896,8 @@ Since v2.252 a server written with a port or a scheme, the Global Catalog ports 
 
 | Member | Meaning |
 |--------|---------|
-| `type` | Problem type URI. `about:blank` means the status code carries the whole meaning (RFC 7807 §4.2) |
-| `title` | Short summary — the HTTP status phrase when `type` is `about:blank` |
+| `type` | Problem type URI. `about:blank` means the status code carries the whole meaning (RFC 7807 §4.2); a `urn:ucm:problem:*` URN names a case the client must tell apart |
+| `title` | Short summary: the HTTP status phrase when `type` is `about:blank` |
 | `status` | HTTP status code |
 | `detail` | Human-readable explanation of *this* occurrence |
 | `instance` | Path of the request that failed |
@@ -1751,7 +1907,7 @@ Since v2.252 a server written with a port or a scheme, the Global Catalog ports 
 
 Authentication (401) and unrouted-path (404, 405) errors use this same shape. A permission refusal (403) and a rate limit (429) answer `application/json` with `error` and `message` only.
 
-**Protocol endpoints are different.** ACME (`/acme/*`) and EST (`/.well-known/est/*`) return their own problem documents defined by their RFCs — ACME uses registered `urn:ietf:params:acme:error:*` type URNs and does not carry the UCM legacy keys.
+**Protocol endpoints are different.** ACME (`/acme/*`) and EST (`/.well-known/est/*`) return their own problem documents defined by their RFCs: ACME uses registered `urn:ietf:params:acme:error:*` type URNs and does not carry the UCM legacy keys.
 
 ---
 
@@ -1816,7 +1972,7 @@ CSRF=$(curl -sk -X POST "$BASE_URL/auth/login/password" \
 
 # List certificates with expiring status
 curl -sk -b cookies.txt "$BASE_URL/certificates?status=expiring" \
-  | jq '.data[] | {cn: .cn, expiry: .valid_to}'
+  | jq '.data[] | {cn: .common_name, expiry: .valid_to}'
 
 # Revoke certificate
 curl -sk -X POST "$BASE_URL/certificates/123/revoke" \
@@ -1880,10 +2036,10 @@ main();
 
 UCM does not ship an official Ansible collection, but the REST API is easy to
 call from a playbook with the built-in [`ansible.builtin.uri`](https://docs.ansible.com/ansible/latest/collections/ansible/builtin/uri_module.html)
-module and an API key (`Account → API Keys`, header `X-API-Key`).
+module and an API key (`My Account → API Keys`, header `X-API-Key`).
 
 This pattern is all most teams need to deploy certificates from UCM to their
-targets — no extra collection or Galaxy dependency required.
+targets, with no extra collection or Galaxy dependency.
 
 ```yaml
 # vars.yml
@@ -1892,7 +2048,7 @@ ucm_api_key: ucm_ak_your_api_key_here   # read:private_keys scope if you need th
 ```
 
 ```yaml
-# playbook.yml — fetch a certificate (with private key) and write it to disk
+# playbook.yml: fetch a certificate (with private key) and write it to disk
 - name: Deploy web server certificate from UCM
   hosts: webservers
   vars_files: [vars.yml]
@@ -1942,13 +2098,12 @@ ucm_api_key: ucm_ak_your_api_key_here   # read:private_keys scope if you need th
 Notes:
 
 - **PKCS#12 export requires a password.** Always send it as a JSON body in a
-  `POST` request — never in the query string (the API rejects it for security,
-  see the API docs for endpoint `POST /certificates/<id>/export`).
+  `POST` request, never in the query string: the API rejects it there, and
+  since 3.0 also refuses a `GET` that asks for the key.
 - **Private-key exports require the `read:private_keys` permission**
-  on the API key's user (since v2.204, `write:certificates` is no longer
-  sufficient). Among the built-in roles only Admin holds it; since 2.243 a
-  custom role can grant it. Roles without it must use the approval-gated Key
-  Recovery flow.
+  on the API key's user (`write:certificates` is not sufficient). Among the
+  built-in roles only Admin holds it; a custom role can grant it. Roles without
+  it must use the approval-gated Key Recovery flow.
   Cert/chain-only exports work with `read:certificates`.
 - Wrap the `uri` calls in a `delegate_to: localhost` block so the UCM host is
   contacted from the controller, not from every managed node.

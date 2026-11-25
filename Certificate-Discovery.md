@@ -1,36 +1,36 @@
 # Certificate Discovery
-Certificate Discovery scans your network to find TLS certificates on hosts, endpoints, and services. It connects to targets on specified ports, performs TLS handshakes, extracts certificate data, and compares findings against the UCM managed certificate inventory — giving you full visibility into managed and unmanaged certificates across your infrastructure.
+Certificate Discovery scans your network to find TLS certificates on hosts, endpoints, and services. It connects to targets on specified ports, performs TLS handshakes, extracts certificate data, and compares findings against the UCM managed certificate inventory, giving you full visibility into managed and unmanaged certificates across your infrastructure.
 
-![Discovery](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/discovery.png)
+![Discovery](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/discovery-profiles.png)
 
 ---
 
 ## Overview
 
-The Discovery page is organized into three tabs:
+Open **Modules** > **Governance** > **Discovery**. It has three views, reached by the buttons of the page header:
 
-| Tab | Purpose |
-|-----|---------|
-| **Discovered** | View all found certificates with status, expiry, and details |
-| **Profiles** | Manage reusable scan configurations with optional scheduling |
-| **History** | Review past scan runs with statistics and error counts |
+| View | Purpose |
+|------|---------|
+| **Analyses** (default, `/discovery`) | Saved scan configurations (scan profiles), with their range, last result and optional schedule |
+| **Found certificates** (`?tab=discovered`) | Every certificate found, with its state, expiry and details |
+| **Run history** (`?tab=history`) | Every run of an analysis or a quick scan, newest first, with statistics |
 
-A **Quick Scan** button in the top toolbar (for `admin:system` holders; an icon alone on a phone) runs an immediate ad-hoc scan without creating a profile.
+**Quick scan…** in the header (for `admin:system` holders) runs an immediate ad-hoc scan without creating an analysis, and **New analysis…** creates one. Each view is a list that sorts from its headers, is searched and filtered, and opens a row in the inspector.
 
-### Summary Statistics
+### Found certificates
 
-Stat cards appear at the top of the Discovered tab (Expiring Soon and Errors only when not zero):
+![Found certificates](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/discovery.png)
 
-| Card | Description |
+The tabs count and filter the found certificates by state:
+
+| Tab | Description |
 |------|-------------|
-| **Total** | All discovered certificates |
-| **Managed** | Certificates that match a UCM-managed certificate (by SHA-256 fingerprint) |
-| **Unmanaged** | Certificates not found in the UCM inventory |
-| **Expired** | Certificates past their `notAfter` date |
-| **Expiring Soon** | Certificates expiring within 30 days |
-| **Errors** | Targets that answered but whose TLS handshake or certificate failed (a refused connection, a timeout, a DNS or network failure is not recorded) |
+| **All** | All discovered certificates |
+| **In UCM** | Certificates that match a UCM-managed certificate (by SHA-256 fingerprint) |
+| **Unknown to UCM** | Certificates not found in the UCM inventory |
+| **In error** (shown when not zero) | Targets that answered but whose TLS handshake or certificate failed (a refused connection, a timeout, a DNS or network failure is not recorded) |
 
-The Managed, Unmanaged and Errors cards are **clickable** and filter the table to that category; Expired and Expiring Soon do not filter.
+The toolbar holds the search, a profile filter (**All Profiles** or one analysis), **Export**, and for administrators **Resolve DNS**, **Retry all errors** (when there are errors) and **Delete All…**. The list shows the name, host, issuer (the error message for a row in error), expiry and state; a row in error has a **Retry** button, and a row can be deleted with `delete:certificates`. The stats API (`GET /api/v2/discovery/stats`) also counts `expired` and `expiring_soon` (within 30 days).
 
 ---
 
@@ -38,60 +38,56 @@ The Managed, Unmanaged and Errors cards are **clickable** and filter the table t
 
 ### Run Your First Scan
 
-1. Navigate to **Discovery** in the sidebar
-2. Click the **Quick Scan** button in the toolbar
-3. Enter one or more targets:
+1. Open **Modules** > **Governance** > **Discovery**
+2. Click **Quick scan…** in the page header
+3. Enter one or more targets under **Range**, one per line:
    - Hostnames: `mail.example.com`
    - IP addresses: `10.0.1.50`
-   - CIDR ranges: `192.168.1.0/24`
+   - IPv4 ranges: `192.168.1.0/24`
    - Host with port: `myserver.local:8443`
 4. Optionally adjust ports (default: **443**)
-5. Click **Scan**
-6. Watch real-time progress via the progress bar
-7. Review results in the **Discovered** tab
+5. Click **Start Scan**
+6. Watch the progress note ("Scan in progress: N of M targets, K certificates found")
+7. Review results in **Found certificates**
 
 ### What Happens During a Scan
 
-1. **Target parsing** — Hostnames, IPs, and CIDR ranges are expanded into individual targets
+1. **Target parsing**: Hostnames, IPs, and CIDR ranges are expanded into individual targets
 2. **Address validation**: link-local, multicast and reserved addresses are refused; private (RFC 1918) and loopback addresses are allowed on purpose (see [Security](#security-considerations))
-3. **DNS resolution** — Hostnames are resolved and the first resolved address is validated
-4. **TLS handshake** — Connects to each target:port and performs a TLS handshake
-5. **SNI probing** — Tries multiple Server Name Indication hostnames for better coverage (PTR record, target hostname, bare IP fallback)
-6. **Certificate extraction** — Subject, Issuer, SANs, serial number, validity dates, and SHA-256 fingerprint
-7. **Inventory matching** — Fingerprint compared against all UCM-managed certificates
-8. **Status assignment** — Each result is tagged as managed, unmanaged, or error; connection-level failures (refused, timeout, DNS, network) are dropped
-9. **Optional reverse DNS** — PTR records resolved for all discovered targets
+3. **DNS resolution**: Hostnames are resolved and the first resolved address is validated
+4. **TLS handshake**: Connects to each target:port and performs a TLS handshake
+5. **SNI probing**: Tries multiple Server Name Indication hostnames for better coverage (PTR record, target hostname, bare IP fallback)
+6. **Certificate extraction**: Subject, Issuer, SANs, serial number, validity dates, and SHA-256 fingerprint
+7. **Inventory matching**: Fingerprint compared against all UCM-managed certificates
+8. **Status assignment**: Each result is tagged as managed, unmanaged, or error; connection-level failures (refused, timeout, DNS, network) are dropped
+9. **Optional reverse DNS**: PTR records resolved for all discovered targets
 
 ---
 
 ## Quick Scan
 
-Quick Scan lets you scan targets immediately without saving a profile.
+**Quick scan…** scans targets immediately without saving an analysis (`admin:system`).
 
-### Basic Fields
+### Fields
 
 | Field | Description | Default |
 |-------|-------------|---------|
-| **Targets** | Hostnames, IPs, or CIDR subnets (tag input, one per entry) | Required |
-| **Ports** | Comma-separated port numbers | 443 |
+| **Range** | Host names, addresses or IPv4 ranges, one per line (commas and spaces also separate them); a port can follow, as in `mail.example.com:465` | Required |
+| **Common ports** | A preset that fills **Ports**, or **Ports typed** | |
+| **Ports** | Comma-separated TCP ports | 443 |
+| **Timeout** | Seconds per connection | 5 (1-30) |
+| **Concurrency** | Connections at once | 20 (1-50) |
+| **Resolve reverse DNS (PTR records)** | PTR resolution for the targets | off |
 
-**Port presets** are available for convenience:
+**Port presets**:
 
 | Preset | Ports |
 |--------|-------|
-| HTTPS | 443 |
-| HTTPS + Alt | 443, 8443 |
-| All Common | 443, 8443, 8080, 636, 993, 995, 465, 587 |
+| HTTPS (443) | 443 |
+| HTTPS and 8443 | 443, 8443 |
+| Every common TLS port | 443, 8443, 8080, 636, 993, 995, 465, 587 |
 
-### Advanced Options
-
-Expand the **Advanced** section to configure:
-
-| Field | Description | Range | Default |
-|-------|-------------|-------|---------|
-| **Reverse DNS** | Enable PTR record resolution for targets | on/off | off |
-| **Timeout** | Connection timeout per target (seconds) | 1–30 | 5 |
-| **Concurrency** | Number of parallel connections | 1–50 | 20 |
+The form refuses before sending, naming the target: a DNS wildcard (`*.example.com` names no host: list the hosts), an IPv6 range (IPv6 ranges are not scanned: list the addresses), an IPv4 range of more than 65,536 hosts, and anything that is not a host name, an address or a range. An invalid port (outside 1-65535) is refused too.
 
 ### Target Formats
 
@@ -102,69 +98,66 @@ Expand the **Advanced** section to configure:
 | IPv6 address | `[2001:db8::1]` | Brackets required |
 | Host:port | `myserver:8443` | Overrides port list for this target |
 | IPv6:port | `[2001:db8::1]:8443` | Brackets with port |
-| CIDR range | `192.168.1.0/24` | Expands to individual host IPs (up to 65,536 hosts; the profile **subnet** field is capped at /22) |
+| IPv4 range | `192.168.1.0/24` | Expands to individual host IPs (up to 65,536 hosts; the API's profile **subnet** field is capped at /22) |
 
 Ad-hoc scans accept up to **500 targets** per request.
 
 ---
 
-## Scan Profiles
+## Analyses (scan profiles)
 
-Scan Profiles save scan configurations for reuse and optional automated scheduling.
+An analysis saves a scan configuration (a scan profile in the API) for reuse and optional automated scheduling.
 
-### Creating a Profile
+![Analysis](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/discovery-profile.png)
 
-1. Go to the **Profiles** tab
-2. Click **Create Profile**
-3. Fill in the profile form
-4. Click **Save**
+### Creating an Analysis
 
-### Profile Fields
+1. Open the **Analyses** view
+2. Click **New analysis…**
+3. Fill in the form
+4. Click **Create**
+
+### Analysis Fields
 
 | Field | Description | Required | Default |
 |-------|-------------|----------|---------|
-| **Name** | Unique profile name | Yes | — |
-| **Description** | Optional description | No | — |
-| **Targets** | Hostnames, IPs, CIDR ranges (tag input) | Yes | — |
-| **Ports** | Port numbers (tag input with presets) | No | 443 |
-| **Schedule** | How often to scan automatically | No | Manual |
-| **Reverse DNS** | Enable PTR resolution | No | off |
-| **Timeout** | Connection timeout (seconds) | No | 5 |
-| **Concurrency** | Parallel connections | No | 20 |
-| **Notification Email** | Recipient of scan notifications; empty: the SMTP sender address | No | none |
+| **Name** | Unique name (100 characters at most) | Yes | |
+| **Description** | Optional description | No | |
+| **Range** | Host names, addresses, IPv4 ranges, one per line | Yes | |
+| **Common ports** / **Ports** | Port presets or typed ports | No | 443 |
+| **Schedule** | How often to scan automatically | No | Manual only |
+| **Notification Email** | Shown when a schedule is set. Recipient of scan notifications; empty: the SMTP settings' sender address | No | none |
+| **Notification events** | Shown when a schedule is set: new certificates, a certificate that changes on an endpoint, expiring certificates | No | all three on |
+| **Timeout** | Seconds per connection (1-30) | No | 5 |
+| **Concurrency** | Connections at once (1-50) | No | 20 |
+| **Resolve reverse DNS (PTR records)** | PTR resolution | No | off |
 
-Profile targets accept up to **1,000 entries**.
+Analysis targets accept up to **1,000 entries**.
 
 ### Schedule Options
 
 | Option | Interval |
 |--------|----------|
-| Manual | No automatic scanning |
+| Manual only | No automatic scanning |
 | Every hour | 60 minutes |
 | Every 6 hours | 360 minutes |
 | Every 12 hours | 720 minutes |
-| Every 24 hours | 1,440 minutes |
-| Every 7 days | 10,080 minutes |
+| Every day | 1,440 minutes |
+| Every week | 10,080 minutes |
 
-The scheduler checks for due scans every **60 seconds**. After each scheduled scan completes, the next run time is calculated as `now + interval`.
+The scheduler checks for due scans every **60 seconds**. After each scheduled scan completes, the next run time is calculated as `now + interval`. In [High Availability](High-Availability) mode, scheduled scans run on the elected node, and their schedules are claimed and compared on the PostgreSQL server's clock, so a scan is not run twice when node clocks drift apart.
 
-### Managing Profiles
+### Managing Analyses
 
-From the Profiles tab, each profile row shows:
+The **Analyses** list shows each analysis's name, range, found certificates (with the new ones of its last run), last analysis and state (**Running**, **Completed**, **Failed**, **Scheduled** or **Never run**); the tabs filter by state. Opening one shows, in its **Overview**, the range, found certificates, last and next analysis, state, ports, schedule and notification email, and its **Runs** tab lists its runs. The inspector offers:
 
-- **Name** and description
-- **Targets** (first 3 shown, with `+N` overflow indicator)
-- **Schedule** badge (Manual or interval like "24h")
-- **Status** badge (Enabled/Disabled)
-- **Actions**: Run scan, Edit, Delete
-
-### Running a Profile Scan
-
-Click the **play** button on any profile row to trigger an immediate scan using that profile's configuration, regardless of schedule.
+- **Analyse now**: runs the analysis immediately, regardless of schedule
+- **Edit…**: the same form as creation
+- **Delete…**: deletes the analysis and its schedule; the certificates it found stay in Found certificates
 
 ### Email Notifications
 
-Since 2.243, when a profile has notifications on (new, changed and expiring certificates, each on by default), UCM sends an HTML email summary after each scan to the profile's Notification Email, or to the SMTP sender address when it is empty. Before 2.243 no notification was sent and the address was not saved, so existing profiles start sending on upgrade: set the address or clear the switches to stop them. The summary lists:
+Since 2.243, when an analysis has notifications on (new, changed and expiring certificates, each on by default), UCM sends an HTML email summary after each scan to its Notification Email, or to the SMTP sender address when it is empty. Before 2.243 no notification was sent and the address was not saved, so existing profiles start sending on upgrade: set the address or clear the switches to stop them. The summary lists:
 
 - Total certificates found
 - New certificates discovered (a certificate found through SNI on an IP target is counted as new at every scan)
@@ -177,33 +170,28 @@ A certificate expiring within 30 days, or expired, is reported once; it is repor
 
 ## Understanding Results
 
-### Certificate Statuses
+### Certificate States
 
-| Status | Meaning | Icon Color |
+| State | Meaning | Colour |
 |--------|---------|------------|
-| **Managed** | Certificate fingerprint matches a UCM-managed certificate | Green |
-| **Unmanaged** | Certificate not found in the UCM inventory | Yellow/Warning |
-| **Error** | Scan could not retrieve a certificate from this target | Red |
+| **In UCM** (`managed`) | Certificate fingerprint matches a UCM-managed certificate | Green |
+| **Unknown to UCM** (`unmanaged`) | Certificate not found in the UCM inventory | Amber |
+| **In error** (`error`) | Scan could not retrieve a certificate from this target | Red |
 
 ### Discovered Certificate Details
 
-Click any row in the Discovered tab to open the detail panel showing:
+![Found certificate](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/discovery-detail.png)
 
-- **Subject** — Full distinguished name and extracted Common Name
-- **Issuer** — Certificate issuer DN
-- **Serial Number** — Certificate serial
-- **Validity** — Not Before / Not After dates with expiry highlighting
-- **Fingerprint** — SHA-256 fingerprint (uppercase hex)
-- **SANs** — Subject Alternative Names (DNS names and IP addresses)
-- **Target** — Scanned host:port
-- **SNI Hostname** — Server Name Indication used during handshake
-- **DNS Hostname** — Reverse DNS (PTR) result, if resolved
-- **First Seen / Last Seen** — Timestamps of initial and most recent discovery
-- **Last Changed** — When the fingerprint last changed (certificate rotation detection)
+Click any row of Found certificates to open it in the inspector:
+
+- **Properties**: host (`target:port`), SNI, DNS hostname (reverse DNS, if resolved), state, a link to the certificate when it is **In the inventory**, serial number, expiry (with the days left, or Expired), key algorithm, signature algorithm, first seen, last seen and last changed (when the fingerprint last changed: certificate rotation detection)
+- **Subject** and **Issuer**: the distinguished names, attribute by attribute
+- **Extensions**: Subject Alternative Names (DNS names and IP addresses)
+- **Retry** (a row in error) and **Delete…**
 
 ### Error Types and Troubleshooting
 
-When a scan reaches a TLS endpoint that fails, the error message is stored with the result (there is no separate error type). The messages correspond to these cases; only `blocked`, `tls` and `sni_rejected` leave a row, the connection-level ones (`dns`, `refused`, `timeout`) none:
+When a scan reaches a TLS endpoint that fails, the error message is stored with the result (there is no separate error type) and shown in the Issuer column of the row. The messages correspond to these cases; only `blocked`, `tls` and `sni_rejected` leave a row, the connection-level ones (`dns`, `refused`, `timeout`) none:
 
 | Error Type | Meaning | Troubleshooting |
 |------------|---------|-----------------|
@@ -216,30 +204,29 @@ When a scan reaches a TLS endpoint that fails, the error message is stored with 
 | `no_cert` | TLS connected but no certificate returned | Unusual server configuration; the endpoint may not present a certificate |
 | `network` | Network-level error (OSError) | Check network routing and connectivity to the target |
 
-### Expiry Highlighting
-
-- **Red** — Certificate is expired (past `notAfter`)
-- **Yellow** — Certificate expires within 30 days
+Discovery dates are stored in UTC whatever offset the probe reports, and the expired and expiring counts compare in UTC (since 3.0). On PostgreSQL with a server time zone other than UTC, dates stored before 3.0 are in local time: run a scan of the analyses after upgrading to rewrite them.
 
 ---
 
-## Scan History
+## Run History
 
-The **History** tab shows all past scan runs with:
+![Run history](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/discovery-scan.png)
+
+The **Run history** view lists every run, newest first, with:
 
 | Column | Description |
 |--------|-------------|
-| **Profile** | Profile name (or "Ad-hoc" for Quick Scans) |
-| **Status** | Completed, Running, or Failed |
-| **Certs Found** | Number of certificates discovered |
-| **Targets Scanned** | Total targets attempted |
-| **Date** | Scan start time |
-| **Duration** | Time taken (e.g., "12s" or "2m") |
+| **Name** | Analysis name (or the quick scan) |
+| **Started** | Scan start time |
+| **Found** | Number of certificates discovered |
+| **Targets** | Targets scanned |
+| **Duration** | Time taken (e.g., "43 s" or "2 min 3 s") |
+| **State** | Completed, Running or Failed |
 
-Each run record also tracks:
-- `triggered_by` — `manual` (UI or API) or `scheduled`
-- `triggered_by_user` — Which user or system initiated the scan
-- `new_certs` / `changed_certs` — Counts of new and rotated certificates (`new_certs` includes the SNI-found certificates at every scan)
+The tabs filter by state, and the search and the profile filter narrow the list. A run opens with its analysis, certificates found, new and changed counts, targets scanned out of the total, start, end, duration, who started it and its state. Each run record also tracks:
+- `triggered_by`: `manual` (UI or API) or `scheduled`, shown as **Started by** (Manual or Schedule)
+- `triggered_by_user`: Which user or system initiated the scan
+- `new_certs` / `changed_certs`: Counts of new and rotated certificates (`new_certs` includes the SNI-found certificates at every scan)
 
 ---
 
@@ -249,11 +236,11 @@ Export discovered certificates in CSV or JSON format.
 
 ### How to Export
 
-1. Go to the **Discovered** tab
-2. Click the **Export** button in the toolbar
-3. The file downloads as `discovered_certificates.csv`
+1. Open **Found certificates**
+2. Narrow the list as needed (search, state tab, profile)
+3. Click **Export** in the toolbar: the file downloads as `discovered_certificates.csv`
 
-The page exports every discovered certificate, whatever the filters. The API (`GET /api/v2/discovery/export`) also offers `format=json` and takes `profile_id` and `status` (`managed`, `unmanaged`, `error`).
+Since 3.0 the file holds what the list filters to: the search, the state and the analysis. The API (`GET /api/v2/discovery/export`) also offers `format=json` and takes `profile_id`, `search` and `status` (`managed`, `unmanaged`, `error`, may be repeated). A CSV cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so that a spreadsheet does not run it as a formula.
 
 ### Exported Fields
 
@@ -284,13 +271,13 @@ Export is limited to **10,000 records** per request.
 
 ## Real-Time Progress
 
-When a scan is running, a **progress bar** appears showing `scanned / total` targets. Progress updates are delivered via WebSocket events:
+When a scan is running, a note under the page header shows "Scan in progress: N of M targets, K certificates found", and the scan buttons wait until it ends. Progress updates are delivered via WebSocket events, to the browsers connected to any node:
 
 | Event | Description |
 |-------|-------------|
-| `discovery.scan_started` | Scan initiated — progress bar appears |
+| `discovery.scan_started` | Scan initiated: the progress note appears |
 | `discovery.scan_progress` | Incremental update with scanned/total/found counts |
-| `discovery.scan_complete` | Scan finished — results automatically reload |
+| `discovery.scan_complete` | Scan finished: results automatically reload |
 
 Progress is emitted approximately every **10 targets** or **3 seconds**, whichever comes first.
 
@@ -302,10 +289,10 @@ Server Name Indication (SNI) is critical for scanning servers that host multiple
 
 UCM uses an intelligent SNI strategy:
 
-1. **Hostname targets** — The hostname is sent as the SNI value, and the first resolved IP is checked against SSRF rules
-2. **IP targets** — Connects without SNI first (per RFC 6066, IP addresses are never sent as SNI), then retries using the PTR (reverse DNS) hostname if available
-3. **SAN re-probing** — After the initial scan, UCM examines discovered SAN DNS names and re-probes the same IP using those hostnames as SNI. This discovers additional certificates behind the same endpoint (limited to the first **20 SANs** per target, skipping wildcards)
-4. **DNS rebinding protection** — PTR hostnames are forward-resolved to verify they point back to the original IP before being used as SNI
+1. **Hostname targets**: The hostname is sent as the SNI value, and the first resolved IP is checked against SSRF rules
+2. **IP targets**: Connects without SNI first (per RFC 6066, IP addresses are never sent as SNI), then retries using the PTR (reverse DNS) hostname if available
+3. **SAN re-probing**: After the initial scan, UCM examines discovered SAN DNS names and re-probes the same IP using those hostnames as SNI. This discovers additional certificates behind the same endpoint (limited to the first **20 SANs** per target, skipping wildcards)
+4. **DNS rebinding protection**: PTR hostnames are forward-resolved to verify they point back to the original IP before being used as SNI
 
 > **Scan bounds (since v2.213)**: a scan is capped at **65,536 host×port probes** (rejected with 400 "Invalid parameter value" beyond), probes run through a bounded window so large scheduled scans cannot exhaust memory, reverse-DNS lookups are lazy, a profile's next-run timestamp advances when a scan *starts*, and scans orphaned by a service restart are marked failed at startup.
 
@@ -313,13 +300,13 @@ UCM uses an intelligent SNI strategy:
 
 ## Bulk Operations
 
-Several bulk operations are available from the toolbar:
+Several bulk operations are available from the toolbar of Found certificates (`admin:system`):
 
 | Action | Description |
 |--------|-------------|
-| **Bulk Resolve DNS** | Runs reverse DNS (PTR) resolution for all non-error discovered certificates and updates the `dns_hostname` field |
-| **Retry All Errors** | Re-scans the error targets shown on the current page, without their SNI name |
-| **Delete All** | Removes all discovered certificates (requires confirmation) |
+| **Resolve DNS** | Runs reverse DNS (PTR) resolution for all non-error discovered certificates and updates the `dns_hostname` field |
+| **Retry all errors** | Re-scans the error targets shown on the current page, without their SNI name, with a 10-second timeout |
+| **Delete All…** | Removes all discovered certificates (requires confirmation) |
 
 ---
 
@@ -346,9 +333,9 @@ When reverse DNS (PTR) records are used for SNI probing, UCM validates that the 
 
 ### Input Validation
 
-- **Targets** are validated with the regex pattern `^[a-zA-Z0-9._:\-\[\]/]+$` — only alphanumeric characters, dots, colons, brackets, slashes, and dashes are allowed
+- **Targets** are validated with the regex pattern `^[a-zA-Z0-9._:\-\[\]/]+$`: only alphanumeric characters, dots, colons, brackets, slashes, and dashes are allowed
 - **Ports** must be integers in the range **1–65535**
-- **CIDR ranges** entered as targets expand up to 65,536 hosts; the profile **subnet** field is limited to **/22** (1,024 addresses)
+- **IPv4 ranges** entered as targets expand up to 65,536 hosts; the profile **subnet** field of the API is limited to **/22** (1,024 addresses). IPv6 ranges and DNS wildcards are refused by the form
 - **Ad-hoc scans** accept up to **500 targets**
 - **Profile targets** accept up to **1,000 entries**
 
@@ -357,7 +344,7 @@ When reverse DNS (PTR) records are used for SNI probing, UCM validates that the 
 | Permission | Required For |
 |------------|-------------|
 | `read:certificates` | View discovered certificates, profiles, history, and stats |
-| `admin:system` | Create/update/delete profiles, trigger scans, bulk operations (admin only: Operators and Viewers see the page but cannot scan) |
+| `admin:system` | Create/update/delete analyses, trigger scans, Resolve DNS, Retry all errors, Delete All (admin only: Operators and Viewers see the page but cannot scan) |
 | `delete:certificates` | Delete discovered certificate records |
 
 ### Audit Logging
@@ -374,29 +361,33 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
 |--------|----------|-------------|
 | `GET` | `/api/v2/discovery` | List discovered certificates |
 | `GET` | `/api/v2/discovery/stats` | Get summary statistics |
-| `DELETE` | `/api/v2/discovery/<id>` | Delete a single discovered certificate |
-| `DELETE` | `/api/v2/discovery` | Delete all discovered certificates |
+| `GET` | `/api/v2/discovery/<id>` | Get one discovered certificate |
+| `DELETE` | `/api/v2/discovery/<id>` | Delete a single discovered certificate (`delete:certificates`) |
+| `DELETE` | `/api/v2/discovery` | Delete all discovered certificates, or those of one profile with `?profile_id=` (`admin:system`) |
 
 **Query parameters for `GET /discovery`:**
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `limit` | int | 50 | Results per page (1–200) |
+| `page`, `per_page` | int | 1, 50 | Page and page size (1-200); used when either is given |
+| `limit` | int | 50 | Results per page (1-200) |
 | `offset` | int | 0 | Pagination offset |
-| `profile_id` | int | — | Filter by scan profile |
-| `status` | string | — | Filter by status (managed, unmanaged, error) |
+| `profile_id` | int | | Filter by scan profile |
+| `status` | string | | Filter by status (managed, unmanaged, error); may be repeated |
+| `search` | string | | Text search |
+| `sort_by`, `sort_order` | string | `last_seen`, `desc` | Sort key: `last_seen`, `first_seen`, `not_after`, `target`, `issuer`, `subject` or `status` (error first, then unmanaged); an unknown key answers `400` with the keys allowed |
 
 **Query parameters for `GET /discovery/stats`:**
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `profile_id` | int | — | Scope statistics to a specific profile |
+| `profile_id` | int | | Scope statistics to a specific profile |
 
 ### Scanning
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/v2/discovery/scan` | Start an ad-hoc scan (Quick Scan) |
+| `POST` | `/api/v2/discovery/scan` | Start an ad-hoc scan (quick scan) |
 | `POST` | `/api/v2/discovery/profiles/<id>/scan` | Start a scan using a saved profile |
 
 **Request body for `POST /discovery/scan`:**
@@ -413,8 +404,8 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `targets` | list | Yes | — | Hostnames, IPs, or CIDR ranges |
-| `subnet` | string | Alt | — | CIDR notation (alternative to targets) |
+| `targets` | list | Yes | | Hostnames, IPs, or CIDR ranges |
+| `subnet` | string | Alt | | CIDR notation (alternative to targets) |
 | `ports` | list | No | [443] | Port numbers to scan |
 | `timeout` | int | No | 5 | Connection timeout in seconds (1–30) |
 | `max_workers` | int | No | 20 | Parallel connections (1–50) |
@@ -462,7 +453,7 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
 |-----------|------|---------|-------------|
 | `limit` | int | 50 | Results per page (1–200) |
 | `offset` | int | 0 | Pagination offset |
-| `profile_id` | int | — | Filter by scan profile |
+| `profile_id` | int | | Filter by scan profile |
 
 ### Export and Bulk Operations
 
@@ -476,40 +467,41 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `format` | string | csv | Export format: `csv` or `json` |
-| `profile_id` | int | — | Filter by scan profile |
-| `status` | string | — | Filter by status |
+| `profile_id` | int | | Filter by scan profile |
+| `status` | string | | Filter by status; may be repeated |
+| `search` | string | | Text search, as in the list (since 3.0) |
 
 ---
 
 ## Tips and Best Practices
 
-**Start small, then expand** — Begin with a Quick Scan of a few known hosts to verify connectivity and results before scanning large CIDR ranges.
+**Start small, then expand**: Begin with a quick scan of a few known hosts to verify connectivity and results before scanning large CIDR ranges.
 
-**Use scan profiles for recurring scans** — Save your target lists and scan settings in profiles rather than re-entering them each time. Enable scheduling for continuous monitoring.
+**Use analyses for recurring scans**: Save your target lists and scan settings in analyses rather than re-entering them each time. Set a schedule for continuous monitoring.
 
-**Choose appropriate concurrency** — The default of 20 parallel workers works well for most networks. Reduce it if you observe connection drops or rate limiting from target hosts. Increase (up to 50) for fast local networks.
+**Choose appropriate concurrency**: The default of 20 parallel workers works well for most networks. Reduce it if you observe connection drops or rate limiting from target hosts. Increase (up to 50) for fast local networks.
 
-**Set reasonable timeouts** — The default 5-second timeout handles most scenarios. Increase to 10–15 seconds for targets across slow or high-latency links. Decrease to 2–3 seconds for fast local networks to speed up scans.
+**Set reasonable timeouts**: The default 5-second timeout handles most scenarios. Increase to 10–15 seconds for targets across slow or high-latency links. Decrease to 2–3 seconds for fast local networks to speed up scans.
 
-**Use CIDR notation for subnets** — Instead of entering individual IPs, use CIDR notation like `10.0.1.0/24` to scan an entire subnet. A target CIDR expands up to 65,536 hosts per scan.
+**Use CIDR notation for subnets**: Instead of entering individual IPs, use CIDR notation like `10.0.1.0/24` to scan an entire IPv4 subnet. A target range expands up to 65,536 hosts per scan.
 
-**Monitor the Expiring Soon count** — Set up a scheduled profile for your critical infrastructure and check the Expiring Soon stat regularly to catch certificates before they expire.
+**Watch the expiry dates**: Set up a scheduled analysis for your critical infrastructure, turn on its expiring certificates notification, and sort Found certificates by **Expires** to catch certificates before they expire.
 
-**Review unmanaged certificates** — Unmanaged certificates may indicate shadow IT, forgotten services, or certificates issued outside of UCM. Investigate and either import them into UCM or document why they exist.
+**Review certificates unknown to UCM**: They may indicate shadow IT, forgotten services, or certificates issued outside of UCM. Investigate and either import them into UCM or document why they exist.
 
-**Check scan errors** — Don't ignore the Errors count. Connection refused often means a service has moved or stopped. DNS failures may indicate stale DNS records. Use the Retry All Errors action after fixing underlying issues.
+**Check scan errors**: Don't ignore the **In error** tab. A TLS or SNI failure often means a service has changed or needs its host name. Use **Retry all errors** after fixing underlying issues.
 
-**Export for compliance** — Use the CSV export to generate periodic certificate inventory reports for compliance or audit purposes. The page exports every discovered certificate; to export only unmanaged ones, call `GET /api/v2/discovery/export?status=unmanaged`.
+**Export for compliance**: Use the CSV export to generate periodic certificate inventory reports for compliance or audit purposes. The file follows the list: to export only the certificates unknown to UCM, open the **Unknown to UCM** tab, then **Export** (API: `GET /api/v2/discovery/export?status=unmanaged`).
 
-**Enable reverse DNS** — Turn on the Reverse DNS option to automatically resolve PTR records for discovered targets. This makes it easier to identify which services are running on each IP address.
+**Enable reverse DNS**: Turn on **Resolve reverse DNS (PTR records)** to automatically resolve PTR records for discovered targets. This makes it easier to identify which services are running on each IP address.
 
 ---
 
 ## See Also
 
-- [Dashboard](Dashboard) — Overview of the UCM dashboard with certificate stats
-- [Certificate Operations](Certificate-Operations) — Managing certificates in UCM
-- [Security](Security) — UCM security architecture and network protection
-- [Audit Logs](Audit-Logs) — Viewing security and operational audit events
-- [API Reference](API-Reference) — Complete API documentation
-- [Troubleshooting](Troubleshooting) — Common issues and solutions
+- [Dashboard](Dashboard): the Overview home page with certificate stats
+- [Certificate Operations](Certificate-Operations): Managing certificates in UCM
+- [Security](Security): UCM security architecture and network protection
+- [Audit Logs](Audit-Logs): Viewing security and operational audit events
+- [API Reference](API-Reference): Complete API documentation
+- [Troubleshooting](Troubleshooting): Common issues and solutions

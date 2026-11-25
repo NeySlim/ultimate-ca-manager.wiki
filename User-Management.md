@@ -1,14 +1,31 @@
 # User Management
 
-**Version:** 2.254.1
+**Version:** 3.0
 
 ## Overview
 
-Manage UCM users, roles, and permissions.
+Manage UCM users, roles, and permissions from the **Users** module (Modules menu, group **Administration**; the page is titled **Users and roles**). The list has the tabs **All**, **Active**, **Disabled** and **SSO**, a search on name, username and email, a role filter, **Export the list**, and the **Groups** button for [User Groups](User-Groups). A click on a row opens the user in the inspector.
+
+![Users and roles, with a user open in the inspector](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/users-detail.png)
+
+## First administrator
+
+UCM has no default password: `changeme123` no longer exists. When the database holds no user, the first start creates the administrator `admin` (`INITIAL_ADMIN_USERNAME`) with a password from one source:
+
+| Source | Forced change at first login |
+|--------|------------------------------|
+| `INITIAL_ADMIN_PASSWORD_FILE` (path of a file holding the password, for example a Docker or Kubernetes secret) | No |
+| `INITIAL_ADMIN_PASSWORD` (the value itself) | No |
+| Either one with `INITIAL_ADMIN_PASSWORD_FORCE_CHANGE=1` (the Helm chart, for the password it generates) | Yes |
+| Neither: a generated password written to `DATA_DIR/initial-admin-password` (mode 0600, never logged) | Yes |
+
+Read a generated password with `sudo cat /opt/ucm/data/initial-admin-password` (DEB/RPM) or `docker exec <container> cat /opt/ucm/data/initial-admin-password`. Its session can only change the password; that change deletes the file. Both variables set at once refuse the start, and they are read only while no account exists. Scripts that logged in as `admin` / `changeme123` after a fresh install must provide the password or read the generated file. See [Installation Guide](Installation-Guide) and [Security](Security).
 
 ## User Roles
 
 The built-in roles are defined in the backend and cannot be edited. The lists below are what each role is actually granted (the effective permissions); the Access Control page lists the permissions stored for the role, which are fewer. Review them before handing out the Operator role.
+
+Every built-in role reads the Overview (`read:dashboard`).
 
 ### Administrator
 - Every permission (`*`), including user management, `admin:system`, security-sensitive settings and private key export (`read:private_keys`)
@@ -33,22 +50,22 @@ The built-in roles are defined in the backend and cannot be edited. The lists be
 - Cannot create or modify anything
 
 ### Custom roles
-- Defined by an admin in **Administration → Access Control** with granular `action:resource` permissions, and attached to a user next to a built-in role (**Administration → Users**, edit the user)
-- Since 2.243 an assigned custom role is applied: a user's effective permissions are the union of the built-in role, the custom role (with the roles it inherits from) and the user's [groups](User-Groups). Changes apply from the user's next request. In 2.242 and earlier the custom role was stored but never applied
+- Defined by an admin in the **Access Control** module with granular `action:resource` permissions, and attached to a user next to a built-in role (**Users**, open the user, **Edit**)
+- A user's effective permissions are the union of the built-in role, the custom role (with the roles it inherits from) and the user's [groups](User-Groups). Changes apply from the user's next request. The **Permissions** section of the user inspector shows them
 - Inheritance follows the parent chain and stops at a missing parent, a loop or 64 levels; a role cannot inherit from itself or from one of its descendants
 - A custom role can grant every permission UCM checks except those kept for administrators: `*` and any wildcard, every `admin:*` action, `write:users`, `delete:users`, `read:sso`, `write:sso`, `delete:sso`, `read:deploy`, `write:deploy`, `delete:deploy`, `read:system`, `delete:audit`, `write:ad_connector` and `write:hsm`. A role saved with one of them is refused (`400`); a reserved permission already stored in an older role stays stored but is ignored, and the role editor marks it
 - A custom role can grant permissions that no group can, for example `read:private_keys` (private key export) or `export:audit` (reports): grant them to a role only for the users who need them
 - `GET /api/v2/rbac/effective-permissions/{user_id}` returns exactly what authorization applies
 
-> **Upgrade note (2.243):** roles assigned before 2.243 start granting their permissions on upgrade. Review existing custom roles and their assignments before upgrading.
+Creating an X.509 CA on an HSM key needs `read:hsm` besides `write:cas`: add it to the custom roles and API keys that do this.
 
 ## Creating Users
 
 1. **Navigate to Users**
-   - Administration → Users (admin only)
+   - Modules → Users (admin only)
 
 2. **Add User**
-   - Click "Create User"
+   - Click **Create User**
    - Enter:
      - Username
      - Email
@@ -63,52 +80,51 @@ The built-in roles are defined in the backend and cannot be edited. The lists be
 
 Users can enable:
 - **TOTP / 2FA** - Time-based one-time passwords
-- **WebAuthn / Passkeys** - Security keys and passkeys ([WebAuthn-Support](WebAuthn-Support)). Since 2.243 a registered key can also be the second factor after a password, next to TOTP
-- **mTLS** - Client certificates ([MTLS-Authentication](MTLS-Authentication))
+- **WebAuthn / Passkeys** - Security keys and passkeys ([WebAuthn Support](WebAuthn-Support)). A registered key can also be the second factor after a password, next to TOTP
+- **mTLS** - Client certificates ([mTLS Authentication](MTLS-Authentication))
 
-Configure in **My Account**.
+Configure in **My Account → Security**. When enabling TOTP, the dialog lists the recovery codes until they are marked as saved. Confirming or disabling TOTP, regenerating recovery codes and changing a security key close the account's other sessions.
 
 ## User Properties
+
+The user inspector has the sections **Profile**, **Permissions** (effective permissions, for `admin:users`), **API keys**, **Security** and **mTLS Certificates**, and the actions **Edit**, **Reset Password…**, **Disable…** (or **Activate**) and **Delete**. Your own account cannot be disabled or deleted from this page, and editing your own password asks for the current one.
 
 Each user record includes:
 - **Username** and **Email**
 - **Role** (admin / operator / auditor / viewer / custom)
-- **Active status** — disabled users cannot log in
-- **2FA**: whether TOTP is confirmed, a security key is the second factor, and whether the user is exempt from 2FA. Before 2.243 the user detail showed 2FA as off for every user and never offered **Reset 2FA**
-- **Security keys**: registered passkeys and security keys. Since 2.243 an administrator can disable, enable or remove another user's key here, a lost one for instance; removing the last factor of required 2FA asks for a second confirmation, and each change is audited (see [WebAuthn Support](WebAuthn-Support#lost-keys-since-2243))
-- **mTLS certificates** — mapped client certificates
-- **API keys** — for programmatic access
-- **Created** and **Last login** dates
-- **Source** *(since v2.133)* — `local`, `ldap`, `oauth2`, or `saml`. SSO-provisioned users also expose the originating provider name.
+- **State**: Active or Disabled; disabled users cannot log in
+- **2FA** (section Security): whether TOTP is confirmed, a security key is the second factor, and whether the user is exempt from 2FA, with **Reset 2FA** and **Exempt from 2FA** / **Require 2FA**
+- **Security keys** (section Security): registered passkeys and security keys. An administrator can disable, enable or remove another user's key here, a lost one for instance; removing the last factor of required 2FA asks for a second confirmation, and each change is audited (see [WebAuthn Support](WebAuthn-Support#lost-keys))
+- **mTLS certificates**: mapped client certificates. Deleting a user revokes and deletes them
+- **API keys**: an administrator (`write:users`) revokes another user's key that leaked or is no longer used; it stops working at once, and a revoked or expired key can then be deleted
+- **Single sign-on providers** (section Profile): the SSO providers attached to the account, with **Attach a provider**, **Reset identity** and **Detach** (see [SSO Authentication](SSO-Authentication#attaching-providers-to-an-account))
+- **Created** and **Last access** dates
+- **Source**: **Local**, or **SSO** with the names of the attached providers
 
-## Authentication Source (since v2.133)
+## Authentication Source
 
-The user list shows a **Source** badge next to each account so admins can tell at a glance whether a user is local or has been provisioned by an SSO provider:
+The user list shows a **Source** column so admins can tell at a glance whether a user is local or opened by SSO providers:
 
-- **Local** — created and managed in UCM (local password)
-- **LDAP / OAuth2 / SAML** — auto-provisioned on first SSO login. The badge shows the originating provider (e.g. `LDAP · Corporate AD`).
+- **Local**: created and managed in UCM (local password), no provider attached
+- **SSO, *provider names***: one or more SSO providers open the account. An account may have several (OIDC and SAML, or two IdPs during a migration)
 
-Backed by two new columns on the `users` table:
-- `auth_source` — `local` | `ldap` | `oauth2` | `saml`
-- `sso_provider_id` — FK to the `pro_sso_providers` table (nullable)
+In the API, `auth_source` is `local` or `sso`, and `sso_identities` lists the attached providers (`/api/v2/users/{id}/sso-identities` attaches, resets and detaches them).
 
-Existing SSO users are backfilled automatically by migration `024_user_auth_source` (using `pro_sso_sessions` history) and by an in-place backfill on the next SSO login.
-
-> ℹ️ Role preservation: since v2.133, a role changed manually in UCM on an SSO user is **kept** between logins, unless the provider has **"Sync role on every login"** enabled. See [SSO-Authentication](SSO-Authentication).
+> ℹ️ Role preservation: a role changed manually in UCM on an SSO user is **kept** between logins, unless the provider has **Sync role from SSO on each login** enabled. See [SSO Authentication](SSO-Authentication).
 
 
 ## API Keys
 
 Generate API keys:
-1. User → My Account → API Keys
-2. Click "Create Key"
+1. Account menu → My Account → API Keys
+2. Click **Create Key**
 3. Set expiration (90 days recommended)
 4. Copy key (shown once!)
 
-Use with API: send the key in the `X-API-Key` header or, since 2.243, as `Authorization: Bearer ucm_ak_...`. Both get the key's scopes and need no CSRF token, and a key that fails is refused (`401`) even when a session cookie is present. A bearer token counts as an API key only when it starts with `ucm_ak_`; any other bearer token (an IdP token relayed by an authenticating proxy, for instance) is ignored and the session applies.:
+Use with API: send the key in the `X-API-Key` header or as `Authorization: Bearer ucm_ak_...`. Both get the key's scopes and need no CSRF token, and a key that fails is refused (`401`) even when a session cookie is present. A bearer token counts as an API key only when it starts with `ucm_ak_`; any other bearer token (an IdP token relayed by an authenticating proxy, for instance) is ignored and the session applies:
 ```bash
 curl -H "X-API-Key: $UCM_API_KEY" \
-  https://ucm.example.com/api/v2/cas
+  https://ucm.example.com:8443/api/v2/cas
 ```
 
 ## Admin API Endpoints
@@ -143,7 +159,7 @@ See [API-Reference](API-Reference) for details.
 
 `POST /api/v2/users/import` takes a CSV file (multipart form field `file`, file name ending in `.csv`) of users to create in one shot. Admin role only.
 
-**Caps (since v2.142):**
+**Caps:**
 
 | Limit | Value | Response on overflow |
 |-------|-------|----------------------|
@@ -159,4 +175,4 @@ curl -X POST "https://ucm:8443/api/v2/users/import" \
   -F "file=@users.csv"
 ```
 
-CSV format: `username,email,full_name,role,password` (header row required). Each password must meet the password policy, except the rule that it must not contain the username; rows that fail are skipped and reported. A row with an unknown role is refused, as on the single-user route, instead of being created with the least privileged role (since v2.230).
+CSV format: `username,email,full_name,role,password` (header row required). Each password must meet the password policy, except the rule that it must not contain the username; rows that fail are skipped and reported. A row with an unknown role is refused, as on the single-user route. A local account may share its e-mail with an SSO account; an e-mail or username another request took first answers `409` naming it. User ids are never reused.

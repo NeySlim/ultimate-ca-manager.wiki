@@ -2,7 +2,11 @@
 
 > Hardware Security Module integration for secure key storage and cryptographic operations.
 
-> **Status:** Experimental. The HSM page carries an Experimental badge in the UI.
+**Version:** 3.0
+
+The providers are managed on the **HSM** page (**Modules → Administration → HSM**), which lists them with their type, number of keys, last connection test and state; a provider opens in the inspector beside the list.
+
+![HSM page: providers with their type, keys, last check and state](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/hsm.png)
 
 ---
 
@@ -14,7 +18,7 @@ UCM supports Hardware Security Modules (HSMs) for protecting CA private keys. HS
 
 | Provider | Protocol | Description |
 |----------|----------|-------------|
-| **PKCS#11** | PKCS#11 v2.40 | Industry-standard HSM interface (SoftHSM, Thales Luna, SafeNet, YubiHSM) |
+| **PKCS#11** | PKCS#11 v2.40 | Industry-standard HSM interface (SoftHSM, Thales Luna, SafeNet, YubiHSM, smart cards through OpenSC) |
 | **AWS CloudHSM** | PKCS#11 | AWS-managed HSM clusters |
 | **Azure Key Vault** | REST API | Azure-managed key vault with HSM-backed keys |
 | **Google Cloud KMS** | REST API | Google Cloud Key Management Service |
@@ -34,7 +38,7 @@ UCM supports Hardware Security Modules (HSMs) for protecting CA private keys. HS
 
 - **HSM Service** abstracts all provider-specific logic
 - **Provider plugins** implement a common interface (test connection, generate key, sign, list keys)
-- **Keys stay in HSM** — UCM only stores key references (IDs/labels), never raw private keys
+- **Keys stay in HSM**: UCM only stores key references (IDs/labels), never raw private keys
 
 ---
 
@@ -57,6 +61,8 @@ Standard PKCS#11 interface for hardware HSMs and SoftHSM:
 - SafeNet (Gemalto) HSMs
 - YubiHSM 2
 - Utimaco SecurityServer
+
+**Smart card readers (3.0).** The standard and FIPS Docker images ship OpenSC (`opensc-pkcs11.so`) and the PC/SC client library, so a smart card or PIV token in a reader shared from the host can serve as a PKCS#11 provider: create a PKCS#11 provider with the image's `opensc-pkcs11.so` as library, the slot or token label and the card PIN, then **Sync keys**. The image does not ship `pcscd`: the reader, its daemon and the sharing of its socket with the container are the host's (see [docs/HSM_DOCKER.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/HSM_DOCKER.md)).
 
 Since v2.251 each UCM process (the web worker, the scheduler process) initializes the PKCS#11 library itself instead of reusing the state inherited from the Gunicorn master, which Cryptoki leaves undefined after a fork. A module that resets itself in the child, such as SoftHSM with `library.reset_on_fork`, works; one that refuses a second initialization keeps the inherited state.
 
@@ -103,7 +109,7 @@ With an ML-DSA key, KMS signs at most 64 KiB of data, which rules out a larger C
 
 ### OpenBao / Vault Transit (v2.117+)
 
-OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via the Transit API — no PKCS#11 library required.
+OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via the Transit API: no PKCS#11 library required.
 
 | Field | Description | Example |
 |-------|-------------|---------|
@@ -155,7 +161,7 @@ OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via
 4. **Add provider in UCM:**
    - Navigate to **HSM** page
    - Click **New Provider**
-   - Select **OpenBao/Vault Transit**
+   - Select **OpenBao / Vault Transit** as provider type
    - Enter URL, token, and optional mount path
    - Click **Create**
    - Click **Test** on the new provider to verify the connection
@@ -171,13 +177,13 @@ Each provider has an optional **Declared certification** field: Common Criteria 
 ### Generating Keys
 
 1. Navigate to the **HSM** page
-2. Select a provider
-3. Click **Generate Key**
+2. Open a provider
+3. Click **Generate HSM Key**
 4. Choose:
-   - **Key Label** — Descriptive name
-   - **Algorithm** — RSA or ECDSA
-   - **Key Size** — 2048/3072/4096 (RSA) or P-256/P-384/P-521 (ECDSA)
-5. The key is generated inside the HSM — only a reference is stored in UCM
+   - **Key Label**: descriptive name
+   - **Algorithm**: RSA or ECDSA
+   - **Key Size**: 2048/3072/4096 (RSA) or P-256/P-384/P-521 (ECDSA)
+5. The key is generated inside the HSM; only a reference is stored in UCM
 
 Since v2.249 a name the provider already holds answers 409 instead of being adopted, whatever the requested algorithm (OpenBao and Azure Key Vault adopted it, and deleting the key then destroyed a live CA's key): bring an existing key in with a sync. Generations take turns per provider, and one that waits more than 60 seconds answers 409; a key whose record cannot be stored is removed from the HSM, unless a record holds its name. `extractable` must be `true` or `false`: text such as `"false"` answers 400.
 
@@ -185,16 +191,26 @@ Since v2.249 a name the provider already holds answers 409 instead of being adop
 
 When creating a Certificate Authority, you can store the CA private key inside the HSM instead of in the UCM database.
 
-1. Go to **CAs** → **Create CA**
+1. Go to **Authorities** and create a CA
 2. Fill in DN, validity, type as usual
 3. Under **Key Storage**, select **HSM**
 4. Pick the **HSM Provider**
-5. Either **Generate new key** (UCM creates the key in the HSM with the label/algorithm you specify) or **Use existing key** (pick an unused signing key from the provider)
-6. Submit — the CA certificate is signed by the HSM and stored
+5. Under **HSM Key**, either generate a new key (UCM creates it in the HSM with the label and **HSM Key Algorithm** you specify) or pick an **Existing HSM Key** (an unused signing key of the provider)
+6. Submit: the CA certificate is signed by the HSM and stored
+
+Since 3.0 creating a CA on an HSM key requires `read:hsm` besides `write:cas`: add it to custom roles and API keys that do this.
 
 If the CA creation fails after its key was generated, the key is removed from the HSM and from the key list where the provider allows it (v2.249+).
 
-Once the CA is HSM-backed, every certificate it issues, every CRL it generates and every OCSP response it produces is signed by the HSM. The private key never leaves the HSM and **cannot be exported** — PKCS#12 / JKS / raw-key export endpoints return HTTP 409.
+Once the CA is HSM-backed, every certificate it issues, every CRL it generates and every OCSP response it produces is signed by the HSM. The private key never leaves the HSM and **cannot be exported**: PKCS#12 / JKS / raw-key export endpoints return HTTP 409.
+
+### SSH CAs on an HSM key (3.0)
+
+An SSH user or host CA can be created on an RSA or NIST ECDSA key of an HSM provider (`hsm_key_id` in the API, with `read:hsm`); its private key never leaves the token, and the key type comes from the HSM.
+
+### One key, one authority (3.0)
+
+An HSM key backs one authority, X.509 or SSH: the creation forms offer only unused keys and show the server's refusal otherwise. A restore that would leave one key backing two authorities (an archive that holds them so, or a merge onto a key already used here) is refused with both names and changes nothing. An upgrade from a 2.254 database where two X.509 CAs share a key is refused before anything is written: keep one CA per key in 2.254 first.
 
 Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](CA-Management#hsm-backed-cas).
 
@@ -209,7 +225,7 @@ Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](
 
 > **Warning: deleting a key is irreversible.** `DELETE /api/v2/hsm/keys/{id}` destroys the key in the HSM itself, not only UCM's reference to it. UCM refuses with 409 while a CA uses the key; anything else signed or encrypted with it cannot be recovered. The deletion is audited as `hsm_key_deleted`. Deleting requires `delete:hsm` (admin only by default; operators and auditors hold `read:hsm`).
 
-**Key sync (v2.240):** synchronizing a provider adds the keys it lists and removes keys it no longer lists, except that it never removes a key used by a CA, and removes nothing when the listing reports unreadable keys. EC keys show their real curve (for example `EC-P384`), or `UNKNOWN` when it cannot be read.
+**Key sync:** **Sync keys** on a provider reads its keys again from the token (one sync at a time) and adds the keys it lists and removes keys it no longer lists, except that it never removes a key used by a CA, and removes nothing when the listing reports unreadable keys. Its message counts the keys the token could not read and the missing keys it kept. EC keys show their real curve (for example `EC-P384`), or `UNKNOWN` when it cannot be read; since 3.0 a slot re-keyed with another algorithm no longer keeps the old public key. A sync of a provider whose secret this node cannot decrypt answers 400 naming the field.
 
 ---
 
@@ -225,6 +241,7 @@ Full details, prerequisites and limitations: [CA-Management → HSM-backed CAs](
 | PUT | `/api/v2/hsm/providers/{id}` | Update provider config |
 | DELETE | `/api/v2/hsm/providers/{id}` | Delete provider |
 | POST | `/api/v2/hsm/providers/{id}/test` | Test connection |
+| POST | `/api/v2/hsm/providers/{id}/sync` | Read the provider's keys again (**Sync keys**) |
 | POST | `/api/v2/hsm/providers/{id}/keys` | Generate a key |
 | POST | `/api/v2/hsm/dependencies/install` | Install missing PKCS#11 Python deps (opt-in, `admin:system`, see below) |
 
@@ -240,14 +257,14 @@ with an error explaining that runtime pip install is disabled and how to opt in.
 
 This closes a remote-code-installation surface in default deployments. The PKCS#11 library (`python-pkcs11`) already ships in UCM's Python environment; what a PKCS#11 HSM needs is the vendor's module (`.so`) on the host. Should an extra Python package be needed:
 
-**Recommended — system package manager**
+**Recommended: UCM's own environment**
 ```bash
 # Install into UCM's own environment, then restart UCM
 sudo /opt/ucm/venv/bin/pip install <package>
 sudo systemctl restart ucm
 ```
 
-**Opt-in — runtime pip**
+**Opt-in: runtime pip**
 ```bash
 # Add to the service environment (e.g. /etc/default/ucm or systemd drop-in)
 UCM_ALLOW_RUNTIME_PIP=1
@@ -260,7 +277,7 @@ For the Docker image, set the env var on the container:
 ```yaml
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:2.254.1
+    image: neyslim/ultimate-ca-manager:3
     environment:
       - UCM_ALLOW_RUNTIME_PIP=1
 ```
@@ -270,6 +287,8 @@ services:
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/v2/hsm/keys?provider_id={id}` | List keys for a provider |
+| GET | `/api/v2/hsm/keys/{id}` | Key details |
+| GET | `/api/v2/hsm/keys/{id}/public` | Public key |
 | DELETE | `/api/v2/hsm/keys/{id}` | Destroy a key in the HSM (irreversible; 409 if a CA uses it) |
 
 ---
@@ -283,6 +302,8 @@ The UCM Docker image includes SoftHSM v2 for testing HSM features without physic
 When the `UCM-Default` SoftHSM token is initialized in Docker, UCM automatically registers it as an HSM provider on startup; other tokens are added by hand.
 
 In [FIPS mode](FIPS-Mode) no default token is created: SoftHSM is not a validated module.
+
+In [HA mode](High-Availability) (`UCM_HA=1`) no default token is created either, whatever `HSM_AUTO_INIT` says: a SoftHSM token lives on one node's disk. Creating a SoftHSM provider, pointing a provider at SoftHSM, generating or syncing its keys, and creating a CA on a SoftHSM key or on a local smart card reader (OpenSC, YubiKey PIV) answer `409` `ha_mode`. A SoftHSM provider already in the database is kept, named in a warning at start, and signs only on the node that holds the token. In a cluster, use a network HSM or a cloud key service.
 
 ### Persistent tokens (since v2.233)
 
@@ -303,6 +324,7 @@ Then add it on the HSM page as a PKCS#11 provider (token label `ucm-token`, user
 
 ## Security Considerations
 
+- **FIPS mode** (3.0): a CA bound to an HSM key that FIPS mode refuses (RSA under 2048 bits, of an odd length or over 16384 bits, a curve other than P-256, P-384 and P-521, Ed25519, Ed448 or ML-DSA) issues no certificate and no CRL, and its OCSP answers `unauthorized`; the FIPS readiness check lists these keys (see [FIPS Mode](FIPS-Mode))
 - **PIN/secrets** are stored encrypted in the UCM database (Fernet: AES-128-CBC + HMAC-SHA256). Since v2.249 a [backup](Backup-Restore) carries them in the clear inside its encrypted archive and a restore stores them under its own key; a value from an older archive that only the source's key opens is dropped with a log entry asking to enter it again, which names the provider and the field since v2.251, as the restore result does. Editing a provider without retyping its PIN, password, client secret or token keeps the stored one (since v2.233), unless the edit changes where it is sent: since 2.243, changing the library path, token label or slot (PKCS#11), the URL, mount, namespace or TLS check (OpenBao), the vault URL, tenant, client or managed identity (Azure), the project, location or key ring (Google Cloud KMS), or the cluster, region or crypto user (CloudHSM) requires typing the secret again
 - **Private keys** stay with the provider: inside the HSM for hardware HSMs, or on the provider side for software-backed services (OpenBao/Vault Transit, software-protected cloud keys)
 - **SCEP** cannot use an HSM-backed CA: SCEP needs RSA envelope decryption, which HSM-resident keys do not offer, so UCM refuses SCEP requests for such a CA
@@ -336,6 +358,9 @@ Then add it on the HSM page as a PKCS#11 provider (token label `ucm-token`, user
 
 ## Related Documentation
 
-- [CA Management](CA-Management) — Creating CAs with HSM keys
-- [Configuration](Configuration) — HSM-related settings
-- [Architecture](Architecture) — System design overview
+- [CA Management](CA-Management): creating CAs with HSM keys
+- [SSH Certificate Authority](SSH-Certificate-Authority): SSH CAs
+- [FIPS Mode](FIPS-Mode): HSM keys in FIPS mode
+- [High Availability](High-Availability): HSM providers in a cluster
+- [Configuration](Configuration): HSM-related settings
+- [Architecture](Architecture): system design overview

@@ -7,7 +7,7 @@ Complete guide for using Ultimate Certificate Manager.
 ## Table of Contents
 
 1. [Login and Interface](#login-and-interface)
-2. [Dashboard](#dashboard)
+2. [Overview](#overview)
 3. [CA Management](#ca-management)
 4. [Certificate Management](#certificate-management)
 5. [Reports](#reports)
@@ -27,58 +27,72 @@ Complete guide for using Ultimate Certificate Manager.
    https://<your-server>:8443
    ```
 
-2. **Default credentials**
-   - **Username**: `admin`
-   - **Password**: `changeme123` (or the value of the `INITIAL_ADMIN_PASSWORD` environment variable)
-   
-   ⚠️ **Important**: UCM forces a password change at first login. Until then the server refuses every other request of that session, API included.
+2. **Initial credentials**
+   - **Username**: `admin` (or the value of `INITIAL_ADMIN_USERNAME`)
+   - **Password**: the one you provided at installation (`INITIAL_ADMIN_PASSWORD_FILE` or `INITIAL_ADMIN_PASSWORD`), or the one UCM generated at its first start, read on the host with `sudo cat /opt/ucm/data/initial-admin-password` (Docker: `docker exec ucm cat /opt/ucm/data/initial-admin-password`). UCM has no default password.
+
+   ⚠️ **Important**: a generated password must be changed at first login. Until then the server refuses every other request of that session, API included. See [First Access](Installation-Guide#first-access).
 
 3. **Accept self-signed certificate**
    - Your browser will display a warning
    - Click on "Advanced settings" → "Continue to site"
    - This is normal for the first login
 
+The sign-in page asks for the username and password at once, and offers SSO, LDAP, client certificate and security key as other ways in when they are configured.
+
 ### User Interface
 
 The UCM interface consists of:
 
-- **Sidebar menu** (left) - Main navigation, with the user menu (account, language, theme) at its bottom
-- **Content area** (center) - Main workspace
-- **Footer** (bottom, desktop pages other than the dashboard) - System information
+- **Top bar** - **Overview**, **Certificates**, **Authorities** and **Activity** (the audit log), up to three pinned modules, the **Modules** menu, then search (Ctrl K), the language and theme menus, the notification bell, help and the account menu (your initials)
+- **Modules menu** - Every module you may open, in four groups: **PKI** (Certificate Signing Requests, Templates, Trust Store, Certificate Tools, User Certificates), **Protocols** (ACME, SCEP, EST, TSA, CRL / OCSP), **Governance** (Policies, Approvals, Key Recovery, Reports, Discovery) and **Administration** (SSH CAs, SSH Certificates, Operations, Users, Access Control, HSM, System Logs, Settings). The pin next to a module keeps it in the top bar
+- **Content area** - A list with its tabs, search and filters; the selected objects open in the **inspector**, a tabbed dock under the list or on its right, several at a time. The address keeps them, so a reload or a shared link reopens the same view
+- **Status bar** (bottom) - Version, service state, the HA node and its role in a cluster, the live connection, and links to what is pending or running (approvals, a backup or restore, detached windows)
 
-On a phone, a header bar replaces the sidebar.
+In this manual, **Modules** > **Protocols** > **SCEP** means: open the **Modules** menu, then the group, then the page.
+
+A certificate, an authority or a request can also be detached into a window of its own over the page. On a phone, a module picker replaces the links and the menu, and the inspector opens over the page.
+
+**Keyboard**: `Ctrl/Cmd + K` opens the search (pages, actions and objects), `?` the help of the current page (outside a text field), `Alt+Shift+L` locks the session, `Escape` closes the open menu, the search or the inspector.
+
+### Account Menu and Session Lock
+
+The account menu (your initials, right end of the top bar) shows your name, role, sign-in method, second factors and when the session ends, then **My Account**, **Lock** and **Sign out**. **Lock** (or `Alt+Shift+L`) locks every tab of the session at once; the screen also locks at the end of the inactivity timeout. The server keeps the session locked until the same account unlocks it with its password, its client certificate or its passkey.
 
 ### Themes
 
-UCM ships 3 color themes (Gray, Purple Night, Orange Sunset), each with a light and a dark variant — 6 combinations in total. Switch from the user menu at the bottom of the sidebar (the palette icon of the header on a phone) or in Settings → Appearance. See [Themes](Themes).
+UCM ships 2 themes, **Atelier** and **Aurore**, each **Dark**, **Light** or following the **System**. Switch from the theme menu of the top bar, or in **Settings** > **Appearance & Language**. The choice is saved with your account. See [Themes](Themes).
+
+### Help
+
+The help button of the top bar (or `?`) opens the help of the current page in a dialog; **Open in a new tab** opens the full guide (`/guide`). The help and the guide are written in English, French, Spanish, Russian and Chinese; the other interface languages show the English help.
 
 ---
 
-## Dashboard
+## Overview
 
-The dashboard displays an overview of your PKI.
+**Overview**, in the top bar, is the home page: what needs your action today, then the state of automation, of the hierarchy and of compliance. On a new instance, an administrator first sees three setup steps: a root CA, an issuing CA, then a protocol.
 
-### Displayed Statistics
+### Headline Figures
 
-1. **Statistics**
-   - Total number of CAs
-   - Total certificates (expired and revoked included)
-   - Pending CSRs and ACME accounts
+1. **Certificates** - Certificates issued over 30 days, and how many are active
+2. **To handle** - Items to act on, critical first
+3. **Expiring within 30 days** - With the peak day and those already expired
+4. **Failures today** - ACME, SCEP and EST failures of the current UTC day
 
-2. **Recent CAs**
-   - The latest CAs, each marked Root or Sub
+### Cards
 
-3. **Next Expirations**
-   - The six valid certificates that expire soonest
-   - Trusted certificates expiring within 90 days (Trust Store Expiry)
+- **To handle** - The work queue by urgency, with **Renew**, **Retry** or **Publish now** where UCM can act
+- **Automation health** - Per protocol (ACME, SCEP, EST), then the TSA signer, the scheduler, e-mail, webhooks and auto-renewal
+- **Issuances by source** - Per UTC day over 7, 30 or 90 days (ACME, SCEP, EST, WSTEP, import, manual)
+- **Expiry horizon** - Expirations of the next 30 days, 90 days or year
+- **Compliance** - Live certificates by key algorithm and weakness
+- **Revocation coverage** - Share of active authorities with a current CRL
+- **Hierarchy** - The CA trees that issued most over 7 days
+- **Latest operations** - The most recent operations, who did them and when
+- **Authorities and HSM** - Authorities in alert, HSM modules with their keys
 
-4. **System Health**
-   - Health indicators for protocol services (including SCEP)
-
-### Charts
-
-- **Certificate activity** - Certificates issued, revoked and expired per day
-- **Status distribution** - Valid, Expiring (30 days), Expired, Revoked
+**Cards** shows, hides and reorders them, and the **Operator** and **Manager** presets choose a set; the layout follows your account. Counters and chart bars open the certificate list filtered to what they count. See [Overview (Dashboard)](Dashboard).
 
 ---
 
@@ -86,31 +100,31 @@ The dashboard displays an overview of your PKI.
 
 ### Create a Root CA
 
-1. **Navigation**: Menu → Certificate Authorities → **Create CA**
+1. **Navigation**: **Authorities** (top bar) → **Create CA**
 
 2. **Basic settings**
    ```
-   CA Type: Root CA
-   Key Type: RSA 4096 bits (recommended for Root CA)
-   Hash Algorithm: SHA-384 or SHA-512
-   Validity: 20 years (7300 days)
+   Type: Root CA (Self-signed)
+   Key Algorithm: RSA, Key Size: 4096 (recommended for Root CA)
+   Signature Algorithm: SHA-384 or SHA-512 (Auto matches the key size)
+   Validity Period: 20 years
    ```
 
 3. **Distinguished Name (DN)**
    ```
-   Common Name (CN): My Company Root CA
-   Organization (O): My Company Inc.
-   Organizational Unit (OU): IT Security
-   Country (C): FR
-   State (ST): Ile-de-France
-   Locality (L): Paris
+   Common Name: My Company Root CA
+   Organization: My Company Inc.
+   Org Unit: IT Security
+   Country: FR
+   State/Province: Ile-de-France
+   City/Locality: Paris
    ```
 
 4. **Advanced options**
-   - ✅ **CA Certificate** - Required
-   - ✅ **Certificate Sign** - Required
-   - ✅ **CRL Sign** - Required
-   - ⬜ **Digital Signature** - Optional
+   - **Certificate Profile (RFC 5280)** - Key usage (a root CA defaults to Certificate Sign and CRL Sign) and extended key usage
+   - **Advanced Constraints (RFC 5280)** - Path length and name constraints
+   - **Compliance profile** - ANSSI, BSI or EU rules for what the CA issues
+   - **Key Storage** - Local, or an HSM provider
 
 5. **Click "Create CA"**
 
@@ -120,11 +134,11 @@ The dashboard displays an overview of your PKI.
 
 2. **Configuration**
    ```
-   CA Type: Intermediate CA
+   Type: Intermediate CA (Signed by parent)
    Parent CA: Select your Root CA
-   Key Type: RSA 4096 bits
-   Hash Algorithm: SHA-384
-   Validity: 10 years (3650 days)
+   Key Algorithm: RSA, Key Size: 4096
+   Signature Algorithm: SHA-384
+   Validity Period: 10 years
    ```
 
 3. **Distinguished Name**
@@ -135,14 +149,20 @@ The dashboard displays an overview of your PKI.
    C: FR
    ```
 
-4. **Path Length Constraint**
+4. **Path Length Constraint** (under Advanced Constraints)
    - `0` = This Intermediate CA cannot create other Intermediate CAs
    - `1` = Can create 1 additional level of Intermediate CAs
    - Empty = No limit
 
+A third type, **Signed by external CA (CSR)**, has UCM generate the key pair and a CA-type CSR for an offline or external root to sign; uploading the certificate activates the CA.
+
+### Browse the Hierarchy
+
+The **Authorities** page opens on the trust hierarchy as a tree, each root with its sub-authorities; tabs (All, Roots, Intermediates, Expired...) and the search filter it, and two buttons switch to columns or a flat list. Click a CA to open it in the inspector.
+
 ### Import an Existing CA
 
-1. **Menu → Import CA**
+1. **Authorities → Import**
 
 2. **Supported formats**
    - **PEM** - .pem, .crt, .key files
@@ -163,26 +183,27 @@ The dashboard displays an overview of your PKI.
 
 ### Export a CA
 
-1. **CA list → Actions → Export**
+1. **Authorities → click the CA → Export**
 
 2. **Choose format**
-   - **Certificate only (PEM)** - For public distribution
-   - **Full chain (PEM)** - Certificate + complete chain
+   - **PEM** - The certificate, optionally with the certification chain (public distribution)
+   - **DER** - Binary certificate
    - **PKCS#12** - Certificate + private key (⚠️ secure)
 
 3. **For PKCS#12**
    ```
-   Export Password: ********
-   Confirm Password: ********
+   Password: ********
    ```
 
 ### Take a CA Offline, Revoke or Delete It
 
 The available lifecycle operations are:
 
+These actions sit in the CA's inspector.
+
 1. **Take Offline** - Protects the CA private key with a password (kept in UCM or exported to a file) and blocks all signing operations until restored. See [CA Offline Mode](CA-Offline-Mode).
 
-2. **Restore** - Brings an offline CA back online with the offline password (and key file if it was exported).
+2. **Restore CA** - Brings an offline CA back online with the offline password (and key file if it was exported).
 
 3. **Revoke** - Revokes an intermediate CA: its parent's CRL and OCSP then report it as revoked. See [CA Management](CA-Management).
 
@@ -194,83 +215,60 @@ The available lifecycle operations are:
 
 ### Issue a New Certificate
 
-1. **Menu → Certificates → Issue Certificate**
+1. **Certificates** (top bar) → **Issue**
 
-2. **Select issuing CA**
+2. **Template and authority**
    ```
-   Issuing CA: My Company Issuing CA 1
+   Template: Web Server (TLS/SSL), Client Authentication, Code Signing,
+             Email Certificate (S/MIME)... or No template
+   Authority: My Company Issuing CA 1
    ```
+   The column beside the form says what the template and the CA policies impose (algorithms, validity, names).
 
-3. **Certificate type**
-   - **Server Certificate** - Web servers, VPN, etc.
-   - **Client Certificate** - User authentication
-   - **Code Signing** - Code signing
-   - **Email Certificate** - S/MIME
-
-4. **Subject information**
-   
-   For a server certificate:
+3. **Common name and key**
    ```
-   Common Name (CN): www.example.com
-   Organization (O): Example Inc.
-   OU: Web Services
-   Country (C): FR
-   ```
-   
-   For a client certificate:
-   ```
-   CN: John Doe
-   Email: john.doe@example.com
-   O: Example Inc.
+   Common name: www.example.com (or John Doe for a client certificate)
+   Key source: Generate the key in UCM, or Provide a CSR
+   Key algorithm: RSA 2048 (standard) or ECDSA P-256 (modern, faster)
+   Validity in days: 365 or less (a private CA is not bound by the
+                     200-day CA/Browser Forum limit for public TLS certificates)
    ```
 
-5. **Key configuration**
-   ```
-   Key Type: RSA 2048 bits (standard)
-            or ECDSA P-256 (modern, faster)
-   Hash Algorithm: SHA-256 (standard)
-   Validity: 365 days or less (a private CA is not bound by the
-             200-day CA/Browser Forum limit for public TLS certificates)
-   ```
+4. **Alternative names (SAN)**
 
-6. **Subject Alternative Names (SANs)**
-   
    For server certificates (important!):
    ```
-   DNS Names:
+   DNS:
    - www.example.com
    - example.com
    - mail.example.com
-   
-   IP Addresses (if needed):
-   - 192.168.1.100
+
+   IP (if needed):
+   - 192.0.2.10
    ```
 
-7. **Key Usage**
-   
-   Server certificate:
-   - ✅ Digital Signature
-   - ✅ Key Encipherment
-   - Extended: Server Authentication
-   
-   Client certificate:
-   - ✅ Digital Signature
-   - ✅ Key Agreement
-   - Extended: Client Authentication
-   
-   Code Signing:
-   - ✅ Digital Signature
-   - Extended: Code Signing
+5. **Advanced**
 
-8. **Click "Issue Certificate"**
+   - **Certificate type** sets the key usages and the base EKUs:
+     - Server certificate: Digital Signature, Key Encipherment; Server Authentication
+     - Client certificate: Digital Signature, Key Agreement; Client Authentication
+     - Code Signing: Digital Signature; Code Signing
+   - **Hash algorithm** (SHA-256 by default for RSA-2048)
+   - **Extended key usages (EKU)**, with other OIDs if needed
+   - **Full subject**: Organization, Organizational unit (OU), Country, e-mail...
+   - Custom extensions by OID
+
+6. **Click "Review the request"**, check the exact request, then **"Issue the certificate"**
+
+When a policy requires approval, the request is held in **Modules** > **Governance** > **Approvals** and the dialog says so. A form closed unsent keeps its draft.
 
 ### Import and Sign a CSR
 
-1. **Menu → CSRs → Sign CSR** (on the CSRs page)
+1. **Modules → PKI → Certificate Signing Requests → Import**
 
-2. **Upload CSR file**
+2. **Upload CSR**
    ```
-   Drag & Drop or Browse: request.csr
+   PEM file, or paste the PEM text
    ```
 
 3. **UCM automatically displays**
@@ -278,7 +276,7 @@ The available lifecycle operations are:
    - Public key and type
    - Requested extensions
 
-4. **Select CA** and **configure**
+4. Click the request in the **Pending** list, then **Sign**: choose the issuing CA, the template and the validity
    ```
    Issuing CA: My Company Issuing CA 1
    Validity: 365 days
@@ -286,36 +284,40 @@ The available lifecycle operations are:
 
 5. **Verify/Add SANs if needed**
 
-6. **Sign the CSR**
+6. **Sign CSR**, then download or copy the signed certificate
+
+Signed requests move to the **Signed** list, where **Sign again** puts one back in Pending.
 
 ### Renew a Certificate
 
-1. **Certificate list → Select → Renew**
+1. **Certificates → click the certificate → Renew** (in the inspector)
 
 2. **Key handling**
    - Renewal always generates a **new key pair** (same type and size as the original)
+   - A certificate whose key UCM does not hold (enrolled by a device, or imported without its key) is renewed through its enrollment protocol instead
 
-3. **The new certificate**
+3. **The renewed certificate**
+   - Is renewed in place: same identifier in UCM
    - Keeps the same Subject DN
    - Keeps the same SANs
    - New serial number
-   - New validity period
+   - New validity period (the only field to change in the renewal form)
 
 ### Revoke a Certificate
 
-1. **List → Select certificate → Revoke**
+1. **Certificates → click the certificate → ⋯ → Revoke the certificate…**
 
 2. **Revocation reason** (chosen in the revoke dialog, or the API `reason` field)
    ```
-   - unspecified (default)
-   - keyCompromise ⚠️
-   - CACompromise ⚠️⚠️
-   - affiliationChanged
-   - superseded
-   - cessationOfOperation
-   - certificateHold (temporary suspension, can be lifted with Unhold)
-   - privilegeWithdrawn
-   - aACompromise
+   - Unspecified (unspecified, default)
+   - Key compromise (keyCompromise) ⚠️
+   - CA compromise (cACompromise) ⚠️⚠️
+   - Affiliation changed (affiliationChanged)
+   - Superseded (superseded)
+   - Cessation of operation (cessationOfOperation)
+   - Certificate hold (certificateHold, temporary suspension, lifted with Remove Hold)
+   - Privilege withdrawn (privilegeWithdrawn)
+   - Attribute authority compromise (aACompromise)
    ```
    Note: `removeFromCRL` is an internal state set when a held certificate is un-held (delta CRL), not a reason you select.
 
@@ -324,17 +326,21 @@ The available lifecycle operations are:
    - OCSP returns "revoked"
    - Invalid for any use
 
+When a policy puts revocations under approval, the revocation waits for its approvers.
+
+Under a CA that UCM holds without its key and does not sign for, a revocation is never published: an administrator can lift it with **Lift revocation**, and a valid certificate of such a CA can be deleted without being revoked first.
+
 ### Export a Certificate
 
-1. **List → Select → Export**
+1. **Certificates → click the certificate → Export** (in the inspector)
 
 2. **Available formats**
 
-   **PEM (Base64 ASCII)**
+   **PEM (Base64 text)**
    ```
    - Certificate only (.pem)
-   - Certificate + Chain (.pem)
-   - Full chain (.pem)
+   - Include the certification chain (Include Root CA if the target needs it)
+   - Include private key (with a password, the key is encrypted)
    ```
    
    **DER (Binary)**
@@ -342,36 +348,56 @@ The available lifecycle operations are:
    - Certificate only (.der, .cer)
    ```
    
-   **PKCS#12**
+   **PKCS#7**
    ```
-   - Certificate + Private Key + Chain (.pfx, .p12)
+   - Certificates only (.p7b)
+   ```
+
+   **PKCS#12 or JKS**
+   ```
+   - Certificate + Private Key + Chain (.p12, .jks)
    - Password protected ⚠️
    ```
 
 3. **PKCS#12 export** (includes private key)
    ```
-   Export Password: ********
-   Include Chain: ✅ Recommended
+   Password: ********
+   Include the certification chain: ✅ Recommended
+   Compatibility mode (3DES/SHA-1): only for older clients
+   (Android 15 and earlier, macOS 14 and earlier, older Windows and Java)
    ```
+
+Ticked rows of the list can also be exported together in PEM, and the list itself in PEM, CSV or JSON.
+
+### Compare Certificates
+
+Tick two to four certificates in the list, then click **Compare**: their properties are shown side by side, identical lines merged and the differences marked.
+
+### Comment a Certificate
+
+**Add comment**, in the certificate's **Overview** section, stores a plain-text comment of up to 4,000 characters. The list and the global search find it, and the list can show it in an optional Comment column.
 
 ### Search Certificates
 
-**Search bar**
+**Search field**
 ```
 Search by (substring):
 - Subject DN (CN, and an e-mail address when it is in the DN)
 - Issuer DN
-- Display name
+- Display name and description
 - Serial Number
+- Comment
 ```
 
-**Advanced filters**
+**State tabs and filters**
 ```
-Status: Valid / Expiring / Expired / Revoked
-CA: Select a CA
+Tabs: All / To renew / Valid / Expired / Revoked / Archived
+CA: All CAs or one CA
 Source: ACME, SCEP, EST, AD CS, import...
-Template: Select a template
+Template: Select a template (Filters button)
 ```
+
+The search, sort, page and filters are kept in the address, so a link reopens the same list. **Columns** chooses the columns shown.
 
 ---
 
@@ -381,18 +407,18 @@ UCM provides comprehensive reporting and analytics for your PKI infrastructure. 
 
 ### Overview
 
-- **6 Report Types** — Expiring certificates, revoked certificates, CA hierarchy, audit summary, compliance status, certificate inventory
-- **Executive PDF** — Downloadable multi-section PDF with cover page, risk assessment, charts, and recommendations
-- **Report Scheduler** — Automate report generation with daily/weekly/monthly email delivery (up to 50 recipients)
-- **On-Demand Download** — Generate any report instantly in CSV or JSON format
+- **6 Report Types**: Expiring certificates, revoked certificates, CA hierarchy, audit summary, compliance status, certificate inventory
+- **Executive PDF**: Downloadable multi-section PDF with cover page, risk assessment, charts, and recommendations
+- **Report Scheduler**: Automate report generation with daily/weekly/monthly email delivery (up to 50 recipients)
+- **On-Demand Download**: Generate any report instantly in CSV or JSON format
 
 ### Quick Start
 
-1. Navigate to **Reports** in the sidebar
-2. Browse available report types with descriptions and schedule status
-3. Click **Generate** to download a report immediately
-4. Click **Executive Report** (Download PDF) for the comprehensive PDF report
-5. Click the **Schedule** icon to set up automated email delivery
+1. Open **Modules** > **Governance** > **Reports**
+2. The scheduled reports are grouped by their next run, those without a schedule folded below; a report opens its schedule, current figure and preview in the inspector
+3. Download a report at once (CSV or JSON for a data report, PDF for a PDF template such as the executive report)
+4. **Build a PDF…** composes a PDF from chosen sections
+5. **Schedule a report** sends any report by e-mail daily, weekly or monthly
 
 ### Permissions
 
@@ -410,13 +436,15 @@ SCEP (Simple Certificate Enrollment Protocol, RFC 8894) enables automatic certif
 
 ### How SCEP Works in UCM
 
-- **Global configuration** - The global endpoint is configured on the SCEP page (sidebar **Protocols → SCEP**, Config tab), and all its clients enroll against:
+The SCEP page (**Modules** > **Protocols** > **SCEP**) opens on the profiles; its other views are **Requests**, **Challenges of the authorities**, **Intune app registrations** and **Configuration**.
+
+- **Global configuration** - The global endpoint is configured in the **Configuration** view (Enable SCEP Server, Issuing CA), and all its clients enroll against:
   ```
   https://<server>:8443/scep/pkiclient.exe
   ```
-- **Profiles** - Additional named endpoints, each with its own CA, optional template, challenge and approval policy, are created on the Profiles tab and served at `https://<server>:8443/scep/<profile>/pkiclient.exe`.
-- **Challenge password** - Each CA has its own challenge for the global endpoint (Challenges tab), each profile its own; challenges expire after the configured validity.
-- **Approval workflow** - Enrollment requests can be auto-approved or held for manual approval; pending requests are approved or rejected on the Requests tab.
+- **Profiles** - Additional named endpoints, each with its own CA, optional template, challenge and approval policy, are created in the **Profiles** view and served at `https://<server>:8443/scep/<profile>/pkiclient.exe`.
+- **Challenge password** - Each CA has its own challenge for the global endpoint (**Challenges of the authorities** view), each profile its own; challenges expire after the configured validity. A regenerated challenge is shown once.
+- **Approval workflow** - Enrollment requests can be auto-approved or held for manual approval; pending requests are approved or rejected in the **Requests** view. A policy that requires approval holds SCEP requests too, even on an auto-approving profile.
 
 ### API
 
@@ -465,7 +493,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
 
 ### Create a User
 
-1. **Menu → Administration → Users → Create User**
+1. **Modules → Administration → Users → Create User**
 
 2. **User information**
    ```
@@ -498,13 +526,15 @@ UCM uses an RBAC (Role-Based Access Control) system.
    - Role
    - Account status
 
-   The username cannot be changed. **Reset password** is a separate action in the user's row.
+   The username cannot be changed. **Reset Password** is a separate action of the account.
+
+The **Groups** tab of the same page defines groups, which grant permissions to every member on top of their own role, and **Modules** > **Administration** > **Access Control** builds custom roles.
 
 ### Change Your Password
 
-1. **User menu (bottom of the sidebar) → Account**
+1. **Account menu (your initials, right end of the top bar) → My Account**
 
-2. **Security → Change Password**
+2. **Security tab → Change your password**
    ```
    Current Password: ****
    New Password: ********
@@ -517,7 +547,9 @@ UCM uses an RBAC (Role-Based Access Control) system.
 
 ### General Configuration
 
-**Menu → Settings → General**
+**Modules → Administration → Settings → General**
+
+The settings sit on one page, in sections listed by a table of contents (General, Appearance & Language, SMTP, Security, SSO, Backup, Audit, Database, HTTPS, Updates, Scheduler, Webhooks, CT, Auto-Renewal, Deployment, Microsoft CA, Active Directory, Windows Autoenrollment, About); one save bar stores the changed sections.
 
 ```
 System name: UCM
@@ -526,6 +558,8 @@ Protocol Base URL: http://pki.example.com:8080
 ```
 
 ### CRL (Certificate Revocation List)
+
+Set per CA on **Modules** > **Protocols** > **CRL / OCSP**:
 
 ```
 CRL Update Interval: 24 hours
@@ -544,7 +578,7 @@ Response Validity: 24 hours (Settings → Security, 1 to 168)
 
 ### Session and Security
 
-**Menu → Settings → General** and **Settings → Security** (defaults shown)
+**Settings → General** and **Settings → Security** (defaults shown)
 
 ```
 General  › Session timeout (inactivity): 8 hours
@@ -561,7 +595,10 @@ Security › HSTS: Enabled
 Frequency: daily, weekly or monthly (an interval since the last run, not a clock time)
 Backup password: required
 Retention: 30 days by default
+Ceiling: optional, in MiB, on the space the stored archives take
 ```
+
+Backups and restores run in the background: the screen shows their progress, and a restore ends with a report of what is left to do. In HA mode the archives are stored in PostgreSQL and every node lists them.
 
 Certificates are not deleted automatically, except expired revoked ones when **Auto-delete expired revoked certificates** is turned on in Settings → Security (off by default). See [Backup & Restore](Backup-Restore).
 
@@ -574,18 +611,17 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 **Scenario**: Secure www.example.com
 
 ```
-1. Certificates → Issue New Certificate
-2. Issuing CA: Intermediate CA
-3. Certificate Type: Server Certificate
-4. Subject DN:
-   CN: www.example.com
-   O: Example Inc.
-5. SANs:
+1. Certificates → Issue
+2. Template: Web Server (TLS/SSL); Authority: Intermediate CA
+3. Common name: www.example.com
+   (Advanced → Full subject: O = Example Inc.)
+4. Alternative names (SAN):
    - www.example.com
    - example.com
-6. Key: RSA 2048, SHA-256
-7. Validity: 365 days
-8. Issue → Export PKCS#12
+5. Key algorithm: RSA 2048 (hash SHA-256)
+6. Validity in days: 365
+7. Review the request → Issue the certificate
+8. Inspector → Export → PKCS#12
 9. Install on web server
 ```
 
@@ -594,16 +630,15 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 **Scenario**: VPN authentication by certificate
 
 ```
-1. Certificates → Issue New Certificate
-2. Type: Client Certificate
-3. Subject:
-   CN: john.doe
-   Email: john.doe@example.com
-4. Key Usage:
+1. Certificates → Issue
+2. Template: Client Authentication (or VPN Client)
+3. Common name: john.doe
+   (Advanced → Full subject: e-mail john.doe@example.com)
+4. Key usages (from the template or the certificate type):
    - Digital Signature
    - Key Agreement
    - Client Authentication
-5. Export PKCS#12 with password
+5. Inspector → Export → PKCS#12 with password
 6. Send securely to user
 7. Configure VPN to accept this CA
 ```
@@ -613,12 +648,11 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 **Scenario**: Sign applications
 
 ```
-1. Certificates → Issue New Certificate
-2. Type: Code Signing
-3. Subject:
-   CN: Example Inc. Code Signing
-   O: Example Inc.
-4. Key: RSA 4096 (recommended for code signing)
+1. Certificates → Issue
+2. Template: Code Signing
+3. Common name: Example Inc. Code Signing
+   (Advanced → Full subject: O = Example Inc.)
+4. Key algorithm: RSA 4096 (recommended for code signing)
 5. Validity: 3 years maximum
 6. Extended Key Usage: Code Signing
 7. Export PKCS#12
@@ -630,12 +664,10 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 **Scenario**: Sign and encrypt emails
 
 ```
-1. Certificates → Issue New Certificate
-2. Type: Email Certificate
-3. Subject:
-   CN: John Doe
-   Email: john.doe@example.com
-4. SANs:
+1. Certificates → Issue
+2. Template: Email Certificate (S/MIME)
+3. Common name: John Doe
+4. Alternative names (SAN):
    Email: john.doe@example.com
 5. Key Usage:
    - Digital Signature
@@ -650,8 +682,9 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 **Scenario**: Deploy certificates on a device fleet via MDM
 
 ```
-1. Enable SCEP in the SCEP configuration page
-2. Select the issuing CA and get its challenge password
+1. Modules → Protocols → SCEP, Configuration view: enable SCEP
+2. Select the issuing CA, then copy its challenge password
+   ("Challenges of the authorities" view)
 3. Point your MDM's SCEP payload to:
    https://<server>:8443/scep/pkiclient.exe
 4. Enter the challenge password in the MDM profile
@@ -669,12 +702,13 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 - [ ] Intermediate CA created for daily issuance
 - [ ] Root CA backup performed and stored offline
 - [ ] Root CA stored offline (cold storage)
-- [ ] Admin password changed
+- [ ] Admin password changed (and the initial password file gone)
 - [ ] Users created with appropriate roles
 - [ ] HTTPS configured with valid certificate
 - [ ] CRL and OCSP configured and accessible
 - [ ] Automatic backup configured
 - [ ] Firewall configured (port 8443 HTTPS, 8080 HTTP for CRL/OCSP)
+- [ ] For high availability: PostgreSQL, shared keys and a load balancer (see [High Availability](High-Availability))
 
 ### After Deployment
 

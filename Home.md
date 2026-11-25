@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-2.254.1-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-3.0-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> What changed recently: see the [latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest) and [What's New](#whats-new) below.
+> **UCM 3.0 Phare** is the current release: a console rebuilt from the ground up, high availability, approvals on every enrollment protocol and Windows enrollment profiles per realm. See [What's New](#whats-new) below, and read [Upgrading from 2.x](#upgrading-from-2x) before you upgrade.
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -15,22 +15,28 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ## Screenshots
 
-### Dashboard
-![Dashboard](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/dashboard-dark.png)
+### Overview
+![Overview](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard-dark.png)
 
-### Certificate Management with Detail Panel
-![Certificates](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/certificates-detail.png)
+### Certificates with the Inspector
+![Certificates](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/certificates-detail.png)
 
-### Certificate Toolbox
-![Toolbox](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/certificate-tools.png)
+### Certificate Comparison
+![Compare](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/compare.png)
+
+### Search and Navigate (Ctrl K)
+![Search](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/search.png)
+
+### Certificate Tools
+![Certificate Tools](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/certificate-tools.png)
 
 ### Certificate Discovery
-![Discovery](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/discovery.png)
+![Discovery](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/discovery.png)
 
 ### Mobile & Tablet Support
 | Mobile | Tablet |
 |--------|--------|
-| ![Mobile](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/mobile-dashboard.png) | ![Tablet](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/tablet-certificates.png) |
+| ![Mobile](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/mobile-dashboard.png) | ![Tablet](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/tablet-certificates.png) |
 
 ---
 
@@ -62,7 +68,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Certificate Signing** - Sign user and host SSH certificates with principals, validity, extensions
 - **Import Support** - Import existing SSH CAs and certificates
 - **Setup Scripts** - curl-friendly one-command server trust setup
-- **Dashboard Widget** - SSH certificate stats on dashboard
+- **HSM Keys** - SSH CAs on an RSA or NIST ECDSA key of an HSM provider, the private key never leaving the token (3.0)
 
 ### Certificate Discovery
 - **Network Scanning** - Find TLS certificates on hosts, IPs, and CIDR subnets
@@ -84,7 +90,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Executive PDF Report** - Multi-section PDF with cover page, risk assessment, compliance, charts (fpdf2/matplotlib)
 - **Report Scheduler** - 6 report types with daily/weekly/monthly scheduling and email delivery
 - **On-Demand Reports** - Generate and download CSV/JSON reports for certificates, CAs, compliance, audit
-- **Stat Cards** - At-a-glance report overview with schedule status
+- **Report Queue** - Scheduled reports grouped by their next run, each with its schedule, current figure and preview (3.0)
 - **Prometheus Metrics** - opt-in, bearer-gated `/metrics` endpoint (certificates, CAs, scheduler, webhooks, ACME) (v2.170)
 - **Scheduler View** - admin view of background tasks with status and run-now (v2.170)
 - **Webhook Delivery History** - per-endpoint delivery log with retry and a durable async queue (v2.170)
@@ -94,25 +100,28 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Microsoft Intune SCEP** - Per-device challenge validation for Intune-managed devices, Windows included (v2.209, Windows v2.232)
 - **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, auto-supersede on renewal (v2.92, v2.110), Renewal Information (ARI, RFC 9773) (v2.170)
 - **EST Protocol** - RFC 7030 Enrollment over Secure Transport with full chain responses (v2.95)
+- **Approvals on Every Protocol** - A policy that requires approval holds ACME, EST, SCEP and WSTEP requests in the approval queue, each client told so in its own protocol's terms (3.0)
 - **TSA** - RFC 3161 Time Stamp Authority for trusted timestamps (v2.109)
 - **Microsoft AD CS Integration** - CSR submission, status polling, Enroll on Behalf Of (v2.70, EOBO v2.93)
-- **Windows Autoenrollment** - Native MS-XCEP/MS-WSTEP server: GPO machine & user autoenrollment, MMC/certreq enrollment against UCM without AD CS (v2.207)
+- **Windows Autoenrollment** - Native MS-XCEP/MS-WSTEP server: GPO machine & user autoenrollment, MMC/certreq enrollment against UCM without AD CS (v2.207), configured in enrollment profiles per realm with several Active Directory connectors (3.0)
 - **OCSP** - Online Certificate Status Protocol responder
 - **CRL/CDP** - Certificate Revocation List distribution points
 
 ### Advanced Security
-- **SSO** - LDAP, OAuth2 (Azure/Google/GitHub), SAML single sign-on with role mapping
+- **SSO** - LDAP, OAuth2 (Azure/Google/GitHub), SAML single sign-on with role mapping; Microsoft Entra multi-tenant sign-in, a test sign-in before enabling a provider, and one account opened by several providers (3.0)
 - **WebAuthn/FIDO2** - Hardware security key support (YubiKey, Passkeys)
 - **mTLS Authentication** - Mutual TLS certificate-based authentication
 - **Two-Factor** - TOTP codes, or a security key as second factor since 2.243
 - **Password Strength** - Visual strength indicator with policy enforcement
-- **Session Management** - Timeout warning, force password change
+- **Session Management** - Timeout warning, force password change, session lock on demand (Alt+Shift+L) that the server keeps until the account unlocks it (3.0)
+- **No Default Password** - The first administrator's password is provided at installation or generated into a file readable only on the host, and must then be changed at first login (3.0)
 - **Audit Logs** - Full action logging, chained and sealed with a key derived from the master key since 2.243, with integrity verification
-- **FIPS Mode (preview)** - `UCM_FIPS=1` runs on the OpenSSL 3.1.2 FIPS provider and refuses non-approved algorithms; UCM itself is not FIPS validated (v2.241)
+- **FIPS Mode** - `UCM_FIPS=1` with the `-fips` image runs on the OpenSSL FIPS Provider 3.5.9 (CMVP #5586), which approves ML-DSA, Ed25519 and Ed448; the DEB and RPM packages can run on the FIPS module of RHEL 9 or Ubuntu 24.04 Pro; UCM itself is not a validated module (v2.241, 3.5.9 in 3.0)
 - **Compliance Profiles** - Per-CA policies aligned with ANSSI PG-083, BSI TR-02102-1 and the ECCG agreed mechanisms, with a preflight before attaching one (v2.244)
 - **Rate Limiting** - Brute force protection on all auth endpoints (v2.109)
 - **CSP Headers** - Content Security Policy, X-Frame-Options (v2.109)
 - **Account Lockout** - Configurable lockout on failed login attempts (v2.109)
+- **SBOM** - A CycloneDX SBOM for every package and image of each release (3.0)
 
 ### User & Group Management
 - **RBAC** - 4 system roles (Admin, Operator, Auditor, Viewer) plus custom roles with granular permissions, applied on top of the built-in role since 2.243
@@ -120,16 +129,30 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **API Keys** - Generate keys for automation and integrations
 - **Session History** - Track all login sessions
 
-### Modern Interface
-- **6 Theme Variants** - 3 color themes × Light/Dark modes
-- **Auto Dark Mode** - Follow system preference
-- **Command Palette** - Ctrl+K global search with quick actions
-- **Floating Detail Windows** - Draggable, resizable entity detail panels
-- **Dashboard Charts** - Certificate activity, status distribution, day selector
+### High Availability (3.0)
+- **Two or More Nodes** - `UCM_HA=1` runs UCM on several nodes sharing one PostgreSQL database, with Docker, Docker Compose, the DEB and RPM packages or the Helm chart (`ha.enabled`); a single instance stays the default
+- **One Elected Scheduler** - One node runs the scheduled tasks, so scheduled work runs once; sessions, locks and real-time events are shared
+- **Changes on Every Node** - Settings, private-key encryption, the HTTPS certificate and Kerberos keytabs changed on one node reach every node
+- **Backups From Any Node** - Backups and restores run from any node
+- **Rolling Updates** - DEB and RPM nodes are updated one at a time, each from a verified download
+- **Health Endpoints** - Readiness, liveness and leader for load balancers and Kubernetes
+
+See [High Availability](High-Availability).
+
+### Modern Interface (3.0)
+- **Top Bar** - Overview, Certificates, Authorities and Activity, the **Modules** menu in four groups (PKI, Protocols, Governance, Administration), up to three pinned modules, search, notifications, help and the account menu
+- **Status Bar** - Version, HA node, live connection, and what is pending or running
+- **Overview** - Four headline figures and nine cards (work queue, automation health, issuances by source, expiry horizon, compliance, revocation coverage, hierarchy, latest operations, authorities and HSM), shown, hidden and reordered per user
+- **Inspector** - Objects open in a tabbed dock beside or under every list, several at a time; the address keeps them, so a reload or a shared link reopens the same view
+- **Detached Windows** - A certificate, an authority or a request opens in its own window over the page
+- **Compare** - Two to four certificates side by side, the differences marked
+- **Search** - Ctrl K lists pages, actions and objects
+- **Certificate Comment** - A plain-text comment on each certificate, found by the list and the search
+- **Two Themes** - Atelier and Aurore, each dark, light or following the system; see [Themes](Themes)
 - **Real-time Updates** - WebSocket-based live refresh
-- **Responsive Design** - Mobile-first with adaptive layouts
-- **Contextual Help** - Help modals on every page
-- **9 Languages** - EN, FR, DE, ES, IT, PT, UK, ZH, JA
+- **Responsive Design** - Phone and tablet layouts, with a module picker on a phone
+- **Built-in Help** - Help of the current page in a dialog, and a full guide in its own tab, in English, French, Spanish, Russian and Chinese
+- **10 Languages** - EN, FR, DE, ES, IT, PT, UK, RU, ZH, JA
 
 ---
 
@@ -157,7 +180,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [OCSP Responder](OCSP-Responder)
 - [ACME Protocol Support](ACME-Support)
 - [EST Protocol](EST-Protocol)
-- [TSA — Timestamp Authority](TSA-Timestamp-Authority)
+- [TSA (Timestamp Authority)](TSA-Timestamp-Authority)
 - [Certificate Transparency](Certificate-Transparency)
 - [Microsoft CA Integration](Microsoft-CA-Integration)
 - [Windows Autoenrollment](Windows-Autoenrollment)
@@ -170,8 +193,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [HSM Support](HSM-Support)
 
 ### User Interface
-- [Dashboard Overview](Dashboard)
-- [Theme Customization](Themes)
+- [Overview (Dashboard)](Dashboard)
+- [Themes](Themes)
 - [User Settings](User-Settings)
 - [Audit Logs](Audit-Logs)
 
@@ -193,6 +216,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - [User Groups](User-Groups)
 - [System Configuration](System-Config)
 - [Database Backend](Database-Backend)
+- [High Availability](High-Availability)
 - [Backup & Restore](Backup-Restore)
 - [Monitoring](Monitoring)
 - [Notifications](Notifications)
@@ -210,26 +234,40 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ## Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:2.254.1`
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:2.254.1`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.254.1/ucm_2.254.1_all.deb`
-- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.254.1/ucm-2.254.1-1.fc43.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v2.254.1/ucm-el9-2.254.1-1.el9.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:3.0` (or `:3` to follow the 3.x releases, `:3.0-fips` and `:3-fips` for the FIPS image)
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:3.0`
+- **Helm**: `helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.0.0`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.0/ucm_3.0_all.deb`
+- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.0/ucm-3.0-1.fc43.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.0/ucm-el9-3.0-1.el9.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 10): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.0/ucm-el10-3.0-1.el10.noarch.rpm`
 
 ### Access
 - **Web UI**: `https://your-server:8443`
-- **Default Credentials**: `admin` / `changeme123` ⚠️ **You must change on first login!**
+- **First login**: `admin`, with the password you provided at installation or the one UCM generated at its first start: `sudo cat /opt/ucm/data/initial-admin-password` (Docker: `docker exec ucm cat /opt/ucm/data/initial-admin-password`). A generated password must be changed at first login. There is no default password. See [Installation Guide](Installation-Guide#first-access).
 - **GitHub**: [NeySlim/ultimate-ca-manager](https://github.com/NeySlim/ultimate-ca-manager)
 - **Docker Hub**: [neyslim/ultimate-ca-manager](https://hub.docker.com/r/neyslim/ultimate-ca-manager)
 
 ---
 
+## Upgrading from 2.x
+
+- **Start from 2.254.** UCM 3.0 upgrades a database last started by UCM 2.254 (any 2.254.N), nothing older: from an earlier 2.x, install 2.254 and start it once first. The DEB and RPM packages refuse to install over a UCM older than 2.254.
+- **Docker asks first.** The `latest` tag now points to 3.0. Started on a 2.254 database, the image stops without changing anything until `UCM_ACCEPT_MAJOR_UPGRADE=3` is set; to stay on 2.x, use the tag `2`.
+- **Back up first.** A SQLite database is copied before the upgrade (`ucm.db.2.254-before-3.0`); a PostgreSQL database is not, so run `pg_dump` first. Keep a backup archive taken by 2.254 too: 2.254 cannot read the archives 3.0 writes.
+- **Approval policies now hold protocol requests**, and some API answers change (decimal `serial_number`, Windows enrollment profiles, `202` jobs for long backups and restores).
+
+Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md#upgrading-to-v30) before you upgrade.
+
+---
+
 ## What's New
 
+- **[UCM 3.0 Phare release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.0.md)**: what the 3.0 release brings and how to upgrade from 2.x
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
-- **[Recently shipped](Roadmap#recently-shipped)**: one line per recent version, from 2.233 to 2.251
-- **[Release Notes Archive](Release-Notes-Archive)**: highlights and notes of older versions
+- **[Recently shipped](Roadmap#recently-shipped)**: UCM 3.0 Phare and the 2.254.N security updates
+- **[Release Notes Archive](Release-Notes-Archive)**: highlights and notes of older versions, one line per version from 2.233 to 2.254
 
 ---
 
@@ -237,13 +275,13 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 2.254.1 |
-| Previous Stable | 2.249 |
+| Latest Stable | 3.0 (UCM 3.0 Phare) |
+| 2.x maintenance | 2.254.N, security fixes only |
 | Python | 3.12+ (3.13 compatible) |
-| Platform | Linux, Docker (multi-arch) |
+| Platform | Linux (DEB, RPM), Docker (amd64, arm64), Kubernetes (Helm chart) |
 | License | AGPL-3.0-only (commercial licence available) |
 | Repository | [GitHub](https://github.com/NeySlim/ultimate-ca-manager) |
-| Docker Registry | [GHCR](https://github.com/NeySlim/ultimate-ca-manager/pkgs/container/ultimate-ca-manager) |
+| Docker Registry | [Docker Hub](https://hub.docker.com/r/neyslim/ultimate-ca-manager), [GHCR](https://github.com/NeySlim/ultimate-ca-manager/pkgs/container/ultimate-ca-manager) |
 
 ---
 
@@ -264,5 +302,5 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 
 ---
 
-**Last Updated**: 2026-10-19  
+**Last Updated**: 2026-11-25  
 **Maintained By**: NeySlim

@@ -1,13 +1,13 @@
 # Database Backend
 
-**Version:** 2.254.1
+**Version:** 3.0
 
 UCM supports two database backends:
 
 | Backend     | Default | Use case                                 |
 |-------------|---------|------------------------------------------|
 | SQLite      | ✅ yes  | Single-node, simple, zero-config         |
-| PostgreSQL  | opt-in  | Managed or replicated database, larger PKIs |
+| PostgreSQL  | opt-in  | Managed or replicated database, larger PKIs, [high availability](High-Availability) |
 
 The backend is selected at runtime via the `DATABASE_URL` environment variable. When unset, UCM uses the bundled SQLite database at `${DATA_DIR}/ucm.db`.
 
@@ -24,6 +24,11 @@ The backend is selected at runtime via the `DATABASE_URL` environment variable. 
 
 - **PostgreSQL ≥ 13** (older versions are explicitly rejected by `Test connection`)
 - A pre-existing empty database and a user with `CREATE` privileges on it
+- **A UTF8 database** (since 3.0): UCM refuses to start on any other encoding and names it (`SHOW server_encoding;` tells it). A cluster created under the C or POSIX locale makes its databases `SQL_ASCII` by default, so create the database with `ENCODING 'UTF8'` and `TEMPLATE template0`:
+  ```sql
+  CREATE USER ucm WITH PASSWORD 'strong-password';
+  CREATE DATABASE ucm OWNER ucm ENCODING 'UTF8' TEMPLATE template0;
+  ```
 - Network reachability from UCM to the PostgreSQL server (port 5432 by default)
 
 Since v2.252 UCM connects with **psycopg 3** only, bundled in DEB, RPM and Docker images; psycopg2 is no longer shipped, and every PostgreSQL URL above reaches psycopg 3. psycopg 3 sends values apart from the statement, so a database error that quotes the statement no longer carries them, and SQLAlchemy 2.1 is accepted.
@@ -38,18 +43,25 @@ UCM can run in an existing schema other than `public`, selected by a `search_pat
 
 Database errors do not quote the values bound to a statement, in the logs or in API messages, since v2.249: an unencrypted private key could otherwise land there. Since v2.251, on PostgreSQL, the quoted statement, the refused row of a NOT NULL or CHECK violation and the input a data error quotes are removed as well; the error's first line, its other DETAIL lines (a duplicate key, for instance), HINT and SQLSTATE are kept. Since v2.252 the message is rebuilt from the error's fields, so the masking no longer depends on the server's language (`lc_messages`), and a data error keeps only its SQLSTATE.
 
-> **Admin lockout fix (v2.141)** — switching the active backend from PostgreSQL back to SQLite no longer locks out the admin account. The password hash from the SQLite source-of-truth is preserved across the swap and the in-process SQLAlchemy session pool is rebuilt before the next login attempt. Previously the swap could leave a stale connection pool pointing at the old backend, causing the next admin login to fail with `Invalid credentials`.
+> **Admin lockout fix (v2.141).** Switching the active backend from PostgreSQL back to SQLite no longer locks out the admin account. The password hash from the SQLite source-of-truth is preserved across the swap and the in-process SQLAlchemy session pool is rebuilt before the next login attempt. Previously the swap could leave a stale connection pool pointing at the old backend, causing the next admin login to fail with `Invalid credentials`.
+
+## SQLite in WAL mode (3.0)
+
+Since 3.0 the SQLite database (`/opt/ucm/data/ucm.db`) runs in write-ahead logging: UCM switches it at its first start, and `ucm.db-wal` (writes not yet folded into the file) and `ucm.db-shm` sit beside it. Reads never wait for a write; a write that meets another one waits up to 5 seconds without holding the web worker, then answers `503` with `Retry-After`. Keep the database on a local filesystem: SQLite's WAL does not work over a network filesystem.
+
+- **Copies.** The last writes can be in `ucm.db-wal` only: a copy of the database takes the `-wal` file with it (see [Backup & Restore](Backup-Restore#full-filesystem-snapshot-optional)). Never delete `ucm.db-wal` or `ucm.db-shm` while UCM may run.
+- **Statistics.** **Settings → Database → Optimize Database** runs `VACUUM`, then a bounded `ANALYZE` (`PRAGMA analysis_limit = 1000`), so the write lock stays short on a large database. The scheduled task *Database statistics* (`sqlite_statistics`, **Settings → Scheduler**) refreshes them every hour. On PostgreSQL, whose autovacuum keeps its statistics, the task does not exist and **Optimize Database** runs `VACUUM ANALYZE`.
 
 ## Settings → Database
 
-The **Settings → Database** section shows:
+The **Settings → Database** section shows the **Current database**:
 
-- **Active backend** — `sqlite` or `postgresql`
-- **Database size** — file size (SQLite) or `pg_database_size` (PG)
-- **Table count** — non-system tables
-- **Version** — the database engine version (for example `SQLite 3.46.1`)
+- **Type**: `sqlite` or `postgresql`
+- **Size**: file size (SQLite) or `pg_database_size` (PG)
+- **Tables**: non-system tables
+- **Version**: the database engine version (for example `SQLite 3.46.1`)
 
-Three actions are available:
+Under **Switch / migrate database**, three actions take a **Target DATABASE_URL**: **Test**, **Switch (no migration)** and **Migrate data and switch**.
 
 ### 1. Test connection
 
@@ -58,6 +70,8 @@ Validates a `DATABASE_URL` before applying it. For PostgreSQL, this also reads `
 ### 2. Switch backend
 
 Persists `DATABASE_URL` to `/etc/ucm/ucm.env` (DEB/RPM only) and restarts the service. Only the sign-in tables (users, roles, SSO, MFA) are copied to the target so you can log in again; the rest of the data is not migrated: use **Migrate data and switch** for that.
+
+Since 3.0 the switch refuses (409, `ucm.env` unchanged) a target this release could not start on: accounts from a release older than 2.254, or a 2.254 database without accounts; switching back to SQLite checks the file the same way. Retrying a switch cut short on the same target resumes it: a transient failure (lost connection, deadlock, locked database) answers 503 and can be retried as it is.
 
 > **Docker:** the container cannot persist `/etc/ucm/ucm.env`. Set `DATABASE_URL` in your `docker-compose.yml` or `docker run -e` and restart the container.
 
@@ -174,14 +188,14 @@ The container cannot persist `ucm.env`, so the migration copies and verifies the
 Leave `DATABASE_URL` unset. UCM uses `${DATA_DIR}/ucm.db`. Use the standard backup tooling.
 
 ### PostgreSQL backend
-1. Provision an empty PG database (`CREATE DATABASE ucm OWNER ucm;`).
-2. On a freshly installed UCM: set `DATABASE_URL` and start — the schema is created automatically.
+1. Provision an empty UTF8 PG database (`CREATE DATABASE ucm OWNER ucm ENCODING 'UTF8' TEMPLATE template0;`).
+2. On a freshly installed UCM: set `DATABASE_URL` and start UCM; the schema is created automatically.
 3. On an existing SQLite UCM: use **Settings → Database → Migrate data and switch** to copy SQLite → PG; it switches the backend at the end, no separate Switch is needed.
 
-PostgreSQL makes the data durable and replicable, but the application still runs as one instance: never point two UCM instances at the same database. Its built-in scheduler (CRL refresh, auto-renewal, webhook delivery, scheduled backups) would run every task twice on a second instance. A high-availability mode is planned.
+Never point two single instances at the same database: each one's scheduler (CRL refresh, auto-renewal, webhook delivery, scheduled backups) would run every task. To run several nodes on one PostgreSQL database, use the high-availability mode of UCM 3.0 Phare (`UCM_HA=1`), where one elected node runs the scheduled tasks: see [High Availability](High-Availability). Move the installation to PostgreSQL first, still as a single node: in HA mode the backend switch and the data migration are refused (`409`, `ha_mode`).
 
 ### Reversibility (PostgreSQL → SQLite)
-Same workflow in the other direction — set `DATABASE_URL` to the SQLite URL, run `Migrate data`, then switch.
+Same workflow in the other direction: set `DATABASE_URL` to the SQLite URL, run `Migrate data`, then switch.
 
 ## Testing on PostgreSQL
 
@@ -189,9 +203,15 @@ Since v2.251 the CI also runs the application tests (ACME, backup and restore, m
 
 ## Backup considerations
 
-The standard **Settings → Backup** workflow reads from the **active backend** and produces an encrypted, backend-independent export (see [Backup-Restore](Backup-Restore)) — it works the same whether UCM runs on SQLite or PostgreSQL. Use platform-native tools (`pg_dump` / `pg_restore`) if you additionally want a raw database snapshot independent of UCM.
+The standard **Settings → Backup** workflow reads from the **active backend** and produces an encrypted, backend-independent export (see [Backup-Restore](Backup-Restore)); it works the same whether UCM runs on SQLite or PostgreSQL. Use platform-native tools (`pg_dump` / `pg_restore`) if you additionally want a raw database snapshot independent of UCM.
 
 ## Troubleshooting
+
+### UCM refuses to start: the PostgreSQL database is not UTF8
+The log names the database's encoding (often `SQL_ASCII`). Create a UTF8 database as shown in [Requirements](#requirements), move the data into it and point `DATABASE_URL` at it.
+
+### A write answers 503 with `Retry-After` on SQLite
+Another write held the database for more than 5 seconds (a large import, a restore, an optimization). The client may retry after the delay; frequent occurrences call for PostgreSQL.
 
 ### `Test connection` says "PostgreSQL 12 is not supported. UCM requires PostgreSQL 13 or newer."
 Upgrade your PostgreSQL server. UCM does not support PG < 13 due to JSON/sequence behaviour.
@@ -226,6 +246,7 @@ Then `docker compose up -d`.
 
 ## See also
 
-- [Configuration](Configuration) — full environment variable reference
-- [Installation Guide](Installation-Guide) — DEB / RPM / Docker setup
-- [Backup-Restore](Backup-Restore) — database backup workflow
+- [Configuration](Configuration): full environment variable reference
+- [Installation Guide](Installation-Guide): DEB / RPM / Docker setup
+- [Backup-Restore](Backup-Restore): database backup workflow
+- [High Availability](High-Availability): several nodes on one PostgreSQL database

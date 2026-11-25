@@ -7,7 +7,7 @@ This guide covers building Ultimate Certificate Manager from source code.
 ### System Requirements
 
 **Operating Systems:**
-- Any system with Python 3.12+ and Node.js 20.19+ or 22.12+ (for example Ubuntu 24.04, Debian 13, Fedora 43, RHEL/Rocky/Alma 9 with `python3.12`)
+- Any system with Python 3.12+ and Node.js 20.19+ or 22.12+ (for example Ubuntu 24.04, Debian 13, Fedora 43, RHEL/Rocky/Alma 9 with `python3.12`, RHEL/Rocky/Alma 10); the project's CI and the Docker image run Python 3.13
 - The packages built here install on the platforms listed in the [Installation Guide](Installation-Guide)
 
 **Hardware:**
@@ -76,7 +76,7 @@ git clone https://github.com/NeySlim/ultimate-ca-manager.git
 cd ultimate-ca-manager
 
 # Or clone a specific release (latest: https://github.com/NeySlim/ultimate-ca-manager/releases/latest)
-git clone --branch v2.244 https://github.com/NeySlim/ultimate-ca-manager.git
+git clone --branch v3.0 https://github.com/NeySlim/ultimate-ca-manager.git
 cd ultimate-ca-manager
 ```
 
@@ -84,11 +84,11 @@ cd ultimate-ca-manager
 
 ```bash
 # Download release tarball
-wget https://github.com/NeySlim/ultimate-ca-manager/archive/refs/tags/v2.244.tar.gz
+wget https://github.com/NeySlim/ultimate-ca-manager/archive/refs/tags/v3.0.tar.gz
 
 # Extract
-tar -xzf v2.244.tar.gz
-cd ultimate-ca-manager-2.244
+tar -xzf v3.0.tar.gz
+cd ultimate-ca-manager-3.0
 ```
 
 ## Build Process
@@ -131,13 +131,13 @@ The frontend is built with Vite and outputs to `frontend/dist/`.
 
 ### 4. Initialize Database
 
-The database (SQLite) is automatically initialized on first startup. Migrations in `backend/migrations/` run automatically.
+The database (SQLite) is automatically initialized on first startup, in WAL mode. Migrations in `backend/migrations/` run automatically. The first start also creates the `admin` account: with neither `INITIAL_ADMIN_PASSWORD_FILE` nor `INITIAL_ADMIN_PASSWORD` set, its password is generated into `initial-admin-password` in the data directory and must be changed at first login (there is no default password).
 
 The data directory is `DATA_DIR`: `/opt/ucm/data` under the DEB, the RPM and the Docker image, `data/` at the repository root for a source checkout that sets nothing. The database is `ucm.db` in that directory.
 
 ### 5. Start UCM
 
-UCM uses Gunicorn as the application server, driven by the bundled `backend/gunicorn_config.py` (binds `0.0.0.0:8443`, single gevent WebSocket worker, TLS cert/key from `$DATA_DIR/https_cert.pem` / `https_key.pem`, `DATA_DIR` defaulting to `/opt/ucm/data` here, or the `HTTPS_CERT_PATH` / `HTTPS_KEY_PATH` environment variables). `SECRET_KEY` must be set (in `/etc/ucm/ucm.env` or `.env` at the repository root):
+UCM uses Gunicorn as the application server, driven by the bundled `backend/gunicorn_config.py` (binds `0.0.0.0:8443`, or the address in `HOST` such as `::` for dual stack, single gevent WebSocket worker, TLS cert/key from `$DATA_DIR/https_cert.pem` / `https_key.pem`, `DATA_DIR` defaulting to `/opt/ucm/data` here, or the `HTTPS_CERT_PATH` / `HTTPS_KEY_PATH` environment variables). `SECRET_KEY` must be set (in `/etc/ucm/ucm.env` or `.env` at the repository root):
 
 ```bash
 export DATA_DIR=/opt/ucm/data
@@ -203,9 +203,9 @@ UCM uses session-based authentication (not JWT). Configuration is managed via `/
 
 ### 3. Install
 
-For a production host, build and install the DEB or RPM package (below) rather than copying files by hand. The package creates the `ucm` user, the virtual environment in `/opt/ucm/venv`, `/etc/ucm/ucm.env` with generated secrets, and the hardened systemd unit (`packaging/debian/ucm.service` or `packaging/rpm/ucm.service`, installed in `/lib/systemd/system` or `/usr/lib/systemd/system`).
+For a production host, build and install the DEB or RPM package (below) rather than copying files by hand. The package creates the `ucm` user, the virtual environment in `/opt/ucm/venv`, `/etc/ucm/ucm.env` with generated secrets, and the hardened systemd unit (`packaging/systemd/ucm.service`, one unit for both packages, installed in `/lib/systemd/system` or `/usr/lib/systemd/system`).
 
-> **Note:** the worker count is fixed to `workers = 1` in `gunicorn_config.py`: a single gevent worker is required for WebSocket broadcast across browser tabs. Do not override it with `--workers`.
+> **Note:** the worker count is fixed to `workers = 1` in `gunicorn_config.py`: a single gevent worker is required for WebSocket broadcast across browser tabs. Do not override it with `--workers`. To run several instances, use the HA mode instead (`UCM_HA=1`, see [High Availability](High-Availability)).
 
 ## Building Packages
 
@@ -222,9 +222,9 @@ sudo apt install -y dpkg-dev debhelper dh-python
 ls -l ../ucm_*_all.deb
 ```
 
-### RPM Package (Fedora, RHEL/Rocky/Alma 9)
+### RPM Package (Fedora, RHEL/Rocky/Alma 9 and 10)
 
-`packaging/scripts/build-rpm.sh` builds from `packaging/rpm/ucm.spec` (version from `VERSION`, or as first argument). Built on Fedora it gives the `fc43` package; built on an EL9 host it gives the `el9` package, which depends on `python3.12`.
+`packaging/scripts/build-rpm.sh` builds from `packaging/rpm/ucm.spec` (version from `VERSION`, or as first argument). Built on Fedora it gives the `fc43` package; built on an EL9 host it gives the `el9` package, which depends on `python3.12`; built on an EL10 host it gives the `el10` package, which depends on the system `python3` (3.12).
 
 ```bash
 sudo dnf install -y rpm-build
@@ -238,7 +238,7 @@ ls -l ~/rpmbuild/RPMS/noarch/ucm-*.rpm
 
 **Build Image:**
 
-The `Dockerfile` copies the prebuilt `frontend/dist/`, so build the frontend first (step 3 above).
+The `Dockerfile` copies the prebuilt `frontend/dist/`, so build the frontend first (step 3 above). It also needs BuildKit, for the standard image as for the FIPS one: its `RUN --mount` steps are refused by the legacy builder ("the --mount option requires BuildKit"). Docker uses BuildKit when its buildx plugin is installed (`docker buildx version`).
 
 ```bash
 # Build the frontend, then the image
@@ -277,7 +277,7 @@ pytest
 ### Pre-commit Hooks
 
 The pre-commit hook (`scripts/pre-commit`, installed by hand into `.git/hooks`) runs before each commit:
-- **i18n sync**: validates all 9 locale files are in sync
+- **i18n sync**: validates that the 10 locale files are in sync
 - **Frontend tests**: runs the Vitest tests of the touched modules
 - **Backend tests**: runs the pytest tests of the touched modules
 
@@ -286,6 +286,10 @@ The pre-commit hook (`scripts/pre-commit`, installed by hand into `.git/hooks`) 
 ```bash
 # Check health and version (HTTPS, port 8443)
 curl -k https://localhost:8443/api/v2/health
+
+# Readiness and liveness, as load balancers and Kubernetes probe them
+curl -k https://localhost:8443/health/ready
+curl -k https://localhost:8443/health/live
 ```
 
 ## Build Troubleshooting
@@ -351,7 +355,7 @@ python3 -O -m compileall backend/
 
 ### GitHub Actions
 
-The project's own pipelines are in `.github/workflows/`: `tests.yml` runs the backend and frontend suites, `build-release.yml` builds the DEB, the two RPMs (Fedora 43 and AlmaLinux 9 containers) and the multi-arch Docker images on a release tag. Use them as the reference for a CI of your own.
+The project's own pipelines are in `.github/workflows/`: `tests.yml` runs the backend and frontend suites (on SQLite and PostgreSQL), the HA bench and the Helm chart checks; `build-release.yml` builds, on a release tag, the DEB, the three RPMs (Fedora 43, AlmaLinux 9 and AlmaLinux 10 containers), the multi-arch standard and FIPS Docker images, a CycloneDX SBOM per deliverable and the Helm chart. Use them as the reference for a CI of your own. The SBOM format is described in [docs/SBOM.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/SBOM.md).
 
 ## See Also
 

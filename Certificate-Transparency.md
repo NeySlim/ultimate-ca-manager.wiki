@@ -14,7 +14,7 @@ UCM can submit the certificates it issues to CT logs, and embed the resulting SC
 
 ### Settings
 
-**Settings → Certificate Transparency** (admin):
+**Settings** > **Certificate Transparency** (admin; `/settings?tab=ct` opens the section). The section's changes are stored with the save bar of the Settings page.
 
 | Setting | Effect |
 |---------|--------|
@@ -34,16 +34,16 @@ An already issued certificate can be submitted with `POST /api/v2/certificates/<
 
 ### Display
 
-The certificate detail view lists the SCTs UCM recorded for the certificate (log URL and timestamp); embedded SCTs are recorded only for certificates issued from the issue form and renewals, and the extensions list shows whether an SCT list extension is present.
+In the certificate's inspector, **Overview** > **More details** > **Fingerprints** lists under **CT SCTs** the log of each SCT UCM recorded for the certificate, each URL in a chip that copies it, or "No SCTs, not submitted to CT logs"; embedded SCTs are recorded only for certificates issued from the issue form and renewals. The **Extensions** tab shows whether a Signed Certificate Timestamps (SCT) list extension is present. Manual submission has no button: use the API above.
 
 ## CT in the PKI Ecosystem
 
 ### Why CT Matters
 
-1. **Transparency** — All publicly trusted certificates are logged and auditable
-2. **Detection** — Domain owners can monitor logs for unauthorized certificates
-3. **Accountability** — CAs that misissue certificates can be identified
-4. **Browser requirements** — Chrome, Safari, and other browsers require SCTs for trusted certificates
+1. **Transparency**: All publicly trusted certificates are logged and auditable
+2. **Detection**: Domain owners can monitor logs for unauthorized certificates
+3. **Accountability**: CAs that misissue certificates can be identified
+4. **Browser requirements**: Chrome, Safari, and other browsers require SCTs for trusted certificates
 
 ### CT Requirements by Browser
 
@@ -58,15 +58,15 @@ The certificate detail view lists the SCTs UCM recorded for the certificate (log
 CT is primarily relevant for **publicly trusted certificates**. For internal/private PKI:
 
 - Internal CAs are not required to log to public CT logs
-- Private CT logs can be deployed for internal audit purposes. UCM checks a log's TLS certificate against the Mozilla roots bundled with Python, not the system store: for a log served under an internal CA, point `REQUESTS_CA_BUNDLE` at a PEM bundle that includes it, in `/etc/ucm/ucm.env` (or the container environment), then restart UCM
+- Private CT logs can be deployed for internal audit purposes. UCM checks a log's TLS certificate against the Mozilla roots bundled with Python, not the system store: for a log served under an internal CA, point `REQUESTS_CA_BUNDLE` at a PEM bundle that includes it, in `ucm.env` (in `/etc/ucm`, or the `UCM_CONFIG_DIR` directory) or the container environment, then restart UCM (on every node in [High Availability](High-Availability) mode)
 - UCM issues certificates without SCTs unless CT is configured (see above)
 
 ## Monitoring Certificate Transparency
 
 ### External CT Monitoring Tools
 
-- [crt.sh](https://crt.sh) — Search CT logs for certificates issued to your domains
-- [Google CT Dashboard](https://transparencyreport.google.com/https/certificates) — Google's CT log statistics
+- [crt.sh](https://crt.sh): Search CT logs for certificates issued to your domains
+- [Google CT Dashboard](https://transparencyreport.google.com/https/certificates): Google's CT log statistics
 
 ### Setting Up Monitoring
 
@@ -78,7 +78,7 @@ To detect unauthorized certificate issuance for your domains:
 
 ## See Also
 
-- [Certificate Operations](Certificate-Operations) — Managing certificates
-- [Certificate Discovery](Certificate-Discovery) — Discovering certificates on your network
-- [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) — Certificate Transparency specification
-- [RFC 9162](https://www.rfc-editor.org/rfc/rfc9162) — Certificate Transparency Version 2.0
+- [Certificate Operations](Certificate-Operations): Managing certificates
+- [Certificate Discovery](Certificate-Discovery): Discovering certificates on your network
+- [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962): Certificate Transparency specification
+- [RFC 9162](https://www.rfc-editor.org/rfc/rfc9162): Certificate Transparency Version 2.0

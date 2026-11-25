@@ -1,5 +1,5 @@
 # API Documentation
 
-> **This page has moved.** The maintained REST API documentation lives at **[API Reference](API-Reference)**.
+> **This page has moved.** The maintained REST API documentation lives at **[API Reference](API-Reference)**, which covers the most used routes. Every route of UCM 3.0, with its fields and answers, is described in [docs/API_REFERENCE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md) in the repository.
 >
-> Each instance serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, but that spec describes only a few routes: this page and [API Reference](API-Reference) are the reference.
+> Each instance serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, but that specification describes only the WebSocket events route, not the REST routes: use the two references above.

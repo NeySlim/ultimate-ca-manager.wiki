@@ -1,25 +1,29 @@
 # Monitoring
 
-Ultimate Certificate Manager can be monitored through its dashboard, health endpoints, an opt-in Prometheus endpoint, logs and real-time WebSocket events.
+**Version:** 3.0
 
-## Dashboard Monitoring
+Ultimate Certificate Manager can be monitored through its Overview page and status bar, health endpoints, an opt-in Prometheus endpoint, logs and real-time WebSocket events.
 
-### Real-Time Status
+## Overview Monitoring
 
-The main dashboard displays:
-- **Statistics**: total certificates (expired and revoked included), CAs, pending CSRs, ACME accounts
-- **Status Distribution**: valid, expiring (30 days), expired and revoked certificates
-- **Next Expiry**: the six valid certificates that expire soonest
-- **Recent CAs**: the latest CAs, Root or Sub
-- **Recent Activity**: the whole audit trail with `read:audit`; without it, your own events only (v2.252)
-- **System Health**: WebSocket, database, API and service badges (ACME, SCEP, EST, OCSP, CRL, TSA, auto-renewal, SMTP, webhooks)
+### The Overview page
 
-### Expiration Alerts
+Since UCM 3.0 Phare the home page, **Overview**, opens on four figures, each with its trend or split:
 
-Visual indicators:
-- 🔴 **Critical** (< 7 days): Red highlighting
-- 🟡 **Warning** (< 30 days): Yellow highlighting
-- 🟢 **Healthy** (> 30 days): Green status
+- **Certificates**: issued over 30 days and active
+- **To handle**: the work queue, critical items first
+- **Expiring within 30 days**
+- **Failures today**: ACME, SCEP and EST failures of the UTC day
+
+Below them, nine cards: **To handle** (the work queue, with its row actions), **Automation health** (ACME, SCEP and EST successes and failures over 30 days, and the state of the TSA, scheduler, e-mail, webhooks and auto-renewal), **Issuances by source**, **Expiry horizon**, **Compliance**, **Revocation coverage**, **Hierarchy**, **Latest operations** and **Authorities and HSM**. **Cards** shows, hides and reorders them, and the layout is saved per user. Counters and chart bars open the certificate list filtered to exactly what they count. **Latest operations** shows the whole audit trail with `read:audit`; without it, your own events only.
+
+![Overview: four figures and the automation health and issuance cards](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard.png)
+
+The cards read `GET /api/v2/dashboard/queue`, `/health`, `/compliance`, `/issuance`, `/expirations` and `/revocation` (scope `read:dashboard`, held by every built-in role), which a monitoring script can call with an API key.
+
+### Status bar
+
+The status bar at the bottom of every page names the version and whether the service is running, holds the live connection indicator, and links what is pending or running: approvals, items to act on, a backup, restore or audit check in progress. In [HA mode](High-Availability) it also names the node that answers, whether it leads, and the state of the cluster. When the network or a cluster node goes silent, a banner says what still works.
 
 ## System Monitoring
 
@@ -44,11 +48,11 @@ Responses (no authentication required):
 
 | Endpoint | Body | HTTP status |
 |----------|------|-------------|
-| `/health` | `{"status": "ok", "service": "ucm", "version": "2.254.1", "started_at": ..., "websocket": true, "fips_active": false}`, plus `"safe_mode": true` when the master key is missing | always `200` while the process answers |
-| `/health/ready` | `{"status": "ready" or "not_ready", "checks": {"database": {...}, "filesystem": {...}}}` (and `redis` when configured) | `200` when ready, `503` otherwise |
-| `/health/live` | `{"status": "alive", "service": "ucm"}` | `200` |
+| `/health` | `{"status": "ok", "service": "ucm", "version": "3.0", "started_at": ..., "websocket": true, "fips_active": false, "ha": false, "node_id": "...", "leader": true}`, plus `"safe_mode": true` and `safe_mode_reason` when the master key is missing; in HA mode also `cluster` (`leader_node_id`, `nodes`, `stale`) and `maintenance` | always `200` while the process answers |
+| `/health/ready` | `{"status": "ready" or "not_ready", "checks": {"database": {...}, "filesystem": {...}}}` (and `redis` when configured, `cluster` in HA mode); `"status": "safe_mode"` in safe mode, `"maintenance"` during an HA restore | `200` when ready, `503` otherwise (safe mode: `200` on a single node with every check passing, `503` in HA) |
+| `/health/live` | `{"status": "alive", "service": "ucm"}`, without reading the database | `200` |
 
-Use `/health/ready` for monitoring: `/health` does not test the database.
+Use `/health/ready` for monitoring and load balancers: `/health` does not test the database. Its database check gives up after 5 seconds when the server neither answers nor refuses, so a frozen database gives a `503` rather than a hanging probe. Use `/health/live` for liveness probes: it never restarts a node for a database outage. The Helm chart probes `/health/ready` and `/health/live`.
 
 ### WebSocket Real-Time Events
 
@@ -74,7 +78,7 @@ The application log is written to `/var/log/ucm/ucm.log` on DEB and RPM installs
 
 ### System Logs viewer (v2.232+)
 
-Administrators can read the server logs from the interface under **System Logs** (admin section of the sidebar), without SSH:
+Administrators can read the server logs from the interface under **Modules → Administration → System Logs**, without SSH; since 3.0 the page reads as the same journal as the Activity page:
 
 - **Source:** application log, gunicorn access and error streams, and the systemd journal where it exists
 - **Filters:** subsystem, minimum level (INFO by default), time window, a search text and an exclusion text (plain substrings, case-insensitive)
@@ -91,7 +95,7 @@ Reading the log is restricted to administrators and deliberately not audited (th
 ### Diagnostic Log Bundle (v2.179+)
 
 Instead of gathering logs by hand over SSH, admins can download a ready-made
-support bundle from the UI: **Settings → About → Diagnostic → Download**.
+support bundle from the UI: **Settings → About → Diagnostic → Log bundle → Download**.
 
 **Contents of the ZIP:**
 
@@ -145,7 +149,7 @@ du -h /opt/ucm/data/ucm.db
 
 UCM exposes an **opt-in**, bearer-gated `/metrics` endpoint in the Prometheus exposition format.
 
-**Enable it** in **Settings → General → Prometheus metrics**: click **Generate** to create a token, then **Enable**. The token is shown only once — copy it into your Prometheus scrape config. You can **Rotate** or **Disable** it at any time. While no token is configured the endpoint returns `404` (disabled).
+**Enable it** in **Settings → General → Prometheus metrics**: click **Generate** to create a token, then **Enable**. The token is shown only once: copy it into your Prometheus scrape config. You can **Rotate** or **Disable** it at any time. While no token is configured the endpoint returns `404` (disabled).
 
 **Scrape** with the token as a bearer credential:
 ```bash
@@ -184,9 +188,11 @@ scrape_configs:
 
 ## Background Task Scheduler (v2.170+)
 
-**Settings → Scheduler** lists UCM's background tasks with their **status**, **last run**, **last duration** and **failure count**, and lets an admin **Run now** on demand. Covered tasks include expiry checks, CRL refresh, webhook delivery, scheduled backups and certificate auto-renewal.
+**Settings → Scheduler** lists UCM's background tasks with their **status**, **last run**, **last duration** and **failure count**; a task opens in the inspector, where an admin can **Run now**. Covered tasks include expiry checks, CRL refresh, webhook delivery, scheduled backups and certificate auto-renewal.
 
-Since v2.251 the tasks run in a dedicated [scheduler process](Architecture#scheduler-process-v2251), and the page shows the status that process last published. When it has not published for two passes (two minutes), the page warns that the status may be out of date, `GET /api/v2/system/scheduler` answers `"stale": true`, and `ucm_scheduler_state_stale` turns to `1`: alert on it. **Run now** waits up to 30 seconds for the result; a longer task is reported as started and still running.
+Since v2.251 the tasks run in a dedicated [scheduler process](Architecture#scheduler-process), and the page shows the status that process last published. When it has not published for two passes (two minutes), the page warns that the status may be out of date, `GET /api/v2/system/scheduler` answers `"stale": true`, and `ucm_scheduler_state_stale` turns to `1`: alert on it. **Run now** waits up to 30 seconds for the result; a longer task is reported as started and still running.
+
+In [HA mode](High-Availability) only the leader runs the scheduled tasks, and the page shows the status it publishes; **Run now** works from any node and asks the leader. The one task that runs on every node, `update_result`, shows the runs of the node that answers.
 
 ## ACME/SCEP Monitoring
 
@@ -291,7 +297,7 @@ grep "Email sent" /var/log/ucm/ucm.log | tail -10
 
 ### Failed Authentication Attempts
 
-Failed logins are recorded in the audit log with the action `login_failure` (**Audit Logs**, or forward the audit trail to syslog). The application log only records lockouts:
+Failed logins are recorded in the audit log with the action `login_failure` (the **Activity** page, or forward the audit trail to syslog). The application log only records lockouts:
 
 ```bash
 # Accounts locked after too many failures (local and LDAP)
@@ -345,7 +351,7 @@ Services to monitor:
 
 ### Email Alerts
 
-Certificate expiry alerts are configured under **Settings → Email** (thresholds 30, 14, 7 and 1 days by default). E-mail notifications also exist for issued and revoked certificates and new CAs. UCM has no e-mail alert for system errors; use the health endpoints and the metrics for that.
+Certificate expiry alerts are configured under **Settings → SMTP → Expiry Alerts** (thresholds 30, 14, 7 and 1 days by default). E-mail notifications also exist for issued and revoked certificates and new CAs. UCM has no e-mail alert for system errors; use the health endpoints and the metrics for that.
 
 ### Webhook Integration
 
@@ -356,12 +362,14 @@ Webhooks are configured under **Settings → Webhooks**; see [Notifications](Not
 ### Verify Backup Status
 
 ```bash
-# List backups
+# List backups (single node)
 ls -lh /opt/ucm/data/backups/
 
 # Check latest backup
 ls -lt /opt/ucm/data/backups/ | head -2
 ```
+
+In HA mode the archives are stored in PostgreSQL: list them in **Settings → Backup** or with `GET /api/v2/system/backups`. A scheduled backup that fails, or is skipped, shows as such under **Settings → Scheduler**.
 
 ### Test Backup Integrity
 
@@ -381,12 +389,11 @@ sudo systemctl restart ucm
 
 ### Database Lock Errors
 
-```bash
-# Check active connections
-lsof /opt/ucm/data/ucm.db
+Since 3.0 SQLite runs in WAL mode: reads never wait for a write, and a write that waits more than 5 seconds for another one answers `503` with `Retry-After` instead of blocking the other requests (see [Database Backend](Database-Backend#sqlite-in-wal-mode-30)).
 
-# Restart if needed
-sudo systemctl restart ucm
+```bash
+# Check which processes hold the database
+lsof /opt/ucm/data/ucm.db
 ```
 
 ### Certificate Issuance Failures
@@ -401,7 +408,7 @@ curl -H "X-API-Key: $UCM_API_KEY" https://ca.example.com/api/v2/cas
 
 ## Best Practices
 
-1. **Regular Monitoring**: Check dashboard daily for expiring certificates
+1. **Regular Monitoring**: Check the Overview daily for the work queue and expiring certificates
 2. **Log Rotation**: DEB and RPM packages ship `/etc/logrotate.d/ucm`; a source install needs its own rule for the gunicorn logs
 3. **Disk Space**: Monitor `/opt/ucm/data/` growth
 4. **Backup Verification**: Test backup restoration monthly
@@ -411,7 +418,8 @@ curl -H "X-API-Key: $UCM_API_KEY" https://ca.example.com/api/v2/cas
 
 ## See Also
 
-- [Dashboard](Dashboard.md) - Dashboard features and widgets
-- [Security](Security.md) - Security monitoring and hardening
-- [Backup & Restore](Backup-Restore.md) - Backup strategies
-- [System Config](System-Config.md) - System configuration options
+- [Dashboard](Dashboard): Overview features and cards
+- [Security](Security): security monitoring and hardening
+- [Backup & Restore](Backup-Restore): backup strategies
+- [High Availability](High-Availability): cluster health
+- [System Config](System-Config): system configuration options

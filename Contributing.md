@@ -46,15 +46,17 @@ We are committed to providing a welcoming and inclusive environment for all cont
 - Familiarity with X.509 certificates and PKI concepts
 
 **Recommended:**
-- Experience with SQLite/SQLAlchemy
+- Experience with SQLAlchemy on SQLite and PostgreSQL
 - Knowledge of cryptography basics
 - Understanding of ACME/SCEP protocols
 
 **Stack Overview:**
-- **Frontend**: React 18 + Vite + Tailwind CSS
-- **Backend**: Flask + Gunicorn
+- **Frontend**: React 18 + Vite + Tailwind CSS, i18next (10 languages)
+- **Backend**: Flask + Gunicorn (one gevent worker per node)
+- **Database**: SQLite or PostgreSQL; every change must work on both
 - **API prefix**: `/api/v2`
-- **Auth**: Session-based (not JWT)
+- **Auth**: Session-based (not JWT), plus API keys
+- **High availability**: several nodes may share one PostgreSQL database (`UCM_HA=1`), see [High Availability](High-Availability)
 
 ### Fork and Clone
 
@@ -103,6 +105,8 @@ echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" >
 
 The SQLite database is created on first startup and migrations in `backend/migrations/` run automatically. Without `DATA_DIR`, a source checkout keeps its data in `data/` at the repository root (`data/ucm.db`), never in `/opt/ucm/data`.
 
+There is no default password: unless you set `INITIAL_ADMIN_PASSWORD` in `.env` before the first start, the first start writes a generated password for `admin` to `data/initial-admin-password`, to change at first login.
+
 ### 4. Run Development Server
 
 ```bash
@@ -126,9 +130,9 @@ ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
 ```
 
 The hook (`scripts/pre-commit`) checks:
-- **i18n sync**: all 9 locale files must stay in sync
-- **Frontend tests**: the Vitest tests of the touched modules must pass
-- **Backend tests**: the pytest tests of the touched modules must pass; the full suites run in CI
+- **i18n sync**: the 10 locale files of `frontend/src/i18n/locales/` must have the same keys (`node scripts/check-i18n-sync.js`)
+- **Frontend tests**: the Vitest tests of the files touched since `HEAD` must pass
+- **Backend tests**: the pytest tests of the touched modules must pass, tests marked `slow` or `ha` aside; the full suites run in CI
 
 ## How to Contribute
 
@@ -178,7 +182,7 @@ The hook (`scripts/pre-commit`) checks:
 4. **Make Changes**
    - Follow coding standards
    - Write tests
-   - Update documentation
+   - Update documentation, and add a CHANGELOG entry under `## [Unreleased]`: one or two sentences, what was broken and what is no longer broken
 
 5. **Test Locally**
    ```bash
@@ -210,9 +214,9 @@ The hook (`scripts/pre-commit`) checks:
 ### Python Style Guide
 
 **Follow PEP 8 with modifications:**
-- Line length: 100 characters (not 79)
-- Use `black` for formatting
-- Use `isort` for import sorting
+- Line length: 120 characters (`[tool.ruff]` in `backend/pyproject.toml`)
+- The CI runs a `ruff` pyflakes gate on `backend/`: undefined names and other pyflakes errors fail the build
+- `black`, `flake8` and `ruff` come with `backend/requirements-dev.txt`
 
 **Naming Conventions:**
 ```python
@@ -344,6 +348,17 @@ def test_create_root_ca(auth_client, create_ca):
 
 A bug fix comes with a test that fails without the fix. Migrations must work on SQLite and PostgreSQL.
 
+### Migrations
+
+UCM 3.0 upgrades only from 2.254: the whole upgrade is migration `300_upgrade_from_2_254`, and new migrations are files `backend/migrations/NNN_name.py` numbered from 301. Each one sets `pg_compatible = True` (the runner refuses a migration without it on PostgreSQL) and exposes `upgrade(conn)`, which takes a `sqlite3.Connection` or a SQLAlchemy connection. It must be safe to run twice: SQLite commits as it goes, so a start after an interruption runs it again.
+
+An HA cluster upgrades one node at a time, so the nodes still on the previous version run against the schema the first upgraded node migrated. A migration therefore only adds (a table, a nullable column or one with a default, an index, a unique index or constraint on new columns). A migration that removes or narrows what the previous release reads or writes declares it at module level, `requires_full_stop = "why the release before cannot run against it"`: a rolling update then refuses the release before installing anything, and the CHANGELOG says that it requires every node stopped. `tests/test_migration_expand_only.py` checks this on both databases. Details in [CONTRIBUTING.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CONTRIBUTING.md#migrations-and-rolling-updates).
+
+### Translations and built-in help
+
+- **Interface**: UCM ships in 10 languages (English, French, German, Spanish, Italian, Portuguese, Ukrainian, Russian, Chinese, Japanese). A new user-facing string goes into every file of `frontend/src/i18n/locales/`; `node scripts/check-i18n-sync.js` (or `npm run check:i18n` in `frontend/`) tells you if one is missing.
+- **Built-in help**: maintained in English (`frontend/src/data/helpContent.js`, `helpGuides.js`), French, Spanish, Russian and Chinese (`frontend/src/data/help/<lang>/<page>.js`); the other interface languages show the English text. A change to a help page updates all five versions; a parity test checks that each translated page keeps the English structure.
+
 ### Running Tests
 
 ```bash
@@ -450,7 +465,8 @@ Related to #456
 ### Bug Reports
 
 **Include:**
-- UCM version
+- UCM version (`cat /opt/ucm/VERSION`, the About section of Settings, or the status bar)
+- How it was installed (DEB, RPM, Docker, Helm) and the database backend (SQLite or PostgreSQL, HA or not)
 - Operating system
 - Python version
 - Steps to reproduce
@@ -461,9 +477,11 @@ Related to #456
 
 **Template:**
 ```markdown
-**Version:** 2.254.1
-**OS:** Ubuntu 22.04
-**Python:** 3.10.12
+**Version:** 3.0
+**Install:** DEB / RPM / Docker / Helm
+**Database:** SQLite / PostgreSQL (HA or not)
+**OS:** Ubuntu 24.04
+**Python:** 3.12.3
 
 **Description:**
 Brief description of the bug
@@ -559,7 +577,7 @@ feature = Feature()
 **Channels:**
 - GitHub Issues: Bug reports and feature requests
 - GitHub Discussions: General questions
-- Email: security@example.com (security issues only)
+- Security issues: never in a public issue; report them privately through [GitHub Security Advisories](https://github.com/NeySlim/ultimate-ca-manager/security/advisories/new), as [SECURITY.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/SECURITY.md) explains
 
 ### Asking Questions
 
@@ -593,12 +611,13 @@ Your first pull request has to carry your signature of the [CLA](https://github.
 
 ## See Also
 
-- [Architecture](Architecture.md) - System architecture
-- [Building](Building.md) - Build instructions
-- [Security](Security.md) - Security guidelines
+- [Architecture](Architecture): system architecture
+- [Developer Patterns](Developer-Patterns): backend helpers and conventions
+- [Building](Building): build instructions
+- [Security](Security): security guidelines
 
 ---
 
 **Questions?** Open an issue or discussion on GitHub!
 
-**Thank you for contributing to Ultimate Certificate Manager! **
+**Thank you for contributing to Ultimate Certificate Manager!**

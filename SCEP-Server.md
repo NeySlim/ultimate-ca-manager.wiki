@@ -1,6 +1,6 @@
 # SCEP Server
 
-**Version:** 2.254.1  
+**Version:** 3.0  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8894](https://datatracker.ietf.org/doc/html/rfc8894)
 
@@ -40,16 +40,20 @@ SCEP automates certificate distribution to devices that can't use interactive en
 - A request reusing an already-issued transactionID with a different key is refused with `badRequest`
 - With SCEP switched off or not configured, every operation answers **503** with the reason (capabilities are no longer advertised), and an unknown profile answers **404**
 - A renewal must keep the certificate's Subject Alternative Names and be signed by a certificate this CA issued and still holds, neither revoked nor expired (since v2.228)
+- **PKCSReq renewal (3.0).** A PKCSReq signed by a valid certificate this endpoint issued is a renewal, as clients that renew with PKCSReq expect: the challenge is still compared but may have expired, the CSR must keep that certificate's subject and SANs, the signer must not be revoked, expired or superseded, and the old certificate is replaced. 2.x issued such a request as a new certificate; 3.0 refuses a changed subject with `badMessageCheck`. A device that changes its subject signs its request with a self-signed key
+- A certificate of a [Windows enrollment](Windows-Autoenrollment) profile is not renewed over SCEP (`badMessageCheck`, audited `windows_enrollment.refused`): it renews over WSTEP
+- A CSR signed with SHA-1 or MD5 is refused with `badAlg` and "CSR signed with an unsupported hash algorithm"
+- A `PKIOperation` sent by GET with an unencoded `+` in its `message` is read correctly
 
 ### Security hardening (since v2.142)
 
-- **RFC 8894 P0/P1/P2 hardening** — stricter PKCS#7 parsing, transaction-ID validation, signed/encrypted response envelope checks. iOS / macOS enrollment regressions (#102) are fixed.
-- **KU / EKU whitelist on CSR copy** — when SCEP issues a certificate from an incoming CSR, only a whitelisted set of Key Usage and Extended Key Usage bits is propagated:
+- **RFC 8894 P0/P1/P2 hardening**: stricter PKCS#7 parsing, transaction-ID validation, signed/encrypted response envelope checks. iOS / macOS enrollment regressions (#102) are fixed.
+- **KU / EKU whitelist on CSR copy**: when SCEP issues a certificate from an incoming CSR, only a whitelisted set of Key Usage and Extended Key Usage bits is propagated:
   - **KU**: end-entity bits only (`keyCertSign` and `cRLSign` are never copied)
   - **EKU**: `serverAuth`, `clientAuth`, `emailProtection`, `codeSigning`, `ipsecIKE`
   
   Other KU/EKU bits supplied by the client (`OCSPSigning`, `timeStamping`, raw OIDs, etc.) are stripped. A request carrying neither Key Usage nor Extended Key Usage gets the TLS defaults (`digitalSignature`, `keyEncipherment`, `serverAuth`, `clientAuth`) since v2.228, instead of a certificate usable for anything. Templates and policies remain the only path to grant non-default usages.
-- **EKU capping with a safe fallback (since v2.204)** — CSR-supplied Extended Key Usages are capped to the profile of the resolved certificate type. If **every** EKU the CSR requested is refused, the certificate is issued with `serverAuth` + `clientAuth` instead: the EKU extension is **never omitted**, since an absent EKU extension would make the certificate unrestricted for every purpose (RFC 5280 §4.2.1.12). Renewals preserve the certificate's existing EKUs at par, so e.g. a delegated OCSP responder certificate renewing over SCEP keeps working.
+- **EKU capping with a safe fallback (since v2.204)**: CSR-supplied Extended Key Usages are capped to the profile of the resolved certificate type. If **every** EKU the CSR requested is refused, the certificate is issued with `serverAuth` + `clientAuth` instead: the EKU extension is **never omitted**, since an absent EKU extension would make the certificate unrestricted for every purpose (RFC 5280 §4.2.1.12). Renewals preserve the certificate's existing EKUs at par, so e.g. a delegated OCSP responder certificate renewing over SCEP keeps working.
 - **Proxy headers gated.** Client-identifying headers such as `X-Forwarded-For` are only honoured when the request comes from an IP listed in the `UCM_TRUSTED_PROXIES` environment variable (comma-separated IPs or CIDR networks since v2.224, loopback by default). Direct deployments (UCM terminates TLS itself) are unaffected.
 
 ---
@@ -59,7 +63,7 @@ SCEP automates certificate distribution to devices that can't use interactive en
 ### Enable SCEP Server
 
 1. **Open the SCEP page**
-   - Sidebar **Protocols → SCEP**, then the **Config** tab (the page also has the Requests, Profiles, Intune app registrations, Challenges and Information tabs)
+   - **Modules → Protocols → SCEP** in the top bar, then the **Configuration** tab. The page opens on **Profiles**; its other tabs are **Requests**, **Challenges of the authorities** and **Intune app registrations**. **Configuration** holds three sections: **Server Settings**, **Security Settings** and **Connection Details** (the endpoint URL, the supported operations and a Cisco example)
 
 2. **Enable SCEP**
    ```
@@ -68,13 +72,13 @@ SCEP automates certificate distribution to devices that can't use interactive en
    ```
 
 3. **Configure Options**
-   - **Issuing CA**: the CA that signs certificates enrolled through the global endpoint
-   - **Auto-approve requests**: issue immediately when the challenge password is valid
+   - **Issuing CA** (Server Settings): the CA that signs certificates enrolled through the global endpoint
+   - **Auto-approve requests** (Security Settings, like the options below): issue immediately when the challenge password is valid, unless a policy requires approval
    - **Challenge Password Validity**: how long a generated challenge password is accepted (1 to 720 hours, default 24; before 2.243 the form stopped at 168). The limit is enforced: once it has passed, initial enrollments are refused with "Challenge password has expired" until the challenge is regenerated. A renewal (RenewalReq) signed by a certificate the same endpoint issued is not subject to the challenge at all, whether it is the current one, an older one or absent (v2.252)
    - **Return full chain in GetCACert**, **Enforce signingTime clock skew** and **Allowed clock skew (minutes)** (default 10)
    - **Serve on plain HTTP** (off by default, v2.252): also answers SCEP on the HTTP protocol port, see [Requirements](#requirements)
 
-   Certificates enrolled through the global endpoint are issued with a default validity of 365 days. To control validity (and key usage / extended key usage) per enrollment type, bind a certificate template to a [SCEP profile](#scep-profiles-multiple-endpoints) — the template's policy then governs issuance on that profile's URL.
+   Certificates enrolled through the global endpoint are issued with a default validity of 365 days. To control validity (and key usage / extended key usage) per enrollment type, bind a certificate template to a [SCEP profile](#scep-profiles-multiple-endpoints): the template's policy then governs issuance on that profile's URL.
 
 ---
 
@@ -102,7 +106,7 @@ curl "https://your-ucm-server:8443/scep/pkiclient.exe?operation=GetCACaps"
 
 It lists the advertised capabilities (`POSTPKIOperation`, `SHA-256`, `SHA-384`, `SHA-512`, `AES`, `Renewal`, `GetNextCACert`, `SCEPStandard`).
 
-RFC 8894 leaves the digest of the signed CertRep reply open; UCM signs it with the digest of the client's PKCSReq when it is SHA-256, SHA-384 or SHA-512 and not weaker than the CA key's own (SHA-256 for RSA, SHA-384 under P-384, SHA-512 under P-521), else with the CA key's. An Ed25519 CA signs the reply with Ed25519 and SHA-512 (RFC 8419). A CA whose key lives in an HSM uses the digest its provider is bound to.
+RFC 8894 leaves the digest of the signed CertRep reply open; since 3.0 UCM signs it with the digest of the client's PKCSReq when it is SHA-256, SHA-384 or SHA-512 and not weaker than the default digest of the CA key, else with that default (#397). 2.x always signed it with SHA-256: test devices that accept only a SHA-256 reply.
 
 ### CA rollover (GetNextCACert)
 
@@ -110,14 +114,14 @@ RFC 8894 leaves the digest of the signed CertRep reply open; UCM signs it with t
 
 ### Requirements
 
-- SCEP is served over HTTPS (port 8443). With **Serve on plain HTTP** on the Config tab (off by default, v2.252), it is also served on the plain HTTP protocol port: `http://<host>:8080/scep/pkiclient.exe`, the profile URLs and `/cgi-bin/pkiclient.exe`, for clients such as sscep that cannot use HTTPS. RFC 8894 §7.10 needs no TLS: the CMS envelope protects the request and its challenge password. The Helm chart's `ingress.protocolHttp` routes do not include the SCEP paths.
-- The CA bound to the endpoint must hold its private key and certificate, be online (not in [Offline Mode](CA-Offline-Mode)) and not revoked. Its key must be RSA and held in software: the client encrypts its request to the CA certificate, and UCM decrypts it with the CA key. HSM-backed CAs are refused, and since v2.248 EC and other non-RSA CAs too: the SCEP pickers leave them out, the API refuses them, and a CA already saved is reported as not usable on the dashboard. Otherwise every operation answers **503** with the reason.
+- SCEP is served over HTTPS (port 8443). With **Serve on plain HTTP** on the Configuration tab (off by default, v2.252), it is also served on the plain HTTP protocol port: `http://<host>:8080/scep/pkiclient.exe`, the profile URLs and `/cgi-bin/pkiclient.exe`, for clients such as sscep that cannot use HTTPS. RFC 8894 §7.10 needs no TLS: the CMS envelope protects the request and its challenge password. The Helm chart's `ingress.protocolHttp` routes do not include the SCEP paths.
+- The CA bound to the endpoint must hold its private key and certificate, be online (not in [Offline Mode](CA-Offline-Mode)) and not revoked. Its key must be RSA and held in software: the client encrypts its request to the CA certificate, and UCM decrypts it with the CA key. HSM-backed CAs are refused, and since v2.248 EC and other non-RSA CAs too: the SCEP pickers leave them out, the API refuses them, and a CA already saved is reported as not usable on the overview. Otherwise every operation answers **503** with the reason.
 
 ---
 
 ## SCEP Profiles (multiple endpoints)
 
-Profiles let one UCM instance serve **several independent SCEP endpoints**, each with its own certificate policy — device certs, user certs, or per-tenant enrollments no longer share a single global endpoint. Requested in [#228](https://github.com/NeySlim/ultimate-ca-manager/issues/228).
+Profiles let one UCM instance serve **several independent SCEP endpoints**, each with its own certificate policy: device certs, user certs, or per-tenant enrollments no longer share a single global endpoint. Requested in [#228](https://github.com/NeySlim/ultimate-ca-manager/issues/228).
 
 ### Per-profile URL
 
@@ -132,7 +136,7 @@ https://your-ucm-server:8443/scep/<profile>/pkiclient.exe
 | Setting | Effect |
 |---------|--------|
 | **CA** | The CA that signs certificates enrolled through this profile |
-| **Certificate template** (optional) | The template's key usage, extended key usage and **validity** govern every certificate issued through the profile — SANs still come from the device's CSR. Since v2.251 its signature digest and [custom extensions](Certificate-Templates#custom-extensions-since-v2251) apply too. Without a template, the CSR's requested extensions apply, filtered by the standard SCEP allowlist |
+| **Certificate template** (optional) | The template's key usage, extended key usage and **validity** govern every certificate issued through the profile; SANs still come from the device's CSR. Since v2.251 its signature digest and [custom extensions](Certificate-Templates#custom-extensions-since-v2251) apply too. Without a template, the CSR's requested extensions apply, filtered by the standard SCEP allowlist |
 | **Challenge password** | Per-profile secret, stored encrypted, with the same enforced expiry window as the global challenge (`Challenge Password Validity`) |
 | **Auto-approve** | Per-profile approval policy |
 | **Enabled** | Disable a profile to refuse its enrollments without deleting it |
@@ -142,7 +146,7 @@ A template bound to a profile cannot carry the purposes no enrollee may hold (OC
 
 ### Managing profiles
 
-- **UI**: SCEP page → **Profiles** tab — create, edit, disable, delete, copy the profile URL, regenerate the challenge (shown once and copied to the clipboard).
+- **UI**: SCEP page → **Profiles** tab (the view the page opens on), with chips by state: **New profile** in the page head; a profile opens in the inspector to edit, disable, delete, copy its URL or regenerate its challenge. Regenerating asks first, then shows the new value once in a dialog to copy.
 - **API**: `GET/POST /api/v2/scep/profiles`, `PATCH/DELETE /api/v2/scep/profiles/<id>`, `POST /api/v2/scep/profiles/<id>/challenge/regenerate`. Challenge secrets are never returned by read endpoints.
 
 ### Example: separate device and user endpoints
@@ -258,7 +262,7 @@ Windows has no command-line SCEP client: `certreq` builds a PKCS#10 request but 
 
 ### Using sscep
 
-sscep speaks plain HTTP only (sscep 0.10.0 refuses an `https://` URL): turn on **Serve on plain HTTP** on the SCEP Config tab, and use the HTTP protocol port.
+sscep speaks plain HTTP only (sscep 0.10.0 refuses an `https://` URL): turn on **Serve on plain HTTP** on the SCEP **Configuration** tab, and use the HTTP protocol port.
 
 ```bash
 # Install sscep
@@ -302,31 +306,31 @@ When GetCACert returns the chain (**Return full chain in GetCACert**), `sscep ge
 
 ### View Pending Requests
 
-Navigate to: **Protocols → SCEP**, **Requests** tab
+Navigate to: **Modules → Protocols → SCEP**, **Requests** tab
 
-Shows:
-- Request ID
-- Subject
-- Status (pending, approved, rejected)
-- CA
-- Transaction ID
-- Request date
+The list has chips by state (**All**, **Pending**, **Approved**, **Rejected**, each with its count) and shows for each request its name (the subject), transaction ID, profile (or the CA-wide endpoint), authority, request date and state. It is paged and sorted by the server, so every request is reachable (`GET /api/v2/scep/requests`, `page`, `per_page`, `sort_by`; 2.x showed the first 50 only).
+
+![SCEP requests](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/scep.png)
 
 ### Approve Request
 
-1. Click request in list
+1. Click the request in the list: it opens in the inspector
 2. Review the request details: transaction ID, subject, status, date, and the CSR in PEM (collapsed)
-3. Click "Approve" or "Reject"
+3. Click **Approve** or **Reject**
 
 ### Auto-Approval
 
-The global endpoint has its own **Auto-approve requests** toggle on the **Config** tab, and each [profile](#scep-profiles-multiple-endpoints) has its own. When on, enrollment requests with a valid challenge password are issued immediately without manual review. There is no per-IP-range or per-subject-pattern filtering.
+The global endpoint has its own **Auto-approve requests** toggle on the **Configuration** tab, and each [profile](#scep-profiles-multiple-endpoints) has its own. When on, enrollment requests with a valid challenge password are issued immediately without manual review. There is no per-IP-range or per-subject-pattern filtering.
 
 ---
 
 ### Requests held for approval (3.0)
 
-A policy that requires approval holds a SCEP request as PENDING even on a profile that approves automatically, and queues it in **Approvals**. Approving it from either queue issues the certificate, which the client fetches with GetCertInitial; a rejection answers FAILURE. The approval request decides and the SCEP request follows it.
+A policy that requires approval holds a SCEP request as PENDING even on a profile that approves automatically, and queues it in **Approvals** (see [Approval Workflows](Approval-Workflows)). Approving it from either queue issues the certificate, which the client fetches with GetCertInitial; a rejection answers FAILURE. The approval request decides and the SCEP request follows it. In 2.x such a policy did not hold SCEP requests: before upgrading, check that your devices poll while PENDING. An approved renewal fires `certificate.renewed`.
+
+### Renewal and deployments (3.0)
+
+When a SCEP renewal issues the certificate into a new row, its deploy bindings move to the new certificate and the renewal is deployed. A binding that sends the private key, and the HTTPS listener binding, stay on the previous certificate while UCM holds no key for the new one: they are flagged (`needs_attention`, the bell, the overview queue and the `certificate.binding_left_behind` event) until the key is imported or the binding is set again. See [Deploy Hooks](Deploy-Hooks).
 
 ## Challenge Password
 
@@ -337,7 +341,7 @@ The challenge password is a shared secret randomly generated by UCM: one per CA 
    curl -X POST -H "X-API-Key: $UCM_API_KEY" \
      https://your-ucm:8443/api/v2/scep/challenge/{ca_id}/regenerate
    ```
-2. Read the current challenge on the **Challenges** tab of the SCEP page, or with `GET /api/v2/scep/challenge/{ca_id}` (also requires `write:scep`)
+2. Read the current challenge on the **Challenges of the authorities** tab of the SCEP page: the list shows each CA's challenge state and age without the secret (`GET /api/v2/scep/challenges`, `read:scep`), and a CA opens in the inspector, where **Show** or **Copy** reads the secret, one audited read per action. The API reads it with `GET /api/v2/scep/challenge/{ca_id}` (also requires `write:scep`)
 3. Distribute it to devices enrolling against that CA
 4. The challenge is **not** consumed on first use, but it expires: after the **Challenge Password Validity** period (default 24 hours) initial enrollments are refused until it is regenerated. A renewal signed by a certificate the same endpoint issued does not use the challenge, so neither expiry nor rotation stops it; a certificate issued by another profile, ACME, EST or the UI still needs the endpoint's challenge
 
@@ -349,19 +353,19 @@ The challenge password is a shared secret randomly generated by UCM: one per CA 
 
 Certificates enrolled through the global endpoint are issued with:
 - **Validity**: 365 days
-- **Key Usage / Extended Key Usage**: taken from the device's CSR, filtered by the SCEP allowlist (serverAuth, clientAuth, emailProtection, codeSigning, IPsec IKE — sensitive EKUs such as OCSPSigning/timeStamping are stripped)
+- **Key Usage / Extended Key Usage**: taken from the device's CSR, filtered by the SCEP allowlist (serverAuth, clientAuth, emailProtection, codeSigning, IPsec IKE; sensitive EKUs such as OCSPSigning/timeStamping are stripped)
 - **Subject / SANs**: from the CSR
 
 ### Template-governed issuance (via profiles)
 
 To enforce a policy per device type, bind a certificate template to a [SCEP profile](#scep-profiles-multiple-endpoints): the template's key usage, extended key usage and validity then govern every certificate issued through that profile's URL, regardless of what the CSR requests. For example:
 
-**Mobile devices** — template *Mobile* (validity 730 days, EKU clientAuth + emailProtection) bound to profile `mobile`:
+**Mobile devices**: template *Mobile* (validity 730 days, EKU clientAuth + emailProtection) bound to profile `mobile`:
 ```
 https://your-ucm-server:8443/scep/mobile/pkiclient.exe
 ```
 
-**Network equipment** — template *Network* (validity 1095 days, EKU clientAuth + serverAuth) bound to profile `network`:
+**Network equipment**: template *Network* (validity 1095 days, EKU clientAuth + serverAuth) bound to profile `network`:
 ```
 https://your-ucm-server:8443/scep/network/pkiclient.exe
 ```
@@ -372,7 +376,7 @@ https://your-ucm-server:8443/scep/network/pkiclient.exe
 
 ### SCEP Statistics
 
-The SCEP page header (and `GET /api/v2/scep/stats`) shows the number of requests: total, pending, approved and rejected.
+The state chips of the **Requests** tab (and `GET /api/v2/scep/stats`) show the number of requests: total, pending, approved and rejected. The automation health card of the overview charts the SCEP requests of each day, succeeded and failed.
 
 ### Logs
 
@@ -413,6 +417,7 @@ sudo journalctl -u ucm -f | grep SCEP
    ```
    - Auto-approval may be disabled
    - Check the Requests tab of the SCEP page
+   - Check Approvals: a policy that requires approval holds the request
    - Manually approve if needed
    ```
 
@@ -471,7 +476,7 @@ sudo journalctl -u ucm -f | grep SCEP
 
 **Microsoft Intune (Windows/Android/iOS)**
 
-Intune issues a per-device challenge that only its own API can validate, so the profile needs Intune validation switched on and an Entra app registration, defined once under SCEP › Intune app registrations (since 2.233) and picked by every profile of that tenant; on upgrade, profiles that shared the same credentials share one registration, a different secret keeps its own. Since 2.243, changing the tenant or client ID of a registration with a saved secret requires typing the secret again, to save and to test. The full walkthrough, from the app registration to the per-platform Intune profile, is in the repository: [docs/integrations/intune-scep.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/intune-scep.md). Two platform details from it: the Windows client appends `/pkiclient.exe` to the URL it is given, so the Windows profile takes the URL without it, and Windows needs UCM v2.232 or later.
+Intune issues a per-device challenge that only its own API can validate, so the profile needs Intune validation switched on and an Entra app registration, defined once under **SCEP → Intune app registrations** (since 2.233) and picked by every profile of that tenant; on upgrade, profiles that shared the same credentials share one registration, a different secret keeps its own. Since 2.243, changing the tenant or client ID of a registration with a saved secret requires typing the secret again, to save and to test. The full walkthrough, from the app registration to the per-platform Intune profile, is in the repository: [docs/integrations/intune-scep.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/intune-scep.md). Two platform details from it: the Windows client appends `/pkiclient.exe` to the URL it is given, so the Windows profile takes the URL without it, and Windows needs UCM v2.232 or later.
 
 ### Network Equipment
 
@@ -507,7 +512,7 @@ See [API Reference](API-Reference) for programmatic SCEP operations.
 
 - [Certificate Operations](Certificate-Operations) - Manual certificate issuance
 - [CA Management](CA-Management) - Configure CAs for SCEP
-- [User Management](User-Management) - Admin approval workflow
+- [Approval Workflows](Approval-Workflows) - Requests held for approval
 - [Troubleshooting](Troubleshooting) - Common issues
 
 ---

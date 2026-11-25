@@ -1,27 +1,23 @@
-# Theme Customization Guide
+# Themes
 
-**Version:** 2.254.1
+**Version:** 3.0
 
-UCM features 3 color schemes with light and dark mode support (6 variants total).
+UCM 3.0 Phare offers two themes, **Atelier** and **Aurore**, each in a dark, light or system mode. The theme and the mode are chosen apart.
 
 ---
 
 ## Available Themes
 
-### Gray (Default)
-- **Light**: Clean professional palette with neutral tones
-- **Dark**: Deep charcoal with subtle blue-gray accents
-- **Best For**: Professional environments, corporate use
+### Atelier (default)
+- The console's plain theme: opaque panels, a blue accent
+- **Dark**: deep blue-grey surfaces; **Light**: pale grey-blue surfaces
+- Body text keeps a 7:1 contrast and secondary text 4.5:1 on every surface
 
-### Purple Night
-- **Light**: Soft lavender and purple tones
-- **Dark**: Deep purple with vibrant accents
-- **Best For**: Tech companies, modern startups
+### Aurore
+- The same console with a slow glow behind glass panels, gradient edges on the bars and the key figures, and module icons tinted by their group
+- **Dark** and **Light**, with text kept at 7:1 and secondary text at 4.5:1 over the brightest point of the glow
 
-### Orange Sunset
-- **Light**: Warm orange and amber tones
-- **Dark**: Rich dark background with golden highlights
-- **Best For**: Creative teams, energetic environments
+The 2.x themes are gone: Gray is now called Atelier, and Purple Night and Orange Sunset are removed. An account or a browser set to a theme 3.0 does not offer opens in Atelier with its dark, light or system mode kept; the stored preference is left as it was until the user picks a theme (see [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md)).
 
 ---
 
@@ -29,127 +25,94 @@ UCM features 3 color schemes with light and dark mode support (6 variants total)
 
 | Theme | Light | Dark |
 |-------|-------|------|
-| Gray | ![Gray Light](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/dashboard.png) | ![Gray Dark](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/dashboard-dark.png) |
-| Purple Night | ![Purple](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/theme-purple-night.png) | |
-| Orange Sunset | ![Sunset](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/dev/docs/screenshots/theme-orange-sunset.png) | |
+| Atelier | ![Atelier light](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/theme-atelier-light.png) | ![Atelier dark](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/theme-atelier-dark.png) |
+| Aurore | ![Aurore light](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/theme-aurore-light.png) | ![Aurore dark](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/theme-aurore-dark.png) |
 
 ---
 
 ## Changing Themes
 
-### From the user menu (logged in)
+### From the theme menu (top bar)
 
-1. Open the user menu at the bottom of the sidebar (on a phone, the **palette icon** of the header)
-2. Pick one of the 3 color themes
-3. Pick the mode: **Follow System**, **Dark** or **Light**
+1. Select the theme button of the top bar (a moon or a sun, the mode applied)
+2. Under **Theme**, pick **Atelier** or **Aurore**
+3. Under **Mode**, pick **System**, **Dark** or **Light**
 
-The choice applies at once, without a page reload, and is saved as a preference of your account on the server: it follows you to another browser.
+The current choices are checked. The choice applies at once and is saved as a preference of your account on the server: it follows you to another browser. The theme button stays in the top bar on a phone.
+
+Keyboard: Down Arrow on the button opens the menu, Up Arrow and Down Arrow loop over the options, Escape or Tab closes it and returns to the button.
 
 ### From Settings
 
-1. Go to **Settings → Appearance & Language**
-2. **Color Theme**: click a theme card
-3. **Appearance Mode**: Follow System, Dark or Light
+Administrators also find the same choice in **Settings → Appearance & Language**:
 
-### From the login page
+1. **Color Theme**: Atelier or Aurore
+2. **Appearance Mode**: Follow System, Light or Dark
+3. **Preview** shows the settings in force
 
-The login page has a theme selector with the same three modes. A choice made there applies to the login page only: after signing in, the preference saved on your account applies.
+![Settings, Appearance & Language](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/settings-appearance.png)
+
+The same section holds **Force Desktop Layout** (kept in this browser) and the interface language.
+
+### From the sign-in page
+
+The sign-in page has the same theme menu. A choice made there applies before you sign in; once signed in, the preference saved on your account applies.
 
 ---
 
 ## Light vs Dark Mode
 
-**Follow System** uses the OS or browser preference (`prefers-color-scheme`); **Dark** and **Light** override it.
-
-What changes between modes: backgrounds, text, borders and scrollbars. The accent color stays the theme's.
+**System** (Follow System) uses the device or browser preference (`prefers-color-scheme`) in either theme; **Dark** and **Light** override it.
 
 ---
 
 ## Theme Implementation
 
-Themes are defined in `frontend/src/contexts/ThemeContext.jsx`, which sets CSS variables on the document for each theme and mode combination (no separate CSS file per theme). The main variables:
+The colours are CSS tokens in `frontend/src/styles/tokens.css`, one block per theme and mode, selected by the `data-theme` (`atelier`, `aurore`) and `data-mode` (`dark`, `light`) attributes on the document root. `frontend/src/contexts/ThemeContext.jsx` sets these attributes and stores the choice. The main tokens:
 
 ```css
---bg-primary, --bg-secondary, --bg-tertiary     /* backgrounds */
---text-primary, --text-secondary, --text-tertiary
---accent-primary, --accent-success, --accent-warning, --accent-danger
---border
+--bg, --panel, --raised, --hover       /* surfaces */
+--text, --muted, --line, --control
+--accent, --on-accent, --selected
+--good, --warn, --bad                  /* states */
 ```
 
 The set of themes is fixed: there is no custom theme.
 
 ---
 
-## Theme Comparison
-
-| Theme | Accent color | Use Case |
-|-------|--------------|----------|
-| **Gray** | Blue (#4F8EF7) | Corporate, Professional |
-| **Purple Night** | Purple (#A855F7) | Tech, Innovation |
-| **Orange Sunset** | Orange (#F97316) | Creative, Energetic |
-
----
-
 ## Troubleshooting
 
 ### Theme Not Changing
-1. ✅ Hard reload: `Ctrl+Shift+R`
-2. ✅ Check the browser keys `ucm-theme-family` and `ucm-theme-mode` in localStorage (DevTools → Application)
-3. ✅ Try a different browser
+1. Hard reload: `Ctrl+Shift+R`
+2. Check the browser keys `ucm-theme-family` and `ucm-theme-mode` in localStorage (DevTools → Application)
+3. Try a different browser
 
 ### Theme Resets on Login
-The preference saved on your account is applied at login. Choose the theme again once signed in: it is then saved to your account.
+The preference saved on your account is applied at sign-in. Choose the theme again once signed in: it is then saved to your account.
+
+### An Upgraded Account Opens in Atelier
+The account was set to a 2.x theme that 3.0 no longer offers (Purple Night, Orange Sunset). Pick Atelier or Aurore to save a new preference.
 
 ### Colors Look Wrong
-1. ✅ Check the CSS variable values on the document root (DevTools → Elements → Computed)
-2. ✅ Test in a different browser
-3. ✅ Clear the browser cache
-
----
-
-## Mobile Theming
-
-The same themes apply on a phone; the header's palette icon opens the theme menu, and the theme gallery of Settings shows two cards per row on small screens (three on larger ones).
+1. Check the `data-theme` and `data-mode` attributes on the `<html>` element and the token values (DevTools → Elements → Computed)
+2. Test in a different browser
+3. Clear the browser cache
 
 ---
 
 ## Accessibility
 
-### WCAG AA Compliance
+- Atelier keeps body text at 7:1 contrast and secondary text at 4.5:1 on every surface; Aurore keeps the same ratios over its glow
+- States show as labelled pills, not as a colour alone
+- For the plainest rendering, use **Atelier**; the browser zoom (`Ctrl` + `+`) enlarges the whole console
 
-All themes meet WCAG AA standards:
-- ✅ **Text Contrast**: 4.5:1 minimum (normal text)
-- ✅ **Large Text Contrast**: 3:1 minimum (18pt+)
-- ✅ **UI Component Contrast**: 3:1 minimum (buttons, borders)
-- ✅ **Focus Indicators**: Visible keyboard focus
-- ✅ **Color Independence**: Not relying on color alone
-
-### Testing Contrast
-
-Use browser DevTools or online tools:
-```bash
-# Lighthouse in Chrome DevTools
-Ctrl+Shift+I → Lighthouse → Accessibility
-
-# Online tool
-https://webaim.org/resources/contrastchecker/
-```
-
-### High Contrast Mode
-
-For users with visual impairments:
-1. Use the **Gray** theme in dark mode for maximum contrast
-2. Enable OS high contrast mode (Windows/macOS)
-3. Browser zoom: `Ctrl + +` to increase text size
+To check contrast yourself: Chrome DevTools → Lighthouse → Accessibility, or [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/).
 
 ---
 
 ## Related Pages
 
 - [User Settings](User-Settings)
-- [Dashboard Overview](Dashboard)
+- [Overview](Dashboard)
 - [Troubleshooting](Troubleshooting)
-
----
-
-**Last Updated**: 2026-11-08
