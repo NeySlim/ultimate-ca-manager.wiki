@@ -102,6 +102,8 @@ curl "https://your-ucm-server:8443/scep/pkiclient.exe?operation=GetCACaps"
 
 It lists the advertised capabilities (`POSTPKIOperation`, `SHA-256`, `SHA-384`, `SHA-512`, `AES`, `Renewal`, `GetNextCACert`, `SCEPStandard`).
 
+RFC 8894 leaves the digest of the signed CertRep reply open; UCM signs it with the digest of the client's PKCSReq when it is SHA-256, SHA-384 or SHA-512 and not weaker than the CA key's own (SHA-256 for RSA, SHA-384 under P-384, SHA-512 under P-521), else with the CA key's. An Ed25519 CA signs the reply with Ed25519 and SHA-512 (RFC 8419). A CA whose key lives in an HSM uses the digest its provider is bound to.
+
 ### CA rollover (GetNextCACert)
 
 `GetNextCACert` serves the successor of the endpoint's CA, signed by the current CA: another CA with the same parent and the same subject DN, usable by SCEP (not revoked, not offline, software RSA key) and expiring later. A CA that only shares the display name is never served; without a successor the answer is 404 (v2.252).
@@ -321,6 +323,10 @@ Shows:
 The global endpoint has its own **Auto-approve requests** toggle on the **Config** tab, and each [profile](#scep-profiles-multiple-endpoints) has its own. When on, enrollment requests with a valid challenge password are issued immediately without manual review. There is no per-IP-range or per-subject-pattern filtering.
 
 ---
+
+### Requests held for approval (3.0)
+
+A policy that requires approval holds a SCEP request as PENDING even on a profile that approves automatically, and queues it in **Approvals**. Approving it from either queue issues the certificate, which the client fetches with GetCertInitial; a rejection answers FAILURE. The approval request decides and the SCEP request follows it.
 
 ## Challenge Password
 

@@ -175,6 +175,10 @@ A request waits **seven days** for a decision (a request restored from a backup 
 
 The renewal scheduler leaves a certificate whose renewal awaits approval to that decision, as long as the decision (or the request's expiry) comes before the certificate expires; otherwise it renews and closes the request as "Renewed by the scheduler".
 
+## Enrolment protocol requests (3.0)
+
+A policy that requires approval also covers ACME, EST, SCEP and WSTEP requests. Each one appears in the queue as **ACME order**, **EST enrolment**, **SCEP request** or **WSTEP request**, with the protocol identity and the CSR in its detail. The client is told the request is pending and polls; approving issues the certificate through the protocol that received it, and a rejection or an expiry reaches the client as a refusal. The approver's comment stays in UCM (vote, audit log, webhook): the client only reads that the request was rejected or expired.
+
 ## RBAC Integration
 
 Approval workflows integrate with UCM's Role-Based Access Control:

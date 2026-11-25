@@ -99,6 +99,10 @@ The XCEP policy response advertises the UsernamePassword and Certificate CES URI
 
 ---
 
+### Requests held for approval (3.0)
+
+When a policy that requires approval covers an enrolment or a renewal, the RSTR carries the `Pending` disposition and a `RequestID`. Windows stores the request and asks again with `QueryTokenStatus`; the answer is the certificate once approved, or a fault once rejected or expired.
+
 ## Authentication Bindings
 
 Three bindings, mirroring real AD CS CES endpoints:

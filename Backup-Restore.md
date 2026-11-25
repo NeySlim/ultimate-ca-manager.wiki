@@ -31,7 +31,8 @@ Every section the manifest declares is now restored, not only carried. If a futu
 - **AES-256-GCM** authenticated encryption — tampered archives are rejected
 - The archive's entire header is covered by that authentication: its format version, backup type, UCM version, creation date and key-derivation profile cannot be edited without the archive being refused. Archives written before this change are still restored, and are recognised by their format version
 - Key derived from your password with **Argon2id** (or PBKDF2-SHA256 with 600,000 iterations when Argon2 is unavailable, or when asked for with `"kdf": "pbkdf2"` at creation since v2.241: such an archive can be restored on a [FIPS-mode](FIPS-Mode) instance, which refuses Argon2id). Only the profiles UCM emits are accepted on restore, within fixed ranges, so an archive cannot ask the server for an unreasonable amount of memory or work before its password has been verified
-- Payload is gzip-compressed JSON, expanded under a size ceiling, with limits on how deeply it may nest and how many objects it may hold (see [Restore size limits](#restore-size-limits-v2251))
+- Since 3.0 an archive is written as format v4: a sequence of chunks of at most 8 MB, each one gzip-compressed JSON (a whole section, or a run of a large section's rows) sealed with AES-256-GCM on its own. Each chunk's nonce carries its position, and its authentication covers the header, that position and whether it is the last one, so a chunk removed, repeated, reordered or cut off is refused. The last chunk lists every section with its SHA-256, part count and row count, checked before anything is written. A backup is created and restored section by section, never held whole in memory
+- Archives written before 3.0 (v1 to v3) are a single gzip-compressed JSON payload, expanded under a size ceiling, with limits on how deeply it may nest and how many objects it may hold (see [Restore size limits](#restore-size-limits-v2251)); they are still restored
 - The archive records the schema it was written with, the database dialect the source was running, the sections it carries with their row counts, and the sections excluded on purpose. A restore refuses an archive written by a newer version of UCM, or one whose sections are short of the counts it announces, before changing anything
 - A **password of at least 12 characters is required**, using at least 8 distinct characters (6 once the password reaches 16 characters), so a repeated pattern cannot stand in for a passphrase; without it the backup cannot be decrypted, and **there is no recovery if the password is lost**
 - A refused password is answered with the rule it failed, and the dialog applies the same rule before submitting (since v2.227)
@@ -51,7 +52,7 @@ Because the export is read through the ORM, the same backup works regardless of 
 
 Existing backups are listed on the same page with **Download** and **Delete** actions.
 
-Since v2.251, creating an archive that this server's restore would refuse as too large warns, naming `BACKUP_MAX_UPLOAD_MB`.
+From v2.251 to 2.x, creating an archive that this server's restore would refuse as too large warned, naming `BACKUP_MAX_UPLOAD_MB`. Since 3.0 archives are v4, which that ceiling does not bound, and the warning is gone.
 
 ### Via API
 
@@ -266,7 +267,7 @@ finds the lock taken is skipped for that pass and is still due at the next.
 
 ### Via API
 
-Restore is a **multipart upload** of the backup file plus its password, up to `BACKUP_MAX_UPLOAD_MB` (see below). Add `-F "mode=merge"` to merge instead of replacing:
+Restore is a **multipart upload** of the backup file plus its password (size limits below). Add `-F "mode=merge"` to merge instead of replacing:
 
 ```bash
 curl -X POST https://your-ucm-server:8443/api/v2/system/restore \
@@ -290,6 +291,14 @@ content may be four times that size, and the archive may hold one JSON object
 per 100 bytes of it. A refusal names the setting. A reverse proxy in front of
 UCM keeps its own body limit, and a restore holds the archive in memory, with
 a peak of several times its size.
+
+Since 3.0 these limits bound only archives written before it (v1 to v3). A v4
+archive is read chunk by chunk from the spooled upload: each section is kept
+on disk under `DATA_DIR/tmp` until the restore needs it, and the files are
+removed when it ends. Decryption and the checks made before the first write
+hold about one section at a time, so the memory peak follows the largest
+section, not the archive. A v4 has no size limit unless `BACKUP_MAX_ARCHIVE_MB`
+(default 0, no limit) sets one; a refusal names the setting that applies.
 
 Since v2.252 the upload is spooled under `DATA_DIR/tmp` (mode 0700) rather than
 the system temp directory, falling back to it only when `DATA_DIR/tmp` is not
@@ -414,7 +423,7 @@ sudo chown -R ucm:ucm /opt/ucm/data/
 ### Restore Fails
 
 - Wrong password or corrupted/tampered archive → decryption is rejected. Verify the password and re-download the file.
-- File larger than `BACKUP_MAX_UPLOAD_MB` (512 MB by default) is refused with a 413 naming the setting; raise it on the server that restores.
+- An archive written before 3.0 larger than `BACKUP_MAX_UPLOAD_MB` (512 MB by default), or a v4 larger than `BACKUP_MAX_ARCHIVE_MB` when set, is refused with a 413 naming the setting; raise it on the server that restores.
 - `409`: a backup, a backend migration or another restore is running. Retry once it has finished.
 - `400` naming a table, a row and a column (PostgreSQL): a value is longer than its column (v2.251+; a bare 500 before).
 - Only `.ucmbkp` (and legacy `.enc`) files are accepted.

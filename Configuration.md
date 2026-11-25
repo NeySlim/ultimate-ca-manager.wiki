@@ -42,6 +42,8 @@ INITIAL_ADMIN_PASSWORD=changeme123
 | `UCM_LOG_DIR` | `/var/log/ucm` | Directory the support bundle reads `error.log` and `access.log` from |
 | `DEBUG` | `false` | Enable debug mode |
 | `FLASK_ENV` | `production` | Selects UCM's configuration profile: `production`, or `development` (turns on `DEBUG`). Never set `testing`: it runs on an in-memory database |
+| `UCM_HA` | (unset) | `1` enables HA mode in preview: refuses host-local operations, elects one node to run the scheduled tasks and serialises startup migrations, see [High Availability](High-Availability). Requires `DATABASE_URL` (PostgreSQL), `SECRET_KEY` and `KEY_ENCRYPTION_KEY` |
+| `UCM_NODE_ID` | hostname | Node name reported as `node_id` by `/health` |
 | `BACKUP_MAX_UPLOAD_MB` | `512` | Largest backup archive a restore accepts, in MB (v2.251+; 50 MB before). The decompressed content may reach four times that, and the archive one JSON object per 100 bytes of it. A reverse proxy keeps its own body limit. See [Backup & Restore](Backup-Restore#restore-size-limits-v2251) |
 
 > **Upload spool (since v2.252):** uploaded files above 500 KiB are spooled under `DATA_DIR/tmp` (created with mode 0700) rather than the system temp directory, which falls back only when `DATA_DIR/tmp` is not writable. A small or memory-backed `/tmp` (the Docker tmpfs) no longer bounds a restore.

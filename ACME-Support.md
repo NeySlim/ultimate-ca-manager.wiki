@@ -492,6 +492,10 @@ Renewals through the proxy import a new certificate on every cycle, so the inven
 
 ---
 
+### Orders held for approval (3.0)
+
+When a policy that requires approval covers the order's CA or names, finalize answers 200 with the order in `processing` and a `Retry-After` of 300 seconds (RFC 8555 §7.4). The order stays `processing` while the request waits in **Approvals**; a second finalize gets `orderNotReady`. Once approved the order becomes `valid` with its certificate; once rejected or expired it becomes `invalid` with an `unauthorized` error.
+
 ## Multi-CA Support
 
 ### Overview

@@ -189,6 +189,10 @@ The CSR subject must contain a non-empty CN (400 otherwise). The subject and req
 
 > **Upgrade note (2.252):** clients that read the old password-encrypted PKCS#8 (Basic) or the old CMS (mTLS) must change. Without `AsymmetricDecryptKeyIdentifier` the key now comes unencrypted; with it, the client takes the key from the RFC 5958 package and verifies it with the `EST key generator` certificate the SignedData carries.
 
+## Requests held for approval (3.0)
+
+When a policy that requires approval covers the request, `simpleenroll`, `simplereenroll` and `serverkeygen` answer **202 Accepted** with `Retry-After` (300 seconds, setting `est_retry_after_seconds`), as RFC 7030 §4.2.3 describes. The client sends the same request again: the same CSR from the same identity finds its pending request, and gets the certificate once it is approved, or 403 once it is rejected. After an expiry the next request starts a new one.
+
 ## CA Chain in Enrollment Responses
 
 As RFC 7030 §4.2.3 specifies, `/simpleenroll` and `/simplereenroll` return only the issued certificate by default; clients get the CA chain from `/cacerts`. Turning on **Include CA chain in enroll responses** in EST → Settings appends the issuing CA chain to those two responses. The `/serverkeygen` certificate part always holds the issued certificate only.

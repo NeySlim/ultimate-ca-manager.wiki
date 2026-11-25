@@ -42,6 +42,7 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
 - **Validity Period** - Default certificate lifetime
 - **Key Type & Size** - RSA/ECDSA and key size
 - **Digest Algorithm** - SHA256, SHA384, SHA512
+- A template saved without a key type takes the default issue key: RSA-2048, or RSA-3072 when the compliance profile in scope refuses RSA-2048.
 - **Key Usage** - What the key can be used for
 - **Extended Key Usage** - Specific purposes (TLS, signing, etc.)
 - **Subject DN Template** - Default subject fields

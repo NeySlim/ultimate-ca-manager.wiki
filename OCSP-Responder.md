@@ -31,7 +31,7 @@ OCSP is a faster alternative to CRL:
 ### Security
 - OCSP responses signed by CA
 - Nonce echo (client-side replay detection)
-- SHA-256 signatures (Ed25519/Ed448 keys sign without a digest, and an HSM provider may impose its own); there is no signing algorithm setting
+- Signatures hashed with the digest matching the responder key (SHA-256 for RSA, SHA-384 under P-384, SHA-512 under P-521; Ed25519/Ed448 keys sign without a digest, and an HSM provider may impose its own); there is no signing algorithm setting
 - **POST Content-Type validation** — `application/ocsp-request` required per RFC 6960 Appendix A.1, compared without case (since v2.252); invalid content types receive a `malformedRequest` response
 
 ### Delegated OCSP Responder (v2.109)
