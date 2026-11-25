@@ -37,7 +37,7 @@ Release notes for older versions, kept on one page. The current release, UCM 3.0
 
 ## Highlights v2.233 to v2.254
 
-One line per 2.x version from 2.233 to 2.254, the last 2.x version. UCM 2.254 now receives security fixes only, published as 2.254.N; the current release is UCM 3.0 Phare (see the [Roadmap](Roadmap#recently-shipped) and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/releases)).
+One line per 2.x version from 2.233 to 2.254, the last 2.x version. UCM 2.254 now receives security fixes only, published as 2.254.N; the current release is UCM 3.0 Phare (see the [release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.0.md) and the [GitHub Releases](https://github.com/NeySlim/ultimate-ca-manager/releases)).
 
 - **v2.254.1 to v2.254.7**: security fixes only. From 2.254.2 the update check, its notification and the unattended install stay within 2.x, a later major version is offered apart as an explicit upgrade, and the Updates page says the line is in security maintenance.
 - **v2.254**: the last 2.x version, and the version a 2.x installation must reach before moving to 3.0. An imported CA is linked at once to the stored CA whose key signed it, revocations a CA recorded are applied everywhere (certificates, OCSP, restores), and a renewed certificate keeps the SID security extension of the certificate it renews.

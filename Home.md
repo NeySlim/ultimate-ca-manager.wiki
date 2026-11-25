@@ -266,7 +266,7 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 - **[UCM 3.0 Phare release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.0.md)**: what the 3.0 release brings and how to upgrade from 2.x
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
-- **[Recently shipped](Roadmap#recently-shipped)**: UCM 3.0 Phare and the 2.254.N security updates
+- **[Roadmap](Roadmap)**: what is planned next
 - **[Release Notes Archive](Release-Notes-Archive)**: highlights and notes of older versions, one line per version from 2.233 to 2.254
 
 ---
@@ -288,7 +288,6 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 ## Additional Resources
 
 - **[Release Notes](https://github.com/NeySlim/ultimate-ca-manager/releases)** - Recent versions, with packages and images
-- **[Recently shipped](Roadmap#recently-shipped)** - One line per recent version, with links to the documentation
 - **[Release Notes Archive](Release-Notes-Archive)** - Older versions
 - **[CI/CD Workflows](https://github.com/NeySlim/ultimate-ca-manager/actions)** - Build status
 
