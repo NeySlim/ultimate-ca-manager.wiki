@@ -1,10 +1,10 @@
 # Overview (Dashboard)
 
-**Version:** 3.0
+**Version:** 3.7
 
 ## Overview
 
-In UCM 3.0 Phare the home page is the **Overview**, the first page of the top bar (`/`, and `/dashboard` still answers). It shows what needs your action today, then the state of automation, of the hierarchy and of compliance: a strip of four figures, then nine cards you choose and order. It replaces the 2.x dashboard and its draggable widget grid.
+In UCM 3.0 Phare the home page is the **Overview**, the first page of the top bar (`/`, and `/dashboard` still answers). It shows what needs your action today, then the state of automation, of the hierarchy and of compliance: a strip of four figures, then ten cards you choose and order. It replaces the 2.x dashboard and its draggable widget grid.
 
 ![Overview, dark mode](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard-dark.png)
 
@@ -19,7 +19,7 @@ The strip at the top holds four figures. Pointing at a figure or focusing it sho
 - **Certificates**: the inventory, its issuances per day over 30 days and the active ones
 - **To handle**: the items to act on, split into critical, to do and to watch; it opens the **To handle** card
 - **Expiring within 30 days**: the next 30 UTC days in weekly columns, the busiest day named, those already expired under it
-- **Failures today**: the ACME, SCEP and EST failures of the current UTC day, 14 days in columns and the gap with yesterday; it opens **To handle** on its ACME rows
+- **Failures today**: the ACME, SCEP and EST failures of the current UTC day, 14 days in columns and the gap with yesterday; it opens the **Automation health** card, one row per protocol
 
 ## Cards
 
@@ -34,6 +34,7 @@ The strip at the top holds four figures. Pointing at a figure or focusing it sho
 | **Hierarchy** | At most ten authorities, one column per root, with offline mark, CRL, OCSP, cross-signing and issuances over 7 days; **Explore** opens the Authorities page |
 | **Latest operations** | The latest operations on a timeline grouped by day, filtered by All, PKI or Access; with the audit permission an operation opens the audit log on it |
 | **Authorities and HSM** | Six tiles at most: authorities in alert first, then the most active, then the HSM modules with their last test, which **Test** runs again |
+| **Revocations per day** | The certificates revoked per UTC day over the chosen period (30 days by default) |
 
 The compliance figures cover the active certificates (issued, not revoked, not archived, not expired).
 
@@ -62,6 +63,6 @@ The cards reload on their own when certificates or CAs change (live events over 
 
 ## API
 
-The cards read `GET /api/v2/dashboard/queue`, `/health`, `/compliance`, `/issuance`, `/expirations` and `/revocation` (scope `read:dashboard`, held by every built-in role and grantable to groups); the Latest operations card reads `GET /api/v2/dashboard/activity`. The `smtp`, `webhooks` and `auto_renewal` entries of `GET /api/v2/dashboard/system-status` need `read:settings`.
+The cards read `GET /api/v2/dashboard/queue`, `/health`, `/compliance`, `/issuance`, `/expirations`, `/revocation` and `/certificate-trend` (scope `read:dashboard`, held by every built-in role except No access and grantable to groups; each queue item and each protocol series also needs the read permission of its resource, such as `read:acme`, `read:scep` or `read:certificates`); the Latest operations card reads `GET /api/v2/dashboard/activity`. The `smtp`, `webhooks` and `auto_renewal` entries of `GET /api/v2/dashboard/system-status` need `read:settings`.
 
 See [User-Manual](User-Manual) for detailed usage.

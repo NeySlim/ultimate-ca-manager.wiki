@@ -161,29 +161,30 @@ UCM uses a permission-based RBAC model. Permissions follow the format **`action:
 
 **System Roles (built-in):**
 - **Admin**: Full system access (`['*']`, all permissions)
-- **Operator**: Certificate and CA management, plus non-sensitive settings (`write:settings`: SMTP, webhooks) and the audit log (`read:audit`) (42 permissions)
+- **Operator**: Certificate and CA management, plus non-sensitive settings (`write:settings`: SMTP, webhooks) and the audit log (`read:audit`) (44 permissions)
 - **Auditor**: Read-only access to the PKI objects, protocol configuration and the audit log
-- **Viewer**: Read-only access (9 permissions)
+- **Viewer**: Read-only access to certificates, user certificates, CAs, CSRs, templates, the trust store and SSH, plus the Overview and its own API keys (11 permissions)
+- **No access** (`none`): no permission; the account holds only what its custom role and groups grant
 
-Since 3.0 every built-in role holds `read:dashboard`, which the Overview page reads, and groups can grant it.
+Since 3.0 every built-in role except No access holds `read:dashboard`, which the Overview page reads, and groups can grant it.
 
 **Custom Roles:**
 Administrators define custom roles in **Modules → Administration → Access Control** and assign one to a user next to the built-in role. Since 2.243 the role is applied: the user's effective permissions are the union of the built-in role, the custom role (inherited roles included) and the user's groups. Permissions kept for administrators (`*` and wildcards, `admin:*`, account management, SSO, deployments, AD connector and HSM provider changes, system events, audit deletion) cannot be granted by a custom role. In 2.242 and earlier, assigned custom roles granted nothing. See [User-Management](User-Management#custom-roles).
 
 **Permission Matrix:**
 
-| Action | Admin | Operator | Auditor | Viewer |
-|--------|-------|----------|---------|--------|
-| Create certificates | ✅ | ✅ | ❌ | ❌ |
-| Revoke certificates | ✅ | ✅ | ❌ | ❌ |
-| View certificates | ✅ | ✅ | ✅ | ✅ |
-| Export certificate private keys (`read:private_keys`, since v2.204) | ✅ | ❌ (use [Key Recovery](Key-Recovery)) | ❌ | ❌ |
-| View audit logs | ✅ | ✅ | ✅ | ❌ |
-| Manage users | ✅ | ❌ | ❌ | ❌ |
-| General settings, SMTP, webhooks (`write:settings`) | ✅ | ✅ | ❌ | ❌ |
-| System administration: backups, restore, syslog (`admin:system`) | ✅ | ❌ | ❌ | ❌ |
-| Security-sensitive settings (`admin:settings`, since v2.207) | ✅ | ❌ | ❌ | ❌ |
-| Export CA private keys or take a CA offline to a file (`write:cas` + `read:private_keys`, since 2.243) | ✅ | ❌ | ❌ | ❌ |
+| Action | Admin | Operator | Auditor | Viewer | No access |
+|--------|-------|----------|---------|--------|-----------|
+| Create certificates | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Revoke certificates | ✅ | ✅ | ❌ | ❌ | ❌ |
+| View certificates | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Export certificate private keys (`read:private_keys`, since v2.204) | ✅ | ❌ (use [Key Recovery](Key-Recovery)) | ❌ | ❌ | ❌ |
+| View audit logs | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Manage users | ✅ | ❌ | ❌ | ❌ | ❌ |
+| General settings, SMTP, webhooks (`write:settings`) | ✅ | ✅ | ❌ | ❌ | ❌ |
+| System administration: backups, restore, syslog (`admin:system`) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Security-sensitive settings (`admin:settings`, since v2.207) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Export CA private keys or take a CA offline to a file (`write:cas` + `read:private_keys`, since 2.243) | ✅ | ❌ | ❌ | ❌ | ❌ |
 
 **Permission Examples:**
 ```
@@ -234,8 +235,8 @@ curl -b cookies.txt \
 - Rate limiting with configurable limits per endpoint. **Important:** by default (`RATE_LIMIT_TRUST_LAN=1`, since v2.155), requests from private (RFC1918), loopback, and link-local addresses **bypass rate limiting entirely**. On a LAN-only deployment, rate limiting therefore does not protect against local brute-force attempts; set `RATE_LIMIT_TRUST_LAN=0` to enforce limits for LAN clients. Account lockout remains active in all cases.
 - Generic error messages to prevent username enumeration
 - All login attempts (success/failure) recorded in audit log
-- **2FA brute-force protection**: Maximum 5 verification attempts, then 15-minute lockout. Since 2.243 failures with a TOTP code, a recovery code or a security key count toward the same lockout
-- **WebAuthn brute-force protection**: Maximum 5 authentication attempts, then 15-minute lockout
+- **2FA brute-force protection**: after `max_login_attempts` failed verifications (5 by default) the target is locked for `lockout_duration` (15 minutes by default), the same settings as the account lockout. Since 2.243 failures with a TOTP code, a recovery code or a security key count toward the same lockout
+- **WebAuthn brute-force protection**: the same `max_login_attempts` and `lockout_duration` settings (5 attempts and 15 minutes by default)
 - **User enumeration prevention**: All credential lookup failures return identical generic error messages regardless of whether the user exists
 
 ## Cryptographic Security
@@ -405,7 +406,7 @@ The certificate discovery scanner exists to probe internal networks, so its targ
 - Checked before connecting and at each redirect: cloud-metadata addresses and loopback are refused; other link-local addresses are not. Private (RFC 1918) addresses are accepted where an on-premises target is a normal use.
 
 **Target Validation:**
-- Hostnames, IPs and CIDR targets validated via a strict regex allowing only letters, digits, `.`, `-`, `:`, `[`, `]` and `/`
+- Hostnames, IPs and CIDR targets validated via a strict regex allowing only letters, digits, `.`, `_`, `-`, `:`, `[`, `]` and `/`
 - Port numbers validated to the range 1–65535
 - Malformed or suspicious targets are rejected before any network connection is attempted
 
@@ -468,7 +469,7 @@ ufw allow from 192.168.0.0/16 to any port 8443 proto tcp
 - The inactivity timeout is set in **Settings → General**, the absolute lifetime in **Settings → Security**; both are database settings, not environment variables
 
 **Session Features:**
-- Automatic timeout after inactivity. When the timeout runs out while the server is unreachable, the tab asks again every 30 seconds and locks locally only after 5 minutes without an answer; **Stay logged in** no longer signs the user out (since v2.237)
+- Automatic lock after inactivity: five minutes before the timeout a banner shows the time left and **Extend** keeps the session; at the timeout the screen locks in every tab, and the page is kept
 - **Lock on demand** (3.0): **Lock** in the account menu, or Alt+Shift+L outside a text field, locks the session at once on the server and in every tab (`POST /api/v2/auth/lock`, audited as `session_locked`). A locked session answers 401 on every route and reopens only for its own account, with its password (and second factor), its client certificate or a passkey, offered together on the lock screen
 - Signing out, a lock or a SAML Single Logout closes the session's WebSocket connections at once, on every node
 - Secure cookie encryption
@@ -566,7 +567,7 @@ Security events live in the audit log, not in `ucm.log`. Filter the **Activity**
 
 ```bash
 # Account lockouts are also written to the application log (local and LDAP)
-grep -E "Account .* locked after|LDAP account locked" /var/log/ucm/ucm.log
+grep -Ei "account .* locked after" /var/log/ucm/ucm.log
 ```
 
 ### Audit Log Integrity
@@ -620,7 +621,7 @@ sudo chmod 600 /etc/ucm/master.key /etc/ucm/ucm.env
 | `RATE_LIMIT_STANDARD_RPM` / `_BURST` | 600 / 100 | Other API routes, `/ca/`, `/tsa` |
 | `RATE_LIMIT_PROTOCOL_RPM` / `_BURST` | 500 / 100 | OCSP and CDP; ACME, SCEP and EST get half |
 | `RATE_LIMIT_WHITELIST` | `127.0.0.1,::1` | Never limited |
-| `RATE_LIMIT_ENABLED` | `true` | Set to `false` to disable rate limiting. Write `true` or `false` exactly: `1`, `yes` and `on` are not read as `true` by every limiter and leave the route limits off |
+| `RATE_LIMIT_ENABLED` | `true` | Set to `false` (or `0`, `no`, `off`) to disable rate limiting; `1`, `true`, `yes` and `on` keep it on, for both limiters |
 | `RATE_LIMIT_TRUST_LAN` | `true` | Private, loopback and link-local clients bypass rate limiting |
 
 > ⚠️ **Rate limiting is bypassed by default for all private (RFC1918), loopback, and link-local source addresses** (`RATE_LIMIT_TRUST_LAN`, since v2.155). On LAN-only deployments it does not slow down local brute-force attempts unless you set `RATE_LIMIT_TRUST_LAN=0`. Account lockout is independent of the source IP and remains active.

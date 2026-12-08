@@ -1,6 +1,6 @@
 # Developer Patterns
 
-**Version:** 3.0
+**Version:** 3.7
 
 Reusable backend helpers and conventions every contributor must follow when touching `backend/api/v2/*`, `backend/services/*`, or any code that handles credentials, encryption keys, database transactions, or state that several HA nodes share.
 

@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 3.0  
+**Version:** 3.7  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -1113,7 +1113,7 @@ certbot certonly --server $ACME_DIR \
 
 - ✅ **RFC 8555** - ACME Protocol
 - ✅ **RFC 8738** - ACME IP Identifier Validation
-- ✅ **RFC 7515** - JSON Web Signature (JWS): RS256, ES256, ES384
+- ✅ **RFC 7515** - JSON Web Signature (JWS): RS256, RS384, RS512, ES256, ES384, ES512 (the ACME client signs with RS256, ES256 or ES384)
 - ✅ **RFC 7517** - JSON Web Key (JWK): RSA and EC key representation
 - ✅ **RFC 7518** - JWA: ECDSA r‖s signature encoding (§3.4)
 - ✅ **RFC 7638** - JWK Thumbprint: RSA and EC key thumbprints

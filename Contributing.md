@@ -51,7 +51,7 @@ We are committed to providing a welcoming and inclusive environment for all cont
 - Understanding of ACME/SCEP protocols
 
 **Stack Overview:**
-- **Frontend**: React 18 + Vite + Tailwind CSS, i18next (10 languages)
+- **Frontend**: React 19 + Vite + Tailwind CSS 4, i18next (10 languages)
 - **Backend**: Flask + Gunicorn (one gevent worker per node)
 - **Database**: SQLite or PostgreSQL; every change must work on both
 - **API prefix**: `/api/v2`
@@ -477,7 +477,7 @@ Related to #456
 
 **Template:**
 ```markdown
-**Version:** 3.0
+**Version:** 3.7
 **Install:** DEB / RPM / Docker / Helm
 **Database:** SQLite / PostgreSQL (HA or not)
 **OS:** Ubuntu 24.04

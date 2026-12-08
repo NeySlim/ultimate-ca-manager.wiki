@@ -286,7 +286,7 @@ curl -X POST -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com:8443/api/v2/users/<user_id>/unlock
 ```
 
-The log records the event as `Account <username> locked after <n> failed attempts` (`LDAP account locked for ...` for an LDAP account) in `/var/log/ucm/ucm.log`. The forgotten-password procedure above also clears the lock.
+The log records the event as `Account <username> locked after <n> failed attempts` (`LDAP account <username> locked after <n> failed attempts` for an LDAP account) in `/var/log/ucm/ucm.log`. The forgotten-password procedure above also clears the lock.
 
 ---
 

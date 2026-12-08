@@ -1,8 +1,8 @@
 # REST API Reference
 
-**Version:** 3.0
+**Version:** 3.7
 
-Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: [docs/API_REFERENCE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md) in the repository describes them all. Each instance also serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, whose specification describes only the WebSocket events route, not the REST routes.
+Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: [docs/API_REFERENCE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md) in the repository describes them all. Each instance also serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, which list every `/api/v2` route with its methods and path parameters; bodies and answers are described here and in docs/API_REFERENCE.md.
 
 ---
 
@@ -880,7 +880,7 @@ Certificates whose revocation a policy holds for approval are listed under `pend
 
 **Endpoint**: `GET /api/v2/dashboard/stats`
 
-**Permission**: Authenticated (any role)
+**Permission**: any session; an API key needs the `read:dashboard` scope (403 otherwise)
 
 **Response**:
 ```json
@@ -906,7 +906,7 @@ Certificates whose revocation a policy holds for approval are listed under `pend
 
 **Endpoint**: `GET /api/v2/stats/overview`
 
-**Permission**: any authenticated user (session or API key); no specific permission
+**Permission**: any session; an API key needs the `read:dashboard` scope (403 otherwise)
 
 **Response**:
 ```json
@@ -919,6 +919,8 @@ Certificates whose revocation a policy holds for approval are listed under `pend
   }
 }
 ```
+
+The counts cover the CAs and certificates the caller may read; `acme_accounts` is 0 without `read:acme` and `active_users` is 0 without `read:users`.
 
 ### Recent CAs
 
@@ -940,7 +942,7 @@ Certificates whose revocation a policy holds for approval are listed under `pend
 
 **Endpoint**: `GET /api/v2/dashboard/activity`
 
-**Permission**: Authenticated (any role)
+**Permission**: any session; an API key needs `read:audit`. Without `read:audit` the list holds only the caller's own events
 
 **Query Parameters**: `?limit=20`
 
@@ -950,7 +952,7 @@ A database failure answers `500`, never an empty list.
 
 **Endpoint**: `GET /api/v2/dashboard/certificate-trend`
 
-**Permission**: Authenticated (any role)
+**Permission**: any session; an API key needs the `read:dashboard` scope (403 otherwise)
 
 **Query Parameters**: `?days=7` (1–90)
 
@@ -958,13 +960,13 @@ A database failure answers `500`, never an empty list.
 
 **Endpoint**: `GET /api/v2/dashboard/system-status`
 
-**Permission**: any authenticated user (session or API key); no specific permission
+**Permission**: any session; an API key needs the `read:dashboard` scope (403 otherwise)
 
 Each service is a `{status, message}` pair. Since 3.0, `smtp`, `webhooks` and `auto_renewal` are returned only to a caller holding `read:settings`, and `key_encryption` only to `admin:system`: add `read:settings` to API keys that read them.
 
 ### Overview Aggregates (since 3.0)
 
-**Permission**: `read:dashboard`, held by every built-in role and grantable to groups
+**Permission**: `read:dashboard`, held by every built-in role except No access and grantable to groups
 
 ```http
 GET /api/v2/dashboard/queue?limit=100           # the work queue: what needs action, by kind
@@ -2112,7 +2114,7 @@ Notes:
 
 ## Resources
 
-- **OpenAPI Spec**: each instance serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, versioned with the release; the specification describes only the WebSocket events route, so this page is the reference for the REST routes
+- **OpenAPI Spec**: each instance serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, versioned with the release and generated from the route table: every `/api/v2` route with its methods and path parameters. Request bodies and answers are described on this page
 - **Rate Limiting**: standard tier 600 req/min per IP, auth endpoints 30 req/min; private/LAN addresses are exempt by default (all configurable via `RATE_LIMIT_*` environment variables)
 
 ---

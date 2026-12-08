@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-3.0-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-3.7-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **UCM 3.0 Phare** is the current release: a console rebuilt from the ground up, high availability, approvals on every enrollment protocol and Windows enrollment profiles per realm. See [What's New](#whats-new) below, and read [Upgrading from 2.x](#upgrading-from-2x) before you upgrade.
+> **UCM 3.7**, a build of **UCM 3.0 Phare**, is the current release. UCM 3.0 Phare brought a console rebuilt from the ground up, high availability, approvals on every enrollment protocol and Windows enrollment profiles per realm; 3.7 adds a CA/Browser Forum mode, certificates from one minute to ten years and five new theme families. See [What's New](#whats-new) below, and read [Upgrading from 2.x](#upgrading-from-2x) before you upgrade.
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -124,7 +124,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **SBOM** - A CycloneDX SBOM for every package and image of each release (3.0)
 
 ### User & Group Management
-- **RBAC** - 4 system roles (Admin, Operator, Auditor, Viewer) plus custom roles with granular permissions, applied on top of the built-in role since 2.243
+- **RBAC** - 5 built-in roles (Admin, Operator, Auditor, Viewer, No access) plus custom roles with granular permissions, which can be limited to chosen CAs, applied on top of the built-in role
 - **User Groups** - Groups grant additional permissions on top of a user's role (effective permissions = role ∪ custom role ∪ groups)
 - **API Keys** - Generate keys for automation and integrations
 - **Session History** - Track all login sessions
@@ -142,13 +142,13 @@ See [High Availability](High-Availability).
 ### Modern Interface (3.0)
 - **Top Bar** - Overview, Certificates, Authorities and Activity, the **Modules** menu in four groups (PKI, Protocols, Governance, Administration), up to three pinned modules, search, notifications, help and the account menu
 - **Status Bar** - Version, HA node, live connection, and what is pending or running
-- **Overview** - Four headline figures and nine cards (work queue, automation health, issuances by source, expiry horizon, compliance, revocation coverage, hierarchy, latest operations, authorities and HSM), shown, hidden and reordered per user
+- **Overview** - Four headline figures and ten cards (work queue, automation health, issuances by source, expiry horizon, compliance, revocation coverage, hierarchy, latest operations, authorities and HSM, revocations per day), shown, hidden and reordered per user
 - **Inspector** - Objects open in a tabbed dock beside or under every list, several at a time; the address keeps them, so a reload or a shared link reopens the same view
 - **Detached Windows** - A certificate, an authority or a request opens in its own window over the page
 - **Compare** - Two to four certificates side by side, the differences marked
 - **Search** - Ctrl K lists pages, actions and objects
 - **Certificate Comment** - A plain-text comment on each certificate, found by the list and the search
-- **Two Themes** - Atelier and Aurore, each dark, light or following the system; see [Themes](Themes)
+- **Seven Themes** - Atelier, Aurore, Sunset, Métal, Verre, Encre and Phosphore, each dark, light or following the system, with an instance default set by the administrator; see [Themes](Themes)
 - **Real-time Updates** - WebSocket-based live refresh
 - **Responsive Design** - Phone and tablet layouts, with a module picker on a phone
 - **Built-in Help** - Help of the current page in a dialog, and a full guide in its own tab, in English, French, Spanish, Russian and Chinese
@@ -234,13 +234,15 @@ See [High Availability](High-Availability).
 ## Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:3.0` (or `:3` to follow the 3.x releases, `:3.0-fips` and `:3-fips` for the FIPS image)
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:3.0`
-- **Helm**: `helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.0.0`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.0/ucm_3.0_all.deb`
-- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.0/ucm-3.0-1.fc43.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.0/ucm-el9-3.0-1.el9.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 10): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.0/ucm-el10-3.0-1.el10.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:3.7` (or `:3` to follow the 3.x releases, `:3.7-fips` and `:3-fips` for the FIPS image)
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:3.7`
+- **Helm**: `helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.7.0`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.7/ucm_3.7_all.deb`
+- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.7/ucm-3.7-1.fc43.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.7/ucm-el9-3.7-1.el9.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 10): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.7/ucm-el10-3.7-1.el10.noarch.rpm`
+
+Newer releases may exist: see the [latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest).
 
 ### Access
 - **Web UI**: `https://your-server:8443`
@@ -253,7 +255,7 @@ See [High Availability](High-Availability).
 ## Upgrading from 2.x
 
 - **Start from 2.254.** UCM 3.0 upgrades a database last started by UCM 2.254 (any 2.254.N), nothing older: from an earlier 2.x, install 2.254 and start it once first. The DEB and RPM packages refuse to install over a UCM older than 2.254.
-- **Docker asks first.** The `latest` tag now points to 3.0. Started on a 2.254 database, the image stops without changing anything until `UCM_ACCEPT_MAJOR_UPGRADE=3` is set; to stay on 2.x, use the tag `2`.
+- **Docker asks first.** The `latest` tag now points to 3.x. Started on a 2.254 database, the image stops without changing anything until `UCM_ACCEPT_MAJOR_UPGRADE=3` is set; to stay on 2.x, use the tag `2`.
 - **Back up first.** A SQLite database is copied before the upgrade (`ucm.db.2.254-before-3.0`); a PostgreSQL database is not, so run `pg_dump` first. Keep a backup archive taken by 2.254 too: 2.254 cannot read the archives 3.0 writes.
 - **Approval policies now hold protocol requests**, and some API answers change (decimal `serial_number`, Windows enrollment profiles, `202` jobs for long backups and restores).
 
@@ -263,6 +265,7 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 ## What's New
 
+- **[UCM 3.7 release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.7.md)**: what the current release brings
 - **[UCM 3.0 Phare release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.0.md)**: what the 3.0 release brings and how to upgrade from 2.x
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
@@ -275,7 +278,7 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 3.0 (UCM 3.0 Phare) |
+| Latest Stable | 3.7 |
 | 2.x maintenance | 2.254.N, security fixes only |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux (DEB, RPM), Docker (amd64, arm64), Kubernetes (Helm chart) |

@@ -1,6 +1,6 @@
 # Certificate Operations Guide
 
-**Version:** 3.0
+**Version:** 3.7
 
 Complete guide to certificate lifecycle management in UCM.
 
@@ -20,7 +20,7 @@ The form has two steps, **Configure** then **Review**. The column beside it says
 
 #### Step 2: Configure
 
-**Main fields**: **Template**, **Authority**, **Common name**, **Description**, **Key source** (*Generate the key in UCM*, or *Provide a CSR*, which joins the CSR list and is then signed), **Key algorithm**, the validity (in days or an end date) and the alternative names. An authority or a template is chosen for you only when it is the only one. The preselected key is the server default for the chosen CA and template; a key you pick yourself is kept.
+**Main fields**: **Template**, **Authority**, **Common name**, **Description**, **Key source** (*Generate the key in UCM*, or *Provide a CSR*, which joins the CSR list and is then signed), **Key algorithm**, the validity (a duration in seconds, minutes, hours, days or years, days by default, or an end date) and the alternative names. An authority or a template is chosen for you only when it is the only one. The preselected key is the server default for the chosen CA and template; a key you pick yourself is kept.
 
 **Advanced** (folded until you open it) holds the certificate type, the EKUs, the full subject, the hybrid pair (RFC 9763) and custom extensions.
 
@@ -102,7 +102,7 @@ To install the key elsewhere before the certificate comes back, **Download Priva
 ## Viewing Certificate Details
 
 ### Access Certificate Details
-1. Go to the **Certificates** page (state tabs with counts: All, To renew, Valid, Expired, Revoked, Archived, and Orphans when there are any)
+1. Go to the **Certificates** page (state tabs: All, To renew, Valid, Expired, Revoked, Archived, plus Orphans and Revoked chain (certificates under a revoked CA) when there are any; every tab but Archived shows its count)
 2. Click anywhere on the certificate's row: it opens in the **inspector**, a tabbed dock under the list or on its right (full screen on a phone)
 
 Several objects stay open as tabs across pages, and the open object and its section are in the address (`/certificates?item=<id>`; former `/certificates/<id>` links lead there), so a reload or a shared link reopens them. The heading holds the name, state, **Export** and **Renew**; the ⋯ menu holds the other actions (Revoke the certificate…, Lint, Rename, Upload private key, Remove Hold, Lift revocation, Recover key, Delete, View its activity, Add to favorites...), as your role and the certificate's state allow. *Detach into a window* moves it to a window over the page; several can stay open side by side.
@@ -157,7 +157,7 @@ A writer of certificates adds, edits or removes a plain-text comment of up to 4,
 
 ## Conformance Linting (v2.170+)
 
-The **Lint** action in the ⋯ menu of a certificate runs it through standards linters and shows structured findings. It is **informative only**: it never blocks issuance.
+The **Lint** action in the ⋯ menu of a certificate runs it through standards linters and shows structured findings. The Lint action is **informative only**. A CA in CA/Browser Forum mode, however, lints every certificate with pkilint before signing and refuses one that fails.
 
 **Profiles:**
 - **RFC 5280**: the IETF X.509 profile; always relevant, even for a private/internal PKI.
@@ -166,7 +166,7 @@ The **Lint** action in the ⋯ menu of a certificate runs it through standards l
 
 **Findings** are graded by severity: `fatal`, `error`, `warning`, `notice`, `info`. A clean certificate shows *No issues found*.
 
-**Engine:** linting is powered by [pkilint](https://github.com/digicert/pkilint) (a pure-Python linter) and, when its binary is present on the server, [zlint](https://github.com/zmap/zlint) as a second opinion. pkilint is an **optional** server dependency: when it is not installed, the feature degrades gracefully and reports the linter as unavailable.
+**Engine:** linting is powered by [pkilint](https://github.com/digicert/pkilint) (a pure-Python linter) and, when its binary is present on the server, [zlint](https://github.com/zmap/zlint) as a second opinion. pkilint is installed with UCM; if it is missing, Lint reports the linter as unavailable and a CA in CA/Browser Forum mode signs nothing.
 
 > Typical use: validate that a template produces conformant certificates, diagnose why a strict client rejects a certificate, or audit imported certificates.
 
@@ -262,7 +262,7 @@ Renewing a certificate (the **Renew** button of its inspector, `POST /api/v2/cer
 - certificates bound to [deploy targets](Deploy-Hooks) are **automatically redeployed** after the renewal (files pushed again, reload command run)
 - a **revoked** certificate cannot be renewed (HTTP 409): issue a new certificate instead
 - a renewal overtaken by another renewal of the same certificate is refused as renewed by another request; a certificate whose stored copy cannot be decoded answers `409` and nothing is written
-- the **Renew** button opens the issue form in renewal mode: template, authority, names, key algorithm and the Advanced values are shown read-only, only the validity in days changes, then the Review step. Left at its original duration, the renewal keeps it whatever its length; a typed one goes from 1 to 3650 days. The API takes `validity_days` (1-3650). Issuance policies and the CA's expiry still cap it, and a shortened duration is reported. Bulk renewal keeps each certificate's duration, and a certificate issued by a Microsoft CA only asks for a confirmation: that CA sets the duration
+- the **Renew** button opens the issue form in renewal mode: template, authority, names, key algorithm and the Advanced values are shown read-only, only the validity changes (seconds, minutes, hours, days or years, days by default), then the Review step. Left at its original duration, the renewal keeps it whatever its length; a typed one goes from 60 seconds to 3650 days. The API takes `validity_days` (1-3650) or `validity_seconds` (60 to 315360000). Issuance policies and the CA's expiry still cap it, and a shortened duration is reported. Bulk renewal keeps each certificate's duration, and a certificate issued by a Microsoft CA only asks for a confirmation: that CA sets the duration
 - when an EST, SCEP or WSTEP renewal issues a new row (no key in UCM), a deploy binding that pushes the key or the HTTPS binding stays on the previous certificate and is flagged (`needs_attention`, the bell, the Overview queue, `certificate.binding_left_behind`); it can be reattached once UCM holds the key
 
 ### Archived rows (protocol re-enrolments)
@@ -274,7 +274,8 @@ When a device re-enrols through SCEP, EST or ACME, the previous record is kept a
 - EST clients can auto-renew via `/simplereenroll` (requires mTLS)
 - UCM includes a built-in auto-renewal scheduler that checks every 12 hours for certificates nearing expiration; it uses the same in-place renewal routine as manual and bulk renewal, without changing the key. In high availability it runs on the leader node only
 - **Short-lived certificates (since v2.236)**: renewal never starts before the last third of a certificate's lifetime, whatever the configured window. A 27-day certificate is renewed with 9 days left instead of on every pass
-- **Run now** (Settings › Auto-Renewal) also reports the expiring certificates it left alone and why: not yet in the last third of their lifetime, private key not held by the server, or source not selected (since v2.238)
+- **Run now** (Settings › Auto-Renewal) also reports the expiring certificates it left alone and why: not yet in the last third of their lifetime, private key not held by the server, or source not selected (since v2.238), or too short
+- The 12-hour pass does not renew a certificate whose lifetime is under 36 hours: it renews through its protocol
 - **Sources** (Settings › Auto-Renewal): the scheduler renews certificates whose private key the server holds. The default sources are `manual` (issued from the form or a signed request), `scep`, `acme` and `est` (enrolments with a server-generated key); devices holding their own key renew through their protocol (since v2.228)
 - Under a policy that governs renewal and requires approval, the scheduler queues the renewal instead of performing it (since 2.243); a certificate revoked since the listing, or holding a key FIPS mode refuses, is recorded as failed instead of queued
 - Certificates the ACME client obtained from an external CA renew through their order (see [ACME order renewal](ACME-Support#order-renewal-v2249)). Since v2.251 that renewal also writes into the existing record, which keeps its id and refid, and emits `certificate.renewed`; certificates earlier renewals imported as new rows stay in the inventory until archived or deleted by hand
@@ -316,6 +317,7 @@ Since 2.243, under a policy that governs revocation and requires approval, the r
 - ✅ Certificate status → "Revoked"
 - ✅ CRL automatically regenerated (if CDP enabled)
 - ✅ OCSP status updated (if OCSP enabled)
+- ✅ An end-entity certificate valid 7 days or less carries noRevAvail by default, unless it signs durably (time stamping, code signing, document signing, e-mail protection, content commitment, qcStatements) or its CA keeps revocation pointers for short-lived certificates: its revocation is never listed on a CRL or delta CRL, and only the OCSP responder answers revoked if asked. A CA created before 3.7 keeps revocation pointers for short-lived certificates, and a CA in CA/Browser Forum mode never sets noRevAvail
 - ✅ Certificate cannot be un-revoked (except "Certificate Hold", and a local revocation UCM never published, see below)
 - ✅ A certificate obtained from an ACME CA (Let's Encrypt, for instance) is also revoked at that CA (RFC 8555 §7.6), retried until it confirms; the answer says when the revocation stayed local (`acme_local_only`)
 - ✅ With **Key Compromise**, the key is recorded as compromised for good and the ACME client never certifies it again (since v2.251, see [Compromised keys](#compromised-keys-since-v2251))
@@ -377,7 +379,7 @@ The list also has a sortable **Created** column (the date the entry was added to
 - **RSA 4096**: Higher security, slightly larger
 - **ECDSA P-256**: Modern, efficient, smaller certificates
 
-> ⚠️ **Enforced minimum (since v2.204)**: RSA < 2048 bits, EC curves other than NIST P-256/P-384/P-521, RSA keys above UCM's maximum size, and key types UCM cannot assess are **refused with an explicit error on every issuance path**: UI/API, Sign-CSR, ACME, EST, SCEP and renewals. This is a hard floor with no opt-out (not a recommendation): a weak-key CSR must be re-keyed on the requesting system. Ed25519/Ed448, Brainpool P256r1/P384r1/P512r1 and ML-DSA are accepted.
+> ⚠️ **Enforced minimum (since v2.204)**: RSA < 2048 bits, EC curves other than NIST P-256/P-384/P-521 and Brainpool P256r1/P384r1/P512r1 (Brainpool is refused in FIPS mode), RSA keys above UCM's maximum size, and key types UCM cannot assess are **refused with an explicit error on every issuance path**: UI/API, Sign-CSR, ACME, EST, SCEP and renewals. This is a hard floor with no opt-out (not a recommendation): a weak-key CSR must be re-keyed on the requesting system. Ed25519/Ed448, Brainpool P256r1/P384r1/P512r1 and ML-DSA are accepted.
 
 ### Subject Alternative Names (SANs)
 Always include SANs for:
@@ -445,7 +447,7 @@ Policies can require approval before certificate issuance and, since 2.243, befo
 ### How It Works
 
 1. **Policy evaluation**: when a certificate is requested, `PolicyEvaluationService.check_approval_required()` evaluates all active policies ordered by priority (lower number = higher priority).
-2. **Pattern matching**: policies match against CN and SAN DNS names using prefix/suffix matching. A wildcard policy (`*.` pattern) specifically triggers for certificates with wildcard names (e.g., `*.example.com`).
+2. **Pattern matching**: policies match the CN and SAN DNS names by DNS label suffix (no prefix matching). A wildcard policy (`*.` pattern) specifically triggers for certificates with wildcard names (e.g., `*.example.com`).
 3. **Approval request created**: if a policy matches, an `ApprovalRequest` is created with status `pending`. The full certificate request data is stored for later issuance.
 4. **Review**: users with `write:approvals` permission approve or reject pending requests on the **Approvals** page. A rejection reason of at least five characters is required. Approve is not offered on one's own request, nor after one's vote or outside the policy's approver group.
 5. **Auto-issuance**: when the required number of approvals is met, the certificate is automatically generated and signed using the stored request parameters.
@@ -454,7 +456,7 @@ Policies can require approval before certificate issuance and, since 2.243, befo
 
 | Pattern Type | Example Pattern | Matches |
 |-------------|----------------|---------|
-| Prefix match | `internal` | `internal.example.com`, `internal-api.dev` |
+| Domain match | `example.com` | `example.com`, `www.example.com` (the name and every name under it) |
 | Suffix match | `.example.com` | `www.example.com`, `api.example.com` |
 | Wildcard policy | `*.` | Any certificate with `*.domain` CN or SAN |
 | CA scope | (CA ID) | Only certificates issued by a specific CA |
@@ -478,7 +480,7 @@ Policies can require approval before certificate issuance and, since 2.243, befo
 | `/api/v2/approvals/<id>` | GET | Get approval request details |
 | `/api/v2/approvals/<id>/approve` | POST | Approve a pending request |
 | `/api/v2/approvals/<id>/reject` | POST | Reject a pending request (comment required) |
-| `/api/v2/approvals/stats` | GET | Approval statistics (pending/approved/rejected counts) |
+| `/api/v2/approvals/stats` | GET | Approval statistics (pending, approved, rejected, expired, cancelled and total) |
 
 > 💡 A single rejection from any reviewer immediately denies the request, regardless of how many approvals have been collected.
 

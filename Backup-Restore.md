@@ -1,6 +1,6 @@
 # Backup & Restore
 
-**Version:** 3.0
+**Version:** 3.7
 
 Backups and restores are made from **Settings → Backup** or the API. Since UCM 3.0 Phare both run in the background: the screen follows their progress, can cancel them and shows a report when a restore ends. In a [high-availability cluster](High-Availability) they work from any node and the archives are stored in the database.
 
@@ -156,8 +156,9 @@ The same two keys apply: the `ucm-config` volume holds `master.key`, and if you 
 > persistent admin account or a client certificate bound to `admin`. **Only
 > restore a backup you produced yourself**, kept somewhere only you control.
 > Treat backup files (and their passwords) with the same care as the CA private
-> keys they contain. UCM restricts creating, listing, downloading and
-> restoring a backup to `admin:system`, encrypts backups
+> keys they contain. UCM restricts listing, downloading and restoring a
+> backup to `admin:system`; creating one also accepts the administrator-only
+> API key scope `write:backups`. UCM encrypts backups
 > with AES-256-GCM and an Argon2id-derived key, and rejects tampered archives,
 > but no encryption protects you from restoring an archive an attacker authored.
 

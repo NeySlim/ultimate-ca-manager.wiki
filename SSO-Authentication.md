@@ -1,6 +1,6 @@
 # SSO Authentication
 
-**Version:** 3.0
+**Version:** 3.7
 
 UCM supports three Single Sign-On protocols, one provider of each, all configured from **Settings → SSO**:
 
@@ -75,14 +75,14 @@ When a provider is deleted, its attachments stay as orphans that keep their iden
 
 Each SSO provider has:
 
-- A **Default Role**, used when the provider has no mapping rule. **None: refuse users no rule matches** gives no role: nobody signs in without a rule.
+- A **Default Role**, used when the provider has no mapping rule. **None: refused, or Viewer for a new account under a rule without base role** refuses users no rule matches, and gives Viewer to a new account whose matching rule grants only a custom role. **No access** is different: it admits the user with no permission of its own.
 - A list of **role mappings**: `IdP group / claim value → UCM role`. An entry can also grant a **custom role**, alone or next to a base role.
 
 The provisioning section of the form says which case applies (rules set, no rule, nobody can sign in).
 
 ### Resolution order
 
-1. Look up the user's groups/claims against the provider's role mapping rules. When several match, the most privileged base role wins (`admin` > `operator` > `auditor` > `viewer`), and the custom role comes from the first matching entry that names one.
+1. Look up the user's groups/claims against the provider's role mapping rules. When several match, the most privileged base role wins (`admin` > `operator` > `auditor` > `viewer` > `none`), and the custom role comes from the first matching entry that names one.
 2. If the provider has at least one rule and none matches, the user is **refused** at every SSO sign-in (OIDC, SAML, LDAP), new account or existing one, with an audit entry (`sso_unmapped`). Add a rule for a group every allowed user is in.
 3. If the provider has no rule, the user gets the default role; with the default role **None**, the user is refused (`sso_no_default_role`).
 
@@ -116,7 +116,7 @@ Enable **Sync role from SSO on each login** on the provider to make UCM re-evalu
 
 Each role mapping row has a **Base role** and a **Custom role** column; either can be left empty. The custom role adds its permissions on top of the base role, as when it is assigned from the Users page (administrator-only permissions are never granted by a custom role).
 
-- A mapping naming an unknown base role or custom role is refused when the provider is saved. System roles (Administrator, Operator, Auditor, Viewer) cannot be used as the custom role.
+- A mapping naming an unknown base role or custom role is refused when the provider is saved. System roles (Administrator, Operator, Auditor, Viewer, No access) cannot be used as the custom role.
 - At creation, the custom role of the matching entry is assigned. With **Sync role from SSO on each login**, it follows the groups on each login and is removed when no entry gives one, but only if the mapping gave it: a custom role assigned by hand in UCM is never replaced nor removed.
 - A custom role that a mapping names cannot be renamed or deleted until the mapping changes.
 - Custom role changes are recorded in the audit log as `role_change`.

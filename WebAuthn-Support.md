@@ -1,6 +1,6 @@
 # WebAuthn / FIDO2 Support
 
-**Version:** 3.0  
+**Version:** 3.7  
 **Status:** ✅ Production Ready  
 **Standard:** [W3C WebAuthn](https://www.w3.org/TR/webauthn/)
 
@@ -24,7 +24,7 @@ UCM supports **passwordless login** using WebAuthn/FIDO2 security keys and biome
 ### Passwordless Login
 - No password typed at login
 - Phishing-resistant (credential bound to domain)
-- User verification (PIN or biometric) is only `preferred`: with an authenticator that does not enforce a PIN, possession of the key alone is enough to log in
+- Passwordless sign-in and unlocking a locked session require user verification (PIN or biometric): a key that cannot verify its user does not sign in alone
 - Works across devices
 
 ### Multi-Factor Support
@@ -312,7 +312,7 @@ Administrators can require a second factor via **Settings → Security → Enfor
 
 ### User Verification
 
-User verification (PIN/biometric) is requested as `preferred`: authenticators that support it will use it, but it is not strictly required. This behavior is fixed and not configurable.
+Passwordless sign-in and unlocking a locked session require user verification (PIN or biometric): a key that cannot verify its user does not sign in alone. Registration and the second factor after a password ask for it as `preferred`. This behavior is fixed and not configurable.
 
 ---
 

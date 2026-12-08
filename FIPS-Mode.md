@@ -2,7 +2,7 @@
 
 > Run UCM's cryptography in the validated OpenSSL FIPS Provider.
 
-**Version:** 3.0  
+**Version:** 3.7  
 **Delivered as:** Docker image `-fips`, DEB and RPM packages built on a FIPS host
 
 ---

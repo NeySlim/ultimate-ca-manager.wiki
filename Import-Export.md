@@ -1,6 +1,6 @@
 # Import & Export
 
-**Version:** 3.0
+**Version:** 3.7
 
 Certificate and data import and export. Imports and exports of the whole inventory are on the **Operations** page (`/operations`, in the **Administration** group of the **Modules** menu, or through the search), with its three sections **Import**, **Export** and **Bulk Actions** in a table of contents; `/operations?tab=export` or `?tab=bulk` opens a section, and the former `/import` address leads there.
 

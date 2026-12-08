@@ -1,6 +1,6 @@
 # EST Protocol
 
-**Version:** 3.0  
+**Version:** 3.7  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
 
@@ -65,7 +65,7 @@ Every EST endpoint (`/cacerts`, `/simpleenroll`, `/simplereenroll`, `/serverkeyg
 |---------|-------------|---------|
 | Enable EST Server | Toggle the EST protocol on or off | Off |
 | Issuing CA | CA that signs EST-enrolled certificates | (none) |
-| Certificate Validity (days) | Certificate validity period (days) | 365 |
+| Validity | Default validity of EST-enrolled certificates, entered as a duration | 365 days |
 | Include CA chain in enroll responses | Append the CA chain to enrollment responses, for legacy clients that build their bundle from the enroll response instead of `/cacerts` | Off |
 | Username | HTTP Basic Auth username | (none) |
 | Password | HTTP Basic Auth password | (none) |

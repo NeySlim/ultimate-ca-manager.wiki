@@ -1,6 +1,6 @@
 # System Configuration
 
-**Version:** 3.0
+**Version:** 3.7
 
 ## Overview
 
@@ -32,7 +32,8 @@ The table of contents follows this order, which this page also follows:
 The HTTPS port is set by the `HTTPS_PORT` environment variable (see [Configuration](Configuration)).
 
 ### Appearance & Language
-- **Theme**: Atelier or Aurore, each in Light, Dark or Follow System mode. The themes of 2.x (Gray, Purple Night, Orange Sunset) are gone: an account or browser set to one of them opens in Atelier with its mode kept. The same choice is in the theme menu of the top bar
+- **Theme**: one of seven families (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), each in Light, Dark or Follow System mode. The same choice is in the theme menu of the top bar. Gray of 2.x is now Atelier, Purple Night is removed (an account or browser set to it opens in Atelier with its mode kept), and an Orange Sunset choice opens in Sunset. See [Themes](Themes)
+- **Instance theme**: the family and mode used by every account that has not chosen its own and by the sign-in page (Atelier, System until changed)
 - **Layout Mode**: **Force Desktop Layout** keeps the desktop layout on a narrow window (saved in the browser)
 - **Interface language**: English, French, German, Spanish, Italian, Portuguese, Ukrainian, Russian, Chinese, Japanese. The built-in help exists in English, French, Spanish, Russian and Chinese; the other languages show the English help with a notice
 

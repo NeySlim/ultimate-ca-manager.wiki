@@ -45,7 +45,7 @@ The sign-in page asks for the username and password at once, and offers SSO, LDA
 The UCM interface consists of:
 
 - **Top bar** - **Overview**, **Certificates**, **Authorities** and **Activity** (the audit log), up to three pinned modules, the **Modules** menu, then search (Ctrl K), the language and theme menus, the notification bell, help and the account menu (your initials)
-- **Modules menu** - Every module you may open, in four groups: **PKI** (Certificate Signing Requests, Templates, Trust Store, Certificate Tools, User Certificates), **Protocols** (ACME, SCEP, EST, TSA, CRL / OCSP), **Governance** (Policies, Approvals, Key Recovery, Reports, Discovery) and **Administration** (SSH CAs, SSH Certificates, Operations, Users, Access Control, HSM, System Logs, Settings). The pin next to a module keeps it in the top bar
+- **Modules menu** - Every module you may open, in four groups: **PKI** (Certificate Signing Requests, Templates, Trust Store, Certificate Tools, User Certificates), **Protocols** (ACME, SCEP, EST, TSA, CRL / OCSP), **Governance** (Policies, Approvals, Key Recovery, Reports, Discovery) and **Administration** (SSH CAs, SSH Certificates, SSH Hosts, Operations, Users, Access Control, HSM, System Logs, Settings). The pin next to a module keeps it in the top bar
 - **Content area** - A list with its tabs, search and filters; the selected objects open in the **inspector**, a tabbed dock under the list or on its right, several at a time. The address keeps them, so a reload or a shared link reopens the same view
 - **Status bar** (bottom) - Version, service state, the HA node and its role in a cluster, the live connection, and links to what is pending or running (approvals, a backup or restore, detached windows)
 
@@ -61,7 +61,7 @@ The account menu (your initials, right end of the top bar) shows your name, role
 
 ### Themes
 
-UCM ships 2 themes, **Atelier** and **Aurore**, each **Dark**, **Light** or following the **System**. Switch from the theme menu of the top bar, or in **Settings** > **Appearance & Language**. The choice is saved with your account. See [Themes](Themes).
+UCM ships seven theme families (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), each **Dark**, **Light** or following the **System**. Switch from the theme menu of the top bar, or in **Settings** > **Appearance & Language**. The choice is saved with your account. See [Themes](Themes).
 
 ### Help
 
@@ -91,6 +91,7 @@ The help button of the top bar (or `?`) opens the help of the current page in a 
 - **Hierarchy** - The CA trees that issued most over 7 days
 - **Latest operations** - The most recent operations, who did them and when
 - **Authorities and HSM** - Authorities in alert, HSM modules with their keys
+- **Revocations per day** - Revocations per UTC day
 
 **Cards** shows, hides and reorders them, and the **Operator** and **Manager** presets choose a set; the layout follows your account. Counters and chart bars open the certificate list filtered to what they count. See [Overview (Dashboard)](Dashboard).
 
@@ -251,7 +252,7 @@ These actions sit in the CA's inspector.
 
    - **Certificate type** sets the key usages and the base EKUs:
      - Server certificate: Digital Signature, Key Encipherment; Server Authentication
-     - Client certificate: Digital Signature, Key Agreement; Client Authentication
+     - Client certificate: Digital Signature; Client Authentication
      - Code Signing: Digital Signature; Code Signing
    - **Hash algorithm** (SHA-256 by default for RSA-2048)
    - **Extended key usages (EKU)**, with other OIDs if needed
@@ -491,6 +492,9 @@ UCM uses an RBAC (Role-Based Access Control) system.
    - Download public certificates
    - No modifications
 
+5. **No access**
+   - No permission of its own: the account holds only what its custom role and groups grant
+
 ### Create a User
 
 1. **Modules → Administration → Users → Create User**
@@ -510,6 +514,7 @@ UCM uses an RBAC (Role-Based Access Control) system.
    Requirements (defaults of Settings → Security):
    - 8+ characters
    - At least 1 uppercase letter
+   - At least 1 lowercase letter
    - At least 1 digit
    - At least 1 special character
    ```
@@ -634,10 +639,9 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 2. Template: Client Authentication (or VPN Client)
 3. Common name: john.doe
    (Advanced → Full subject: e-mail john.doe@example.com)
-4. Key usages (from the template or the certificate type):
-   - Digital Signature
-   - Key Agreement
-   - Client Authentication
+4. Key usages (from the template):
+   - Digital Signature, Key Encipherment (RSA keys)
+   - Client Authentication (VPN Client adds IPsec User)
 5. Inspector → Export → PKCS#12 with password
 6. Send securely to user
 7. Configure VPN to accept this CA

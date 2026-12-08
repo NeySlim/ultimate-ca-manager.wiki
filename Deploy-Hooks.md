@@ -147,6 +147,7 @@ POST                /api/v2/deploy/targets/<id>/test
 GET/POST            /api/v2/deploy/bindings          ?certificate_id= | ?target_id=
 PATCH/DELETE        /api/v2/deploy/bindings/<id>
 POST                /api/v2/deploy/bindings/<id>/deploy
+POST                /api/v2/deploy/bindings/<id>/reattach
 GET/POST            /api/v2/deploy/crl-bindings
 PATCH/DELETE        /api/v2/deploy/crl-bindings/<id>
 POST                /api/v2/deploy/crl-bindings/<id>/deploy

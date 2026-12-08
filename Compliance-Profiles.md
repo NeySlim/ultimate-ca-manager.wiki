@@ -2,7 +2,7 @@
 
 > Policies in code, aligned with a versioned European reference text, attached to a certificate authority.
 
-**Version:** 3.0
+**Version:** 3.7
 
 ---
 

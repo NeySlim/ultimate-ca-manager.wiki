@@ -1,8 +1,8 @@
 # Certificate Tools
 
-**Version:** 3.0
+**Version:** 3.7
 
-Five tools for working with certificates and keys: SSL Checker, CSR Decoder, Certificate Decoder, Key Matcher and SSL Converter. The page is **Certificate Tools** (`/tools`), in the **PKI** group of the **Modules** menu or through the search (Ctrl K), and is available to every signed-in user.
+Five tools for working with certificates and keys: SSL Checker, CSR Decoder, Certificate Decoder, Key Matcher and SSL Converter. The page is **Certificate Tools** (`/tools`), in the **PKI** group of the **Modules** menu or through the search (Ctrl K), and is available to every signed-in user; the SSL Checker is shown only to holders of `admin:system`.
 
 ![Certificate Tools, Certificate Decoder](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/certificate-tools.png)
 
@@ -21,14 +21,14 @@ Fetch and inspect the certificate a remote TLS server presents.
 4. Click **Check SSL**
 
 ### Results Include
-- The server (leaf) certificate only: subject, issuer, SANs, validity dates and remaining days, key type and size, signature algorithm
+- The server certificate (subject, issuer, SANs, validity dates and remaining days, key type and size, signature algorithm) and the chain the server presented, in issuance order, which can be saved or imported
 - Negotiated TLS version and cipher
 - Issues found: expired or not yet valid, hostname not in the DNS SANs (compared case-sensitively; an IP target is always reported as a mismatch), self-signed, expiring within 30 days
 
 The checker connects without verifying the chain (it must be able to show invalid certificates), so it does **not** tell you whether the chain is trusted.
 
 ### Network reach
-The request is made **from the UCM server**. Private (RFC 1918) and loopback targets are allowed, because checking your own infrastructure is the main use; only link-local and multicast addresses are refused. Host names listed in the `SSRF_ALLOWED_DOMAINS` environment variable (comma-separated) skip the check. Any signed-in user can therefore make UCM open a TLS connection to an internal `host:port`: keep this in mind when granting accounts.
+The request is made **from the UCM server**. Private (RFC 1918) targets are allowed; loopback, unspecified, cloud metadata, link-local and multicast addresses are refused. Host names listed in the `SSRF_ALLOWED_DOMAINS` environment variable (comma-separated) may also be loopback or link-local, never cloud metadata. Only holders of `admin:system` can run the checker, and it can make UCM open a TLS connection to an internal `host:port`.
 
 ### API
 ```bash

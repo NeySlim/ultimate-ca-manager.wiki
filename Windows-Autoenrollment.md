@@ -1,6 +1,6 @@
 # Windows Autoenrollment (MS-XCEP / MS-WSTEP)
 
-**Version:** 3.0 (introduced in 2.207)  
+**Version:** 3.7 (introduced in 2.207)  
 **Status:** ✅ Production Ready  
 **Specs:** [MS-XCEP](https://learn.microsoft.com/openspecs/windows_protocols/ms-xcep/), [MS-WSTEP](https://learn.microsoft.com/openspecs/windows_protocols/ms-wstep/)
 
@@ -39,7 +39,7 @@ In UCM 3.0 Phare the configuration is organized in **enrollment profiles**, one 
 
 The Kerberos availability check requires the actual `gssapi` backend, not just an importable `spnego` package: XCEP never advertises, and clients never attempt, a Kerberos binding that would fail at request time.
 
-**FIPS mode.** The Kerberos binding is served in [FIPS mode](FIPS-Mode) only when the Kerberos library (`libk5crypto`) hands its cryptography to the system OpenSSL, as on RHEL. Elsewhere, the `-fips` Docker image included, both Kerberos endpoints answer 503, the policy stops offering the binding and the FIPS readiness check lists the profiles concerned under `kerberos.acceptor_outside_fips`: enroll those clients over the Username/Password or Certificate binding.
+**FIPS mode.** The Kerberos binding is served in [FIPS mode](FIPS-Mode) only when the Kerberos library (`libk5crypto`) uses the system OpenSSL in FIPS mode and can derive the AES-SHA1 keys of Active Directory, as on RHEL with the `FIPS:AD-SUPPORT` crypto subpolicy (the readiness check may still warn about how KRB5KDF is served). Elsewhere, the `-fips` Docker image included, both Kerberos endpoints answer 503, the policy stops offering the binding and the FIPS readiness check lists the profiles concerned under `kerberos.acceptor_outside_fips`: renew those clients over the Certificate policy URL and enroll them the first time over the Username/Password binding.
 
 ---
 
@@ -59,7 +59,7 @@ The tab has two parts: the **Shared settings**, which apply to every profile, an
 | Service Principal Name (SPN) | One SPN for all profiles, e.g. `HTTP/ucm.example.com`, with or without `@REALM`. Each forest maps that name to its own service account and issues its own key | Empty |
 | Keytab | Read only: the number of key entries served and their realms. UCM composes this file from the keytabs of every profile | |
 
-When XCEP is on, the tab also shows the **Enrollment Policy URLs** (Username/Password for manual enrollment, Kerberos for unattended GPO autoenrollment), with a copy button. They are the same for every profile: UCM routes a client to its profile by realm, not by URL.
+When XCEP is on, the tab also shows the **Enrollment Policy URLs** (Username/Password for manual enrollment, Kerberos for unattended GPO autoenrollment, Certificate for renewal without Kerberos), with a copy button. They are the same for every profile: UCM routes a client to its profile by realm, not by URL.
 
 **Enrollment profiles.** The list is paginated and filtered by the server (search by name or realm, CA, state: Complete, Keytab missing, Connector failing, Disabled). **Add profile** opens the editor:
 
@@ -73,7 +73,7 @@ When XCEP is on, the tab also shows the **Enrollment Policy URLs** (Username/Pas
 | Issuing CA | CA that signs the certificates of this profile |
 | Policy CA | CA whose identity the policy announces; **Same as the issuing CA** by default |
 | Former CAs that still renew | Shown on a saved profile. See [Renewal](#renewal) |
-| Validity (days) | Validity of issued certificates when the request matches no template; a matched template's validity wins. Default 365 |
+| Validity | Validity of issued certificates when the request matches no template; a matched template's validity wins. Entered in seconds, minutes, hours, days or years (API `validity_days` or `validity_seconds`), one hour at least. Default 365 days |
 | Required AD group | Replaces the group the template requires, for every issuance of this profile. Empty keeps the template's |
 | Templates offered | None selected: the templates of the CA are offered |
 | Pinned subject fields | JSON object of subject fields forced on every certificate of this profile, e.g. `{"O": "Example Corp"}` |
@@ -105,7 +105,7 @@ Computer certificates need a machine template (web server, VPN server, VPN clien
 
 ## Endpoints
 
-The URL shape follows Microsoft's own AD CS convention of encoding the authentication binding in the path. All endpoints are public protocol endpoints (no UCM session auth) and return **503** when the corresponding protocol is administratively disabled. `GET`/`HEAD` reachability probes return an empty **200** (they never trigger an HTTP Basic challenge, which would break real Windows clients expecting message-level auth).
+The URL shape follows Microsoft's own AD CS convention of encoding the authentication binding in the path. All endpoints are public protocol endpoints (no UCM session auth) and return **503** when the corresponding protocol is administratively disabled. When the issuing CA of the profile is revoked (itself or up its chain), the policy bindings (CEP) and the CES Certificate binding also answer **503**, a refusal that is audited. `GET`/`HEAD` reachability probes return an empty **200** (they never trigger an HTTP Basic challenge, which would break real Windows clients expecting message-level auth).
 
 ### Policy discovery (MS-XCEP, `GetPolicies`)
 
@@ -113,6 +113,7 @@ The URL shape follows Microsoft's own AD CS convention of encoding the authentic
 |----------|----------------|
 | `/ADPolicyProvider_CEP_UsernamePassword/service.svc` | WS-Security UsernameToken (HTTP Basic fallback) |
 | `/ADPolicyProvider_CEP_Kerberos/service.svc` | HTTP `Negotiate` (Kerberos/SPNEGO) |
+| `/ADPolicyProvider_CEP_Certificate/service.svc` | TLS client certificate issued through Windows enrollment (needs mTLS or a proxy forwarding the verified certificate). Serves the policy of the profile the certificate records, so a computer renews without Kerberos, FIPS mode included |
 
 ### Certificate issuance & renewal (MS-WSTEP, RST → RSTRC)
 
@@ -362,7 +363,7 @@ Checked on Windows Server 2025:
 |--------|-----------|
 | `certificate.issued` | WSTEP enrollment (UsernamePassword or Kerberos binding) |
 | `certificate.renewed` | WSTEP renewal (Certificate binding, or Kerberos renewal of the requester's own certificate) |
-| `windows_enrollment.refused` | A Kerberos or certificate request refused by the profile logic (realm not served, no template, directory refusal, group, CN pattern), and EST or SCEP renewals of a Windows profile certificate. Details: binding, source address, reason, principal, realm and profile |
+| `windows_enrollment.refused` | A Kerberos, certificate or Username/Password request refused by the profile logic (realm not served, no template, directory refusal, group, CN pattern, subject held by another account, revoked issuing CA), and EST or SCEP renewals of a Windows profile certificate. Details: binding, source address, reason, principal, realm and profile |
 | `windows_profile_create` / `windows_profile_update` / `windows_profile_delete` | Profile changes (including `former CA listed for renewal`) |
 | `ad_connector_create` / `ad_connector_update` / `ad_connector_delete` | Connector changes |
 

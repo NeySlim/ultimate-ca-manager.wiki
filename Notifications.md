@@ -1,6 +1,6 @@
 # Notifications: Email & Webhooks
 
-**Version:** 3.0
+**Version:** 3.7
 
 UCM can notify operators (and external systems) when meaningful events happen: a certificate is about to expire, a certificate is revoked, a CSR is submitted for approval, etc.
 
@@ -197,7 +197,7 @@ Recipients receive the report as an attachment using the SMTP configuration abov
 
 | Symptom | Where to look |
 |---|---|
-| **Test Connection** fails for SMTP | `tail -f /var/log/ucm/error.log`, check firewall, app password |
+| **Test sending by SMTP** fails | `tail -f /var/log/ucm/error.log`, check firewall, app password |
 | Webhook never fires | Verify the event is in the subscription list; check the delivery log |
 | Webhook fires but receiver returns 401 | Confirm the secret server-side, or add an `Authorization` header in the webhook config |
 | Expiry alerts not arriving | Check that SMTP test passes and that the certificate's `notAfter` is within a configured threshold |

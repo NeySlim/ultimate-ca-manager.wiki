@@ -1,6 +1,6 @@
 # Reports & Analytics
 
-**Version:** 3.0
+**Version:** 3.7
 
 Complete documentation for the UCM Reports feature, including on-demand report generation, executive PDF reports, and the report scheduler.
 
@@ -26,7 +26,7 @@ The Reports feature provides comprehensive reporting and analytics for your PKI 
 - **Download an executive PDF** with charts, risk assessment, and recommendations
 - **Schedule automated reports** with email delivery on a daily, weekly, or monthly basis
 
-Open **Reports** from the **Governance** group of the **Modules** menu, or through the search (Ctrl K). The page is listed for holders of `read:audit`, but generating or downloading a report also needs `export:audit`, which no built-in role except Admin holds; a custom role can grant it (see [Permissions](#permissions)).
+Open **Reports** from the **Governance** group of the **Modules** menu, or through the search (Ctrl K). The page is listed for holders of `read:audit`, but generating or downloading a report also needs `export:audit`, which no built-in role except Admin holds; a custom role can grant it (see [Permissions](#permissions)). Every report except the audit summary, and every PDF, also needs `read:certificates`, and lists only the CAs the caller reads.
 
 ---
 
@@ -194,7 +194,7 @@ Before relying on scheduled reports, verify your SMTP configuration:
 1. Configure SMTP in **Settings → SMTP**
 2. Open the report on the **Reports** page and choose **Send a test…** in its ⋯ menu
 3. Enter the **Recipient Email** and click **Send**
-4. Check the inbox for the test report. It is attached in the schedule's saved format, and a send that fails answers `502`
+4. Check the inbox for the test report. It is attached in the schedule's saved format; a send that fails answers `400` as a failed connection test (`details.reason` `not_configured`, `secret_unreadable` or `failed`); an unexpected error answers `500`
 
 Or via API:
 ```bash
@@ -341,8 +341,8 @@ Update the schedule for one or more report types.
 **Validation:**
 - `frequency`: must be `daily`, `weekly`, or `monthly`
 - `time`: must be `HH:MM` format (00:00 to 23:59), UTC
-- `day_of_week`: 0 to 6 (required for weekly)
-- `day_of_month`: 1 to 28 (required for monthly)
+- `day_of_week`: 0 to 6, 0 being Monday (defaults to 1, Tuesday, when left out)
+- `day_of_month`: 1 to 28 (defaults to 1)
 - `recipients`: valid email addresses, maximum 50 per report
 - `format`: `csv` or `json`; another value falls back to `csv`. Always `pdf` for `executive_pdf` and `pdf_<template>` keys
 - A body that is not an object, or a schedule that is not one, is refused with `400`
@@ -365,7 +365,7 @@ Send a test report email to verify SMTP configuration.
 }
 ```
 
-`report_type` may be any schedule key (a report type, `pdf_<template>` or `executive_pdf`). The report is attached in the schedule's saved format (PDF for the PDF templates), an optional `format` (`csv` or `json`) overrides it, and a send that fails answers `502`.
+`report_type` may be any schedule key (a report type, `pdf_<template>` or `executive_pdf`). The report is attached in the schedule's saved format (PDF for the PDF templates), an optional `format` (`csv` or `json`) overrides it, and a send that fails answers `400` as a failed connection test (`details.reason` `not_configured`, `secret_unreadable` or `failed`); an unexpected error answers `500`.
 
 **Permission:** `write:settings`
 
@@ -376,8 +376,8 @@ Send a test report email to verify SMTP configuration.
 | Action | Required Permissions |
 |--------|---------------------|
 | View report types and PDF templates | `read:audit` |
-| Generate/download reports | `read:audit` + `export:audit` |
-| Download executive PDF | `read:audit` + `export:audit` |
+| Generate/download reports | `read:audit` + `export:audit`, plus `read:certificates` for every report except the audit summary (rows limited to the CAs the caller reads) |
+| Download executive PDF | `read:audit` + `export:audit` + `read:certificates` |
 | View schedule settings | `read:audit` |
 | Modify schedule settings | `write:settings` |
 | Send test report | `write:settings` |

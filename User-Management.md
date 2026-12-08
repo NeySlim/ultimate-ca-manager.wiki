@@ -1,6 +1,6 @@
 # User Management
 
-**Version:** 3.0
+**Version:** 3.7
 
 ## Overview
 
@@ -25,7 +25,7 @@ Read a generated password with `sudo cat /opt/ucm/data/initial-admin-password` (
 
 The built-in roles are defined in the backend and cannot be edited. The lists below are what each role is actually granted (the effective permissions); the Access Control page lists the permissions stored for the role, which are fewer. Review them before handing out the Operator role.
 
-Every built-in role reads the Overview (`read:dashboard`).
+A fifth built-in role, **No access** (`none`), grants nothing, not even `read:dashboard`: the account holds only what its custom role and groups grant, which a custom role or group can limit to chosen CAs (**Scope: CA**). The other built-in roles read the Overview (`read:dashboard`).
 
 ### Administrator
 - Every permission (`*`), including user management, `admin:system`, security-sensitive settings and private key export (`read:private_keys`)
@@ -53,7 +53,7 @@ Every built-in role reads the Overview (`read:dashboard`).
 - Defined by an admin in the **Access Control** module with granular `action:resource` permissions, and attached to a user next to a built-in role (**Users**, open the user, **Edit**)
 - A user's effective permissions are the union of the built-in role, the custom role (with the roles it inherits from) and the user's [groups](User-Groups). Changes apply from the user's next request. The **Permissions** section of the user inspector shows them
 - Inheritance follows the parent chain and stops at a missing parent, a loop or 64 levels; a role cannot inherit from itself or from one of its descendants
-- A custom role can grant every permission UCM checks except those kept for administrators: `*` and any wildcard, every `admin:*` action, `write:users`, `delete:users`, `read:sso`, `write:sso`, `delete:sso`, `read:deploy`, `write:deploy`, `delete:deploy`, `read:system`, `delete:audit`, `write:ad_connector` and `write:hsm`. A role saved with one of them is refused (`400`); a reserved permission already stored in an older role stays stored but is ignored, and the role editor marks it
+- A custom role can grant every permission UCM checks except those kept for administrators: `*` and any wildcard, every `admin:*` action, `write:users`, `delete:users`, `read:sso`, `write:sso`, `delete:sso`, `read:deploy`, `write:deploy`, `delete:deploy`, `read:system`, `delete:audit`, `write:ad_connector`, `write:hsm`, `read:instance`, `write:backups` and `write:updates`. A role saved with one of them is refused (`400`); a reserved permission already stored in an older role stays stored but is ignored, and the role editor marks it
 - A custom role can grant permissions that no group can, for example `read:private_keys` (private key export) or `export:audit` (reports): grant them to a role only for the users who need them
 - `GET /api/v2/rbac/effective-permissions/{user_id}` returns exactly what authorization applies
 
@@ -71,7 +71,7 @@ Creating an X.509 CA on an HSM key needs `read:hsm` besides `write:cas`: add it 
      - Email
      - Name (optional)
      - Password (must meet the password policy: 8 characters minimum, with an uppercase letter, a lowercase letter, a digit and a special character by default)
-     - Role (admin / operator / auditor / viewer), and optionally a custom role
+     - Role (admin / operator / auditor / viewer / none), and optionally a custom role
 
 3. **Save**
    - The account is active and can log in immediately. No e-mail is sent.
@@ -91,7 +91,7 @@ The user inspector has the sections **Profile**, **Permissions** (effective perm
 
 Each user record includes:
 - **Username** and **Email**
-- **Role** (admin / operator / auditor / viewer / custom)
+- **Role** (admin / operator / auditor / viewer / none / custom)
 - **State**: Active or Disabled; disabled users cannot log in
 - **2FA** (section Security): whether TOTP is confirmed, a security key is the second factor, and whether the user is exempt from 2FA, with **Reset 2FA** and **Exempt from 2FA** / **Require 2FA**
 - **Security keys** (section Security): registered passkeys and security keys. An administrator can disable, enable or remove another user's key here, a lost one for instance; removing the last factor of required 2FA asks for a second confirmation, and each change is audited (see [WebAuthn Support](WebAuthn-Support#lost-keys))

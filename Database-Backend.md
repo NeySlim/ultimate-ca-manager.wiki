@@ -1,6 +1,6 @@
 # Database Backend
 
-**Version:** 3.0
+**Version:** 3.7
 
 UCM supports two database backends:
 
@@ -17,7 +17,7 @@ The backend is selected at runtime via the `DATABASE_URL` environment variable. 
 |-------------------------------------------------------------|-------------|
 | *(unset)*                                                   | SQLite (default) |
 | `sqlite:////opt/ucm/data/ucm.db`                            | SQLite (explicit) |
-| `postgresql://user:pass@host:5432/ucm` or `postgres://...`  | PostgreSQL (psycopg 3); **Test** and **Switch** in the interface take `postgresql://` only |
+| `postgresql://user:pass@host:5432/ucm` or `postgres://...`  | PostgreSQL (psycopg 3); **Test** and **Switch** in the interface refuse `postgres://`: use `postgresql://` |
 | `postgresql+psycopg2://user:pass@host:5432/ucm`             | PostgreSQL (psycopg 3 since v2.252; the scheme of older guides keeps working unchanged) |
 
 ## Requirements
@@ -131,13 +131,15 @@ Snapshots are named with a UUID and created exclusively, so two migrations start
 
 #### 5. What landed is checked
 
-Six checks run on the target before the switch is allowed, and any one of them stops it:
+Eight checks run on the target before the switch is allowed, and any one of them stops it:
 
 | Check | What it catches |
 |---|---|
 | Row counts | A table that lost rows on the way |
 | Foreign keys | A child row copied without its parent (nothing was enforced during the load) |
 | Unique constraints | Values a unique constraint or index would have refused |
+| Local e-mail flags | An account whose SSO flag disagrees with its SSO identities, which takes it out of the unique index on local e-mails, or puts it in |
+| SSH serials | An SSH CA counter behind its certificates, a serial held twice, or a certificate the KRL revokes left unrevoked |
 | Sequences | A PostgreSQL sequence left behind the data, which would make the first insert collide |
 | Schema | A table or column of the model that is not on the target |
 | Secret decryption | Encrypted columns that no longer decrypt after the crossing (private keys, SSO secrets, SMTP credentials) |
@@ -180,7 +182,7 @@ Plan the switch for a quiet period, or stop the clients that write to UCM for th
 
 ### Docker
 
-The container cannot persist `ucm.env`, so the migration copies and verifies the data and then returns the same proof the native path acts on: the snapshot, the row counts, the six checks and anything left behind. Update `DATABASE_URL` on the container and restart it once you have read it.
+The container cannot persist `ucm.env`, so the migration copies and verifies the data and then returns the same proof the native path acts on: the snapshot, the row counts, the eight checks and anything left behind. Update `DATABASE_URL` on the container and restart it once you have read it.
 
 ## Production patterns
 

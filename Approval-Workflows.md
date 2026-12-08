@@ -1,6 +1,6 @@
 # Approval Workflows
 
-**Version:** 3.0
+**Version:** 3.7
 
 UCM includes an approval workflow system that requires designated approvers to review and approve certificate operations before they are executed. This adds a governance layer to your PKI: issuance (the issue form, Sign CSR, bulk signing), renewals, revocations of certificates and intermediate CAs, renewals by the scheduler and, new in UCM 3.0 Phare, the requests of the enrolment protocols **ACME, EST, SCEP and WSTEP** (see [Enrolment protocol requests](#enrolment-protocol-requests)). The mTLS certificates a user generates or an administrator issues from the account pages do not enter this approval queue, and an ACME revocation that a revocation policy covers is refused. SCEP also keeps the manual approval of its own profiles (see [SCEP Server](SCEP-Server)).
 
@@ -64,7 +64,7 @@ A policy governs one or more operations; its approval requirement and its rules 
 |-----------|--------|
 | **Issuance** | The issue form, CSR signing and bulk signing, and the renewals an operator performs |
 | **Renewal** | Renewals by an operator, one or in bulk, and by the renewal scheduler. Under a renewal policy that requires approval, the scheduler queues the renewal instead of performing it, and the approval re-signs the key the server holds |
-| **Revocation** | Revocations of certificates (one, in bulk, from the user certificates) and of intermediate CAs. Scoped by the issuing CA, the template and the DNS pattern; a CA's revocation is also held by the policies scoped on that CA, since every certificate it issued falls with it. The rules (validity, key types, hashes, SANs) do not apply |
+| **Revocation** | Revocations of certificates (one, in bulk, from the user certificates), of intermediate CAs and of cross-certificates. Scoped by the issuing CA, the template and the DNS pattern; a CA's revocation is also held by the policies scoped on that CA, since every certificate it issued falls with it. The rules (validity, key types, hashes, SANs) do not apply |
 
 An ACME client cannot wait for a decision: under a revocation policy, its `revokeCert` is refused (`403 unauthorized`) and the revocation is left to the operators. Under such a policy, removing an mTLS enrolment is also refused (`409`) until its certificate is revoked; administrators bypass.
 
@@ -205,12 +205,13 @@ Approval workflows integrate with UCM's Role-Based Access Control:
 | **Operator** | ✅ | ✅ (holds `write:approvals`; approval group applies; not their own request) |
 | **Auditor** | ❌ | ❌ (`read:approvals` only) |
 | **Viewer** | ❌ | ❌ |
+| **No access** | ❌ | ❌ |
 
 ## Audit Trail
 
-The audit log records each approval vote (`approval_approved`, or `approval_issue_failed` when the issuance fails), under resource type `approval`, without its comment. A queued request and a rejection write no audit entry: the request's own timeline on the Approvals page keeps who decided, when, and the comment or reason.
+The audit log records, under resource type `approval`: each approval vote (`approval_approved`, or `approval_issue_failed` when the issuance fails), without its comment; a request cancelled because its requester acted directly (`approval_cancelled`); and a request closed as rejected because it can no longer be satisfied (`approval_closed`, with the reason), by the approver whose vote found its target gone or by the server when an approved protocol request can no longer be delivered. A queued request and any other rejection write no audit entry: the request's own timeline on the Approvals page keeps who decided, when, and the comment or reason.
 
-Find approval votes in the **Audit** module by filtering on those actions.
+Find these entries in the **Audit** module by filtering on those actions.
 
 ## API Endpoints
 
@@ -238,7 +239,7 @@ When a policy requires approval for the caller, these return `200` with `approva
 
 ### Revocation routes
 
-`POST /api/v2/certificates/{id}/revoke`, `POST /api/v2/certificates/bulk/revoke` (under `pending_approval`), `POST /api/v2/user-certificates/{id}/revoke` and `POST /api/v2/cas/{id}/revoke` answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation` or `ca_revocation`) instead of revoking.
+`POST /api/v2/certificates/{id}/revoke`, `POST /api/v2/certificates/bulk/revoke` (under `pending_approval`), `POST /api/v2/user-certificates/{id}/revoke`, `POST /api/v2/cas/{id}/revoke` and `POST /api/v2/cas/{id}/cross-certificates/{xid}/revoke` answer `approval_required: true` with the `approval_id` and the `request_type` (`revocation`, `ca_revocation` or `cross_revocation`) instead of revoking.
 
 ### GET /api/v2/policies
 

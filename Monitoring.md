@@ -1,6 +1,6 @@
 # Monitoring
 
-**Version:** 3.0
+**Version:** 3.7
 
 Ultimate Certificate Manager can be monitored through its Overview page and status bar, health endpoints, an opt-in Prometheus endpoint, logs and real-time WebSocket events.
 
@@ -15,11 +15,11 @@ Since UCM 3.0 Phare the home page, **Overview**, opens on four figures, each wit
 - **Expiring within 30 days**
 - **Failures today**: ACME, SCEP and EST failures of the UTC day
 
-Below them, nine cards: **To handle** (the work queue, with its row actions), **Automation health** (ACME, SCEP and EST successes and failures over 30 days, and the state of the TSA, scheduler, e-mail, webhooks and auto-renewal), **Issuances by source**, **Expiry horizon**, **Compliance**, **Revocation coverage**, **Hierarchy**, **Latest operations** and **Authorities and HSM**. **Cards** shows, hides and reorders them, and the layout is saved per user. Counters and chart bars open the certificate list filtered to exactly what they count. **Latest operations** shows the whole audit trail with `read:audit`; without it, your own events only.
+Below them, ten cards: **To handle** (the work queue, with its row actions), **Automation health** (ACME, SCEP and EST successes and failures over 30 days, and the state of the TSA, scheduler, e-mail, webhooks and auto-renewal), **Issuances by source**, **Expiry horizon**, **Compliance**, **Revocation coverage**, **Hierarchy**, **Latest operations**, **Authorities and HSM** and **Revocations per day**. **Cards** shows, hides and reorders them, and the layout is saved per user. Counters and chart bars open the certificate list filtered to exactly what they count. **Latest operations** shows the whole audit trail with `read:audit`; without it, your own events only.
 
 ![Overview: four figures and the automation health and issuance cards](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard.png)
 
-The cards read `GET /api/v2/dashboard/queue`, `/health`, `/compliance`, `/issuance`, `/expirations` and `/revocation` (scope `read:dashboard`, held by every built-in role), which a monitoring script can call with an API key.
+The cards read `GET /api/v2/dashboard/queue`, `/health`, `/compliance`, `/issuance`, `/expirations`, `/revocation` and `/certificate-trend` (scope `read:dashboard`, held by the admin, operator, auditor and viewer roles; the `none` role gets it only from a custom role or group), which a monitoring script can call with an API key.
 
 ### Status bar
 

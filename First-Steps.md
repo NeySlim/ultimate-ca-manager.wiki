@@ -131,7 +131,7 @@ After issuance, click the certificate in the list: it opens in the inspector. **
 
 ### User Interface
 
-- **[Themes](Themes)** - Atelier or Aurore, each dark, light or following the system
+- **[Themes](Themes)** - Seven families (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore), each dark, light or following the system, and an instance theme for accounts that have not chosen one
 - **[Overview (Dashboard)](Dashboard)** - Monitor your PKI
 
 ---

@@ -1,6 +1,6 @@
 # High Availability
 
-**Version:** 3.0
+**Version:** 3.7
 
 UCM 3.0 can run as a cluster: two or more nodes, started with `UCM_HA=1`, share one PostgreSQL database behind a load balancer. High availability is new in UCM 3.0 Phare; UCM 2.x ran as a single instance. A single instance stays the default.
 

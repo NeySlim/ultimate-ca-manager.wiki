@@ -2,7 +2,7 @@
 
 > Hardware Security Module integration for secure key storage and cryptographic operations.
 
-**Version:** 3.0
+**Version:** 3.7
 
 The providers are managed on the **HSM** page (**Modules → Administration → HSM**), which lists them with their type, number of keys, last connection test and state; a provider opens in the inspector beside the list.
 
@@ -122,6 +122,7 @@ OpenBao or HashiCorp Vault Transit Secrets Engine. Keys are managed remotely via
 **Supported key types:**
 - RSA 2048, 3072, 4096
 - ECDSA P-256, P-384, P-521
+- ML-DSA-44, ML-DSA-65, ML-DSA-87
 - AES-256-GCM (symmetric)
 
 > **Note:** OpenBao is a community fork of HashiCorp Vault. UCM works with both OpenBao and Vault.
@@ -181,8 +182,7 @@ Each provider has an optional **Declared certification** field: Common Criteria 
 3. Click **Generate HSM Key**
 4. Choose:
    - **Key Label**: descriptive name
-   - **Algorithm**: RSA or ECDSA
-   - **Key Size**: 2048/3072/4096 (RSA) or P-256/P-384/P-521 (ECDSA)
+   - **Algorithm**: RSA (2048, 3072, 4096), ECDSA (P-256, P-384, P-521), Brainpool (PKCS#11 only), ML-DSA-44/65/87 (PKCS#11, OpenBao, Google Cloud KMS) or AES-128/AES-256; the form offers what the provider supports and FIPS mode allows
 5. The key is generated inside the HSM; only a reference is stored in UCM
 
 Since v2.249 a name the provider already holds answers 409 instead of being adopted, whatever the requested algorithm (OpenBao and Azure Key Vault adopted it, and deleting the key then destroyed a live CA's key): bring an existing key in with a sync. Generations take turns per provider, and one that waits more than 60 seconds answers 409; a key whose record cannot be stored is removed from the HSM, unless a record holds its name. `extractable` must be `true` or `false`: text such as `"false"` answers 400.
@@ -266,8 +266,10 @@ sudo systemctl restart ucm
 
 **Opt-in: runtime pip**
 ```bash
-# Add to the service environment (e.g. /etc/default/ucm or systemd drop-in)
+# Add to /etc/ucm/ucm.env (or a systemd drop-in)
 UCM_ALLOW_RUNTIME_PIP=1
+# On DEB and RPM the service runs with ProtectSystem=strict, so the venv is read-only to it:
+# install packages from a shell with /opt/ucm/venv/bin/pip instead
 
 # Restart, then call POST /api/v2/hsm/dependencies/install (the HSM page has no button for it)
 sudo systemctl restart ucm

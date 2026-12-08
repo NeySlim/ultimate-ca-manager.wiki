@@ -1,6 +1,6 @@
 # Import from OPNsense
 
-**Version:** 3.0
+**Version:** 3.7
 
 ## Overview
 

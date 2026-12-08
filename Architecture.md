@@ -1,6 +1,6 @@
 # Architecture
 
-**Version:** 3.0
+**Version:** 3.7
 
 Ultimate Certificate Manager (UCM) is a self-hosted PKI platform with integrated ACME, SCEP, EST, OCSP, TSA and Windows enrollment (MS-XCEP/MS-WSTEP) servers, built on Flask and React. It runs as a single node or, since UCM 3.0, as several nodes sharing one PostgreSQL database.
 
@@ -13,7 +13,7 @@ A node is one deployment (Python backend + compiled React SPA) served over HTTPS
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                         Browser / API Client                                │
-│   React 18 SPA (Vite)          REST /api/v2/*          ACME / SCEP / EST   │
+│   React 19 SPA (Vite)          REST /api/v2/*          ACME / SCEP / EST   │
 └────────────────┬──────────────────────┬──────────────────────┬──────────────┘
                  │  HTTPS :8443         │                      │
 ┌────────────────▼──────────────────────▼──────────────────────▼──────────────┐
@@ -31,7 +31,7 @@ A node is one deployment (Python backend + compiled React SPA) served over HTTPS
 │  │  └─────────────────────────────────────────────────────────────┘    │   │
 │  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐               │   │
 │  │  │ REST API │ │ WebSocket│ │ Protocol │ │ Services │               │   │
-│  │  │ 47 BPs   │ │ SocketIO │ │ Handlers │ │ 100+ mod │               │   │
+│  │  │ 49 BPs   │ │ SocketIO │ │ Handlers │ │ 100+ mod │               │   │
 │  │  │/api/v2/* │ │ events   │ │ACME/SCEP │ │ CA, cert │               │   │
 │  │  │          │ │          │ │EST/OCSP  │ │ audit... │               │   │
 │  │  └──────────┘ └──────────┘ └──────────┘ └──────────┘               │   │
@@ -64,7 +64,7 @@ A node is one deployment (Python backend + compiled React SPA) served over HTTPS
 |-------|-----------|-----------------|
 | **Web server** | Gunicorn + gevent | Custom `MTLSGeventWebSocketWorker` for mTLS + WebSocket |
 | **Backend** | Flask 3.x | Blueprint architecture, SQLAlchemy models |
-| **Frontend** | React 18.3 + Vite 7.x | React Router 7, Tailwind CSS 3.4, Radix UI primitives, the Atelier design system (`src/components/atelier`) |
+| **Frontend** | React 19 + Vite 8 | React Router 8, Tailwind CSS 4, Radix UI primitives, the Atelier design system (`src/components/atelier`) |
 | **Database** | SQLite in WAL mode (default) | PostgreSQL 13+ via `DATABASE_URL`, required in HA |
 | **Sessions** | Files on SQLite, the database on PostgreSQL | Redis via `REDIS_URL` |
 | **WebSocket** | Flask-SocketIO | gevent async, Socket.IO 4.x client; relayed between processes and nodes through the database, or Redis |
@@ -140,7 +140,7 @@ A locked session answers `401` `urn:ucm:problem:session-locked` on every route u
 
 ### API Routes: Blueprints
 
-All API routes are under `/api/v2`, in 47 blueprints. Authentication via `@require_auth(['action:resource'])`. The main ones:
+All API routes are under `/api/v2`, in 49 blueprints. Authentication via `@require_auth(['action:resource'])`. The main ones:
 
 | Blueprint | Prefix | Purpose |
 |-----------|--------|---------|
@@ -176,7 +176,7 @@ All API routes are under `/api/v2`, in 47 blueprints. Authentication via `@requi
 | `ssh_cas_bp`, `ssh_certificates_bp` | `/ssh/` | SSH CAs and certificates |
 | `sso_bp` | `/sso/` | SSO / SAML / OAuth2 config |
 | `hsm_bp` | `/hsm/` | HSM integration |
-| `webauthn_bp`, `mtls_bp` | `/account/2fa/webauthn`, `/mtls/` | WebAuthn credentials, mTLS configuration |
+| `webauthn_bp`, `mtls_bp` | `/webauthn/`, `/mtls/` | WebAuthn credentials, mTLS configuration |
 | `tools_bp`, `search_bp` | `/tools/`, `/search/` | Utility tools (decode, lint, convert), global search |
 | `dns_providers_bp` | `/dns-providers/` | DNS provider config (ACME DNS-01) |
 | `user_certificates_bp` | `/user-certificates/` | Self-service certificates |
@@ -237,12 +237,12 @@ Each event is sent as a single `event` message `{type, data, timestamp}` to scop
 
 | Tool | Purpose |
 |------|---------|
-| **Vite 7.x** | Dev server (port 5173, proxy to :8443) + production build |
-| **Tailwind CSS 3.4** | Utility-first styling, beside the CSS of the Atelier design system and its two themes, Atelier and Aurore |
+| **Vite 8** | Dev server (port 5173, proxy to :8443) + production build |
+| **Tailwind CSS 4** | Utility-first styling, beside the CSS of the Atelier design system and its seven theme families |
 | **Radix UI** | Accessible primitives (Dialog, Select, Tabs, Tooltip, Switch, etc.) |
-| **React Router 7** | Client-side routing with lazy loading |
+| **React Router 8** | Client-side routing with lazy loading |
 
-Code splitting: `vendor` (react core), `radix` (UI primitives). The Overview charts are drawn in SVG by the console itself.
+No manual chunk groups: Vite splits the bundle per lazily loaded page. The Overview charts are drawn in SVG by the console itself.
 Build output: `frontend/dist/`, served as static files by Flask. The guide (`/guide/<chapter>`) is also rendered on the server, in the account's language, so it reads before the scripts load.
 
 ### Console
@@ -273,7 +273,7 @@ Modules are declared once in `src/navigation/registry.js` (path, menu group, gua
 | Governance | Key Recovery | `/key-recovery` | `read:key_recovery` |
 | Governance | Reports | `/reports` | `read:audit` |
 | Governance | Discovery | `/discovery` | `read:certificates` |
-| Administration | SSH CAs / SSH Certificates | `/ssh/cas`, `/ssh/certificates` | `read:ssh_cas`, `read:ssh` |
+| Administration | SSH CAs / SSH Certificates / SSH Hosts | `/ssh/cas`, `/ssh/certificates`, `/ssh/hosts` | `read:ssh_cas`, `read:ssh`, `read:ssh` |
 | Administration | Operations | `/operations` | admin (`AdminRoute`) |
 | Administration | Users & Groups | `/users` | admin (`AdminRoute`) |
 | Administration | RBAC | `/rbac` | admin (`AdminRoute`) |
@@ -295,14 +295,14 @@ Five React Context providers (no Redux):
 | Context | Scope |
 |---------|-------|
 | `AuthContext` | User, role, permissions, session, CSRF token, session lock |
-| `ThemeContext` | Theme family (Atelier, Aurore) and mode (dark, light, system) |
+| `ThemeContext` | Theme family (Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore) and mode (dark, light, system) |
 | `NotificationContext` | Passing messages (via Sonner) |
 | `MobileContext` | Responsive breakpoints, device detection |
 | `InspectorContext` | Objects open in the inspector dock |
 
 ### Services Layer (`services/`)
 
-42 service files: thin wrappers over `apiClient` (custom fetch-based, **not** Axios), from `account` and `acme` to `windowsProfiles`, all exported from the `services/index.js` barrel.
+43 service files: thin wrappers over `apiClient` (custom fetch-based, **not** Axios), from `account` and `acme` to `windowsProfiles`, all exported from the `services/index.js` barrel.
 
 ### Key Hooks
 
@@ -408,17 +408,18 @@ Each migration sets `pg_compatible = True` and exposes `upgrade(conn)`. One that
 
 ### RBAC
 
-**4 system roles + custom roles:**
+**5 system roles + custom roles:**
 
 | Role | Scope |
 |------|-------|
 | `admin` | `['*']`: full access |
-| `operator` | 42 permissions: PKI read + write |
-| `auditor` | 22 permissions: read + audit access |
-| `viewer` | 9 permissions: read-only |
+| `operator` | 44 permissions: PKI read + write |
+| `auditor` | 24 permissions: read + audit access |
+| `viewer` | 11 permissions: read-only |
+| `none` | No access: no permission of its own |
 | *(custom)* | Added to the built-in role; cannot grant the permissions kept for administrators |
 
-Every built-in role holds `read:dashboard`, the scope of the Overview aggregates, which can also be granted to groups.
+Every built-in role except No access holds `read:dashboard`, the scope of the Overview aggregates, which can also be granted to groups.
 
 **Effective permissions**: built-in role ∪ custom role (and the roles it inherits from) ∪ groups.
 
@@ -430,6 +431,7 @@ Every built-in role holds `read:dashboard`, the scope of the Overview aggregates
 | `write` | POST, PUT, PATCH |
 | `delete` | DELETE |
 | `admin` | Admin-only operations |
+| `export` | Export operations (for example `export:audit` for report downloads) |
 
 Enforced server-side by `@require_auth(['action:resource'])` decorator.
 Enforced client-side by `usePermission()` hook and `PermissionRoute` guard; the console shows permissions as a named grid.
@@ -508,7 +510,7 @@ Full RFC 8555 implementation with proxy mode for external CAs:
 /acme/revoke-cert         → Certificate revocation
 ```
 
-Challenge types: **HTTP-01**, **DNS-01** (with pluggable DNS providers).
+Challenge types: **HTTP-01**, **DNS-01**, **TLS-ALPN-01**, and **dns-persist-01** when enabled.
 
 ### SCEP Server
 
@@ -525,6 +527,7 @@ GET  /.well-known/est/cacerts          → CA certificates
 POST /.well-known/est/simpleenroll     → Enrollment
 POST /.well-known/est/simplereenroll   → Re-enrollment
 GET  /.well-known/est/csrattrs         → CSR attributes
+POST /.well-known/est/serverkeygen     → Server-side key generation (Full CMC is not offered)
 ```
 
 ### Windows Autoenrollment (MS-XCEP / MS-WSTEP)
@@ -534,6 +537,7 @@ SOAP endpoints mirroring real AD CS CEP/CES naming, one per authentication bindi
 ```
 POST /ADPolicyProvider_CEP_UsernamePassword/service.svc    → GetPolicies (WS-Security UsernameToken)
 POST /ADPolicyProvider_CEP_Kerberos/service.svc            → GetPolicies (HTTP Negotiate)
+POST /ADPolicyProvider_CEP_Certificate/service.svc         → GetPolicies (client certificate)
 POST /ADCertificateService_CES_UsernamePassword/service.svc → Enrollment (WS-Security UsernameToken)
 POST /ADCertificateService_CES_Certificate/service.svc      → Renewal (XML-DSig-signed RST)
 POST /ADCertificateService_CES_Kerberos/service.svc         → Enrollment/renewal (HTTP Negotiate)
@@ -555,7 +559,7 @@ POST /ADCertificateService_CES_Kerberos/service.svc         → Enrollment/renew
 └──────────────────────────────────────┘
 ```
 
-Installed from the downloaded package: `dpkg -i ucm_<version>_all.deb`, or `dnf install ./ucm-<version>.noarch.rpm` (Fedora) and `./ucm-el10-<version>-1.el10.noarch.rpm` (RHEL, AlmaLinux and Rocky Linux 10). Managed by systemd: `ucm.service` + `ucm-watcher.path`. The packages install 3.0 only over 2.254 or a new system.
+Installed from the downloaded package: `dpkg -i ucm_<version>_all.deb`, or `dnf install ./ucm-<version>-1.fc43.noarch.rpm` (Fedora), `./ucm-el9-<version>-1.el9.noarch.rpm` (RHEL, AlmaLinux and Rocky Linux 9) and `./ucm-el10-<version>-1.el10.noarch.rpm` (version 10). Managed by systemd: `ucm.service` + `ucm-watcher.path`. The packages install 3.0 only over 2.254 or a new system.
 
 ### Docker (Multi-arch)
 
@@ -566,8 +570,8 @@ Installed from the downloaded package: `dpkg -i ucm_<version>_all.deb`, or `dnf 
 │  HTTPS  :8443                        │
 │                                      │
 │  Volumes:                            │
-│    /opt/ucm/data/  → persistent DB   │
-│    /var/log/ucm/   → logs (optional) │
+│    /opt/ucm/data/  → persistent data │
+│    /etc/ucm/       → config, key     │
 └──────────────────────────────────────┘
 ```
 
@@ -665,7 +669,6 @@ ultimate-ca-manager/
 ├── frontend/
 │   ├── package.json
 │   ├── vite.config.js
-│   ├── tailwind.config.js
 │   └── src/
 │       ├── App.jsx            # Router + context providers
 │       ├── navigation/        # Module registry, routes, guide chapters

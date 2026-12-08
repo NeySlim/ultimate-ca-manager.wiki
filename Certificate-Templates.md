@@ -10,7 +10,7 @@ Instead of manually configuring each certificate, use templates for:
 - Faster certificate issuance
 - Reduced configuration errors
 
-**Permissions.** Every built-in role can read and use templates (`read:templates`). Creating, editing, copying and importing need `write:templates`, deleting needs `delete:templates`: among the built-in roles only Admin holds them (Operator has `read:templates` only). Pinning a template to a CA needs both `write:cas` and `write:templates`.
+**Permissions.** The Admin, Operator, Auditor and Viewer roles can read templates (`read:templates`); the No access role holds no permission, and issuing with a template also needs `write:certificates`. Creating, editing, copying and importing need `write:templates`, deleting needs `delete:templates`: among the built-in roles only Admin holds them (Operator has `read:templates` only). Pinning a template to a CA needs both `write:cas` and `write:templates`.
 
 ## Built-in Templates
 
@@ -240,7 +240,7 @@ An issuance request that carries a `template_id` but no `key_type` / `validity_d
 
 ## Divergence Tracking (since v2.205)
 
-Key type and validity are template *defaults* that a request may legitimately override (the digest cannot be chosen by a request). Certificates issued from a template keep their template link and record **which of those fields were explicitly overridden**:
+Key type, validity, digest and key usage are template *defaults* that a request may legitimately override; the template's extended key usages are always kept (a request can only add `extra_ekus`). Certificates issued from a template keep their template link and record **which of those fields were explicitly overridden**:
 
 - The certificate's overview shows the template name with a **Modified from template** indicator listing the divergent fields
 - The **Filters** dialog of the certificate list offers **Template: Modified from template** to find diverged certificates (API: `?template_modified=true` on `GET /api/v2/certificates`)

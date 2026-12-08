@@ -1,6 +1,6 @@
 # mTLS Authentication
 
-**Version:** 3.0  
+**Version:** 3.7  
 **Status:** Experimental (the mTLS settings block and the Client Certificates (mTLS) section of My Account carry an Experimental badge in the UI)
 
 ---
@@ -43,6 +43,7 @@ Flask: mTLS Middleware (before_request)
   │  MTLSAuthService.authenticate_certificate(cert_info)
   │  Query auth_certificates by issuer and serial (hex + decimal), fingerprint first
   │  If matched → create Flask session (auth_method='certificate')
+  │  (a sign-in through /auth/login/mtls or a certificate unlock records auth_method='mtls')
   │  Set g.mtls_cert_info, g.user, g.auth_cert
   │
   ▼
@@ -129,7 +130,7 @@ When the settings cannot be read at a start, the listener keeps the mode of the 
    - Falls back to `X-SSL-Client-Verify` (Nginx) or `X-SSL-Client-S-DN` (Apache) headers, read only from trusted proxies
 3. **Parse** with `CertificateParser` → serial, fingerprint, subject, expiry
 4. **Authenticate** via `MTLSAuthService.authenticate_certificate(cert_info)`
-5. **If matched:** Create session (`user_id`, `username`, `role`, `auth_method='certificate'`, `cert_serial`) and set `g.user`, `g.auth_cert`, `g.auth_method`
+5. **If matched:** Create session (`user_id`, `username`, `role`, `auth_method='certificate'`, `cert_serial`) and set `g.user`, `g.auth_cert`, `g.auth_method`. A session opened by **Client certificate (mTLS)** on the sign-in page (`POST /api/v2/auth/login/mtls`) or by a certificate unlock records `auth_method='mtls'` instead
 6. **If not matched:** Store error in `g.cert_error` (non-blocking: other auth methods still work)
 
 **Expired session (v2.252).** When a session expires, opened by password or by certificate, the parallel calls still carrying its cookie share one new certificate session. The first call opens it; the others, presenting the same certificate within 60 seconds, join it. One `login_success` event is written instead of one per call. The web interface redirects to the login page once for a burst of 401 answers.
@@ -168,7 +169,7 @@ The login page also calls `GET /api/v2/auth/methods` to detect certificate prese
 | `mtls_status` | Meaning |
 |---------------|---------|
 | `auto_logged_in` | Certificate matched, session created: the console opens |
-| `present_not_enrolled` | Certificate presented but not enrolled to any user |
+| `present_not_enrolled` | Certificate presented but not enrolled to any user, or enrolled and then revoked |
 | `enrolled` | Certificate matched but manual login needed (middleware skipped) |
 | `not_present` | No client certificate in request |
 | `error` | Exception during certificate extraction |
@@ -231,7 +232,7 @@ A CA named as the mTLS trusted CA cannot be deleted (409).
 
 | Mode | `cert_reqs` | Behavior |
 |------|-------------|----------|
-| **Disabled** | 0 (CERT_NONE) | mTLS off. Password/WebAuthn/SSO only |
+| **Disabled** | 0 (CERT_NONE) | mTLS off: the TLS listener requests no client certificate |
 | **Optional** | 1 (CERT_OPTIONAL) | Request cert but allow connections without one. Valid cert = auto-login, no cert = show login page |
 | **Required** | 2 (CERT_REQUIRED) | TLS handshake fails without a valid client cert. All users must have enrolled certificates |
 
@@ -262,7 +263,8 @@ A CA named as the mTLS trusted CA cannot be deleted (409).
    - **Assign Existing**: pick a certificate already in UCM that was issued to you
    - **Generate**: issue a new cert from a CA managed by UCM (the trusted CA by default; another CA needs `write:cas`). The dialog shows the certificate and key once, with a PKCS#12 download. Its key takes the CA's strength: RSA under an RSA CA (RSA-2048, or RSA-3072 under a CA of 3072 bits or more), a NIST curve otherwise (P-256, or P-384 under a stronger CA), moved to the closest type the [issuance policies](Approval-Workflows) allow
    - **Enroll presented certificate**: enroll the certificate currently presented in the TLS session. This is an API operation (`POST /api/v2/mtls/enroll`, see [API Endpoints](#api-endpoints)); the page has no button for it
-3. Certificate is stored in the `auth_certificates` table. A certificate past its end shows **Expired**, in red, whatever its switch
+3. Every source asks for your account password again (the authenticator code for an account without a password). **Generate** needs `write:user_certificates`: without it the dialog offers only **Import** and **Assign Existing**, which accept only a certificate UCM recorded for your account, so from the page, a Viewer is enrolled by an administrator (see [Admin Enrollment](#admin-enrollment))
+4. Certificate is stored in the `auth_certificates` table. A certificate past its end shows **Expired**, in red, whatever its switch
 
 ### Admin Enrollment
 
@@ -305,14 +307,14 @@ The `auth_certificates` table stores:
 
 | Method | Endpoint | Permission | Description |
 |--------|----------|------------|-------------|
-| `GET` | `/api/v2/mtls/certificates` | authenticated | List own enrolled mTLS certificates |
-| `POST` | `/api/v2/mtls/certificates` | `write:user_certificates`, interactive session (another CA than the trusted one also needs `write:cas`) | Generate new mTLS certificate + auto-enroll |
+| `GET` | `/api/v2/mtls/certificates` | interactive session | List own enrolled mTLS certificates |
+| `POST` | `/api/v2/mtls/certificates` | `write:user_certificates`, interactive session (another CA than the trusted one also needs `write:cas`) | Generate new mTLS certificate + auto-enroll. Body `password` (or `code` for an account without password) |
 | `DELETE` | `/api/v2/mtls/certificates/<id>` | interactive session | Revoke and delete enrolled certificate |
 | `GET` | `/api/v2/mtls/certificates/<id>/download` | interactive session | Export as PEM or PKCS#12 |
-| `POST` | `/api/v2/mtls/enroll` | interactive session | Enroll the certificate currently in the TLS session. Since v2.252 it answers 400 when the issuer is missing (no `X-SSL-Client-I-DN` or `X-SSL-Client-Cert`) or cannot be read, with a distinct message for each |
-| `POST` | `/api/v2/mtls/enroll-import` | interactive session | Import a PEM certificate + enroll |
-| `GET` | `/api/v2/mtls/available-certificates` | authenticated | List unassigned certificates available for enrollment |
-| `POST` | `/api/v2/mtls/assign` | authenticated | Assign an existing certificate to user |
+| `POST` | `/api/v2/mtls/enroll` | interactive session | Enroll the certificate currently in the TLS session. Since v2.252 it answers 400 when the issuer is missing (no `X-SSL-Client-I-DN` or `X-SSL-Client-Cert`) or cannot be read, with a distinct message for each. Body `password` (or `code` for an account without password) |
+| `POST` | `/api/v2/mtls/enroll-import` | interactive session | Import a PEM certificate + enroll. Body `password` (or `code` for an account without password) |
+| `GET` | `/api/v2/mtls/available-certificates` | interactive session | List unassigned certificates available for enrollment |
+| `POST` | `/api/v2/mtls/assign` | interactive session | Assign an existing certificate to user. Body `password` (or `code` for an account without password) |
 
 ### User Certificate Listing & Export
 
@@ -352,7 +354,7 @@ curl -s -H "X-API-Key: $UCM_API_KEY" \
   https://ucm.example.com:8443/api/v2/mtls/settings
 ```
 
-The examples below use an API key where the route accepts one. Enroll, import, download, assign and delete need an interactive session: an API key gets 403 "This operation requires an interactive session". With a session cookie, every POST, PUT and DELETE must also send `X-CSRF-Token` (the `csrf_token` returned at login).
+The examples below use an API key where the route accepts one. Listing your enrolled certificates, listing the available certificates, enroll, import, download, assign and delete need an interactive session: an API key gets 403 "This operation requires an interactive session". With a session cookie, every POST, PUT and DELETE must also send `X-CSRF-Token` (the `csrf_token` returned at login).
 
 ### Test Certificate Presentation
 
@@ -397,7 +399,8 @@ curl -s -b cookies.txt -H "X-CSRF-Token: $CSRF" \
   -X POST -H "Content-Type: application/json" \
   -d '{
     "pem": "-----BEGIN CERTIFICATE-----\nMIID...base64...\n-----END CERTIFICATE-----",
-    "name": "My Workstation Cert"
+    "name": "My Workstation Cert",
+    "password": "<your account password>"
   }' \
   https://ucm.example.com:8443/api/v2/mtls/enroll-import
 ```
@@ -405,7 +408,8 @@ curl -s -b cookies.txt -H "X-CSRF-Token: $CSRF" \
 ### List Enrolled Certificates
 
 ```bash
-curl -s -H "X-API-Key: $UCM_API_KEY" \
+# Interactive session only: an API key gets 403
+curl -s -b cookies.txt \
   https://ucm.example.com:8443/api/v2/mtls/certificates | jq '.data'
 ```
 
@@ -532,7 +536,7 @@ server {
 
 **Certificate header encodings.** `X-SSL-Client-Cert` is read as raw PEM, URL-encoded PEM (nginx `$ssl_client_escaped_cert`) or PEM folded on spaces (Apache `%{SSL_CLIENT_CERT}s`), still only from trusted proxies.
 
-> **Note:** Behind a reverse proxy, keep **Enable client certificate authentication** on in UCM: when it is off, UCM ignores the forwarded `X-SSL-Client-*` headers entirely. The proxy performs the TLS verification; UCM trusts the headers only from addresses listed in `UCM_TRUSTED_PROXIES`.
+> **Note:** Behind a reverse proxy, keep **Enable client certificate authentication** on in UCM. The proxy performs the TLS verification; UCM trusts the headers only from addresses listed in `UCM_TRUSTED_PROXIES`.
 
 ---
 
@@ -561,8 +565,8 @@ journalctl -u ucm --no-pager | grep "mTLS:"
 
 **Debug:**
 ```bash
-# Check UCM logs for mTLS messages
-tail -100 /var/log/ucm/ucm.log | grep -i "mtls"
+# Check the service log for mTLS messages
+journalctl -u ucm -n 200 | grep -i "mtls"   # Docker: docker logs <container> 2>&1 | grep -i mtls
 
 # Extract your cert's serial in hex
 openssl x509 -in client.pem -noout -serial
@@ -652,4 +656,4 @@ If "Acceptable client certificate CA names" is empty, the ctypes CA list fix isn
 
 ---
 
-**Need Help?** Check `/var/log/ucm/ucm.log` for `mTLS:` prefix messages, or see [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)
+**Need Help?** Check the service journal (the gunicorn output: `journalctl -u ucm`, or `docker logs` for a container) for `mTLS:` prefix messages, or see [GitHub Issues](https://github.com/NeySlim/ultimate-ca-manager/issues)

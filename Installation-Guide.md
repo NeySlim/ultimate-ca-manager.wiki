@@ -30,7 +30,7 @@ For two or more nodes on one PostgreSQL database, see [High Availability](High-A
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=3.0
+UCM_VERSION=3.7
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
@@ -51,7 +51,7 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=3.0
+UCM_VERSION=3.7
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
@@ -74,10 +74,10 @@ FIPS hosts (RHEL 9, Ubuntu 24.04 Pro) can have the package build its cryptograph
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:3.0
+docker pull neyslim/ultimate-ca-manager:3.7
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:3.0
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:3.7
 
 # Run
 docker run -d \
@@ -86,10 +86,10 @@ docker run -d \
   -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  neyslim/ultimate-ca-manager:3.0
+  neyslim/ultimate-ca-manager:3.7
 ```
 
-**Image tags.** `3.0` is this release, `3` follows every 3.x release and `latest` the highest stable release; the FIPS image adds `-fips` (`3.0-fips`, `3-fips`, `latest-fips`). The tag `2` stays on the 2.254.N security updates of the 2.x line.
+**Image tags.** `3.7` names one release (use the latest from the releases page), `3` follows every 3.x release and `latest` the highest stable release; the FIPS image adds `-fips` (`3.7-fips`, `3-fips`, `latest-fips`). Set `UCM_VERSION`, the image tag and the chart version to the current release. The tag `2` stays on the 2.254.N security updates of the 2.x line.
 
 Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with system OpenSSL 3.5 and the PostgreSQL 17 client. Existing volumes are upgraded in place.
 
@@ -102,7 +102,7 @@ Since v2.251 the standard and `-fips` images ship pyspnego's Kerberos backend, a
 version: '3.8'
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:3.0
+    image: neyslim/ultimate-ca-manager:3.7
     container_name: ucm
     ports:
       - "8443:8443"   # HTTPS (Web UI + API)
@@ -142,10 +142,10 @@ With `docker-compose.simple.yml` the service is `ultimate-ca-manager` rather tha
 
 ### Method 4: Kubernetes (Helm chart)
 
-Each stable release publishes the chart to `oci://ghcr.io/neyslim/charts/ucm`, versioned as the release in semver form (UCM 3.0 is chart `3.0.0`):
+Each stable release publishes the chart to `oci://ghcr.io/neyslim/charts/ucm`, versioned as the release in semver form (UCM 3.7 is chart `3.7.0`):
 
 ```bash
-helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.0.0 \
+helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.7.0 \
   --namespace ucm --create-namespace --set fqdn=ucm.example.com
 ```
 
@@ -286,7 +286,7 @@ sudo dnf install ./ucm-el10-${UCM_VERSION}-1.el10.noarch.rpm
 
 - **Start from 2.254.** UCM 3.0 upgrades a database last started by UCM 2.254 (any 2.254.N), nothing older. From an earlier 2.x, install 2.254 first, start it once so it completes its own migrations, then install 3.0. On a database 2.254 has not started, 3.0 stops before writing anything and says which migrations are missing.
 - **Packages.** The 3.0 DEB and RPM refuse to install over a UCM older than 2.254, before any file is written, and leave that version running. Where an older UCM was removed but left its data, the 3.0 package installs as new: if 3.0 cannot start on the SQLite database left there, it moves those files, unchanged, into `/opt/ucm-archive/<UTC date and time>/` with a `README.txt` giving the way back through 2.254, then starts a new, empty UCM.
-- **Docker.** The `latest` tag now points to 3.0. Started on a 2.254 database, the image stops (exit code 78) without changing anything until `UCM_ACCEPT_MAJOR_UPGRADE=3` is set; to stay on 2.x, use the tag `2`. The Helm chart sets the variable; the DEB and RPM packages do not ask.
+- **Docker.** The `latest` tag now points to 3.x. Started on a 2.254 database, the image stops (exit code 78) without changing anything until `UCM_ACCEPT_MAJOR_UPGRADE=3` is set; to stay on 2.x, use the tag `2`. The Helm chart sets the variable; the DEB and RPM packages do not ask.
 - **Back up first.** A SQLite database is copied before the upgrade (`ucm.db.2.254-before-3.0`, next to it): that copy is the way back to 2.254. A PostgreSQL database is not copied: run `pg_dump` first. Keep a backup archive taken by 2.254 too, since 2.254 cannot read the archives 3.0 writes.
 - **Behaviour changes.** A policy that requires approval now holds ACME, EST, SCEP and WSTEP requests until an approver decides; the `serial_number` of certificates and revocation records is returned in decimal; the Windows enrollment settings become profiles per realm (`/xcep/config`, `/wstep/config`, `/kerberos/config` and `/ad-connector` are replaced); long backups and restores answer `202` with a job to follow; on PostgreSQL without Redis everyone signs in again once.
 - **Automatic updates.** UCM 2.254.2 and later never install 3.0 by themselves: the Updates page offers it as a separate, explicit upgrade. 2.254 and 2.254.1 see 3.0 as an ordinary update and install it when unattended install is on: update to the latest 2.254.N first, or turn unattended install off.
@@ -401,5 +401,5 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 
 ---
 
-**Last Updated**: 2026-11-25  
-**Version**: 3.0
+**Last Updated**: 2026-12-08  
+**Version**: 3.7

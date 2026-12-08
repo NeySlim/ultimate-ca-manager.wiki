@@ -1,6 +1,6 @@
 # User Settings
 
-**Version:** 3.0
+**Version:** 3.7
 
 ## My Account
 
@@ -15,7 +15,7 @@ Personal settings of the signed-in user, on the **My Account** page (`/account`)
 - **Preferences**: the **Interface language**, saved with your account, and **Close the inspector when navigating** (off by default: the objects open in the inspector stay open across pages; kept in this browser)
 - **Account Activity**: creation date, last login, total logins and status
 
-The theme (Atelier or Aurore) and its mode (System, Dark or Light) are chosen from the theme button of the top bar, and by administrators under **Settings → Appearance & Language**; the language is also chosen from the globe button of the top bar. Language, theme and mode are saved with your account and follow you across browsers (`GET`/`PUT /api/v2/account/preferences`). See [Themes](Themes).
+The theme (one of seven families: Atelier, Aurore, Sunset, Métal, Verre, Encre, Phosphore) and its mode (System, Dark or Light) are chosen from the theme button of the top bar, and by administrators under **Settings → Appearance & Language**, which also holds the instance theme (used by every account that has not chosen its own and by the sign-in page). An Orange Sunset choice kept from 2.x opens in Sunset. The language is also chosen from the globe button of the top bar. Language, theme and mode are saved with your account and follow you across browsers (`GET`/`PUT /api/v2/account/preferences`). See [Themes](Themes).
 
 ## Security
 

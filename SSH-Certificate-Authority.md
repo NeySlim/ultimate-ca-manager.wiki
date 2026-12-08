@@ -1,6 +1,6 @@
 # SSH Certificate Authority
 
-**Version:** 3.0
+**Version:** 3.7
 
 UCM provides full SSH Certificate Authority (CA) management, allowing you to issue, sign, and manage SSH host and user certificates, without manual key distribution or `known_hosts` management.
 
@@ -190,7 +190,7 @@ The Overview of UCM 3.0 has no SSH card. The SSH CAs page shows the number of ce
 | POST | `/api/v2/ssh/cas/import` | Import existing SSH CA |
 | GET | `/api/v2/ssh/cas/:id/public-key` | Download CA public key (OpenSSH format) |
 | GET | `/api/v2/ssh/cas/:id/setup-script` | Get trust setup script |
-| GET | `/api/v2/ssh/cas/:id/krl` | Download the CA's Key Revocation List (KRL). Authenticated (`read:ssh_cas`), so sshd cannot fetch it itself: download it with an API key and copy it to each server as the file named by `RevokedKeys` in `sshd_config`. The setup script does not configure `RevokedKeys`. |
+| GET | `/api/v2/ssh/cas/:id/krl` | Download the CA's Key Revocation List (KRL). Authenticated (`read:ssh_cas`). The same KRL is also published without authentication at `GET /ssh/krl/<ca-refid>`, which servers can pull directly; the SSH agent (`/ssh/setup/<ca-refid>/agent`) pulls it on a timer and configures `RevokedKeys`. The setup script itself does not configure `RevokedKeys`. |
 
 ### SSH Certificates
 

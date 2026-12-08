@@ -13,7 +13,7 @@ Smart Import also reads it to qualify the chain of what it analyses. Nothing els
 
 ## Accessing Trust Store
 
-Open **Modules** > **PKI** > **Trust Store**. Viewing needs `read:truststore` (every built-in role); adding, importing and syncing need `write:truststore` (Admin and Operator).
+Open **Modules** > **PKI** > **Trust Store**. Viewing needs `read:truststore` (every built-in role except No access); adding, importing and syncing need `write:truststore` (Admin and Operator).
 
 The list shows each entry's name, subject, usage (its description), type, expiry and state. The tabs filter by state (**All**, **Valid**, **Expiring soon**, **Expired**, as present), the type filter by purpose (**All purposes**, root, intermediate, system...), and the search field matches the name, subject, issuer, purpose and description. The header offers **Export Bundle**, **Sync**, **Import** and **Add**.
 

@@ -1,6 +1,6 @@
 # CRL & CDP Distribution Guide
 
-**Version:** 3.0  
+**Version:** 3.7  
 **Status:** ✅ Production Ready
 
 Complete guide to Certificate Revocation Lists (CRL), Delta CRLs, Distribution Points (CDP), and the HTTP Protocol Server in UCM.
@@ -83,7 +83,7 @@ All other paths return `404 Not Found`.
 
 ### DoS hardening: per-CA CRL serialisation (since v2.142)
 
-On-demand CRL generation (`/cdp/<ca-id>.crl`) is **serialised per CA** with a per-CA lock. If a generation is already in flight for the same CA when a new request arrives, the new request short-circuits with:
+On-demand CRL generation (`/cdp/<ca-id>.crl`) is **serialised per CA** with a per-CA lock. If a generation is already in flight for the same CA, a new request waits up to 30 seconds for it and then serves the freshly generated CRL; only when generation takes longer does it answer:
 
 ```http
 503 Service Unavailable

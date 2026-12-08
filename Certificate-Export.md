@@ -1,6 +1,6 @@
 # Certificate Export
 
-**Version:** 3.0
+**Version:** 3.7
 
 ## Export Formats
 

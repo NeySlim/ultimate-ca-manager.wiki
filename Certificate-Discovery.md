@@ -28,9 +28,11 @@ The tabs count and filter the found certificates by state:
 | **All** | All discovered certificates |
 | **In UCM** | Certificates that match a UCM-managed certificate (by SHA-256 fingerprint) |
 | **Unknown to UCM** | Certificates not found in the UCM inventory |
+| **Expiring within 30 days** | Certificates ending within 30 days, counted and filtered by the server |
+| **Expired** | Certificates past their end date, counted and filtered by the server |
 | **In error** (shown when not zero) | Targets that answered but whose TLS handshake or certificate failed (a refused connection, a timeout, a DNS or network failure is not recorded) |
 
-The toolbar holds the search, a profile filter (**All Profiles** or one analysis), **Export**, and for administrators **Resolve DNS**, **Retry all errors** (when there are errors) and **Delete All…**. The list shows the name, host, issuer (the error message for a row in error), expiry and state; a row in error has a **Retry** button, and a row can be deleted with `delete:certificates`. The stats API (`GET /api/v2/discovery/stats`) also counts `expired` and `expiring_soon` (within 30 days).
+The toolbar holds the search, a profile filter (**All Profiles** or one analysis), **Export**, and for administrators **Resolve all names** (**Resolve this profile's names** when the list is filtered on one analysis), **Retry all errors** (when there are errors) and **Delete All…**. The list shows the name, host, issuer (the error message for a row in error), expiry and state; a row in error has a **Retry** button, and a row can be deleted with `delete:certificates`. The stats API (`GET /api/v2/discovery/stats`) also counts `expired` and `expiring_soon` (within 30 days).
 
 ---
 
@@ -304,7 +306,7 @@ Several bulk operations are available from the toolbar of Found certificates (`a
 
 | Action | Description |
 |--------|-------------|
-| **Resolve DNS** | Runs reverse DNS (PTR) resolution for all non-error discovered certificates and updates the `dns_hostname` field |
+| **Resolve all names** (or **Resolve this profile's names** when the list is filtered on one analysis) | Resolves the reverse DNS (PTR) names in the background, eight lookups at a time with two seconds each by default, and shows the progress (done of total) in a notice above the list |
 | **Retry all errors** | Re-scans the error targets shown on the current page, without their SNI name, with a 10-second timeout |
 | **Delete All…** | Removes all discovered certificates (requires confirmation) |
 
@@ -344,7 +346,7 @@ When reverse DNS (PTR) records are used for SNI probing, UCM validates that the 
 | Permission | Required For |
 |------------|-------------|
 | `read:certificates` | View discovered certificates, profiles, history, and stats |
-| `admin:system` | Create/update/delete analyses, trigger scans, Resolve DNS, Retry all errors, Delete All (admin only: Operators and Viewers see the page but cannot scan) |
+| `admin:system` | Create/update/delete analyses, trigger scans, resolve names, Retry all errors, Delete All (admin only: Operators and Viewers see the page but cannot scan) |
 | `delete:certificates` | Delete discovered certificate records |
 
 ### Audit Logging
@@ -374,6 +376,7 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
 | `offset` | int | 0 | Pagination offset |
 | `profile_id` | int | | Filter by scan profile |
 | `status` | string | | Filter by status (managed, unmanaged, error); may be repeated |
+| `expiry` | string | | `expiring` (within 30 days) or `expired`; `400` for another value |
 | `search` | string | | Text search |
 | `sort_by`, `sort_order` | string | `last_seen`, `desc` | Sort key: `last_seen`, `first_seen`, `not_after`, `target`, `issuer`, `subject` or `status` (error first, then unmanaged); an unknown key answers `400` with the keys allowed |
 
@@ -460,7 +463,8 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/v2/discovery/export` | Export discovered certificates |
-| `POST` | `/api/v2/discovery/bulk-resolve-dns` | Bulk reverse DNS resolution |
+| `POST` | `/api/v2/discovery/bulk-resolve-dns` | Bulk reverse DNS resolution in the background: `202`, or `409` while one runs |
+| `GET` | `/api/v2/discovery/bulk-resolve-dns` | State of the background resolution |
 
 **Query parameters for `GET /discovery/export`:**
 
@@ -470,6 +474,7 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
 | `profile_id` | int | | Filter by scan profile |
 | `status` | string | | Filter by status; may be repeated |
 | `search` | string | | Text search, as in the list (since 3.0) |
+| `expiry` | string | | `expiring` or `expired`, as in the list; `400` for another value |
 
 ---
 

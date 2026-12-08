@@ -306,6 +306,8 @@ curl -X POST https://ucm:8443/api/v2/microsoft-cas/<msca_id>/sign/<csr_id> \
   }'
 ```
 
+EOBO needs the `admin:system` permission on top of `write:certificates`; without it the sign request answers 403.
+
 ### EOBO vs Direct Enrollment
 
 | Feature | Direct Enrollment | EOBO |
@@ -336,7 +338,7 @@ When a template requires CA manager approval:
    - **Issued**: the certificate is downloaded and imported
    - **Denied**: the request is marked as denied
    - **Still pending**: no change, check again later
-   - **Superseded**: the CSR received a certificate from another source (a local CA, an import) meanwhile, and its Microsoft CA request is closed. A direct signing of a CSR that another source already signed answers 409
+   - **Superseded**: the CSR received a certificate from another source (a local CA, an import) meanwhile, and its Microsoft CA request is closed. Signing a CSR that already holds a certificate answers 400 (CSR already signed); if another source signs it while the Microsoft CA issues, the answer is 409 and the CA request is closed as superseded
 
 ### API Status Check
 
@@ -391,7 +393,7 @@ The admin channel runs management operations on the Windows CA via **PowerShell 
 
 1. Edit the connection → enable **WinRM admin channel**
 2. **Host** (defaults to the connection server), **port** (5986 HTTPS / 5985 HTTP)
-3. **Transport**: `kerberos` (recommended) or `ntlm`, over HTTP or HTTPS
+3. **Transport**: `kerberos` (recommended) or `ntlm`, over HTTP or HTTPS. In FIPS mode NTLM is refused; where Kerberos is refused too (the `-fips` Docker image), turn off the WinRM channel of the connection
 4. **Credentials**: leave empty to reuse the connection's own; set an override for a dedicated officer account
 5. **Test admin channel**: the test uses the form's current values, so you can adjust settings and re-test without saving first. A test with the password left blank uses the saved password against the saved host only
 

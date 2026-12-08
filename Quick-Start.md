@@ -9,7 +9,7 @@ Quick start guide to get operational in 10 minutes.
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-UCM_VERSION=3.0
+UCM_VERSION=3.7
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
@@ -28,7 +28,7 @@ sudo systemctl status ucm
 
 ```bash
 # Download latest from https://github.com/NeySlim/ultimate-ca-manager/releases/latest
-UCM_VERSION=3.0
+UCM_VERSION=3.7
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
@@ -50,7 +50,7 @@ sudo systemctl status ucm
 docker run -d --name ucm -p 8443:8443 -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  ghcr.io/neyslim/ultimate-ca-manager:3.0
+  ghcr.io/neyslim/ultimate-ca-manager:3
 ```
 
 Use the tag `3` to follow the 3.x releases only. On Kubernetes, the Helm chart is published at `oci://ghcr.io/neyslim/charts/ucm` (see the [Installation Guide](Installation-Guide#method-4-kubernetes-helm-chart)).
