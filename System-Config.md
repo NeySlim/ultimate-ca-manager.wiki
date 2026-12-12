@@ -100,7 +100,7 @@ See [Themes](Themes).
 - **Password Policy**: minimum length, uppercase, numbers, special characters
 - **Anomaly Detection**: the anomalies found in the audit log, with **Refresh**
 - **Session and Rate Limits**: **Session Duration (hours)**, the absolute lifetime of a session whatever its activity; the inactivity timeout, login attempts and lockout are under **General**. API rate limits are set with the `RATE_LIMIT_*` environment variables (see [Security](Security#application-hardening)) or `PUT /api/v2/system/security/rate-limit`
-- **mTLS Authentication** (experimental): client certificate authentication, trusted CA and *required* mode. See [MTLS Authentication](MTLS-Authentication)
+- **mTLS Authentication**: client certificate authentication, trusted CA and *required* mode. See [MTLS Authentication](MTLS-Authentication)
 
 ### SSO
 LDAP, OAuth2/OIDC and SAML providers, one per type, with role mapping, **Test sign-in** and the LDAP mapping test. See [SSO Authentication](SSO-Authentication).

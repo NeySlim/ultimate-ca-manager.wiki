@@ -1,7 +1,6 @@
 # mTLS Authentication
 
-**Version:** 3.7  
-**Status:** Experimental (the mTLS settings block and the Client Certificates (mTLS) section of My Account carry an Experimental badge in the UI)
+**Version:** 3.9
 
 ---
 
@@ -42,8 +41,7 @@ Flask: mTLS Middleware (before_request)
   │  _extract_certificate() → CertificateParser → cert_info dict
   │  MTLSAuthService.authenticate_certificate(cert_info)
   │  Query auth_certificates by issuer and serial (hex + decimal), fingerprint first
-  │  If matched → create Flask session (auth_method='certificate')
-  │  (a sign-in through /auth/login/mtls or a certificate unlock records auth_method='mtls')
+  │  If matched → create Flask session (auth_method='mtls')
   │  Set g.mtls_cert_info, g.user, g.auth_cert
   │
   ▼
@@ -130,7 +128,7 @@ When the settings cannot be read at a start, the listener keeps the mode of the 
    - Falls back to `X-SSL-Client-Verify` (Nginx) or `X-SSL-Client-S-DN` (Apache) headers, read only from trusted proxies
 3. **Parse** with `CertificateParser` → serial, fingerprint, subject, expiry
 4. **Authenticate** via `MTLSAuthService.authenticate_certificate(cert_info)`
-5. **If matched:** Create session (`user_id`, `username`, `role`, `auth_method='certificate'`, `cert_serial`) and set `g.user`, `g.auth_cert`, `g.auth_method`. A session opened by **Client certificate (mTLS)** on the sign-in page (`POST /api/v2/auth/login/mtls`) or by a certificate unlock records `auth_method='mtls'` instead
+5. **If matched:** Create session (`user_id`, `username`, `role`, `auth_method='mtls'`, `cert_id`, `cert_serial`) and set `g.user`, `g.auth_cert`, `g.auth_method`. Every session a client certificate opens records `auth_method='mtls'`: the automatic sign-in, **Client certificate (mTLS)** on the sign-in page (`POST /api/v2/auth/login/mtls`) and a certificate unlock
 6. **If not matched:** Store error in `g.cert_error` (non-blocking: other auth methods still work)
 
 **Expired session (v2.252).** When a session expires, opened by password or by certificate, the parallel calls still carrying its cookie share one new certificate session. The first call opens it; the others, presenting the same certificate within 60 seconds, join it. One `login_success` event is written instead of one per call. The web interface redirects to the login page once for a burst of 401 answers.
@@ -221,10 +219,16 @@ Requires `admin:system`.
 1. Navigate to **Settings → Security → mTLS Authentication**
 2. Turn on **Enable client certificate authentication**
 3. **Trusted Certificate Authority**: select a CA managed by UCM. It is the trust anchor of client certificates at login, and the default issuer when a user generates one. Since v2.248 any CA whose certificate is not revoked can be chosen, keyless or offline included; such a CA issues nothing, so its users upload certificates issued elsewhere (**Import** below). It is the only trust anchor of the HTTPS port: a client certificate issued by its parent or by a sibling CA is refused at the TLS handshake, so choose the root to accept its whole hierarchy (v2.252)
-4. Optionally turn on **Require client certificate (no password fallback)**. UCM refuses this while no active admin has an enrolled certificate.
+4. Optionally turn on **Require client certificate (no password fallback)**. UCM accepts it only while your own account holds a client certificate that the TLS listener would take: enrolled, enabled, not expired, not revoked, and issued by the trusted CA or by a CA under it, with no CA of that chain revoked or expired. Otherwise the save answers `400`, so that you cannot lock yourself out. The check applies to the state the request leaves, whichever field it changes.
 5. Save with the page's save bar. UCM reloads the TLS listener to apply the change (the gunicorn master replaces its workers, without stopping the service or the container); in [High Availability](High-Availability) the nodes restart in turn. The API answer carries `listener_reload` (`reloading`, `restarting`, `rolling`, or `failed` with the reason).
 
 A CA named as the mTLS trusted CA cannot be deleted (409).
+
+**Turning mTLS off.** Saving with the option off signs out every session a client certificate opened or unlocked, yours included, and the audit log records `session_revoke`. While mTLS is off, `POST /api/v2/auth/login/mtls` and `POST /api/v2/auth/unlock/certificate` answer `400` "Client certificate authentication is disabled", and no client certificate signs anyone in, the headers of a trusted proxy included.
+
+**Closing sessions when a certificate is withdrawn.** The sessions a client certificate opened (sign-in, automatic sign-in or unlock) end, on every node in High Availability, and the audit log records how many (`session_revoke`), when:
+- the certificate is revoked, a hold included (from **My Account**, from **User Certificates**, or as a certificate in UCM), or its enrolment is disabled or removed;
+- its issuing CA, or a CA above it, becomes revoked or is put on hold: revoked in UCM or through an approved request, revoked or held by the issuer's uploaded CRL, or brought into a revoked or held chain by an import, an installed renewal, a parent confirmed by hand or a chain repair.
 
 **Former CAs of Windows enrollment profiles.** With mTLS on, the listener also trusts, for WSTEP renewal only, the former issuing CAs that [Windows enrollment profiles](Windows-Autoenrollment#renewal) list. A client certificate let through on such a CA alone serves WSTEP renewal: certificate login, EST and the other routes do not see it. While a former CA is trusted, the same holds for any client certificate whose issuer is not a CA of UCM under the mTLS CA. Behind a reverse proxy that terminates TLS, nothing is set aside: add such a CA to the proxy's trust only for the WSTEP renewal path.
 
