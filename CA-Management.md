@@ -12,7 +12,7 @@ UCM supports the following CA operations:
 - **Import** existing CA certificates and keys
 - **Export** CA certificates in PEM, DER, PKCS#7, PKCS#12 and JKS formats
 - **Revoke** an intermediate CA, **take a CA offline**, **cross-sign** it
-- **Delete** CAs (once no certificate it issued remains, revoked ones included)
+- **Delete** CAs, alone once nothing depends on them, or with the sub-CAs and certificates they issued (since 3.8)
 - **View hierarchy**: the trust hierarchy as a tree
 - **Sign CSRs**: sign external Certificate Signing Requests
 
@@ -26,6 +26,12 @@ Open **Authorities** in the top bar. The page opens on the **Trust hierarchy**: 
 - **Hierarchy** / **List** switches between the tree and a flat list.
 - The header offers **Chain Repair**, **Read the hierarchy** (a short explanation of the tree), **Import** (Smart Import) and **Create CA**. The chain repair strip shows by itself when there is something to repair.
 - Selecting a CA opens its panel beside the tree (see [Viewing CA Details](#viewing-ca-details)).
+
+### CA selectors (since 3.8)
+
+Since 3.8 ([#492](https://github.com/NeySlim/ultimate-ca-manager/issues/492)) a CA selector names each CA with its place in the hierarchy: `Name (Root)`, `Name (Intermediate, level 2)` for a CA directly under a root (level 1 is the root), or `Name (Intermediate)` when its chain does not reach a root held in UCM. When two listed CAs share a name, the label adds the parent (`parent: <name>`); labels still alike add `valid until <date>`, then the CA's number (`#12`).
+
+This applies to the parent CA of **Create CA**, the signing CA of **Cross-sign**, **Issue Certificate**, **Sign CSR**, the bulk CSR signing of the Operations page, the ACME, EST (labels included), SCEP (profiles included) and TSA settings, the ACME domain mappings (client and server), the TSA signer generation, Windows enrollment profiles, the target CA of issuance policies, the trusted CA of mTLS client certificates, the user mTLS certificates (**My Account** and **Users**), and the CA filters of the certificate list, the Operations page and the Windows enrollment profile list.
 
 ---
 
@@ -41,7 +47,7 @@ Open **Authorities** in the top bar. The page opens on the **Trust hierarchy**: 
 
 #### Type
 - **Root CA (Self-signed)**: top of the trust chain
-- **Intermediate CA (Signed by parent)**: signed by another CA held in UCM (select the parent CA). Only CAs able to sign now are offered; a note says how many are left out (no private key, offline, revoked or pending)
+- **Intermediate CA (Signed by parent)**: signed by another CA held in UCM (select the parent CA). Only CAs able to sign now are offered, named as in [CA selectors](#ca-selectors-since-38); a note says how many are left out (no private key, offline, revoked or pending)
 - **Signed by external CA (CSR)** (since v2.214): UCM generates the key pair and a CA-type CSR; an external CA (typically an offline root) signs it. See [Externally-signed CAs](#externally-signed-cas-csr-mode) below.
 
 #### Distinguished Name (DN)
@@ -420,9 +426,24 @@ See [CA Offline Mode](CA-Offline-Mode) for details.
 1. Select the CA on the Authorities page
 2. Click **Other actions** > **Delete** and confirm
 
-⚠️ **Warning**: Deletion permanently removes the CA and its private key. It is refused while certificates it issued remain, so delete them first (revoke them before if relying parties must learn it).
+⚠️ **Warning**: Deletion permanently removes the CA and its private key.
 
-A CA is refused with 409 while it still has sub-CAs or certificates, or is still named by a SCEP profile, a Windows enrollment profile, an ACME domain, an issuance policy (since v2.232) or a CRL deployment target. Since 3.0 it is also refused while a setting names it: the default SCEP CA, the default ACME issuing CA, the default EST CA, the TSA CA or the trusted CA of mTLS client certificates; the message names the screen where to choose another one. Its SCEP enrollment history goes with it, and its files are removed only once the deletion is committed.
+Alone, a CA is refused with 409 while it still has sub-CAs or certificates (revoked ones included), or is still named by a SCEP profile, a Windows enrollment profile, an ACME domain, an issuance policy (since v2.232) or a CRL deployment target. Since 3.0 it is also refused while a setting names it: the default SCEP CA, the default ACME issuing CA, the default EST CA, the TSA CA, the trusted CA of mTLS client certificates or an EST label; the message names the screen where to choose another one. Since 3.8 a CA that issued certificates or holds revocation records is also refused while another record of the same subject and key stays and publishes its revocations; the message names the way out. Its SCEP enrollment history goes with it, and its files are removed only once the deletion is committed.
+
+Since 3.8 deleting a CA also withdraws the mTLS enrollments of the certificates it signed (their accounts can no longer sign in with them) and ends the sessions they opened. A sub-CA created, imported, signed from a request or completed under a CA deleted at the same moment is refused with 409 instead of being left without a parent.
+
+#### With what it issued (since 3.8)
+
+Since 3.8 ([#490](https://github.com/NeySlim/ultimate-ca-manager/issues/490)), **Delete** on a CA that issued sub-CAs or certificates opens a dialog that offers **Also delete what it issued**, with the number of sub-CAs and certificates. It is offered to a user holding `delete:cas` and `delete:certificates`; the latter must cover every CA of the tree. Tick it, type the name of the CA, then click **Delete all**: the CA, every sub-CA below it and every certificate these CAs issued are deleted in one transaction, or nothing is.
+
+- **Refusals**: anything that refuses a CA alone (above), sub-CAs and certificates aside, refuses the whole when it names any CA of the tree; the dialog lists each refusal with its CA. A tree holding more than 2,000 certificates is refused too: delete its sub-CAs one by one first, each with what it issued.
+- **Revocation**: the CRL and the OCSP responder of the deleted CAs stop, and certificates still valid are deleted without being revoked. When relying parties must stop trusting them, revoke the top CA at its parent before deleting: it cannot be revoked afterwards.
+- **CA/Browser Forum mode**: the certificates still valid of a CA of the tree in CA/Browser Forum mode, suspended ones included, are revoked for good before the deletion. The dialog says how many and offers a **Revocation reason** (Key compromise, Affiliation changed, Superseded, Cessation of operation or Privilege withdrawn; Cessation of operation by default). These revocations are made in your name: `write:certificates` must cover each such CA, and for anyone but an administrator a revocation policy that requires approval refuses the deletion (request their revocation through the approval workflow, then delete). They are committed before the deletion and stay if it then fails; the answer says how many.
+- **Pending requests**: a pending revocation request of a deleted certificate is closed as rejected.
+- **mTLS**: the dialog says how many mTLS sign-in certificates are withdrawn (with the accounts, for a user holding `read:users`), and warns when yours is one of them.
+- **Audit**: each CA and certificate deleted has its own entry (`ca_deleted`, `cert_deleted`), and the whole one more (`ca_tree_deleted`).
+
+API: `GET /api/v2/cas/<id>/delete-tree` previews what would go and what refuses it, without changing anything; `POST` on the same route with `{"confirm": "<CA name>", "revocation_reason": "cessationOfOperation"}` deletes (`revocation_reason` optional). See [API Reference](API-Reference#delete-a-ca-with-what-it-issued-since-38).
 
 ---
 
@@ -516,4 +537,4 @@ UCM writes certificate subjects with the Common Name as the first RDN, followed 
 
 ---
 
-**Last Updated**: 2026-11-25
+**Last Updated**: 2026-12-13

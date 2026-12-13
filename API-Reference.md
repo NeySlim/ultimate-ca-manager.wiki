@@ -1,6 +1,6 @@
 # REST API Reference
 
-**Version:** 3.7
+**Version:** 3.9
 
 Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: [docs/API_REFERENCE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md) in the repository describes them all. Each instance also serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, which list every `/api/v2` route with its methods and path parameters; bodies and answers are described here and in docs/API_REFERENCE.md.
 
@@ -384,7 +384,17 @@ Since 2.243, when a revocation policy requires approval (policies of the parent 
 
 **Response**: `204 No Content`
 
-> A CA cannot be deleted (409) while it has intermediate CAs, issued certificates (revoked ones included: delete them), a SCEP profile or another service bound to it, or while a setting names it (the default ACME issuing, SCEP, EST, TSA or mTLS CA, an EST label); the message names the blocker.
+> A CA cannot be deleted (409) while it has intermediate CAs, issued certificates (revoked ones included), a SCEP profile or another service bound to it, or while a setting names it (the default ACME issuing, SCEP, EST, TSA or mTLS CA, an EST label); the message names the blocker. Since 3.8 it is also refused while it holds certificates or revocation records and another record of its subject and key stays and publishes its revocations. Deleting it withdraws the mTLS enrollments of the certificates it signed and ends the sessions they opened. To delete it with its sub-CAs and certificates, see [Delete a CA with what it issued](#delete-a-ca-with-what-it-issued-since-38).
+
+### Delete a CA with what it issued (since 3.8)
+
+**Endpoints**: `GET /api/v2/cas/{id}/delete-tree` (preview, changes nothing), `POST /api/v2/cas/{id}/delete-tree` with `{"confirm": "<CA name>", "revocation_reason": "cessationOfOperation"}`
+
+**Permission**: `delete:cas` and `delete:certificates`, the latter covering every CA of the tree
+
+Deletes the CA, every sub-CA below it and every certificate they issued in one transaction, or nothing ([#490](https://github.com/NeySlim/ultimate-ca-manager/issues/490)). `confirm` must be the CA's name (`name` of the preview). Certificates still valid are deleted without being revoked, except those of a CA in CA/Browser Forum mode: these, suspended ones included, are revoked first for `revocation_reason` (`keyCompromise`, `affiliationChanged`, `superseded`, `cessationOfOperation` or `privilegeWithdrawn`; default `cessationOfOperation`), which needs `write:certificates` on their CA and, for anyone but an administrator, no revocation policy requiring approval. Those revocations stay if the deletion then fails (`details.revoked`).
+
+The preview returns `id`, `name`, `cas`, `sub_cas`, `certificates`, `cabf_to_revoke`, `mtls_enrolments`, `includes_own_enrolment`, `mtls_accounts` (with `read:users`), `blockers` and `can_delete`. `POST` answers `200` with `data.deleted` (`cas`, `sub_cas`, `certificates`, `mtls_enrolments`, `revoked`), `400` when `confirm` or `revocation_reason` is wrong, `404` for an unknown CA, or `409` with `details.blockers`, each with `ca_id`, `ca_name`, `reason` (`binding`, `out_of_scope`, `revoke_out_of_scope`, `approval`, `too_large` above 2,000 certificates; the preview may also hold `policy_error` when a revocation policy cannot be evaluated) and `message`, or `500` when a revocation policy cannot be evaluated or the deletion fails (`details.revoked` when certificates were revoked first). A `409` without `details` means nothing was deleted: send the request again, unless its message asks to delete the sub-CAs one by one first. A `409` with `details.revoked` and no `blockers` (the revocations of CAs in CA/Browser Forum mode took too long) is sent again to go on. Audit: `ca_deleted` and `cert_deleted` per row, `ca_tree_deleted` for the whole.
 
 ### Confirm a Parent (since 3.0)
 
@@ -1169,6 +1179,8 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 **Permission**: `read:certificates`
 
+Each discovered certificate carries `protocol` (since 3.8): `tls` for direct TLS, or `smtp`, `imap`, `pop3`, `ldap`, `ftp` when it was read after STARTTLS.
+
 ### Delete Discovered Certificate
 
 **Endpoint**: `DELETE /api/v2/discovery/{id}`
@@ -1189,7 +1201,7 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
 
 **Permission**: `read:certificates`
 
-**Query Parameters**: `?format=csv` (csv, json), `&profile_id=1`, `&status=managed`, `&search=...`: the file holds what the list filters to. A cell starting with `=`, `+`, `-` or `@` is written with a leading `'`.
+**Query Parameters**: `?format=csv` (csv, json), `&profile_id=1`, `&status=managed`, `&search=...`: the file holds what the list filters to. A cell starting with `=`, `+`, `-` or `@` is written with a leading `'`. The CSV ends with a `protocol` column (since 3.8).
 
 ### Bulk Resolve DNS
 
@@ -1211,9 +1223,12 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
   "ports": [443, 8443],
   "timeout": 10,
   "max_workers": 50,
-  "resolve_dns": true
+  "resolve_dns": true,
+  "protocol": "auto"
 }
 ```
+
+`protocol` (since 3.8, [#496](https://github.com/NeySlim/ultimate-ca-manager/issues/496)): `auto` (default: STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP), direct TLS elsewhere), `tls`, `smtp`, `imap`, `pop3`, `ldap` or `ftp`, for every port of the profile; another value answers `400`. `PUT` takes it too, and a profile reads back `auto` when none was chosen.
 
 **Get profile**: `GET /api/v2/discovery/profiles/{id}`, permission `read:certificates`
 
@@ -1234,9 +1249,12 @@ Also accepts legacy numeric ID: `GET /ca/{ca_id}.cer`
   "ports": [443],
   "timeout": 10,
   "max_workers": 50,
-  "resolve_dns": true
+  "resolve_dns": true,
+  "protocol": "auto"
 }
 ```
+
+`protocol` takes the same values (`auto` when absent); a profile scan uses the profile's.
 
 ### Scan History
 

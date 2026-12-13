@@ -18,7 +18,7 @@ Fetch and inspect the certificate that remote TLS servers present, one host or a
 1. Open **Certificate Tools** and choose **SSL Checker**
 2. Enter the **Hosts**, one per line: a host, `host:port`, `[IPv6]:port` or an `https` URL. A line that cannot be checked is named before any connection
 3. Enter the **Port** used for a line that gives none (default: 443; an `https` URL without a port uses 443)
-4. Choose the **Protocol**: **Automatic** opens STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP), and direct TLS on any other port; or name the protocol for every host of the list (since 3.8, [#496](https://github.com/NeySlim/ultimate-ca-manager/issues/496))
+4. Choose the **Protocol**: **Automatic (by port)** opens STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP), and direct TLS on any other port; or choose **Direct TLS** or one STARTTLS protocol, such as **SMTP (STARTTLS)**, for every host of the list (since 3.8, [#496](https://github.com/NeySlim/ultimate-ca-manager/issues/496))
 5. Click **Check SSL**
 
 Since 3.8 the list takes any number of hosts ([#480](https://github.com/NeySlim/ultimate-ca-manager/issues/480)). They are checked one after the other, a host given twice being checked once; the form says how long the list can take at most (15 seconds per host that does not answer), and **Stop** ends the list after the host under way. When the server's request limit is reached, the check waits the time the server gives, then goes on. A list shows one row per host (state, expiry, issuer, error), each opening onto the full result of its check.
@@ -27,7 +27,7 @@ Since 3.8 the list takes any number of hosts ([#480](https://github.com/NeySlim/
 
 ### Results Include
 - The server certificate (subject, issuer, SANs, validity dates and remaining days, key type and size, signature algorithm) and the chain the server presented, in issuance order, which can be saved or imported
-- Negotiated TLS version and cipher, and the protocol used (direct TLS or STARTTLS)
+- Negotiated TLS version and cipher, and the **Protocol** used (**Direct TLS**, or for example **SMTP (STARTTLS)**)
 - Issues found: expired or not yet valid, hostname not in the DNS SANs (compared case-sensitively; an IP target is always reported as a mismatch), self-signed, expiring within 30 days
 
 The checker connects without verifying the chain (it must be able to show invalid certificates), so it does **not** tell you whether the chain is trusted.
@@ -41,7 +41,7 @@ Under a checked list, **Save the certificates of the list** acts on every host t
 - **Include the chain**: the download adds to each file the CA certificates of the host's issuance path, without the self-signed root. The import also sends the CA certificates of those paths, roots included, to the [Trust Store](Trust-Store), each once (this needs `write:truststore`). The confirmation then lists every CA bound for the trust store with its SHA-256 fingerprint and the number of hosts that presented it: UCM placed them on the paths by name alone, without checking a signature, and a root added there becomes a trust anchor, so compare each fingerprint with a source you trust before importing.
 
 ### Network reach
-The request is made **from the UCM server**. Private (RFC 1918) targets are allowed; loopback, unspecified, cloud metadata, link-local and multicast addresses are refused. Host names listed in the `SSRF_ALLOWED_DOMAINS` environment variable (comma-separated) may also be loopback or link-local, never cloud metadata. Only holders of `admin:system` can run the checker, and it can make UCM open a TLS connection to an internal `host:port`.
+The request is made **from the UCM server**. Private (RFC 1918) targets are allowed; loopback, unspecified, cloud metadata, link-local and multicast addresses are refused. Host names listed in the `SSRF_ALLOWED_DOMAINS` environment variable (comma-separated) may also be loopback or link-local, never cloud metadata. Only holders of `admin:system` can run the checker, and it can make UCM open a TLS connection to an internal `host:port`; with a STARTTLS protocol UCM first sends that protocol's fixed capability and STARTTLS commands in cleartext, never credentials.
 
 ### API
 ```bash
@@ -51,7 +51,7 @@ curl -X POST "https://ucm:8443/api/v2/tools/check-ssl" \
   -d '{"hostname": "example.com", "port": 443}'
 ```
 
-The API checks one host per call; `protocol` (`auto` by default, `tls`, `smtp`, `imap`, `pop3`, `ldap` or `ftp`) chooses STARTTLS as the form does.
+The API checks one host per call; `protocol` (`auto` by default, `tls`, `smtp`, `imap`, `pop3`, `ldap` or `ftp`) chooses STARTTLS as the form does, and another value answers `400`. The answer's `protocol` is the one used (`tls` for direct TLS); a server that does not offer STARTTLS, refuses it or answers out of protocol answers `400` with the reason.
 
 ---
 

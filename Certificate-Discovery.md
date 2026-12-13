@@ -1,5 +1,5 @@
 # Certificate Discovery
-Certificate Discovery scans your network to find TLS certificates on hosts, endpoints, and services. It connects to targets on specified ports, performs TLS handshakes, extracts certificate data, and compares findings against the UCM managed certificate inventory, giving you full visibility into managed and unmanaged certificates across your infrastructure.
+Certificate Discovery scans your network to find TLS certificates on hosts, endpoints, and services. It connects to targets on specified ports, opens STARTTLS first where the service needs it, performs TLS handshakes, extracts certificate data, and compares findings against the UCM managed certificate inventory, giving you full visibility into managed and unmanaged certificates across your infrastructure.
 
 ![Discovery](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/discovery-profiles.png)
 
@@ -30,7 +30,7 @@ The tabs count and filter the found certificates by state:
 | **Unknown to UCM** | Certificates not found in the UCM inventory |
 | **Expiring within 30 days** | Certificates ending within 30 days, counted and filtered by the server |
 | **Expired** | Certificates past their end date, counted and filtered by the server |
-| **In error** (shown when not zero) | Targets that answered but whose TLS handshake or certificate failed (a refused connection, a timeout, a DNS or network failure is not recorded) |
+| **In error** (shown when not zero) | Targets that answered but whose STARTTLS, TLS handshake or certificate failed (a refused connection, a timeout, a DNS or network failure is not recorded) |
 
 The toolbar holds the search, a profile filter (**All Profiles** or one analysis), **Export**, and for administrators **Resolve all names** (**Resolve this profile's names** when the list is filtered on one analysis), **Retry all errors** (when there are errors) and **Delete All…**. The list shows the name, host, issuer (the error message for a row in error), expiry and state; a row in error has a **Retry** button, and a row can be deleted with `delete:certificates`. The stats API (`GET /api/v2/discovery/stats`) also counts `expired` and `expiring_soon` (within 30 days).
 
@@ -57,7 +57,7 @@ The toolbar holds the search, a profile filter (**All Profiles** or one analysis
 1. **Target parsing**: Hostnames, IPs, and CIDR ranges are expanded into individual targets
 2. **Address validation**: link-local, multicast and reserved addresses are refused; private (RFC 1918) and loopback addresses are allowed on purpose (see [Security](#security-considerations))
 3. **DNS resolution**: Hostnames are resolved and the first resolved address is validated
-4. **TLS handshake**: Connects to each target:port and performs a TLS handshake
+4. **TLS handshake**: Connects to each target:port, runs STARTTLS first when the protocol asks for it (see [STARTTLS](#starttls)), and performs a TLS handshake
 5. **SNI probing**: Tries multiple Server Name Indication hostnames for better coverage (PTR record, target hostname, bare IP fallback)
 6. **Certificate extraction**: Subject, Issuer, SANs, serial number, validity dates, and SHA-256 fingerprint
 7. **Inventory matching**: Fingerprint compared against all UCM-managed certificates
@@ -77,6 +77,7 @@ The toolbar holds the search, a profile filter (**All Profiles** or one analysis
 | **Range** | Host names, addresses or IPv4 ranges, one per line (commas and spaces also separate them); a port can follow, as in `mail.example.com:465` | Required |
 | **Common ports** | A preset that fills **Ports**, or **Ports typed** | |
 | **Ports** | Comma-separated TCP ports | 443 |
+| **Protocol** | Direct TLS or STARTTLS for every port, see [STARTTLS](#starttls) | Automatic (by port) |
 | **Timeout** | Seconds per connection | 5 (1-30) |
 | **Concurrency** | Connections at once | 20 (1-50) |
 | **Resolve reverse DNS (PTR records)** | PTR resolution for the targets | off |
@@ -127,6 +128,7 @@ An analysis saves a scan configuration (a scan profile in the API) for reuse and
 | **Description** | Optional description | No | |
 | **Range** | Host names, addresses, IPv4 ranges, one per line | Yes | |
 | **Common ports** / **Ports** | Port presets or typed ports | No | 443 |
+| **Protocol** | Direct TLS or STARTTLS for every port of the analysis, see [STARTTLS](#starttls) | No | Automatic (by port) |
 | **Schedule** | How often to scan automatically | No | Manual only |
 | **Notification Email** | Shown when a schedule is set. Recipient of scan notifications; empty: the SMTP settings' sender address | No | none |
 | **Notification events** | Shown when a schedule is set: new certificates, a certificate that changes on an endpoint, expiring certificates | No | all three on |
@@ -151,7 +153,7 @@ The scheduler checks for due scans every **60 seconds**. After each scheduled sc
 
 ### Managing Analyses
 
-The **Analyses** list shows each analysis's name, range, found certificates (with the new ones of its last run), last analysis and state (**Running**, **Completed**, **Failed**, **Scheduled** or **Never run**); the tabs filter by state. Opening one shows, in its **Overview**, the range, found certificates, last and next analysis, state, ports, schedule and notification email, and its **Runs** tab lists its runs. The inspector offers:
+The **Analyses** list shows each analysis's name, range, found certificates (with the new ones of its last run), last analysis and state (**Running**, **Completed**, **Failed**, **Scheduled** or **Never run**); the tabs filter by state. Opening one shows, in its **Overview**, the range, found certificates, last and next analysis, state, ports, protocol, schedule and notification email, and its **Runs** tab lists its runs. The inspector offers:
 
 - **Analyse now**: runs the analysis immediately, regardless of schedule
 - **Edit…**: the same form as creation
@@ -186,14 +188,14 @@ A certificate expiring within 30 days, or expired, is reported once; it is repor
 
 Click any row of Found certificates to open it in the inspector:
 
-- **Properties**: host (`target:port`), SNI, DNS hostname (reverse DNS, if resolved), state, a link to the certificate when it is **In the inventory**, serial number, expiry (with the days left, or Expired), key algorithm, signature algorithm, first seen, last seen and last changed (when the fingerprint last changed: certificate rotation detection)
+- **Properties**: host (`target:port`), protocol (**Direct TLS**, or for example **SMTP (STARTTLS)**, since 3.8), SNI, DNS hostname (reverse DNS, if resolved), state, a link to the certificate when it is **In the inventory**, serial number, expiry (with the days left, or Expired), key algorithm, signature algorithm, first seen, last seen and last changed (when the fingerprint last changed: certificate rotation detection)
 - **Subject** and **Issuer**: the distinguished names, attribute by attribute
 - **Extensions**: Subject Alternative Names (DNS names and IP addresses)
 - **Retry** (a row in error) and **Delete…**
 
 ### Error Types and Troubleshooting
 
-When a scan reaches a TLS endpoint that fails, the error message is stored with the result (there is no separate error type) and shown in the Issuer column of the row. The messages correspond to these cases; only `blocked`, `tls` and `sni_rejected` leave a row, the connection-level ones (`dns`, `refused`, `timeout`) none:
+When a scan reaches a TLS endpoint that fails, the error message is stored with the result (there is no separate error type) and shown in the Issuer column of the row. The messages correspond to these cases; only `blocked`, `tls`, `sni_rejected`, `no_cert` and `starttls` leave a row, the connection-level ones (`dns`, `refused`, `timeout`, `network`) none:
 
 | Error Type | Meaning | Troubleshooting |
 |------------|---------|-----------------|
@@ -201,7 +203,8 @@ When a scan reaches a TLS endpoint that fails, the error message is stored with 
 | `dns` | DNS resolution failed for hostname | Check that the hostname resolves correctly; verify DNS server configuration |
 | `refused` | Connection refused on the target port | Service may not be running on that port; check firewall rules |
 | `timeout` | Connection timed out | Host may be unreachable; try increasing the timeout value or check network connectivity |
-| `tls` | TLS/SSL handshake error | Target may not support TLS, or may require a specific protocol version or cipher |
+| `tls` | TLS/SSL handshake error | Target may not support TLS, may require a specific protocol version or cipher, or may expect STARTTLS first (see [STARTTLS](#starttls)) |
+| `starttls` | STARTTLS not offered, refused, or answered out of protocol (since 3.8) | Check that the service offers STARTTLS on that port, or choose **Direct TLS** if it speaks TLS at once |
 | `sni_rejected` | TLS handshake rejected (SNI mismatch) | Server requires a specific SNI hostname; try scanning with the correct hostname instead of IP |
 | `no_cert` | TLS connected but no certificate returned | Unusual server configuration; the endpoint may not present a certificate |
 | `network` | Network-level error (OSError) | Check network routing and connectivity to the target |
@@ -266,6 +269,7 @@ Since 3.0 the file holds what the list filters to: the search, the state and the
 | san_dns_names | Subject Alternative Name DNS entries |
 | san_ip_addresses | Subject Alternative Name IP entries |
 | scan_error | Error message (if status is error) |
+| protocol | `tls` (direct TLS), `smtp`, `imap`, `pop3`, `ldap` or `ftp` (since 3.8, last column of the CSV) |
 
 Export is limited to **10,000 records** per request.
 
@@ -279,9 +283,11 @@ When a scan is running, a note under the page header shows "Scan in progress: N 
 |-------|-------------|
 | `discovery.scan_started` | Scan initiated: the progress note appears |
 | `discovery.scan_progress` | Incremental update with scanned/total/found counts |
-| `discovery.scan_complete` | Scan finished: results automatically reload |
+| `discovery.scan_complete` | Scan ended: the progress note goes and the results reload |
 
 Progress is emitted approximately every **10 targets** or **3 seconds**, whichever comes first.
+
+Since 3.8 ([#496](https://github.com/NeySlim/ultimate-ca-manager/issues/496)), `discovery.scan_complete` is also sent when a scan fails or is lost to a restart. Its data holds `scan_run_id` and `summary`, whose `status` is `completed` (with `total_targets`, `certs_found`, `new_certs`, `changed_certs`, `expiring_certs` and `errors`) or `failed`.
 
 ---
 
@@ -296,7 +302,28 @@ UCM uses an intelligent SNI strategy:
 3. **SAN re-probing**: After the initial scan, UCM examines discovered SAN DNS names and re-probes the same IP using those hostnames as SNI. This discovers additional certificates behind the same endpoint (limited to the first **20 SANs** per target, skipping wildcards)
 4. **DNS rebinding protection**: PTR hostnames are forward-resolved to verify they point back to the original IP before being used as SNI
 
-> **Scan bounds (since v2.213)**: a scan is capped at **65,536 host×port probes** (rejected with 400 "Invalid parameter value" beyond), probes run through a bounded window so large scheduled scans cannot exhaust memory, reverse-DNS lookups are lazy, a profile's next-run timestamp advances when a scan *starts*, and scans orphaned by a service restart are marked failed at startup.
+> **Scan bounds (since v2.213)**: a scan is capped at **65,536 host×port probes** (rejected with 400 "Invalid parameter value" beyond), probes run through a bounded window so large scheduled scans cannot exhaust memory, reverse-DNS lookups are lazy, a profile's next-run timestamp advances when a scan *starts*, and scans orphaned by a service restart are marked failed at startup (and, since 3.8, announced by `discovery.scan_complete`).
+
+---
+
+## STARTTLS
+
+Since 3.8 ([#496](https://github.com/NeySlim/ultimate-ca-manager/issues/496)), discovery reads the certificates of services that start in cleartext and switch to TLS on request: SMTP, IMAP, POP3, LDAP and FTP. The **Protocol** of a quick scan or an analysis applies to every port it scans:
+
+| Protocol | Behaviour |
+|----------|-----------|
+| **Automatic (by port)** (default) | STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP); direct TLS on any other port |
+| **Direct TLS** | TLS handshake at once on every port |
+| **SMTP (STARTTLS)**, **IMAP (STARTTLS)**, **POP3 (STARTTLS)**, **LDAP (STARTTLS)**, **FTP (STARTTLS)** | That protocol's STARTTLS on every port, for a service on another port |
+
+An analysis saved before 3.8 reads as **Automatic (by port)**: from its next scan, its ports 25, 587, 143, 110, 389 and 21 are probed with STARTTLS. The **Every common TLS port** preset includes 587, probed as SMTP.
+
+Before the handshake UCM sends only the protocol's greeting or capability query and its STARTTLS command (`EHLO` then `STARTTLS` for SMTP, `CAPABILITY` then `STARTTLS` for IMAP, `CAPA` then `STLS` for POP3, `AUTH TLS` for FTP, the StartTLS extended operation for LDAP), never credentials. The **Timeout** bounds the cleartext exchange, then the handshake.
+
+- A server that does not offer STARTTLS, refuses it or answers out of protocol leaves a row **In error** with the reason, for example `the server does not offer STARTTLS on SMTP` or `the server refused STARTTLS on IMAP (NO)`.
+- A direct TLS probe answered in cleartext shows the hint "This port may expect STARTTLS before TLS: choose its protocol in the analysis settings."
+- A found certificate shows the protocol it was read with as **Protocol** in its inspector (not in the list); the SNI re-probes of a target use that protocol.
+- **Retry** keeps the protocol of the row, and **Retry all errors** runs one scan per protocol, each started when the previous one ends.
 
 ---
 
@@ -307,7 +334,7 @@ Several bulk operations are available from the toolbar of Found certificates (`a
 | Action | Description |
 |--------|-------------|
 | **Resolve all names** (or **Resolve this profile's names** when the list is filtered on one analysis) | Resolves the reverse DNS (PTR) names in the background, eight lookups at a time with two seconds each by default, and shows the progress (done of total) in a notice above the list |
-| **Retry all errors** | Re-scans the error targets shown on the current page, without their SNI name, with a 10-second timeout |
+| **Retry all errors** | Re-scans the error targets shown on the current page, without their SNI name, with a 10-second timeout, keeping each row's protocol (one scan per protocol, one after the other) |
 | **Delete All…** | Removes all discovered certificates (requires confirmation) |
 
 ---
@@ -316,7 +343,7 @@ Several bulk operations are available from the toolbar of Found certificates (`a
 
 ### SSRF Protection
 
-Discovery exists to scan internal networks, so private ranges (10/8, 172.16/12, 192.168/16) **and loopback** (127/8, `::1`) are deliberately allowed: whoever can run a scan can make the UCM host open TLS connections to any internal address and port it can reach, including services bound to localhost on the UCM host itself. Only these ranges are refused:
+Discovery exists to scan internal networks, so private ranges (10/8, 172.16/12, 192.168/16) **and loopback** (127/8, `::1`) are deliberately allowed: whoever can run a scan can make the UCM host open TLS connections to any internal address and port it can reach, including services bound to localhost on the UCM host itself. With a STARTTLS protocol it first sends that protocol's fixed capability and STARTTLS commands in cleartext, never credentials. Only these ranges are refused:
 
 **Blocked IPv4 ranges:**
 - `169.254.0.0/16`: link-local (includes cloud metadata endpoints)
@@ -367,6 +394,8 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
 | `DELETE` | `/api/v2/discovery/<id>` | Delete a single discovered certificate (`delete:certificates`) |
 | `DELETE` | `/api/v2/discovery` | Delete all discovered certificates, or those of one profile with `?profile_id=` (`admin:system`) |
 
+Since 3.8 each discovered certificate carries `protocol`, the protocol it was read with: `tls` for direct TLS (every certificate found before 3.8), or `smtp`, `imap`, `pop3`, `ldap`, `ftp`.
+
 **Query parameters for `GET /discovery`:**
 
 | Parameter | Type | Default | Description |
@@ -401,7 +430,8 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
   "ports": [443, 8443],
   "timeout": 5,
   "max_workers": 20,
-  "resolve_dns": false
+  "resolve_dns": false,
+  "protocol": "auto"
 }
 ```
 
@@ -413,6 +443,7 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
 | `timeout` | int | No | 5 | Connection timeout in seconds (1–30) |
 | `max_workers` | int | No | 20 | Parallel connections (1–50) |
 | `resolve_dns` | bool | No | false | Enable reverse DNS resolution |
+| `protocol` | string | No | auto | `auto`, `tls`, `smtp`, `imap`, `pop3`, `ldap` or `ftp` (since 3.8, see [STARTTLS](#starttls)); another value answers `400` |
 
 ### Scan Profiles
 
@@ -437,11 +468,14 @@ Scans started by hand, profile changes and exports are recorded in the [Audit Lo
   "timeout": 5,
   "max_workers": 20,
   "resolve_dns": true,
+  "protocol": "auto",
   "notify_on_new": true,
   "notify_on_change": true,
   "notify_on_expiry": true
 }
 ```
+
+`protocol` takes the values of the ad-hoc scan (`auto` when absent; a profile reads it back as `auto` when none was chosen), and a profile scan, manual or scheduled, uses it.
 
 ### Scan History
 

@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 3.7  
+**Version:** 3.9  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -67,7 +67,7 @@ Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3
 - HMAC key is base64url-encoded (as provided by the CA)
 
 **As a server (v2.139+)**: UCM issues EAB credentials of its own:
-- Manage credentials under **ACME → EAB credentials** (issue, list, edit notes and allowed domains, revoke `kid` / `hmac` pairs); to rotate, issue a new pair and revoke the old one
+- Manage credentials under **ACME → EAB credentials** (issue, list, edit notes, allowed domains, restrictions and quotas, revoke `kid` / `hmac` pairs); to rotate, issue a new pair and revoke the old one
 - Distribute the `kid` + HMAC to clients (cert-manager, certbot, acme.sh)
 - Clients sign a JWS over the MAC key on `newAccount` to bind their account
 - Revoking a `kid` refuses new bindings; existing bound accounts continue to work
@@ -88,6 +88,19 @@ Per [RFC 8555 §7.3.4](https://datatracker.ietf.org/doc/html/rfc8555#section-7.3
 
 - Enforced on **new-order and new-authz**, on both the built-in ACME server and the ACME proxy; non-matching identifiers are refused with `rejectedIdentifier`
 - Restrictions are only meaningful when EAB is **required** (`acme_eab_required`); otherwise clients can simply register without a credential
+
+**Restrictions and quotas** (since 3.8, [#491](https://github.com/NeySlim/ultimate-ca-manager/issues/491)): a credential can also limit the certificates its account obtains from the built-in ACME server. Set them when issuing the credential (**Restrictions and quotas**) or later with **Edit restrictions and quotas** in its detail:
+
+- **Validation types**: DV, OV, IV, EV or **No type** (`none`). An order's type comes from the CA/Browser Forum policy of the certificate template bound to its ACME profile (when it holds exactly one), else from the CA/Browser Forum mode of the issuing CA, else from the CA's published CPS policy when its OID is a reserved CA/Browser Forum one; otherwise it is `none`
+- **ACME profiles**: the [certificate profiles](#certificate-profiles) the account may order under. Once a list is set, an order without a profile (no **Default profile** on the server) is refused
+- **Issuance limits**: up to 20 rules, each of 1 to 1,000,000 certificates over a sliding window of 1 second to 10 years (3,650 days), counting every certificate or a single validation type; every rule applies. Each certificate issued under the credential counts, renewals included; a signing that fails does not
+- **All types** and **All profiles** (the default) leave the field unrestricted; with nothing selected, every order is refused
+
+newOrder checks them after the domain restrictions: a type or profile not allowed answers `unauthorized` (403), a limit already reached `rateLimited` (429) with a `Retry-After` of the seconds until every reached limit has room again. Finalize checks again: a type or profile no longer allowed leaves the order `invalid` with `unauthorized`, a limit reached in the meantime answers `rateLimited` and leaves the order `ready`. An order held for approval counts when it is issued, and turns `invalid` with `rateLimited` if a limit is reached by then. Refusals are audited.
+
+- The **EAB credentials** list shows each limit with its current use under **Issuance limits** (`3 / 10 in 10 minutes`, `OV: 1 / 2 in 1 hour`); the detail also shows the allowed **Validation types** and **ACME profiles**
+- The ACME proxy applies the domain restrictions only, not these limits
+- Like the domain restrictions, they bind only the account registered with the credential: require EAB so that no account escapes them. Deleting a used credential lifts its limits from its account, and a restore starts every window again
 
 ### Custom DNS Resolvers (DNS-01, v2.139+)
 Resolvers used to check `_acme-challenge` TXT records, for the client, the proxy and the ACME server (SystemConfig `acme.dns01_nameservers`, comma-separated):
@@ -254,6 +267,19 @@ Issued orders renew under the CA account they were issued under, when the CA's A
 - **No duplicate orders** (v2.249+): a successful renewal used to leave a second order on the schedule, so the orders doubled at each cycle; the renewed order now absorbs it, and the upgrade removes the leftovers (migration 121). A failed renewal removes the order it opened unless the CA may still complete it, and a status check keeps an issued order `issued`, on the schedule. Two orders for the same names that already renewed apart cannot be told from two wanted orders: both keep renewing, so delete the one you do not want
 
 Since v2.249 a first name longer than 64 characters goes in the SAN alone, marked critical, instead of failing at finalization once the challenges had passed.
+
+#### Changing the DNS provider of an order (3.8)
+
+Since 3.8 ([#495](https://github.com/NeySlim/ultimate-ca-manager/issues/495)) a finished DNS-01 order can move to another DNS provider, or from **Manual (copy/paste records)** to an automatic provider, which lets it renew on its own (a manual DNS order cannot renew automatically). Its detail in **Client orders** offers **Change DNS provider**, and ticking several orders brings the same action to the selection bar. The next renewal, scheduled or **Renew Now**, publishes its TXT records through the new provider. The change clears the order's renewal failure count and last error, and is audited.
+
+The change is refused:
+
+- for an order still in progress: only an `issued`, `invalid` or `expired` order, or a `valid` one holding its certificate, can change (409); likewise while a renewal or finalization of it runs (409)
+- for a proxy order, renewed by the client that placed it (409), and for an order opened by a renewal: change the order it renews (409)
+- for an HTTP-01 or TLS-ALPN-01 order (400)
+- for an unknown (404) or disabled (400) provider, and for a provider holding one TXT value per name when the order's names need two, as on a new request (400)
+
+API: `PATCH /api/v2/acme/client/orders/<id>` with `{"dns_provider_id": <id>}` (`null` for manual DNS), or `POST /api/v2/acme/client/orders/bulk/dns-provider` with `{"ids": [...], "dns_provider_id": <id>}` for up to 100 orders. The bulk request checks each order and saves it on its own, and answers with the ids changed (`success`) and the others with their reason (`failed`). Both need `write:acme`.
 
 #### Interrupted and stale orders (v2.251)
 
@@ -567,7 +593,7 @@ When a client reuses a valid authorization of the same account, the new authoriz
 3. **Configure Defaults**
    - **Default Issuing CA** for ACME certificates (it must be able to sign: certificate present, private key present, online, not revoked). Deleting the CA this setting names is refused (409) until another CA, or none, is chosen
 
-Orders and authorizations expire 7 days after creation. There is no ACME-specific rate-limit setting: the global per-IP limiter allows 250 requests per minute on `/acme/` by default (`RATE_LIMIT_PROTOCOL_RPM` / 2), and private, loopback and link-local client addresses are exempt unless `RATE_LIMIT_TRUST_LAN=false`.
+Orders and authorizations expire 7 days after creation. Apart from the issuance limits of an [EAB credential](#external-account-binding-eab) (since 3.8), there is no ACME-specific rate-limit setting: the global per-IP limiter allows 250 requests per minute on `/acme/` by default (`RATE_LIMIT_PROTOCOL_RPM` / 2), and private, loopback and link-local client addresses are exempt unless `RATE_LIMIT_TRUST_LAN=false`.
 
 While the ACME server is switched off, every endpoint of the local server under `/acme` answers **503** (the ACME proxy under `/acme/proxy` is not affected) (since v2.230; before, the switch changed nothing at the endpoints). The TLS certificate selector of the public ACME endpoint lists every certificate (since v2.233).
 
@@ -877,6 +903,8 @@ An order past its expiry, or one whose valid authorization has expired, can no l
    - The global per-IP limiter allows 250 requests/minute on /acme/ by default
    - LAN clients are exempt unless RATE_LIMIT_TRUST_LAN=false
    - Raise RATE_LIMIT_PROTOCOL_RPM in /etc/ucm/ucm.env if needed
+   - A rateLimited problem naming the external account binding is an
+     EAB issuance limit (since 3.8): see its use in ACME → EAB credentials
    ```
 
 ### Debug Mode
@@ -993,7 +1021,8 @@ POST   /api/v2/acme/client/proxy/unregister  # Unregister proxy account
 #### ACME Client Orders
 ```
 GET    /api/v2/acme/client/orders              # List orders (page, per_page up to 100, v2.251+)
-PATCH  /api/v2/acme/client/orders/:id          # {"renewal_enabled": true|false} (v2.251+)
+PATCH  /api/v2/acme/client/orders/:id          # {"renewal_enabled": true|false} (v2.251+) and/or {"dns_provider_id": id|null} (3.8+)
+POST   /api/v2/acme/client/orders/bulk/dns-provider  # {"ids": [...], "dns_provider_id": id|null}, up to 100 orders (3.8+)
 POST   /api/v2/acme/client/orders/:id/renew    # Renew now; 409 or 422 with the reason on failure (v2.251+)
 DELETE /api/v2/acme/client/orders/:id          # Delete the order and its TXT records
 ```
@@ -1017,11 +1046,14 @@ POST   /api/v2/acme/orders/purge      # Purge expired non-issued orders
 ```
 GET    /api/v2/acme/eab-credentials       # List credentials (page, per_page, sort_by; total in meta)
 POST   /api/v2/acme/eab-credentials       # Issue a kid and HMAC key (the key is shown once)
-PATCH  /api/v2/acme/eab-credentials/:id   # Edit notes and allowed domains
+GET    /api/v2/acme/eab-credentials/:id   # One credential, with quota_usage
+PATCH  /api/v2/acme/eab-credentials/:id   # Edit notes, allowed domains, restrictions and quotas
 DELETE /api/v2/acme/eab-credentials/:id   # Revoke an active credential; delete a used or revoked one
 GET    /api/v2/acme/eab-required          # Read the EAB requirement
 PATCH  /api/v2/acme/eab-required          # Require EAB for new accounts
 ```
+
+Since 3.8 `POST` and `PATCH` accept `allowed_validation_types` (`dv`, `ov`, `iv`, `ev`, `none`), `allowed_profiles` (up to 100 names) and `quotas` (up to 20 rules `{"count", "window_seconds", "validation_type"}`, `validation_type` null for every type); `null` lifts a restriction, `[]` allows no type or profile. The list, `GET /api/v2/acme/eab-credentials/:id` and the `PATCH` answer also carry `quota_usage`, its rules with `used`, the certificates counted in the window now. See [Restrictions and quotas](#external-account-binding-eab).
 
 #### DNS Domains (ACME client)
 ```

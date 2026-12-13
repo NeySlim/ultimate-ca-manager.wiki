@@ -1,6 +1,6 @@
 # Architecture
 
-**Version:** 3.7
+**Version:** 3.9
 
 Ultimate Certificate Manager (UCM) is a self-hosted PKI platform with integrated ACME, SCEP, EST, OCSP, TSA and Windows enrollment (MS-XCEP/MS-WSTEP) servers, built on Flask and React. It runs as a single node or, since UCM 3.0, as several nodes sharing one PostgreSQL database.
 
@@ -226,6 +226,8 @@ Flask-SocketIO with gevent async mode. Connection path: `/socket.io`. The handsh
 | SSH | `ssh_ca.created`, `updated`, `deleted`; `ssh_certificate.issued`, `revoked`, `deleted` |
 
 Some constants are declared but not emitted, for example `certificate.expiring`, `ca.revoked` (a CA revocation emits `ca.updated`), `crl.published`, `user.login`, `user.updated`, `system.backup`, `system.restore`, `acme.order.completed`, `scep.enrollment` and `ocsp.request`.
+
+`discovery.scan_complete` is also sent when a scan fails or is lost to a restart (since 3.8, [#496](https://github.com/NeySlim/ultimate-ca-manager/issues/496)): its `summary.status` is `completed` or `failed`.
 
 Each event is sent as a single `event` message `{type, data, timestamp}` to scope rooms (`scope:*`) that a connection joins according to its permissions, or to one user. Events born in the scheduler process (an automatic renewal, for instance), or on another HA node, reach the browsers through the `websocket_relay` table (woken by a PostgreSQL `NOTIFY` within a second), or through Redis when `REDIS_URL` is set. Each node checks every socket against its session about once a minute, and any end of a session (sign-out, lock, password change, restore) closes its sockets on every node at once.
 
