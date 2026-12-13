@@ -47,7 +47,7 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
 - **Validity Period** - Default certificate lifetime
 - **Key Type & Size** - RSA/ECDSA and key size
 - **Digest Algorithm** - SHA256, SHA384, SHA512
-- A template saved without a key type (**Server default**) takes the default issue key: RSA-2048, or the first type the policies and the compliance profile in scope accept (RSA-3072, EC-P256, EC-P384); the same default applies on every issuance path since 3.0.
+- A template saved without a key type (**Server default**) takes the default issue key: RSA-2048, or the first type the policies and the compliance profile in scope accept (RSA-3072, EC-P256, EC-P384, then since 3.9 RSA-4096, EC-P521 and the other keys UCM issues, [#500](https://github.com/NeySlim/ultimate-ca-manager/issues/500)); the same default applies on every issuance path since 3.0.
 - **Key Usage** - What the key can be used for
 - **Extended Key Usage** - Specific purposes (TLS, signing, etc.)
 - **Subject DN Template** - Default subject fields
@@ -60,7 +60,8 @@ Since v2.224 the template editor offers `msSmartcardLogin` in the Extended Key U
    - **Name** - Template identifier
    - **Description** - Purpose description
    - **Type** - Template type (`web_server`, `email`, `vpn_server`, `vpn_client`, `code_signing`, `client_auth`, `ocsp_signing`, `smartcard_logon`, `piv`, `custom`)
-   - **Validity Days** - Default lifetime
+   - **Validity Days** - Default lifetime: at least 60 seconds, ending before 9999-12-31T23:59:59Z, without the former ceiling of ten years (3.9)
+   - **Without expiry** (since 3.9, [#497](https://github.com/NeySlim/ultimate-ca-manager/issues/497)) - Certificates issued from the template get notAfter 99991231235959Z, under a CA without expiry only (see [Certificate Operations](Certificate-Operations)); a request that names a duration overrides it. Such a template cannot back an ACME, SCEP or Windows enrollment profile: binding it is refused, and so is turning it without expiry while a profile uses it. API: `no_expiry` (`false` by default)
    - **Key Type** - **Server default**, or a combined type and size: `RSA-2048`, `RSA-3072`, `RSA-4096`, `EC-P256`, `EC-P384`, `EC-P521`, `EC-BP256`, `EC-BP384`, `EC-BP512` and `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`. `ED25519` is refused since v2.222 (the issuance path cannot generate an Edwards key); key types are stored under these canonical labels, a legacy spelling such as `ec:p384` being converted at upgrade (v2.240)
    - **Digest** - Hash algorithm (sha256, sha384, sha512). Since v2.251 it is a preference on the issue form, Sign CSR, SCEP profiles, WSTEP and approvals: raised to the digest matching the CA key when weaker (SHA-384 under a P-384 CA, SHA-512 under P-521), and moved to the closest stronger one the [issuance policies](Approval-Workflows) allow when a policy forbids it. The issue form and approvals then show a notice (`Signature digest SHA256 replaced by SHA384 by policy "..."`) instead of failing with 400. An ACME profile keeps its own digest
    - **Key Usage** - Select applicable usages

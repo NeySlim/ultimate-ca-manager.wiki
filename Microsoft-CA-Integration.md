@@ -2,8 +2,6 @@
 
 UCM integrates with **Microsoft Active Directory Certificate Services (AD CS)** to sign CSRs using your existing Windows PKI infrastructure. This bridges your internal CA with UCM's certificate lifecycle management.
 
-> **Status:** Experimental. **Settings → Microsoft CA** carries an Experimental badge in the UI.
-
 > **Looking for the other direction?** This page covers UCM acting as a **client** of an existing, remote AD CS (submitting CSRs to it via certsrv/WinRM). If instead you want **UCM itself to be the CA that Windows clients autoenroll against** (MS-XCEP/MS-WSTEP, GPO machine/user autoenrollment, no AD CS required), see [Windows Autoenrollment](Windows-Autoenrollment). The Kerberos/keytab settings mentioned on this page authenticate UCM's *outbound* connection to AD CS and are unrelated to the autoenrollment endpoints' own Kerberos binding.
 
 ---

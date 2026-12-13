@@ -592,9 +592,9 @@ UCM implements the [ACME Profiles Extension](https://datatracker.ietf.org/doc/dr
 |-------|---------|
 | **Name** | The identifier a client sends in `profile` (letters, digits, dot, dash, underscore) |
 | **Description** | Human-readable text shown to clients in the directory |
-| **Validity (days)** | Lifetime of certificates issued under this profile (1–3650); since v2.252 also the longest window an order may request with `notBefore`/`notAfter` |
+| **Validity (days)** | Lifetime of certificates issued under this profile: at least one day, ending before 9999-12-31T23:59:59Z (at most 3650 days before 3.9); since v2.252 also the longest window an order may request with `notBefore`/`notAfter` |
 | **Digest** | Signature digest: `sha256`, `sha384` or `sha512` |
-| **Template** | Optional certificate template whose key usage and extended key usage govern certificates issued under the profile (since v2.221) |
+| **Template** | Optional certificate template whose key usage and extended key usage govern certificates issued under the profile (since v2.221); a template without expiry cannot be chosen (3.9) |
 
 Since v2.217 a **default signing digest** (same section) applies to orders that select no profile, and to profiles that omit their own digest; the default stays `sha256`.
 

@@ -303,6 +303,8 @@ Without `page` or `per_page`, every CA is returned in one response.
 
 `keyAlgo` is `RSA`, `ECDSA` or `EC` (case-insensitive) with an optional `keySize`, or a full label such as `RSA-4096` or `EC-P384`. Anything else is refused with a 400. Without them the key follows the issuance default: RSA-2048 with SHA-256, or the first type a policy accepts; a new intermediate CA never takes a hash below its parent's key or its own.
 
+`validityYears` (10 by default) or `validityDays`, which wins when both are sent, sets the validity: at least one day, ending before 9999-12-31T23:59:59Z (since 3.9 there is no ceiling of fifty years; a value out of range answers `400`). `no_expiry: true` (or `noExpiry`), without either, creates a root, or an intermediate under a parent without expiry, with notAfter 99991231235959Z; it is refused in CA/Browser Forum mode, under a parent that has an end and under a policy that caps the validity ([#497](https://github.com/NeySlim/ultimate-ca-manager/issues/497)).
+
 `parentCAId` is required for `"type": "intermediate"`: without it the request answers `400` (2.x created a self-signed root). A CA on an HSM key (`hsm_key_id`, or `hsm_provider_id` for a new key) needs `read:hsm` besides `write:cas` since 3.0, and one HSM key backs one authority.
 
 **Response**: `201` with the new CA object (same shape as `GET /api/v2/cas/{id}`) in `data`.
@@ -624,7 +626,9 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 }
 ```
 
-Without `key_type`, the key follows the issuance default for the CA and template (`default_key_type` in `GET /api/v2/policies/effective`): RSA-2048 with SHA-256, or the first type a profile or policy accepts. Under a CA whose *unique subject* option is on, a subject another entity already carries answers `409`; `"override_unique_subject": true` attests that it is the same entity (audited).
+Without `key_type`, the key follows the issuance default for the CA and template (`default_key_type` in `GET /api/v2/policies/effective`): RSA-2048 with SHA-256, or the first type a profile or policy accepts (RSA-3072, EC-P256, EC-P384, then since 3.9 RSA-4096, EC-P521 and the other keys UCM issues, [#500](https://github.com/NeySlim/ultimate-ca-manager/issues/500)); `400` when none is accepted, naming each policy in conflict once.
+
+`validity_days` (at least 1) or `validity_seconds` (at least 60) sets the validity, which must end before 9999-12-31T23:59:59Z; since 3.9 there is no ceiling of ten years, and a value out of range answers `400`. A policy's maximum validity still caps it. `no_expiry: true`, without `validity_days` or `validity_seconds`, issues without expiry (notAfter 99991231235959Z) under a CA without expiry; it is refused under a CA that has an end, under a policy that caps the validity and in CA/Browser Forum mode. A template with `no_expiry` issues without expiry when the request names no duration. A certificate or CA without expiry answers `no_expiry: true` and `days_remaining: null`. Under a CA whose *unique subject* option is on, a subject another entity already carries answers `409`; `"override_unique_subject": true` attests that it is the same entity (audited).
 
 **Response**: `201` with the new certificate object (same shape as `GET /api/v2/certificates/{id}`) in `data`. The private key is **not** returned: it stays in UCM, and is retrieved through the export endpoint (which needs `read:private_keys`).
 
@@ -655,6 +659,8 @@ When an approval policy applies (requesters other than Admin), nothing is issued
   "validity_days": 365
 }
 ```
+
+`no_expiry: true`, instead of `validity_days`, signs without expiry under a CA without expiry, with the same refusals as for issuance (since 3.9).
 
 **Response**: the signed certificate object in `data` (message `CSR signed successfully`), or an approval-pending answer as for issuance.
 
@@ -1585,7 +1591,7 @@ Returns every SSH CA, unless `page` or `per_page` asks for a page (20 by default
 }
 ```
 
-`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended, the default unless FIPS mode refuses it, then `ecdsa-p256`), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. Since 3.0, `hsm_key_id` creates the CA on an RSA or NIST ECDSA key of an HSM provider instead (needs `read:hsm`; the key type follows the HSM key). `default_ttl`/`max_ttl` accept plain numbers (seconds) or duration strings with `s`/`m`/`h`/`d`/`w`/`y` suffixes (`"24h"`, `"7d"`, `"365d"`); the same formats apply on update and import (`max_ttl: 0` = no cap, and `null` on update clears either field). `allowed_principals` is an optional list of fnmatch patterns enforced at signing time. A CA without a list signs nothing unless `allow_any_principal` (a boolean, also accepted on update and import) is `true`. `allow_custom_key_id` (a boolean, same places, `false` by default) lets requesters choose the certificates' key ID.
+`ca_type` is `user` or `host` (a CA only signs certificates of its own type). `key_type`: `ed25519` (recommended, the default unless FIPS mode refuses it, then `ecdsa-p256`), `rsa`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`. Since 3.0, `hsm_key_id` creates the CA on an RSA or NIST ECDSA key of an HSM provider instead (needs `read:hsm`; the key type follows the HSM key). `default_ttl`/`max_ttl` accept plain numbers (seconds) or duration strings with `s`/`m`/`h`/`d`/`w`/`y` suffixes (`"24h"`, `"7d"`, `"365d"`); the same formats apply on update and import (`max_ttl: 0` = no maximum, and `null` on update clears either field). Since 3.9 `max_ttl` is the policy: saving a CA (create, import or update) with `default_ttl` above a non-zero `max_ttl` answers `400`, and a CA created with `max_ttl` and no `default_ttl` takes the default of its type brought down to `max_ttl`. `allowed_principals` is an optional list of fnmatch patterns enforced at signing time. A CA without a list signs nothing unless `allow_any_principal` (a boolean, also accepted on update and import) is `true`. `allow_custom_key_id` (a boolean, same places, `false` by default) lets requesters choose the certificates' key ID.
 
 ### Get / Update / Delete SSH CA
 
@@ -1685,8 +1691,9 @@ Notes:
 
 - `cert_type` (`user` or `host`) must match the CA's type.
 - `principals` accepts a list or a comma-separated string; at least one is required, and none may contain a comma. The CA's allowed-principals patterns are enforced.
-- `validity_seconds` is optional (60s to 10 years): defaults to the CA's default TTL (24 hours for a user CA, 365 days for a host CA when it has none), capped by the CA's max TTL.
+- `validity_seconds` is optional (at least 60 seconds, ending before 9999-12-31T23:59:59Z): defaults to the CA's default TTL (24 hours for a user CA, 365 days for a host CA when it has none), brought down to the CA's max TTL. Since 3.9 a `validity_seconds` beyond a non-zero max TTL answers `400` instead of being capped, and the former ceiling of ten years is gone.
 - `valid_from` and `valid_to` (ISO 8601, UTC without an offset) set an explicit range instead, since 3.0: `valid_to` is required with `valid_from` and cannot be combined with `validity_seconds`; a range longer than the CA's max TTL answers `400`.
+- `no_expiry: true` signs without expiry (`valid_before` all ones), only under a CA whose `max_ttl` is `0`, and cannot be combined with `validity_seconds`, `valid_from` or `valid_to` (since 3.9, [#497](https://github.com/NeySlim/ultimate-ca-manager/issues/497)). The certificate then answers `no_expiry: true`.
 - `key_id`: the CA sets it to `<principals>@<CA name>`. Another value is refused with 400 unless the CA has `allow_custom_key_id`. `extensions` (list or map) and `critical_options` (map) are optional; when omitted, the CA's default extensions apply.
 - `critical_options` is accepted on **user** certificates only, and only `force-command`, `source-address` (addresses or CIDR networks, checked), `verify-required` and `name@domain` options; any other option, or any option on a host certificate, is refused with 400.
 - Save the `certificate` field next to the key, e.g. `/etc/ssh/ssh_host_ed25519_key-cert.pub` plus a `HostCertificate` directive for hosts, or `~/.ssh/id_ed25519-cert.pub` for users.

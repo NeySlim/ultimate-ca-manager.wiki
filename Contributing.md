@@ -230,7 +230,7 @@ class CertificateManager:
     pass
 
 # Constants: UPPER_SNAKE_CASE
-MAX_VALIDITY_DAYS = 3650
+MIN_VALIDITY_SECONDS = 60
 
 # Private methods: _leading_underscore
 def _internal_method():

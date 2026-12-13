@@ -28,6 +28,9 @@ Trust store certificates that expire within 90 days (warning) and those already 
 ### From the system store
 **Sync** opens **Sync from system**, which adds the operating system's trusted roots (**Maximum certificates to import**, 1000 at most).
 
+### From the SSL Checker
+With **Include the chain**, the [SSL Checker](Certificate-Tools#ssl-checker) imports the CA certificates of a checked host's issuance path, roots included, into the trust store (`write:truststore`). Since 3.9 it does so for a whole list of hosts at once, each CA once, after a confirmation that lists every CA bound for the trust store with its SHA-256 fingerprint ([#480](https://github.com/NeySlim/ultimate-ca-manager/issues/480)).
+
 ### External certificates (API)
 An external certificate is added with `POST /api/v2/truststore` (name, PEM, purpose, description) or a PEM or DER file with `POST /api/v2/truststore/import`. The page's **Import** button opens Smart Import, which creates CAs and certificates, not trust store entries.
 

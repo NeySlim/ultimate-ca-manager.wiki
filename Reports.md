@@ -64,7 +64,7 @@ UCM provides 6 data report types, plus the [Executive PDF](#executive-pdf-report
 3. Click **Download**: the report downloads at once, in the format of its schedule (CSV unless JSON was chosen)
 4. To see its rows on screen first, open the report and click **Compute** in its **Preview** section
 
-In CSV files a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so a spreadsheet does not run it as a formula.
+In CSV files a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`, so a spreadsheet does not run it as a formula. An expiry of 9999-12-31T23:59:59Z, a certificate or CA without expiry, is written `No expiry` (since 3.9).
 
 ---
 

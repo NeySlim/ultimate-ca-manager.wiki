@@ -1,6 +1,6 @@
 # Certificate Tools
 
-**Version:** 3.7
+**Version:** 3.9
 
 Five tools for working with certificates and keys: SSL Checker, CSR Decoder, Certificate Decoder, Key Matcher and SSL Converter. The page is **Certificate Tools** (`/tools`), in the **PKI** group of the **Modules** menu or through the search (Ctrl K), and is available to every signed-in user; the SSL Checker is shown only to holders of `admin:system`.
 
@@ -12,20 +12,33 @@ The table of contents on the left lists the five tools; the chosen tool shows in
 
 ## SSL Checker
 
-Fetch and inspect the certificate a remote TLS server presents.
+Fetch and inspect the certificate that remote TLS servers present, one host or a list of hosts.
 
 ### Usage
 1. Open **Certificate Tools** and choose **SSL Checker**
-2. Enter the **Hostname** (e.g., `example.com`)
-3. Enter the port (default: 443)
-4. Click **Check SSL**
+2. Enter the **Hosts**, one per line: a host, `host:port`, `[IPv6]:port` or an `https` URL. A line that cannot be checked is named before any connection
+3. Enter the **Port** used for a line that gives none (default: 443; an `https` URL without a port uses 443)
+4. Choose the **Protocol**: **Automatic** opens STARTTLS on ports 25 and 587 (SMTP), 143 (IMAP), 110 (POP3), 389 (LDAP) and 21 (FTP), and direct TLS on any other port; or name the protocol for every host of the list (since 3.8, [#496](https://github.com/NeySlim/ultimate-ca-manager/issues/496))
+5. Click **Check SSL**
+
+Since 3.8 the list takes any number of hosts ([#480](https://github.com/NeySlim/ultimate-ca-manager/issues/480)). They are checked one after the other, a host given twice being checked once; the form says how long the list can take at most (15 seconds per host that does not answer), and **Stop** ends the list after the host under way. When the server's request limit is reached, the check waits the time the server gives, then goes on. A list shows one row per host (state, expiry, issuer, error), each opening onto the full result of its check.
+
+**Keep the current results** (since 3.9, shown once a list was checked) adds the next check to the list shown instead of replacing it: a new host is added at the end, and a host already listed is checked again in its own row.
 
 ### Results Include
 - The server certificate (subject, issuer, SANs, validity dates and remaining days, key type and size, signature algorithm) and the chain the server presented, in issuance order, which can be saved or imported
-- Negotiated TLS version and cipher
+- Negotiated TLS version and cipher, and the protocol used (direct TLS or STARTTLS)
 - Issues found: expired or not yet valid, hostname not in the DNS SANs (compared case-sensitively; an IP target is always reported as a mismatch), self-signed, expiring within 30 days
 
 The checker connects without verifying the chain (it must be able to show invalid certificates), so it does **not** tell you whether the chain is trusted.
+
+### Saving the certificates of a list (since 3.9)
+
+Under a checked list, **Save the certificates of the list** acts on every host that returned a certificate ([#480](https://github.com/NeySlim/ultimate-ca-manager/issues/480)):
+
+- **Download ssl-certificates.zip**: one PEM file per host (`host_port.pem`, or `host_port-fullchain.pem` with the chain), built in the browser.
+- **Import into UCM** (needs `write:certificates`): a confirmation first says how many server certificates will be imported and which of them are CA certificates, imported among the Certificate Authorities without a private key (this needs `write:cas`, otherwise that host is not sent). Each certificate is sent once, however many hosts serve it, and one already stored counts as **Already stored**, not as a failure. The import can be stopped, and each row then says what happened to it.
+- **Include the chain**: the download adds to each file the CA certificates of the host's issuance path, without the self-signed root. The import also sends the CA certificates of those paths, roots included, to the [Trust Store](Trust-Store), each once (this needs `write:truststore`). The confirmation then lists every CA bound for the trust store with its SHA-256 fingerprint and the number of hosts that presented it: UCM placed them on the paths by name alone, without checking a signature, and a root added there becomes a trust anchor, so compare each fingerprint with a source you trust before importing.
 
 ### Network reach
 The request is made **from the UCM server**. Private (RFC 1918) targets are allowed; loopback, unspecified, cloud metadata, link-local and multicast addresses are refused. Host names listed in the `SSRF_ALLOWED_DOMAINS` environment variable (comma-separated) may also be loopback or link-local, never cloud metadata. Only holders of `admin:system` can run the checker, and it can make UCM open a TLS connection to an internal `host:port`.
@@ -37,6 +50,8 @@ curl -X POST "https://ucm:8443/api/v2/tools/check-ssl" \
   -H "Content-Type: application/json" \
   -d '{"hostname": "example.com", "port": 443}'
 ```
+
+The API checks one host per call; `protocol` (`auto` by default, `tls`, `smtp`, `imap`, `pop3`, `ldap` or `ftp`) chooses STARTTLS as the form does.
 
 ---
 

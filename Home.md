@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-3.7-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-3.9-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **UCM 3.7**, a build of **UCM 3.0 Phare**, is the current release. UCM 3.0 Phare brought a console rebuilt from the ground up, high availability, approvals on every enrollment protocol and Windows enrollment profiles per realm; 3.7 adds a CA/Browser Forum mode, certificates from one minute to ten years and five new theme families. See [What's New](#whats-new) below, and read [Upgrading from 2.x](#upgrading-from-2x) before you upgrade.
+> **UCM 3.9**, a build of **UCM 3.0 Phare**, is the current release. UCM 3.0 Phare brought a console rebuilt from the ground up, high availability, approvals on every enrollment protocol and Windows enrollment profiles per realm; 3.7 added a CA/Browser Forum mode, certificates as short as one minute and five new theme families; 3.8 deletes a CA with what it issued, reads certificates behind STARTTLS and puts limits on EAB credentials; 3.9 lifts the ten-year ceiling on validity, issues certificates and CAs without expiry, saves the certificates the SSL Checker finds and makes mTLS sign-in stable. See [What's New](#whats-new) below, and read [Upgrading from 2.x](#upgrading-from-2x) before you upgrade.
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -45,6 +45,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### Complete PKI Infrastructure
 - **Full CA Management** - Create, import, manage Certificate Authorities with hierarchy support
 - **Certificate Lifecycle** - Generate, sign, revoke, renew, export certificates
+- **Any Validity** - Certificates from 60 seconds, certificates and CAs up to an end before 9999-12-31, with no ceiling but the issuance policies; roots, sub-CAs under them, certificates, signed CSRs and templates without expiry (notAfter 99991231235959Z, RFC 5280) ([#497](https://github.com/NeySlim/ultimate-ca-manager/issues/497), 3.9)
+- **CA Tree Deletion** - A CA deleted together with the sub-CAs and certificates it issued, in one transaction, once its name is typed ([#490](https://github.com/NeySlim/ultimate-ca-manager/issues/490), 3.8)
 - **CSR Management** - Create, import, sign Certificate Signing Requests
 - **Certificate Templates** - Predefined configurations for server, client, code signing
 - **X.509 Extension Viewer** - Full certificate extension display with RFC 5280 compliance (v2.76)
@@ -69,18 +71,20 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Import Support** - Import existing SSH CAs and certificates
 - **Setup Scripts** - curl-friendly one-command server trust setup
 - **HSM Keys** - SSH CAs on an RSA or NIST ECDSA key of an HSM provider, the private key never leaving the token (3.0)
+- **Max TTL as Policy** - A duration beyond the CA's maximum TTL is refused instead of cut; under a CA without maximum, certificates without expiry, withdrawn by the KRL ([#497](https://github.com/NeySlim/ultimate-ca-manager/issues/497), 3.9)
 
 ### Certificate Discovery
 - **Network Scanning** - Find TLS certificates on hosts, IPs, and CIDR subnets
 - **Quick Scan** - Instant scan without saving a profile
 - **Scan Profiles** - Reusable scan configurations with scheduling
 - **SNI Probing** - Multi-hostname TLS handshake for maximum coverage
+- **STARTTLS** - Certificates behind SMTP, IMAP, POP3, LDAP and FTP, chosen by port or per scan ([#496](https://github.com/NeySlim/ultimate-ca-manager/issues/496), 3.8)
 - **Certificate Inventory** - Track managed/unmanaged/expired/expiring certificates
 - **Export** - CSV and JSON export of discovered certificates
 - **SSRF Protection** - Outgoing connections to user-supplied URLs (webhooks, SSO, ACME, imports) refuse cloud metadata endpoints and loopback; private networks stay reachable, and discovery scans of private and loopback addresses are allowed by design
 
 ### Certificate Toolbox
-- **SSL Checker** - Verify SSL certificates on any hostname (TLS version, cipher suite, expiry)
+- **SSL Checker** - Verify the certificates of any number of hosts (TLS version, cipher suite, expiry), STARTTLS included (3.8); download them as one ZIP or import them at once, with the CAs bound for the trust store shown with their fingerprints first ([#480](https://github.com/NeySlim/ultimate-ca-manager/issues/480), 3.9)
 - **CSR Decoder** - Parse and display CSR contents
 - **Certificate Decoder** - Analyze certificate details including PKCS7 bundles and PKCS12 files (v2.111)
 - **Key Matcher** - Verify certificate and private key match
@@ -98,7 +102,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### Industry Standard Protocols
 - **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
 - **Microsoft Intune SCEP** - Per-device challenge validation for Intune-managed devices, Windows included (v2.209, Windows v2.232)
-- **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, auto-supersede on renewal (v2.92, v2.110), Renewal Information (ARI, RFC 9773) (v2.170)
+- **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, auto-supersede on renewal (v2.92, v2.110), Renewal Information (ARI, RFC 9773) (v2.170), EAB credentials limited to validation types and profiles with issuance limits ([#491](https://github.com/NeySlim/ultimate-ca-manager/issues/491), 3.8), and a client order's DNS provider changed in place ([#495](https://github.com/NeySlim/ultimate-ca-manager/issues/495), 3.8)
 - **EST Protocol** - RFC 7030 Enrollment over Secure Transport with full chain responses (v2.95)
 - **Approvals on Every Protocol** - A policy that requires approval holds ACME, EST, SCEP and WSTEP requests in the approval queue, each client told so in its own protocol's terms (3.0)
 - **TSA** - RFC 3161 Time Stamp Authority for trusted timestamps (v2.109)
@@ -110,7 +114,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### Advanced Security
 - **SSO** - LDAP, OAuth2 (Azure/Google/GitHub), SAML single sign-on with role mapping; Microsoft Entra multi-tenant sign-in, a test sign-in before enabling a provider, and one account opened by several providers (3.0)
 - **WebAuthn/FIDO2** - Hardware security key support (YubiKey, Passkeys)
-- **mTLS Authentication** - Mutual TLS certificate-based authentication
+- **mTLS Authentication** - Mutual TLS certificate-based authentication, stable since 3.9; revoking a client certificate or its CA closes the sessions it opened (3.8, 3.9)
 - **Two-Factor** - TOTP codes, or a security key as second factor since 2.243
 - **Password Strength** - Visual strength indicator with policy enforcement
 - **Session Management** - Timeout warning, force password change, session lock on demand (Alt+Shift+L) that the server keeps until the account unlocks it (3.0)
@@ -234,13 +238,13 @@ See [High Availability](High-Availability).
 ## Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:3.7` (or `:3` to follow the 3.x releases, `:3.7-fips` and `:3-fips` for the FIPS image)
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:3.7`
-- **Helm**: `helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.7.0`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.7/ucm_3.7_all.deb`
-- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.7/ucm-3.7-1.fc43.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.7/ucm-el9-3.7-1.el9.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 10): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.7/ucm-el10-3.7-1.el10.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:3.9` (or `:3` to follow the 3.x releases, `:3.9-fips` and `:3-fips` for the FIPS image)
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:3.9`
+- **Helm**: `helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.9.0`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.9/ucm_3.9_all.deb`
+- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.9/ucm-3.9-1.fc43.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.9/ucm-el9-3.9-1.el9.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 10): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.9/ucm-el10-3.9-1.el10.noarch.rpm`
 
 Newer releases may exist: see the [latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest).
 
@@ -265,7 +269,7 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 ## What's New
 
-- **[UCM 3.7 release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.7.md)**: what the current release brings
+- **[UCM 3.9 release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.9.md)**: what the current release brings
 - **[UCM 3.0 Phare release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.0.md)**: what the 3.0 release brings and how to upgrade from 2.x
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
@@ -278,7 +282,7 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 3.7 |
+| Latest Stable | 3.9 |
 | 2.x maintenance | 2.254.N, security fixes only |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux (DEB, RPM), Docker (amd64, arm64), Kubernetes (Helm chart) |
@@ -304,5 +308,5 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 ---
 
-**Last Updated**: 2026-11-25  
+**Last Updated**: 2026-12-13  
 **Maintained By**: NeySlim

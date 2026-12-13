@@ -43,7 +43,7 @@ A policy's **Rules** bind every request in the policy's scope, whether or not it
 
 | Rule | Effect |
 |------|--------|
-| **Max Validity (days)** | The requested validity is capped to this value |
+| **Max Validity (days)** | The requested validity is capped to this value; a request without expiry under it is refused (3.9) |
 | **Allowed Key Types** | A request whose key type (RSA-2048, EC-P256, ML-DSA-65, ...) is not in the list is refused, Ed25519 and Ed448 included. None selected means any key type |
 | **Allowed Signature Hashes** | SHA-256, SHA-384 or SHA-512. A request signed with another hash is refused; when nobody chose a hash, the default applies if allowed, else the weakest allowed one. None selected means any hash |
 | **Max SANs** | A request carrying more DNS names than this (a DNS name carried by the CN alone included) is refused |
@@ -52,7 +52,7 @@ A policy's **Rules** bind every request in the policy's scope, whether or not it
 
 Max Validity and Max SANs apply on the issue form, Sign CSR, bulk signing, renewals, approved requests, and ACME, SCEP, EST and WSTEP requests; a refused request names the policy and the rule, and a validity shortened by a policy or by the CA's own expiry is reported with what was asked and what decided, to the requester and the approver alike. The allowed key types and allowed signature hashes also bind every other issuance: CSR signing, ACME, SCEP, EST, WSTEP, CA creation, renewals, mTLS, and TSA and OCSP responder certificates. A policy saved from the Policies page carries a 50-name maximum by default: an ACME order with more names is refused (`rejectedIdentifier`); raise it on active policies that cover larger requests.
 
-The issue form, now in two steps (**Configure** then **Review**), shows beside the form what the template and the policies impose, and offers only the key types and hashes the policies allow; its preselected key is the server default for the chosen CA and template. A request that names no key, and whose template names none, takes the first of RSA-2048, RSA-3072, EC-P256 and EC-P384 that the policies and the CA's compliance profile allow.
+The issue form, now in two steps (**Configure** then **Review**), shows beside the form what the template and the policies impose, and offers only the key types and hashes the policies allow; its preselected key is the server default for the chosen CA and template. A request that names no key, and whose template names none, takes the first key that the policies and the CA's compliance profile allow: RSA-2048, RSA-3072, EC-P256 and EC-P384 first, then since 3.9 RSA-4096, EC-P521 and the other keys UCM issues (Brainpool curves outside FIPS mode, ML-DSA where available, never EdDSA) ([#500](https://github.com/NeySlim/ultimate-ca-manager/issues/500)). When none is allowed the request answers `400`, and the refusal names each policy in conflict once.
 
 <a id="operations-since-2243"></a>
 
