@@ -40,7 +40,7 @@ The form has two steps, **Configure** then **Review**. The column beside it says
 - **Key algorithm**: RSA 2048, RSA 4096, ECDSA P-256, etc.
 - **Certificate Type** (Advanced): it sets the Key Usage and Extended Key Usage, unless the template defines them
 
-A request that names no key or hash follows one default on every issuance path: without a profile or policy it is RSA-2048 with SHA-256; a profile or policy that refuses it moves to the first accepted type, in this order: RSA-3072, EC-P256, EC-P384, then RSA-4096, EC-P521 and the other keys UCM issues (Brainpool curves outside FIPS mode, ML-DSA where available, never EdDSA) since 3.9 ([#500](https://github.com/NeySlim/ultimate-ca-manager/issues/500)). It answers 400 only when none is accepted, naming each policy in conflict once.
+A request that names no key or hash follows one default on every issuance path: without a profile or policy it is RSA-2048 with SHA-256; a profile or policy that refuses it moves to the first accepted type, in this order: RSA-3072, EC-P256, EC-P384, then RSA-4096, EC-P521 and the other keys UCM issues (Brainpool curves outside FIPS mode, ML-DSA where available, never EdDSA) since 3.9 ([#500](https://github.com/NeySlim/ultimate-ca-manager/issues/500)). It answers 400 only when none is accepted, naming the policies in conflict (up to four), each once.
 
 The signature digest is not chosen on the form: it comes from the template, else from the CA key, as the policies allow; a new intermediate CA never takes a hash below its parent's key or its own.
 

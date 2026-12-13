@@ -45,7 +45,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 ### Complete PKI Infrastructure
 - **Full CA Management** - Create, import, manage Certificate Authorities with hierarchy support
 - **Certificate Lifecycle** - Generate, sign, revoke, renew, export certificates
-- **Any Validity** - Certificates from 60 seconds, certificates and CAs up to an end before 9999-12-31, with no ceiling but the issuance policies; roots, sub-CAs under them, certificates, signed CSRs and templates without expiry (notAfter 99991231235959Z, RFC 5280) ([#497](https://github.com/NeySlim/ultimate-ca-manager/issues/497), 3.9)
+- **Any Validity** - Certificates from 60 seconds, certificates and CAs up to an end before 9999-12-31, with no ceiling but the issuing CA's end and the administrator's policies; roots, sub-CAs under them, certificates, signed CSRs and templates without expiry (notAfter 99991231235959Z, RFC 5280) ([#497](https://github.com/NeySlim/ultimate-ca-manager/issues/497), 3.9)
 - **CA Tree Deletion** - A CA deleted together with the sub-CAs and certificates it issued, in one transaction, once its name is typed ([#490](https://github.com/NeySlim/ultimate-ca-manager/issues/490), 3.8)
 - **CSR Management** - Create, import, sign Certificate Signing Requests
 - **Certificate Templates** - Predefined configurations for server, client, code signing
