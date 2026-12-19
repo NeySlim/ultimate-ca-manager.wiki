@@ -93,14 +93,14 @@ The password is **never stored**. If you lose it:
 | Issue intermediate CA | ✅ | ❌ |
 | Generate new CRL | ✅ | ❌ |
 | Upload an externally-generated CRL (since v2.215) | ❌ | ✅ |
-| Install a CA certificate or key (upload, CA and certificate imports, Smart Import, OPNsense import) | ✅ | ❌ (`409` `ca_offline`; imports since 3.10) |
+| Install a CA certificate or key (upload, CA and certificate imports, Smart Import, OPNsense import) | ✅ | ❌ (`409`; `409` `ca_offline` on the imports since 3.10; the OPNsense import reports it in `messages`, code `pending_offline`) |
 | Serve existing CRL via CDP | ✅ | ✅ |
 | OCSP responses | ✅ (CA key or delegated responder) | ✅ only through a delegated responder |
 | Export CA certificate (public) | ✅ | ✅ |
 | View / list / search | ✅ | ✅ |
 | Delete | ⚠️ | ⚠️ |
 
-Before 3.10 the CA and certificate imports and Smart Import installed a certificate, and a key carried in the file, on an offline CA, which stayed offline ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)). They now answer `409` `ca_offline`, as the upload on the CA already did: restore the CA first. The certificate the CA already holds answers `200` **CA certificate already installed** and changes nothing.
+Before 3.10 the CA and certificate imports and Smart Import installed a certificate, and a key carried in the file, on an offline CA, which stayed offline ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)). They now answer `409` `ca_offline` (Smart Import fails the import); the upload on the CA already answered `409`. Restore the CA first. The certificate the CA already holds answers `200` **CA certificate already installed** and changes nothing, unless the file carries a key and the CA's own key was exported to a file (`409` `ca_offline`).
 
 CRL signing requires the CA private key, so plan your CRL refresh window before going offline. Existing CRLs continue to be served until they expire, and since v2.215 a CRL generated next to the offline key can be uploaded to keep the CDP fresh (see below).
 

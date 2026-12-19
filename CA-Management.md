@@ -189,10 +189,10 @@ The certificate can also arrive through an import. Since 3.10 ([#504](https://gi
 
 Every install of a CA certificate (the upload on the CA, the CA and certificate imports, Smart Import) decides on the locked CA:
 
-- **The same certificate again** answers `200` **CA certificate already installed** and changes nothing, on an offline CA too: an outstanding renewal request stays, and the CA's key, an HSM key included, is never replaced by a key carried in the file.
+- **The same certificate again** answers `200` **CA certificate already installed** on the upload and the two import routes, and changes nothing but a `name` or `description` sent with it (none on an offline CA); Smart Import skips it as a duplicate ("Skipped duplicate CA"). An outstanding renewal request stays, and the CA's key, an HSM key included, is never replaced by a key carried in the file. This holds on an offline CA too, except an import whose file carries a key for a CA whose own key was exported to a file: `409` `ca_offline`.
 - **An older certificate of the CA's key** (or one of the same date under another serial number) is refused with `409` `later_certificate_held`, instead of rolling the CA back and using up its renewal request. A certificate of another issuer installed with **Replace** (`cross_mode` `replace`) passes whatever its date.
-- **An offline CA** takes no certificate and no key: `409` `ca_offline` (Smart Import fails the import). Restore the CA first.
-- **A CA changed meanwhile** by another request: `409` `ca_key_changed` or `ca_changed`, and nothing is written.
+- **An offline CA** takes no certificate and no key: `409` `ca_offline` on the imports; the upload on the CA answers `409`; Smart Import fails the import with the reason. Restore the CA first.
+- **A CA changed meanwhile** by another request: `409` `ca_key_changed` when its key changed, and on the imports also `ca_changed` when its pending state or renewal request changed; nothing is written.
 
 Taking a CA offline (`409` `ca_key_changed`) or back online (`ca_changed`), **Renew via CSR** (`ca_changed`) and **Convert to cross-certificate** (`changed`) also decide on the locked CA and answer `409` when it changed meanwhile, so a certificate installed during a conversion is no longer lost. A database deadlock answers `409` (try again) instead of `500`.
 
@@ -552,4 +552,4 @@ UCM writes certificate subjects with the Common Name as the first RDN, followed 
 
 ---
 
-**Last Updated**: 2026-12-13
+**Last Updated**: 2026-12-19

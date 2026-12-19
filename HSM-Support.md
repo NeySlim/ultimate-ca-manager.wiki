@@ -204,7 +204,7 @@ If the CA creation fails after its key was generated, the key is removed from th
 
 Once the CA is HSM-backed, every certificate it issues, every CRL it generates and every OCSP response it produces is signed by the HSM. The private key never leaves the HSM and **cannot be exported**: PKCS#12 / JKS / raw-key export endpoints return HTTP 409.
 
-Before 3.10, importing again the certificate an HSM-backed CA already held, in a file that also carried a private key, replaced the HSM key with that key ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)). The same certificate now answers **CA certificate already installed** and changes nothing. A CA created on an HSM key with an external signer (CSR mode) is completed by importing its signed certificate: UCM finds it by its key, see [CA Management](CA-Management#install-the-signed-certificate).
+Before 3.10, importing again the certificate an HSM-backed CA already held, in a file that also carried a private key, replaced the HSM key with that key ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)). The same certificate now answers **CA certificate already installed** on the upload and the CA and certificate imports, and changes nothing but a `name` or `description` sent with it; Smart Import skips it as a duplicate. A CA created on an HSM key with an external signer (CSR mode) is completed by importing its signed certificate: UCM finds it by its key, see [CA Management](CA-Management#install-the-signed-certificate).
 
 ### SSH CAs on an HSM key (3.0)
 

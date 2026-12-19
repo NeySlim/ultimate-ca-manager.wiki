@@ -488,4 +488,4 @@ Policies can require approval before certificate issuance and, since 2.243, befo
 
 ---
 
-**Last Updated**: 2026-11-25
+**Last Updated**: 2026-12-19
