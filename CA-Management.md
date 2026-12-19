@@ -183,6 +183,19 @@ UCM validates before activating:
 
 The subject of the signed certificate is authoritative: if the external CA rewrote the DN, UCM adopts it (with a warning).
 
+The certificate can also arrive through an import. Since 3.10 ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)) the Smart Import, the CA import, the certificate import and the [OPNsense import](Import-OPNsense) complete the CA waiting here, found by its key even when the signer changed the subject, instead of creating a second CA holding the certificate without its key or re-keying an active CA of the same name. Completing a CA names, in a warning, a keyless copy an earlier version left: nothing is deleted for you. To find one left before 3.10, look in the CA list for two CAs with the same subject and serial number: the one without a private key is the copy and can be deleted.
+
+#### What an install refuses (3.10)
+
+Every install of a CA certificate (the upload on the CA, the CA and certificate imports, Smart Import) decides on the locked CA:
+
+- **The same certificate again** answers `200` **CA certificate already installed** and changes nothing, on an offline CA too: an outstanding renewal request stays, and the CA's key, an HSM key included, is never replaced by a key carried in the file.
+- **An older certificate of the CA's key** (or one of the same date under another serial number) is refused with `409` `later_certificate_held`, instead of rolling the CA back and using up its renewal request. A certificate of another issuer installed with **Replace** (`cross_mode` `replace`) passes whatever its date.
+- **An offline CA** takes no certificate and no key: `409` `ca_offline` (Smart Import fails the import). Restore the CA first.
+- **A CA changed meanwhile** by another request: `409` `ca_key_changed` or `ca_changed`, and nothing is written.
+
+Taking a CA offline (`409` `ca_key_changed`) or back online (`ca_changed`), **Renew via CSR** (`ca_changed`) and **Convert to cross-certificate** (`changed`) also decide on the locked CA and answer `409` when it changed meanwhile, so a certificate installed during a conversion is no longer lost. A database deadlock while installing a CA certificate, taking a CA offline or back online, or renewing its CSR answers `409` (try again) instead of `500`.
+
 ### Renewal (same key)
 Use **Other actions** > **Renew via CSR** on the active CA: UCM re-issues a CSR **from the same key** (the SKI stays stable, so issued certificates keep chaining correctly), you have it signed externally again, then upload the new certificate through the same **Upload certificate** action. Validity extends in place.
 
@@ -264,6 +277,8 @@ The full rules are in the [User Guide](https://github.com/NeySlim/ultimate-ca-ma
 ### A parent that cannot be verified (since 3.0)
 
 A CA whose parent signature UCM cannot verify (an SLH-DSA or GOST parent key, for example) is left without a parent. Its panel and every import response name its **probable parent**; **Link to this parent** links it after checking everything again, once you tick that you checked the parent by other means. The link is audited with who and when, shown in the panel, and **Withdraw the link** removes it. API: `POST /api/v2/cas/<id>/parent-confirmation` with `{"confirm": true}` (`write:cas`), `DELETE` on the same route.
+
+Since 3.10 the CA details (`parent_candidate`) name that parent only to a reader whose `read:cas` covers it. Imports need `write:cas`, which reads every CA, so their warnings still name it.
 
 ---
 
@@ -363,7 +378,7 @@ A certificate that carries the subject and key of a CA already in UCM, under ano
 
 A **root rollover** is not a cross-certificate: an intermediate re-signed under the same issuer name and a new key replaces its certificate as a renewal does, unless UCM holds CAs of that name and none of them signed it (a homonym from another hierarchy, refused with the same 409). A real revocation in the CA's chain lets the new certificate replace the old one.
 
-**Smart Import** attaches a cross-certificate found next to a held root and lists it in the result (`cross_certificate_attached`); one it cannot attach is left out and reported as skipped. The self-signed root is kept whatever the file order. API details: [Import/Export](Import-Export).
+**Smart Import** attaches a cross-certificate found next to a held root and lists it in the result (`cross_certificate_attached`); one it cannot attach is left out and reported as skipped. The self-signed root is kept whatever the file order. Since 3.10 a cross-certificate carrying the root's key in another encoding (compressed EC point, RSA parameters left out) is attached too, in the Smart Import and the OPNsense import. API details: [Import/Export](Import-Export).
 
 ### What still chains to a CA
 

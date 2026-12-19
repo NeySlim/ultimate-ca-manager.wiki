@@ -1,6 +1,6 @@
 # Database Backend
 
-**Version:** 3.7
+**Version:** 3.10
 
 UCM supports two database backends:
 
@@ -51,6 +51,14 @@ Since 3.0 the SQLite database (`/opt/ucm/data/ucm.db`) runs in write-ahead loggi
 
 - **Copies.** The last writes can be in `ucm.db-wal` only: a copy of the database takes the `-wal` file with it (see [Backup & Restore](Backup-Restore#full-filesystem-snapshot-optional)). Never delete `ucm.db-wal` or `ucm.db-shm` while UCM may run.
 - **Statistics.** **Settings → Database → Optimize Database** runs `VACUUM`, then a bounded `ANALYZE` (`PRAGMA analysis_limit = 1000`), so the write lock stays short on a large database. The scheduled task *Database statistics* (`sqlite_statistics`, **Settings → Scheduler**) refreshes them every hour. On PostgreSQL, whose autovacuum keeps its statistics, the task does not exist and **Optimize Database** runs `VACUUM ANALYZE`.
+
+## Ids are never reused
+
+The audit log names a deleted object by its id, so UCM never hands out the id of a deleted user, certificate (or CSR), CA, template, SSH CA, SSH certificate or SSH host again: on SQLite these tables count their ids with `AUTOINCREMENT`, and on PostgreSQL their sequences never move back. A data migration between SQLite and PostgreSQL carries each counter to the target, so a switch does not hand out a deleted id either (3.10, [#503](https://github.com/NeySlim/ultimate-ca-manager/issues/503)). Certificates and SSH tables follow this rule since 3.10; users, CAs and templates already did.
+
+### First start of 3.10 on SQLite
+
+The first start of 3.10 rebuilds the certificates table, then the SSH CA, SSH certificate and SSH host tables, once each (about 7 seconds for 100,000 certificates, a 490 MB table, on an SSD). Before upgrading, check that the disk holds about twice the size of those tables in free space: the database file grows by that size (`VACUUM` gives it back), and in WAL mode the `-wal` file grows as much until its next checkpoint. If the disk fills up during the copy, the step is rolled back and UCM refuses to start: free some space and start it again. PostgreSQL rebuilds nothing: its sequences are only moved above any id still named elsewhere. On both engines the same start also builds an index on the audit log, in a time that grows with its size.
 
 ## Settings → Database
 

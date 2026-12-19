@@ -1,6 +1,6 @@
 # Certificate Operations Guide
 
-**Version:** 3.7
+**Version:** 3.10
 
 Complete guide to certificate lifecycle management in UCM.
 
@@ -112,7 +112,7 @@ Several objects stay open as tabs across pages, and the open object and its sect
 ### Inspector Sections
 
 - **Overview**: validity, identity and key, the chain of trust as a tree with each node's role, the comment, and under *More details* the deployments; the last failure of UCM's ACME client for it when there is one
-- **Chain**, **Extensions** (with their OIDs), **History** (its audit entries, with `read:audit`) and **PEM**
+- **Chain**, **Extensions** (with their OIDs), **History** and **PEM**. **History** shows the dates of the certificate's record and, with `read:audit`, the latest 100 audit entries of this certificate since its creation. Before 3.10 ([#503](https://github.com/NeySlim/ultimate-ca-manager/issues/503)) it lost a certificate's entries once 100 operations on other certificates had followed, and under SQLite a new certificate could show the history of a deleted one with the same id: certificate ids are now never reused (see [Database Backend](Database-Backend#ids-are-never-reused))
 
 ### Information Available
 

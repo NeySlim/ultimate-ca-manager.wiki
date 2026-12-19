@@ -1,6 +1,6 @@
 # Import from OPNsense
 
-**Version:** 3.7
+**Version:** 3.10
 
 ## Overview
 
@@ -37,6 +37,7 @@ UCM can import certificates and CAs directly from OPNsense firewalls, once per r
 3. **Test Connection**
    - Click **Test Connection**: it tests the values typed and imports nothing
    - The line beside the button shows "Connected: CAs N, certificates N." and the CAs and certificates found are listed under it
+   - Since 3.10, for an account holding `write:cas`, a CA the import would not create is marked: **Completes the pending CA** *name* for a CA waiting here for its certificate, **Already held as** *name* (or **Already held**, when your CA read rights leave it out) for a CA UCM already holds
 
 A successful test keeps the host, API key **and API secret** in the browser's session storage (cleared when the tab or browser closes), to fill the form again. Do not run it on a shared workstation.
 
@@ -70,11 +71,19 @@ curl -X POST "https://ucm:8443/api/v2/import/opnsense/test" \
 
 3. **Import**
    - Click **Import N selected**
-   - A summary is displayed
+   - Without messages, a closing line counts the items imported and skipped. Since 3.10, when the import returns messages, the **OPNsense import report** dialog opens instead: the counts (**Imported**, **CAs completed**, **Skipped**), then every message grouped under **Refused**, **Already present** and **Notices**, each with the reason, and a link to the CA or certificate already held when you can read it
 
-The import is `POST /api/v2/import/opnsense/import` with the same connection fields and `items`, the identifiers the test returned.
+The import is `POST /api/v2/import/opnsense/import` with the same connection fields and `items`, the identifiers the test returned. The answer counts `imported`, `cas_completed` and `skipped`, and since 3.10 lists each message in `messages` with its `kind` (`refused`, `held` or `note`), `type` (`ca` or `certificate`), row `name`, a stable `code` and its `params`; `errors` keeps the same messages as plain text. In the test answer, an item the import would not create carries `status` (`completes` or `held`) and `target`, the CA concerned (`null` outside your CA read rights).
 
 Private keys are always imported when OPNsense returns them; there is no option to leave them out. They are stored encrypted like any other key in UCM.
+
+## CAs and Certificates Already Here
+
+Since 3.10 ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504), [#341](https://github.com/NeySlim/ultimate-ca-manager/issues/341)) the import no longer stores a second, keyless copy of a CA UCM knows:
+
+- A CA waiting here for its certificate (created with a CSR, its key stored or in an HSM) is **completed** with the appliance's certificate, found by its key, and counted in `cas_completed`. It must be online: an offline CA is reported, restore it and import again.
+- A CA or a certificate already held is skipped, and the certificates the appliance files under such a CA are linked to the CA already held.
+- A certificate issued for a request pending here completes that request.
 
 ## What Gets Imported
 
@@ -82,7 +91,9 @@ Private keys are always imported when OPNsense returns them; there is no option 
 - Server certificates
 - Client certificates
 - Private keys (if exported from OPNsense)
-- Certificate chains: a CA is chained under the stored CA whose key signed it, whatever the order of the batch, rather than a CA of the same name; a CA whose parent signature cannot be verified here (SLH-DSA, GOST) is imported without a parent and names its probable parent, to confirm on the CA page
+- Certificate chains: a CA is chained under the stored CA whose key signed it, whatever the order of the batch, rather than a CA of the same name; a CA whose parent signature cannot be verified here (SLH-DSA, GOST) is imported without a parent and names its probable parent, to confirm on the CA page. Since 3.10 a parent proposed by the batch itself gives one notice instead of the "Issuing CA not found" warning
+- Intermediate CAs whose key UCM cannot load (GOST, for instance) are imported like any other CA since 3.10; only a cross-certificate of a CA held here is refused for such a key
+- A cross-certificate carrying the key of a root held here in another encoding (compressed EC point, RSA parameters left out) is attached to that root (3.10) instead of being refused or stored as a second CA
 
 Each new certificate fires `certificate.imported` (webhooks and live updates) once the import is committed.
 

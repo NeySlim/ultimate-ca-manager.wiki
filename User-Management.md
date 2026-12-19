@@ -1,6 +1,6 @@
 # User Management
 
-**Version:** 3.7
+**Version:** 3.10
 
 ## Overview
 
@@ -58,6 +58,17 @@ A fifth built-in role, **No access** (`none`), grants nothing, not even `read:da
 - `GET /api/v2/rbac/effective-permissions/{user_id}` returns exactly what authorization applies
 
 Creating an X.509 CA on an HSM key needs `read:hsm` besides `write:cas`: add it to the custom roles and API keys that do this.
+
+### Permissions limited to chosen CAs
+
+In a custom role or a group, **Scope: CA** limits the permissions marked **CAs** to the CAs checked there; the others apply to all CAs. `write:cas` is never limited: it is held on every CA. Since 3.10 ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)) it also reads every CA, for roles, groups and API keys alike:
+
+- A `read:cas` limited to some CAs beside `write:cas` no longer narrows what the account reads (CA list, searches, counts, CA pages, the CA names given in import warnings). The role and group editors show `read:cas` checked and locked, with the tooltip **Included in Certificate Authorities: Write, on all CAs**.
+- Such a `read:cas` is stored as held on every CA: on upgrade (each role or group changed is logged once), when a role or group is saved, and when an archive is restored. A role whose `write:cas` comes from its parent keeps its stored scope.
+- Taking `write:cas` away afterwards leaves `read:cas` on every CA: limit it again by hand. An account meant to read some CAs only must not hold `write:cas`.
+- An API key scoped to `write:cas` reads every CA. The session, `/auth/verify` and `GET /api/v2/rbac/effective-permissions/{id}` list `read:cas` among the permissions held on every CA, no longer in `ca_scopes`.
+
+A user whose read rights cover some CAs only opens, from the lists, the command palette and the approvals, the certificates and CAs of those CAs in the inspector (3.10).
 
 ## Creating Users
 

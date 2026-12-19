@@ -1,6 +1,6 @@
 # Audit Logs
 
-**Version:** 3.7
+**Version:** 3.10
 
 UCM records an audit trail in its database. Entries are chained, and since 2.243 sealed with a key derived from the master key, so that editing, inserting or removing entries is reported by the integrity check.
 
@@ -21,7 +21,9 @@ Open **Activity** in the top bar (the Audit Logs module). The page and the expor
 
 ![Activity page: the audit log as a journal](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/audit-logs.png)
 
-A certificate's audit entries also appear in the **History** tab of its inspector, for accounts with `read:audit`.
+A certificate's audit entries also appear in the **History** tab of its inspector, for accounts with `read:audit`. Since 3.10 ([#503](https://github.com/NeySlim/ultimate-ca-manager/issues/503)) the tab lists the latest 100 entries of that certificate, written since its creation; before, it showed the entries found among the latest 100 on all certificates, so a busy instance lost them.
+
+In an entry's detail, **Inspect the certificate** (or **View the authority** for a CA) opens the object it names. Since 3.10, when that certificate was deleted and its number now belongs to a later certificate, the button warns instead of opening the later one.
 
 ### Filtering
 
@@ -31,7 +33,13 @@ A certificate's audit entries also appear in the **History** tab of its inspecto
 
 ### Export
 
-**Export the log** downloads the rows the filters select, in CSV or JSON, up to 10,000 entries (`limit` up to 50,000 on `GET /api/v2/audit/export`): narrow the filters to export a larger log in parts. Before 3.0 the export applied only the date range.
+**Export the log** downloads the rows the filters select, in CSV or JSON, up to 10,000 entries (`limit` up to 50,000 on `GET /api/v2/audit/export`): narrow the filters to export a larger log in parts. Before 3.0 the export applied only the date range. The CSV columns are `id`, `timestamp`, `username`, `action`, `resource_type`, `resource_id`, `details`, `ip_address`, `success` and, since 3.10, `foreign_resource`: a script that expects nine columns must accept ten.
+
+### Entries of one object
+
+Since 3.10 ([#503](https://github.com/NeySlim/ultimate-ca-manager/issues/503)) `GET /api/v2/audit/logs` and `GET /api/v2/audit/export` take `resource_id`, the exact id of one object, used with `resource_type` (for instance `resource_type=certificate&resource_id=42`); an index on these two columns, built at the first start of 3.10, serves it.
+
+User, certificate, CA, template and SSH ids are never handed out again (see [Database Backend](Database-Backend#ids-are-never-reused)), so an entry's id keeps naming the object it was written for. A restore can still bring back entries whose id names another object here, or none: those entries carry `foreign_resource: true`, and the detail of such an entry says so instead of opening the object. Under `resource_id` they are left out, unless `include_foreign=true`.
 
 ## Integrity Verification
 
@@ -158,6 +166,10 @@ Use **Test syslog sending** to send a test message to the saved syslog server (s
 ```bash
 # Get audit logs
 curl -X GET "https://ucm:8443/api/v2/audit/logs" \
+  -H "X-API-Key: $UCM_API_KEY"
+
+# Entries of one certificate (3.10)
+curl -X GET "https://ucm:8443/api/v2/audit/logs?resource_type=certificate&resource_id=42" \
   -H "X-API-Key: $UCM_API_KEY"
 
 # Verify integrity

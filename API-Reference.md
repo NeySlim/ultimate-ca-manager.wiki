@@ -1,6 +1,6 @@
 # REST API Reference
 
-**Version:** 3.9
+**Version:** 3.10
 
 Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: [docs/API_REFERENCE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md) in the repository describes them all. Each instance also serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, which list every `/api/v2` route with its methods and path parameters; bodies and answers are described here and in docs/API_REFERENCE.md.
 
@@ -115,6 +115,8 @@ An administrator (`write:users`) manages another user's keys with `GET /api/v2/u
 **Endpoint**: `GET /api/v2/auth/verify`
 
 Check if the current session is valid. Since 3.0 the answer also names the sign-in method and its provider (`auth_method`, `auth_provider`), the second factors (`mfa`), when the session ends (`session`) and `user.full_name`.
+
+Permissions held on some CAs only are listed in `ca_scopes` (`{permission: [CA id, ...]}`), as in `meta.ca_scopes` of `GET /api/v2/rbac/effective-permissions/{id}`. Since 3.10 `write:cas` includes `read:cas` on every CA ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)): `read:cas` is then listed among the permissions held on every CA, no longer in `ca_scopes`, and an API key scoped to `write:cas` reads every CA. See [User Management](User-Management#permissions-limited-to-chosen-cas).
 
 ### Lock and Unlock a Session (since 3.0)
 
@@ -414,6 +416,8 @@ Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM con
 
 `cross_mode` (since v2.247) decides what happens to a cross-certificate of a CA already in UCM: `auto` (default), `attach`, `replace` or `refuse`. See [Import/Export](Import-Export).
 
+Since 3.10 ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)) a certificate for a CA already held answers `409` with `details.code` `later_certificate_held` (the CA holds a certificate of this key issued no earlier; `cross_mode` `replace` still installs a certificate of another issuer), `ca_offline`, `ca_key_changed` or `ca_changed`, and changes nothing. The certificate the CA already holds answers `200` `CA certificate already installed` and changes nothing, on an offline CA too. A replaced CA certificate announces `ca.updated`. See [CA Management](CA-Management#what-an-install-refuses-310).
+
 ### Cross-certificates (since v2.247)
 
 **Permission**: `read:cas` to read, `write:cas` for the rest; `convert-to-cross` also needs `delete:cas`.
@@ -443,9 +447,9 @@ CAs created with `"type": "external"` on `POST /api/v2/cas` hold their key pair 
 
 **Download the CSR**: `GET /api/v2/cas/{id}/csr`, permission `read:cas`, returns the PEM CSR (404 when no CSR is outstanding).
 
-**Install the signed certificate**: `POST /api/v2/cas/{id}/certificate`, permission `write:cas`. Multipart `file` (PEM or DER) or JSON `{"pem_content": "..."}`. Activates a pending CA, or installs a renewal on an active one; the certificate's public key must match the CA's stored private key (400 otherwise). Response includes a `warnings` array (unknown issuer, subject rewritten by the signer, …).
+**Install the signed certificate**: `POST /api/v2/cas/{id}/certificate`, permission `write:cas`. Multipart `file` (PEM or DER) or JSON `{"pem_content": "..."}`. Activates a pending CA, or installs a renewal on an active one; the certificate's public key must match the CA's stored private key (400 otherwise). Response includes a `warnings` array (unknown issuer, subject rewritten by the signer, a keyless copy of the CA left by an earlier import, …). The certificate the CA already holds answers `200` `CA certificate already installed` and changes nothing, on an offline CA too; any other certificate answers `409` on an offline CA, `409` `later_certificate_held` when the CA holds a certificate of this key issued no earlier, and `409` `ca_key_changed` or `ca_changed` when another request changed the CA meanwhile (3.10).
 
-**Re-issue a CSR from the same key**: `POST /api/v2/cas/{id}/renew-csr`, permission `write:cas`, optional body `{"digest": "sha256|sha384|sha512"}`. 409 when the CA is offline.
+**Re-issue a CSR from the same key**: `POST /api/v2/cas/{id}/renew-csr`, permission `write:cas`, optional body `{"digest": "sha256|sha384|sha512"}`. 409 when the CA is offline, or since 3.10 when it changed meanwhile (`ca_changed`).
 
 ### Externally-signed CRL upload (since v2.215)
 
@@ -774,7 +778,7 @@ Upload a certificate (PEM, DER, PKCS#7 or PKCS#12) as multipart form data, with 
 
 To import a key in PEM, put it in the same file as the certificate. Only the first certificate of a PEM file is read: import the intermediates separately (a CA certificate is detected and stored as a key-less CA, which needs `write:cas`). A key that does not match the certificate is refused (`400`).
 
-**Replacing a certificate.** When a certificate with the same subject and issuer exists, it is updated in place and keeps its ID (`200`); otherwise a new one is created (`201`). A stored key that no longer matches is unbound unless the new key is sent. Several homonyms that the key cannot tell apart answer `409`. A certificate issued for a CSR pending in UCM completes that request instead.
+**Replacing a certificate.** When a certificate with the same subject and issuer exists, it is updated in place and keeps its ID (`200`); otherwise a new one is created (`201`). A stored key that no longer matches is unbound unless the new key is sent. Several homonyms that the key cannot tell apart answer `409`. A certificate issued for a CSR pending in UCM completes that request instead. A CA certificate completes the CA waiting here for it, found by its key. Since 3.10 a CA certificate installed on a held CA answers `409` `later_certificate_held`, `ca_offline`, `ca_key_changed` or `ca_changed` where it used to be installed, and the certificate the CA already holds answers `200` `CA certificate already installed` and changes nothing (see [Import a CA](#import-a-ca)).
 
 Renewing an externally issued certificate from a script:
 

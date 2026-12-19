@@ -2,7 +2,7 @@
 
 > Hardware Security Module integration for secure key storage and cryptographic operations.
 
-**Version:** 3.7
+**Version:** 3.10
 
 The providers are managed on the **HSM** page (**Modules → Administration → HSM**), which lists them with their type, number of keys, last connection test and state; a provider opens in the inspector beside the list.
 
@@ -203,6 +203,8 @@ Since 3.0 creating a CA on an HSM key requires `read:hsm` besides `write:cas`: a
 If the CA creation fails after its key was generated, the key is removed from the HSM and from the key list where the provider allows it (v2.249+).
 
 Once the CA is HSM-backed, every certificate it issues, every CRL it generates and every OCSP response it produces is signed by the HSM. The private key never leaves the HSM and **cannot be exported**: PKCS#12 / JKS / raw-key export endpoints return HTTP 409.
+
+Before 3.10, importing again the certificate an HSM-backed CA already held, in a file that also carried a private key, replaced the HSM key with that key ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)). The same certificate now answers **CA certificate already installed** and changes nothing. A CA created on an HSM key with an external signer (CSR mode) is completed by importing its signed certificate: UCM finds it by its key, see [CA Management](CA-Management#install-the-signed-certificate).
 
 ### SSH CAs on an HSM key (3.0)
 

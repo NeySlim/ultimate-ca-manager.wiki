@@ -30,7 +30,7 @@ For two or more nodes on one PostgreSQL database, see [High Availability](High-A
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=3.9
+UCM_VERSION=3.10
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm_${UCM_VERSION}_all.deb
 
 # Install dependencies
@@ -51,7 +51,7 @@ Access at: `https://YOUR_SERVER:8443`
 
 ```bash
 # Download (check https://github.com/NeySlim/ultimate-ca-manager/releases/latest for the current version)
-UCM_VERSION=3.9
+UCM_VERSION=3.10
 wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v${UCM_VERSION}/ucm-${UCM_VERSION}-1.fc43.noarch.rpm
 
 # Install
@@ -74,10 +74,10 @@ FIPS hosts (RHEL 9, Ubuntu 24.04 Pro) can have the package build its cryptograph
 
 ```bash
 # Pull image
-docker pull neyslim/ultimate-ca-manager:3.9
+docker pull neyslim/ultimate-ca-manager:3.10
 
 # Or from GitHub Container Registry
-# docker pull ghcr.io/neyslim/ultimate-ca-manager:3.9
+# docker pull ghcr.io/neyslim/ultimate-ca-manager:3.10
 
 # Run
 docker run -d \
@@ -86,10 +86,10 @@ docker run -d \
   -p 8080:8080 \
   -v ucm-data:/opt/ucm/data \
   -v ucm-config:/etc/ucm \
-  neyslim/ultimate-ca-manager:3.9
+  neyslim/ultimate-ca-manager:3.10
 ```
 
-**Image tags.** `3.9` names one release (use the latest from the releases page), `3` follows every 3.x release and `latest` the highest stable release; the FIPS image adds `-fips` (`3.9-fips`, `3-fips`, `latest-fips`). Set `UCM_VERSION`, the image tag and the chart version to the current release. The tag `2` stays on the 2.254.N security updates of the 2.x line.
+**Image tags.** `3.10` names one release (use the latest from the releases page), `3` follows every 3.x release and `latest` the highest stable release; the FIPS image adds `-fips` (`3.10-fips`, `3-fips`, `latest-fips`). Set `UCM_VERSION`, the image tag and the chart version to the current release. The tag `2` stays on the 2.254.N security updates of the 2.x line.
 
 Since v2.240 the Docker image is based on Debian 13 (trixie) instead of 12, with system OpenSSL 3.5 and the PostgreSQL 17 client. Existing volumes are upgraded in place.
 
@@ -102,7 +102,7 @@ Since v2.251 the standard and `-fips` images ship pyspnego's Kerberos backend, a
 version: '3.8'
 services:
   ucm:
-    image: neyslim/ultimate-ca-manager:3.9
+    image: neyslim/ultimate-ca-manager:3.10
     container_name: ucm
     ports:
       - "8443:8443"   # HTTPS (Web UI + API)
@@ -142,10 +142,10 @@ With `docker-compose.simple.yml` the service is `ultimate-ca-manager` rather tha
 
 ### Method 4: Kubernetes (Helm chart)
 
-Each stable release publishes the chart to `oci://ghcr.io/neyslim/charts/ucm`, versioned as the release in semver form (UCM 3.9 is chart `3.9.0`):
+Each stable release publishes the chart to `oci://ghcr.io/neyslim/charts/ucm`, versioned as the release in semver form (UCM 3.10 is chart `3.10.0`):
 
 ```bash
-helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.9.0 \
+helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.10.0 \
   --namespace ucm --create-namespace --set fqdn=ucm.example.com
 ```
 
@@ -401,5 +401,5 @@ sudo rm -rf /opt/ucm /etc/ucm /var/log/ucm
 
 ---
 
-**Last Updated**: 2026-12-13  
-**Version**: 3.9
+**Last Updated**: 2026-12-19  
+**Version**: 3.10

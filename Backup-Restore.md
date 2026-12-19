@@ -1,6 +1,6 @@
 # Backup & Restore
 
-**Version:** 3.7
+**Version:** 3.10
 
 Backups and restores are made from **Settings → Backup** or the API. Since UCM 3.0 Phare both run in the background: the screen follows their progress, can cancel them and shows a report when a restore ends. In a [high-availability cluster](High-Availability) they work from any node and the archives are stored in the database.
 
@@ -241,6 +241,14 @@ certificate given up, still valid at the CA.
   unique per issuer and serial since migration 130.
 - A hybrid certificate's partner and a SCEP request's profile are found by
   name.
+
+### Certificate and CA ids (3.10)
+
+Audit entries name a certificate or a CA by its id. Since 3.10 ([#503](https://github.com/NeySlim/ultimate-ca-manager/issues/503)) an archive carries the id of each certificate and CA, and a replacing restore gives them back their archived ids when the audit log after the restore is the archive's, or when the archive was taken from this very database: their [history](Audit-Logs) stays theirs. An archived id already held here by another row, or one this database never handed out, is not taken back: the row gets a new id and the **To do** list says so.
+
+- Restored audit entries whose id then names another object here, or none, are marked (`foreign_resource`): the history of the object holding that id leaves them out, and the Activity page does not open it from them.
+- After a restore, a new user, certificate, CA, template, SSH CA, SSH certificate or SSH host never takes an id the restored audit entries name.
+- Archives written before 3.10 are still restored, their certificates and CAs taking new ids as before. UCM 3.9 restores a 3.10 archive, ignoring those ids and the mark.
 
 ### Archives from older versions
 

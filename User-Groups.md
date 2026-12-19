@@ -1,6 +1,6 @@
 # User Groups
 
-**Version:** 3.7
+**Version:** 3.10
 
 Organize users into groups and grant permissions at the group level.
 
@@ -58,6 +58,7 @@ Group membership **adds permissions on top of the user's role**: when a request 
 - For an administrator (`*`), groups add nothing, since they already have every permission.
 - A group cannot grant what no built-in role below Admin holds, such as `read:private_keys` or `export:audit`; a custom role can. `read:dashboard` (the Overview) is grantable.
 - The grantable set still contains sensitive permissions, for example `write:cas`, `write:settings` (SMTP, webhooks), `read:audit` (read and export the whole audit log), `write:approvals` and `write:key_recovery`. Adding a viewer to a group that grants them gives that viewer operator-level power. Review group permissions and membership changes like role changes.
+- **Scope: CA** limits the permissions marked **CAs** to the CAs checked in the group. Since 3.10 `write:cas`, held on every CA, includes `read:cas` on every CA: a `read:cas` limited beside it is stored as held on every CA, and the editor shows it locked, **Included in Certificate Authorities: Write, on all CAs**. Removing `write:cas` later leaves `read:cas` on every CA. See [Permissions limited to chosen CAs](User-Management#permissions-limited-to-chosen-cas) ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)).
 - Permissions that reach the database by another route (e.g. a restored backup) are filtered against the grantable set at evaluation time as well, so a group can never confer more than it is allowed to.
 
 ## API Access

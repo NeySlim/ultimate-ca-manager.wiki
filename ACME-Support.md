@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 3.9  
+**Version:** 3.10  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -222,6 +222,8 @@ Since 2.243, editing a DNS provider so that its saved credentials would reach an
 #### External CA accounts (v2.181+)
 
 The client manages **multiple external CA accounts**, in **ACME → Upstream CAs** (Let's Encrypt staging/production, Actalis, ZeroSSL, Google Trust Services, HARICA, custom directory URLs) with per-account EAB credentials, registration status and a default selection. Each certificate request picks its CA; the order is **pinned** to that account so renewals stay on the same authority even if the default changes later. Per-account timing (order poll timeout/interval, HTTP timeout, v2.182) accommodates slow authorities.
+
+Each client and proxy order records the environment of its CA account: **Staging** or **Production** for the exact Let's Encrypt directory URLs, **Custom CA** for any other CA (`environment` `staging`, `production` or `custom` in the API, and in the `?environment=` filter of `GET /api/v2/acme/client/orders`). Before 3.10 the order list, the order panel and the certificate history showed an order on another CA as Staging or Production ([#507](https://github.com/NeySlim/ultimate-ca-manager/issues/507)); the upgrade corrects the existing proxy orders whose account still exists, and a restore corrects those of an older archive. In a cluster, a node still on 3.9 may store the former value until it is updated.
 
 Since v2.210, **several accounts may share the same CA directory URL** (#276), e.g. two Let's Encrypt production accounts with distinct contact emails for administrative separation (useful alongside dns-persist-01, where the `_validation-persist` TXT record binds a domain to one account URI). The account row, not the URL, is the identity, and URL-based lookups resolve to the default account. An **empty Directory URL** field creates a Let's Encrypt Production account.
 
