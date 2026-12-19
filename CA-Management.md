@@ -194,7 +194,7 @@ Every install of a CA certificate (the upload on the CA, the CA and certificate 
 - **An offline CA** takes no certificate and no key: `409` `ca_offline` (Smart Import fails the import). Restore the CA first.
 - **A CA changed meanwhile** by another request: `409` `ca_key_changed` or `ca_changed`, and nothing is written.
 
-Taking a CA offline (`409` `ca_key_changed`) or back online (`ca_changed`), **Renew via CSR** (`ca_changed`) and **Convert to cross-certificate** (`changed`) also decide on the locked CA and answer `409` when it changed meanwhile, so a certificate installed during a conversion is no longer lost. A database deadlock while installing a CA certificate, taking a CA offline or back online, or renewing its CSR answers `409` (try again) instead of `500`.
+Taking a CA offline (`409` `ca_key_changed`) or back online (`ca_changed`), **Renew via CSR** (`ca_changed`) and **Convert to cross-certificate** (`changed`) also decide on the locked CA and answer `409` when it changed meanwhile, so a certificate installed during a conversion is no longer lost. A database deadlock answers `409` (try again) instead of `500`.
 
 ### Renewal (same key)
 Use **Other actions** > **Renew via CSR** on the active CA: UCM re-issues a CSR **from the same key** (the SKI stays stable, so issued certificates keep chaining correctly), you have it signed externally again, then upload the new certificate through the same **Upload certificate** action. Validity extends in place.
