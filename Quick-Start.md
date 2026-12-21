@@ -182,7 +182,8 @@ Modules → Protocols → SCEP, Configuration view
 ├─ Issuing CA: My Company Issuing CA
 └─ Save
 
-"Challenges of the authorities" view: copy the challenge password of that CA
+"Challenges of the authorities" view: open the CA, then Regenerate (a CA has no challenge until
+then), then Show or Copy the challenge password
 ```
 
 **SCEP URL** (global endpoint):

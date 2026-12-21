@@ -134,8 +134,8 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 3. **Incorrect challenge password**
    ```
    The challenge is generated per CA in Modules → Protocols → SCEP,
-   "Challenges of the authorities" view. Copy it from there: it is not
-   free-text, and it is regenerated (invalidating the previous one)
+   "Challenges of the authorities" view. Regenerate it there if the CA has none, then copy it: it is
+   not free-text, and it is regenerated (invalidating the previous one)
    on demand.
    ```
 

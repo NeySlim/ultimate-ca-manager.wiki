@@ -687,7 +687,7 @@ Certificates are not deleted automatically, except expired revoked ones when **A
 
 ```
 1. Modules → Protocols → SCEP, Configuration view: enable SCEP
-2. Select the issuing CA, then copy its challenge password
+2. Select the issuing CA, Regenerate its challenge (a CA has none until then), then copy it
    ("Challenges of the authorities" view)
 3. Point your MDM's SCEP payload to:
    https://<server>:8443/scep/pkiclient.exe
