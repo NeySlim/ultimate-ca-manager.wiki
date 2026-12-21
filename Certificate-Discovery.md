@@ -526,7 +526,7 @@ Since 3.8 each discovered certificate carries `protocol`, the protocol it was re
 
 **Watch the expiry dates**: Set up a scheduled analysis for your critical infrastructure, turn on its expiring certificates notification, and sort Found certificates by **Expires** to catch certificates before they expire.
 
-**Review certificates unknown to UCM**: They may indicate shadow IT, forgotten services, or certificates issued outside of UCM. Investigate and either import them into UCM or document why they exist.
+**Review certificates unknown to UCM**: They may indicate shadow IT, forgotten services, or certificates issued outside of UCM. Investigate and document why they exist, or issue or import a replacement certificate through the usual UCM routes. Discovery itself has no action that imports a found certificate.
 
 **Check scan errors**: Don't ignore the **In error** tab. A TLS or SNI failure often means a service has changed or needs its host name. Use **Retry all errors** after fixing underlying issues.
 
