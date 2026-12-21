@@ -1,6 +1,6 @@
 # System Configuration
 
-**Version:** 3.7
+**Version:** 3.11
 
 ## Overview
 
@@ -72,6 +72,7 @@ See [Themes](Themes).
 - The applied certificate is followed: when it is renewed (auto-renewal included) the HTTPS files are rewritten and the TLS listener reloads, without restarting the service or the container (a rolling restart in HA). **Renewed, not served yet** shows while the listener still presents another certificate than the one on disk
 - **Bound certificate** names the certificate followed, with **Stop following renewals**. When the bound certificate was renewed without its key (by EST, SCEP or WSTEP), the section says so and offers to open or select the renewed certificate once UCM holds its key
 - The picker lists short-lived certificates too; a revoked or expired certificate is refused
+- **Name check** (3.11): choosing a certificate checks its names against the address this interface is reached by, the Base URL, `UCM_FQDN` and `FQDN`. A name not covered is named under the selector (**This certificate does not cover** *names*), and applying asks a second confirmation, **Certificate does not match this server's name**, with **Apply anyway**; it warns that browsers will refuse the connection with no option to continue when HSTS is on. The apply itself refuses nothing for a name. API: `GET /api/v2/system/https/name-check?cert_id=N` (`admin:system`) gives the same answer, and `POST /api/v2/system/https/apply` returns it as `data.name_check`
 - In HA the certificate is stored in the database and every node serves it
 
 ### Backup

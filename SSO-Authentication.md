@@ -1,6 +1,6 @@
 # SSO Authentication
 
-**Version:** 3.7
+**Version:** 3.11
 
 UCM supports three Single Sign-On protocols, one provider of each, all configured from **Settings → SSO**:
 
@@ -12,7 +12,7 @@ Each protocol shares the same provisioning, role mapping, and audit logic.
 
 ![Settings, SSO: one provider per type](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/settings-sso.png)
 
-**Configured Providers** lists the three types, each with its state and its actions: test, enable or disable, edit (**Edit SSO Provider**) and delete. The database holds one provider per type: a second LDAP, OIDC or SAML provider is refused.
+**Configured Providers** lists the three types, each with its state and its actions: test, enable or disable, edit (**Edit SSO Provider**) and delete. The database holds one provider per type: a second LDAP, OIDC or SAML provider is refused. Since 3.11 a type with no provider offers **Configure**, and a disabled provider **Resume setup**: see [Setup assistant](#setup-assistant-311).
 
 ![Edit SSO Provider: an OIDC provider with its preset and connection](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/sso.png)
 
@@ -111,6 +111,8 @@ Enable **Sync role from SSO on each login** on the provider to make UCM re-evalu
 |---|---|
 | Off (default) | Role is set on creation, then preserved across logins. Manual UCM changes are kept. |
 | On | Role is recomputed from IdP groups/claims on every login. Manual UCM changes are overwritten. With rules set, a user no rule matches is refused rather than kept with the stored role. |
+
+**The last active administrator keeps the role** (3.11). Before, the role sync could demote the last active administrator and leave the installation without one. A sign-in whose rule would take the admin role from the only active administrator now succeeds and keeps that role, and records `role_change_skipped` in the audit log, with the provider, the mapped role and the reason `last_active_admin`. An administrator removed from the admin group at the IdP stays an administrator of UCM while they are the only one: create a second administrator, and the rule applies at their next sign-in. The sign-in test, in the setup assistant and on the provider page, reports the case as **(kept: last active administrator, the rule gives** *role***)**, and the setup assistant names the account.
 
 ### Custom roles in the mapping
 
@@ -235,6 +237,18 @@ Check that the IdP clock is within five minutes, and that the SP entity ID, ACS 
 
 ---
 
+## Setup assistant (3.11)
+
+**Configure**, on a type that has no provider yet (it needs `admin:system`), connects an OIDC, SAML or LDAP provider in one dialog, **Connect an identity provider**, in five steps. The provider stays disabled until the last one. **Resume setup**, on a disabled provider (`write:sso`), takes it back at the **Exchange** step, or where the dialog stood. Each **Next** saves its step: what a step saved stays saved if you close the dialog, which leaves the provider disabled.
+
+1. **Type**: **OpenID Connect** (presets **Microsoft Entra ID**, **Google**, **GitHub**, or **Other (Keycloak, Authentik…)**), **SAML 2.0** (identity provider values **From the metadata URL** or **Typed by hand**) or **LDAP / Active Directory** (**Active Directory**, **OpenLDAP** or **Other**). A preset fills the addresses, scopes and attributes of that provider; a Google or GitHub provider starts with account creation off. **Use the full form** opens **Edit SSO Provider**, for request signing, several Entra tenants, enforced two-factor authentication and the default provider. Nothing is saved at this step.
+2. **Exchange**: **To declare at the provider**, the values UCM gives (the **Redirect URI** for OIDC; the **SP Metadata XML URL**, **SP Entity ID**, **Assertion Consumer Service (ACS) URL** and **SP Single Logout URL** for SAML; nothing for LDAP, where a read-only service account is enough), then **To copy from the provider**, the values you enter (client ID and secret, and for Entra the **Directory (tenant) ID**, which composes its URLs; the IdP metadata URL with **Fetch**, or its entity ID, SSO URL and certificate; the LDAP server, bind account, base DN, user and group search). **Next** saves the provider, disabled, then tests it: the authorization address answers, the certificate reads, or the service account binds and the base reads. A failed test offers **Fix** or **Continue anyway**.
+3. **Trial**: a real sign-in on the saved provider while it is still disabled. For OIDC and SAML, **Test sign-in** opens the provider in a new window, where you sign in with an account that should get into UCM; the report is the one of [Test sign-in](#test-sign-in-oidc-and-saml), and creates no account and opens no session. For LDAP, name a directory user under **User to try**: UCM binds with the service account and reads that user and their groups. **Continue without a successful trial** skips it.
+4. **Roles**: the **Groups received** by the trial, each with **Add a rule**, which adds a role mapping rule for that group; the **Default Role** (or **None: refuse whoever no rule matches**), **Create accounts at the first sign-in** and **Sync the role at each sign-in**. **Next** saves them.
+5. **Activation**: a summary (type, name, trial result, rules, default role, role sync), the trial again with these roles (recommended for OIDC and SAML, since it shows the role each account will get), and **Activate**, which enables the provider: it then appears on the sign-in page. A confirmation is asked first when the trial shows an administrator losing that role at their next sign-in, when no trial succeeded, when the trial cannot tell whether role sync changes an existing account's role, or when no role rule is set.
+
+**Finish** is offered once the provider is enabled.
+
 ## Test sign-in (OIDC and SAML)
 
 **Test sign-in**, beside **Test Connection** on a saved OIDC or SAML provider, enabled or not, opens the IdP in a new window where you sign in with the identity to try. The IdP returns to the login's own redirect URI or ACS URL, so nothing more is registered at the IdP, and UCM runs the login's checks unchanged. The provider screen then shows:
@@ -256,6 +270,7 @@ All SSO events are logged to the audit log:
 - `login_success`: user logged in (details record the SSO provider)
 - `login_failure`: login refused (bad credentials, no role mapped, account disabled, verification failure, a username or email conflict, groups that could not be read, etc.)
 - `role_change`: role updated (e.g. by **Sync role from SSO on each login**)
+- `role_change_skipped`: the role sync left the last active administrator's role in place (3.11)
 - `sso_sign_in_test`: a Test sign-in, with its verdict
 - `sso_provider_created` / `sso_provider_updated` / `sso_provider_deleted`: provider configuration changes
 - `user_sso_attach` / `user_sso_reset` / `user_sso_detach`: providers attached to or detached from an account

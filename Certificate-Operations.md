@@ -1,6 +1,6 @@
 # Certificate Operations Guide
 
-**Version:** 3.10
+**Version:** 3.11
 
 Complete guide to certificate lifecycle management in UCM.
 
@@ -157,6 +157,23 @@ A writer of certificates adds, edits or removes a plain-text comment of up to 4,
 
 ---
 
+## Values strict X.509 readers refuse (3.11)
+
+Go and newer releases of the Python cryptography library refuse to read a certificate carrying some values that older UCM versions wrote. Since 3.11 UCM no longer issues them:
+
+- A subject e-mail address or domainComponent that is not ASCII (IA5String), and a serialNumber off the PrintableString alphabet, are refused on every issuance path, a request already waiting for approval included: a `400` from the API (`POST /api/v2/certificates`, CSR generation), the protocol's own error from ACME (`badCSR`), EST (`400`), SCEP (`badRequest`) and WSTEP (SOAP fault). A protocol renewal of the same subject keeps a serialNumber stored as a readable UTF8String
+- Sign CSR, ACME, EST, SCEP and WSTEP also refuse a CSR with an empty subjectAltName, a non-ASCII e-mail address, URI or DNS name in it, an extension that cannot be read or is requested twice, or an x400Address or ediPartyName name, with a readable reason
+- Internationalized e-mail addresses (RFC 9598) are not supported: write the domain in its A-label form (`xn--`)
+
+**Certificates already stored with such values.** UCM 3.11 still reads, serves and revokes them, but renew or reissue them before a future release of the cryptography library stops reading them. With `read:settings`, the **Automation health** card of the [Overview](Dashboard) counts them under **Strict X.509 readers** (*N* **stored certificates to renew or reissue**); `GET /api/v2/dashboard/health` lists them with their defects in its `strict_readers` witness, and the service logs their count and refids once at start. The count covers every stored row, revoked, expired and archived ones included: after a reissue the old certificate stays counted until it is deleted.
+
+- A certificate whose only defect is an empty subjectAltName renews without that extension
+- One with a non-ASCII value in its subject or subjectAltName cannot be renewed in place (`400` with the reason; auto-renewal reports the failure): issue a new certificate with an ASCII value
+- A CA listed there is affected itself, since every certificate it issues names it as issuer: its CSR renewal, serial reissue and cross-signing are refused with the reason, as are its SCEP RA and EST key generator certificates. Plan a new CA and move its certificates to it
+- The renewal of an OCSP responder certificate whose subject carries such a value is refused the same way
+
+---
+
 ## Conformance Linting (v2.170+)
 
 The **Lint** action in the ⋯ menu of a certificate runs it through standards linters and shows structured findings. The Lint action is **informative only**. A CA in CA/Browser Forum mode, however, lints every certificate with pkilint before signing and refuses one that fails.
@@ -279,6 +296,8 @@ When a device re-enrols through SCEP, EST or ACME, the previous record is kept a
 - **Run now** (Settings › Auto-Renewal) also reports the expiring certificates it left alone and why: not yet in the last third of their lifetime, private key not held by the server, or source not selected (since v2.238), or too short
 - The 12-hour pass does not renew a certificate whose lifetime is under 36 hours: it renews through its protocol
 - **Sources** (Settings › Auto-Renewal): the scheduler renews certificates whose private key the server holds. The default sources are `manual` (issued from the form or a signed request), `scep`, `acme` and `est` (enrolments with a server-generated key); devices holding their own key renew through their protocol (since v2.228)
+- A certificate without a stored source, shown as `manual`, renews as a manual one since 3.11 (before, it was never renewed automatically), and the Overview's manual-renewal queue lists it
+- **Approved requests** (`approval` in `renewal_sources`, 3.11, [#510](https://github.com/NeySlim/ultimate-ca-manager/issues/510)): a certificate issued by an approved request renews automatically once this source is selected. It is not among the default sources. Its automatic renewal asks for approval only under a policy that governs renewals; an issuance-only policy does not hold it
 - Under a policy that governs renewal and requires approval, the scheduler queues the renewal instead of performing it (since 2.243); a certificate revoked since the listing, or holding a key FIPS mode refuses, is recorded as failed instead of queued
 - Certificates the ACME client obtained from an external CA renew through their order (see [ACME order renewal](ACME-Support#order-renewal-v2249)). Since v2.251 that renewal also writes into the existing record, which keeps its id and refid, and emits `certificate.renewed`; certificates earlier renewals imported as new rows stay in the inventory until archived or deleted by hand
 - A certificate whose renewal is **queued for approval** is left to that decision, as long as it can come before the certificate expires; a certificate an operator renewed during the batch is not renewed a second time, and one deleted during the batch is skipped (since v2.228)

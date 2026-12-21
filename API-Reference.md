@@ -1,6 +1,6 @@
 # REST API Reference
 
-**Version:** 3.10
+**Version:** 3.11
 
 Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: [docs/API_REFERENCE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md) in the repository describes them all. Each instance also serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, which list every `/api/v2` route with its methods and path parameters; bodies and answers are described here and in docs/API_REFERENCE.md.
 
@@ -999,6 +999,8 @@ GET /api/v2/dashboard/revocation?limit=10       # CRL state of the active CAs
 
 Computed in SQL. Each counter carries a `filter_hint`: query parameters of `GET /api/v2/certificates` that reproduce it exactly. A `days` outside its range answers `400`.
 
+Since 3.11 `GET /api/v2/dashboard/health` carries, for a caller holding `read:settings`, the `strict_readers` witness: the stored certificates and CAs that strict X.509 readers refuse (non-ASCII e-mail address or domainComponent, empty or non-ASCII subjectAltName), listed with their defects. See [Certificate Operations](Certificate-Operations#values-strict-x509-readers-refuse-311).
+
 ---
 
 ## CRL & OCSP Endpoints
@@ -1455,7 +1457,7 @@ curl -sk -b cookies.txt \
 }
 ```
 
-`challenge_validity` is in **hours** (1 to 720, default 24); `time_skew_minutes` is 1 to 1440. Per-profile SCEP URLs are `/scep/<profile>/pkiclient.exe` (see [SCEP Server](SCEP-Server)).
+`challenge_validity` is in **hours** (1 to 720, default 24); `time_skew_minutes` is 1 to 1440. Per-profile SCEP URLs are `/scep/<profile>/pkiclient.exe` (see [SCEP Server](SCEP-Server)). Since 3.11 the answer gives `auto_approve_blocked` when auto-approval is on toward a CA without a challenge.
 
 ### Update SCEP Configuration
 
@@ -1472,6 +1474,8 @@ curl -sk -b cookies.txt \
   "challenge_validity": 24
 }
 ```
+
+Since 3.11, turning `auto_approve` on, or changing `ca_id` while it is on, toward a CA without a challenge answers `400` with `details.reason` `scep_challenge_required`, unless `UCM_SCEP_ALLOW_NO_CHALLENGE` is set. The same reason refuses a profile created or changed into auto-approval with no challenge and no Intune validation; such a profile saved before carries `enrollment_blocked` `no_challenge`.
 
 ### List SCEP Requests
 
@@ -1839,7 +1843,8 @@ PATCH  /api/v2/windows-profiles/settings
 
 - A profile holds its `realm`, issuing and policy CAs (`issuing_ca_refid`, `policy_ca_refid`), templates (`template_ids`), AD connector (`connector_id`), `allowed_ad_group`, keytab and `validity_days`; `policy_id` and `policy_oid_root` are read-only and never change with the CA.
 - `state` filters on `complete`, `keytab_missing`, `connector_failing` or `disabled`; `sort_by` takes `name`, `realm`, `created_at`, `status`.
-- One profile is the default (`is_default`), which alone serves the UsernamePassword binding and takes `xcep_username`, `xcep_password`, `wstep_username` and `wstep_password`. It cannot be deleted, and neither can a profile through which valid certificates were issued (409): disable it instead.
+- One profile is the default (`is_default`), which alone serves the UsernamePassword binding and takes `xcep_username`, `xcep_password`, `wstep_username` and `wstep_password`. It cannot be deleted while another profile remains, and a profile through which valid certificates were issued cannot be deleted at all (409): disable it instead. Since 3.11 the default profile is deleted when it is the last one and no valid certificate was issued through it ([#511](https://github.com/NeySlim/ultimate-ca-manager/issues/511)).
+- `GET /api/v2/windows-profiles/withdrawal` (`read:xcep`, 3.11) gives the number of profiles, whether a switch or the SPN is left (`settings_left`), and the templates still flagged for Windows enrollment (`templates_flagged`, and `templates` with `read:templates`). `POST /api/v2/windows-profiles/withdrawal` with `{"template_ids": [...]}` (`write:xcep`, `write:wstep` and `write:kerberos`, plus `write:templates` for templates) turns off XCEP, WSTEP and Kerberos, clears the SPN and the Windows flags of the templates named, once no profile remains (`409` otherwise).
 - Each keytab entry must be `HTTP/<SPN host>@<realm of the profile>`; a keytab merged for several realms is refused. UCM composes the file the Kerberos acceptor reads from every profile's keytab.
 - Passwords and keytabs are never returned, only `*_password_set` and `keytab_set`.
 

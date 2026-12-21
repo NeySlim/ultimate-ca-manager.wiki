@@ -1,6 +1,6 @@
 # Overview (Dashboard)
 
-**Version:** 3.7
+**Version:** 3.11
 
 ## Overview
 
@@ -26,7 +26,7 @@ The strip at the top holds four figures. Pointing at a figure or focusing it sho
 | Card | What it shows |
 |------|---------------|
 | **To handle** | The interventions by urgency, critical first, six shown and *Show the others* for the rest. Each row gives the name and its type, the cause, a short delay with the exact date under it, and a button: **Renew**, **Retry** or **Publish now** where UCM can act, **Review**, **View the CA** or **Open** otherwise. Chips filter by type (Renewals, ACME failures, Requests, CRL, Authorities, Deployments) with their totals; what only needs watching is folded apart |
-| **Automation health** | Per protocol (ACME, SCEP, EST) the last operation, 30 days of bars and the success rate; then pills for the TSA signer, the scheduler and, with `read:settings`, email, webhooks and auto-renewal |
+| **Automation health** | Per protocol (ACME, SCEP, EST) the last operation, 30 days of bars and the success rate; then pills for the TSA signer, the scheduler and, with `read:settings`, email, webhooks, auto-renewal and, since 3.11, **Strict X.509 readers**: the stored certificates and CAs that strict X.509 readers refuse, to renew or reissue (see [Certificate Operations](Certificate-Operations#values-strict-x509-readers-refuse-311)) |
 | **Issuances by source** | Certificates issued and renewed per UTC day over 7, 30 or 90 days, stacked by source (ACME, SCEP, EST, WSTEP, import, manual), with the total, its gap with the period before and the automated share |
 | **Expiry horizon** | Expirations over 30 days, 90 days or a year, one column per UTC week (automatic renewals below, manual ones hatched above), then a calendar of days; a day or a week opens the Certificates page on that interval |
 | **Compliance** | The average score as a ring with its grade and the grades A+ to F, then one gauge per rule (RSA keys of at least 3072 bits, server validity of 398 days at most, safe signature hash, complete chain, private key kept in UCM); a rule opens the list of its gaps |
@@ -59,7 +59,7 @@ The cards reload on their own when certificates or CAs change (live events over 
 
 ## Actions
 
-**Issue** in the header opens the certificate form (for who may write certificates). The search (Ctrl K) also runs *Issue New Certificate*, *Create New CA* and *Upload CSR*.
+**Issue** in the header opens the certificate form (for who may write certificates). The search (Ctrl K) also runs *Issue New Certificate*, *Create New CA* and *Upload CSR*, and since 3.11 *Set up a PKI*, listed before *Create New CA* for whoever holds `write:cas` and `read:settings` (see [CA Management](CA-Management#set-up-a-pki-311)).
 
 ## API
 

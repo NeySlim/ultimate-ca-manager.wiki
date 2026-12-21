@@ -24,7 +24,7 @@ Open **Authorities** in the top bar. The page opens on the **Trust hierarchy**: 
 
 - **Tabs** filter the authorities: **All**, **Roots**, **Intermediates**, **Expired**, and **Offline**, **Revoked** or **Awaiting certificate** when there are some. The search field matches the name, the common name and the subject.
 - **Hierarchy** / **List** switches between the tree and a flat list.
-- The header offers **Chain Repair**, **Read the hierarchy** (a short explanation of the tree), **Import** (Smart Import) and **Create CA**. The chain repair strip shows by itself when there is something to repair.
+- The header offers **Chain Repair**, **Read the hierarchy** (a short explanation of the tree), **Set up a PKI** (see [below](#set-up-a-pki-311)), **Import** (Smart Import) and **Create CA**. The chain repair strip shows by itself when there is something to repair.
 - Selecting a CA opens its panel beside the tree (see [Viewing CA Details](#viewing-ca-details)).
 
 ### CA selectors (since 3.8)
@@ -35,13 +35,26 @@ This applies to the parent CA of **Create CA**, the signing CA of **Cross-sign**
 
 ---
 
+## Set up a PKI (3.11)
+
+**Set up a PKI** creates a root and an issuing CA in one four-step dialog, and turns on CRL, OCSP and AIA on the root before the issuing CA is signed, so that the issuing CA's certificate carries them. It is in the header of the Authorities page and in its empty state, and the command palette (`Ctrl K`) lists it before **Create New CA**. It needs `write:cas` and `read:settings`; without `read:settings` those entries open the full **Create CA** form instead. Each **Next** saves its step: what a step saved stays saved if you close the dialog, and reopening it resumes where it stood.
+
+1. **Address**: the protocol address that starts the CRL, OCSP and AIA pointers written into certificates (`/cdp/<CA>.crl`, `/ocsp`, `/ca/<CA>.cer`). Clients must reach it over plain HTTP. An administrator can set it here (**Protocol address (http://)**, a global setting for every CA) and **Check the address** from the server (DNS and HTTP).
+2. **Root**: use an existing root that can sign, or create one (**Common name (CN)**, **Organization (O)**, **Country (C)**, **Key Algorithm**, RSA 3072 by default when the policies allow it, and **Validity Period**, 10 years by default). Under **Pointers of the root**, **Revocation list (CRL)**, **OCSP** and **AIA (CA issuer)** are ticked; **Next** creates the root if needed and turns on the pointers it does not publish yet. The dialog never turns a pointer off. A root in CA/Browser Forum mode, a CA on an HSM, a CA signed by an external CA or advanced settings go through the full form (**Open the full form**).
+3. **Issuing CA**: use an existing issuing CA under that root, or create one (same fields, the root's organization, country and key algorithm proposed, 5 years by default and never beyond the root's end), with the **Pointers in the certificates it will issue**. **Next** first checks that the root still publishes the pointers asked for, then creates the issuing CA, turns its pointers on and, with `write:crl`, produces the first CRL of both CAs.
+4. **Check**: what the issuing CA's certificate actually carries, read from its extensions, each pointer marked **Present**, **HTTPS** (an `https://` address, which clients would need TLS to check), **Missing** (an issuing CA signed before the root published the pointer: only a new issuing CA will carry it) or **Not requested**; the pointers of the certificates it will issue; the CRL state of both CAs; and links to **Issue a certificate**, **Turn on a protocol** and **Take the root offline**, with what to do first (a long CRL validity and a delegated OCSP responder for the root, see [CA Offline Mode](CA-Offline-Mode)).
+
+**Finish** closes the dialog and selects the issuing CA. A root or issuing CA created by the dialog stays created if a later step fails; a retry reuses it instead of creating a second one.
+
+---
+
 ## Creating a New CA
 
 ### Step 1: Open the creation form
 
 1. Login to UCM web interface
 2. Open **Authorities** in the top bar
-3. Click **Create CA** (or search `Ctrl K` and run **Create New CA**)
+3. Click **Create CA** (or search `Ctrl K` and run **Create New CA**). For a root and an issuing CA with their pointers in one go, use [Set up a PKI](#set-up-a-pki-311)
 
 ### Step 2: Configure CA Details
 
@@ -135,7 +148,7 @@ UCM can keep a CA's private key inside an HSM provider so it never touches the U
 1. Open **Authorities** and click **Create CA**
 2. Fill in the DN, validity, type as usual
 3. Under **Key Storage**, select **HSM**
-4. Pick the **HSM Provider** from the dropdown
+4. Pick the **HSM Provider** from the dropdown. Since 3.11 every provider is listed with its state: one never tested since its creation or last change, or whose last test failed, is marked **not tested** or **last test failed** and says why; with `write:hsm`, **Test Connection** tests it from the form. Before, such a provider was left out and the form said no provider was connected. **Use a key from the HSM** and the SSH CA creation form list them the same way
 5. Choose the **HSM Key**:
    - **Generate new key**: UCM creates a fresh key in the HSM. Provide a **Key label** (letters, digits, underscore and dash, e.g. `ucm-root-2026`) and pick the **HSM Key Algorithm** (RSA 2048/3072/4096 or EC P-256/P-384/P-521; Brainpool on PKCS#11 only; ML-DSA on PKCS#11, OpenBao and Google Cloud KMS, the last not yet run against the real service). Since v2.249 a label OpenBao or Azure Key Vault already holds is refused with 409 instead of being adopted, and a key generated for a CA whose creation then fails is removed again where the provider allows it.
    - **Use existing key**: pick an unused signing key already present in the HSM.

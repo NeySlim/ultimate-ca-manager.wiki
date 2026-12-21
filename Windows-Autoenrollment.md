@@ -1,6 +1,6 @@
 # Windows Autoenrollment (MS-XCEP / MS-WSTEP)
 
-**Version:** 3.7 (introduced in 2.207)  
+**Version:** 3.11 (introduced in 2.207)  
 **Status:** ✅ Production Ready  
 **Specs:** [MS-XCEP](https://learn.microsoft.com/openspecs/windows_protocols/ms-xcep/), [MS-WSTEP](https://learn.microsoft.com/openspecs/windows_protocols/ms-wstep/)
 
@@ -37,7 +37,7 @@ In UCM 3.0 Phare the configuration is organized in **enrollment profiles**, one 
 
 > **Warning: enabling WSTEP caps TLS at 1.2 for the whole HTTPS listener (8443).** Browsers, ACME, SCEP, EST and the API on that port lose TLS 1.3 while WSTEP is enabled. Switching WSTEP reloads the TLS listener without stopping the service or the container (a rolling restart of the nodes in [High Availability](High-Availability)). See [Windows Interop Notes](#windows-interop-notes).
 
-The Kerberos availability check requires the actual `gssapi` backend, not just an importable `spnego` package: XCEP never advertises, and clients never attempt, a Kerberos binding that would fail at request time.
+The Kerberos availability check requires the actual `gssapi` backend, not just an importable `spnego` package: XCEP never advertises, and clients never attempt, a Kerberos binding that would fail at request time. Since 3.11 the library also reads as missing with the `gssapi` module but without `krb5` (both come with `pyspnego[kerberos]`), or with a `gssapi` build lacking a function pyspnego uses; before, it read as present while every Kerberos request was refused with 401. The shared settings and the **Add a forest** assistant say so.
 
 **FIPS mode.** The Kerberos binding is served in [FIPS mode](FIPS-Mode) only when the Kerberos library (`libk5crypto`) uses the system OpenSSL in FIPS mode and can derive the AES-SHA1 keys of Active Directory, as on RHEL with the `FIPS:AD-SUPPORT` crypto subpolicy (the readiness check may still warn about how KRB5KDF is served). Elsewhere, the `-fips` Docker image included, both Kerberos endpoints answer 503, the policy stops offering the binding and the FIPS readiness check lists the profiles concerned under `kerberos.acceptor_outside_fips`: renew those clients over the Certificate policy URL and enroll them the first time over the Username/Password binding.
 
@@ -68,7 +68,7 @@ When XCEP is on, the tab also shows the **Enrollment Policy URLs** (Username/Pas
 | Profile name | Unique name, up to 100 characters |
 | Kerberos realm | In capital letters exactly as the KDC writes it (`CORP.EXAMPLE`): a KDC compares realms character by character. Two profiles cannot hold the same realm |
 | Enabled | A disabled profile refuses the machines of its realm. Its keytab stays served, so the refusal is made and audited by realm |
-| Default profile | Offered only while no profile is the default. The default profile serves the Username/Password binding and holds its accounts; it cannot be deleted (disable it instead) |
+| Default profile | Offered only while no profile is the default. The default profile serves the Username/Password binding and holds its accounts; it cannot be deleted while other profiles remain (disable it instead) |
 | AD connector | The connector that resolves the requesters of this realm. A connector whose domain differs from the realm is flagged |
 | Issuing CA | CA that signs the certificates of this profile |
 | Policy CA | CA whose identity the policy announces; **Same as the issuing CA** by default |
@@ -81,13 +81,23 @@ When XCEP is on, the tab also shows the **Enrollment Policy URLs** (Username/Pas
 | Keytab | The keytab of this realm, uploaded with the profile (max 256 KB). Before saving, the editor lists the entries of the selected file by realm; a file with an entry outside the profile's realm is refused (400), as is a keytab merged for several realms |
 | Setup Checklist | What this profile still lacks: realm set, issuing CA chosen, keytab uploaded, AD connector reachable (when one is chosen), realm matching the domain of the connector, at least one template that allows autoenrollment, profile enabled |
 
-The default profile and a profile with valid issued certificates cannot be deleted. The certificate list and detail name the profile that issued each certificate.
+A profile with valid issued certificates cannot be deleted (a held certificate counts as valid): disable it, or revoke them first. The default profile cannot be deleted while other profiles remain. Since 3.11 ([#511](https://github.com/NeySlim/ultimate-ca-manager/issues/511)) the default profile is deleted when it is the last one and no valid certificate depends on it; before, it could never be deleted, so the profile and its connector stayed for good. Once no profile remains, Windows enrollment can be [withdrawn](#withdrawing-windows-enrollment-311). The certificate list and detail name the profile that issued each certificate.
 
 API: `/api/v2/windows-profiles` (list, create, change, delete), `/api/v2/windows-profiles/{id}/keytab` and `/api/v2/windows-profiles/settings`; see [API Reference](API-Reference).
 
 ### Settings → Active Directory
 
 The AD connectors; see [Active Directory connectors](#active-directory-connectors) below.
+
+### Add a forest (3.11)
+
+**Add a forest**, under the profile list of **Settings → Windows Autoenrollment** (and in its empty state), sets up one Active Directory forest in one dialog, **Add an Active Directory forest**. It needs `write:xcep`, `write:kerberos` and `read:kerberos`, and is unavailable while the shared settings hold unsaved changes. Each **Next** saves its step: what a step saved stays saved if you close the dialog, and reopening it resumes where it stood. It does what the manual steps [below](#setting-up-a-forest-step-by-step) do:
+
+1. **Settings** (shared by every forest): **Policy Discovery (XCEP)**, **Certificate Issuance (WSTEP)** (which caps TLS at 1.2 on the HTTPS port) and **Kerberos / SPNEGO**, and the **Service host name**, the DNS name the stations reach UCM by, saved as the SPN `HTTP/<host>` for every forest. It cannot be an IP address, and once forests use it, it is changed in the shared settings only. **Next** is disabled while the Kerberos library is missing; the step shows how to install it, with **Check again**.
+2. **AD connector**: use an existing connector or add one (domain controllers, LDAPS, base DN, bind account). **Next** tests it; a failed test offers **Fix** or **Continue anyway**. The realm of the connector, read from the DC components of its base DN, becomes the realm of the profile.
+3. **Profile**: the profile of the realm (a profile already serving it is completed): **Profile name**, **Issuing CA**, **Required AD group**, **Templates offered** and, while there is none, **Default profile**. It warns when no active template has autoenrollment on. Validity, policy CA, pinned fields and shared accounts stay in the profile editor.
+4. **Keytab**: commands composed from the service name, the realm and the **Service account (sAMAccountName)** (`svc-ucm` by default), to copy. With **New account (ktpass, on the controller)**, PowerShell on a domain controller as a domain administrator: `New-ADUser` for the account, `setspn -S HTTP/<host> <account>`, `ktpass /out ucm-<REALM>.keytab /princ HTTP/<host>@<REALM> /mapuser <account>@<REALM> +rndPass /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL`, then a check of the SPN and of the account's key version. With **Existing account (ktutil, on Linux)**: `setspn` on the controller, the salt read with `kinit` on a Linux host with MIT Kerberos, then `ktutil` commands built from the key version and the salt you type. Then upload the keytab: the dialog lists its entries first, and refuses an entry for another principal. Delete the keytab file where it was produced: it is worth the password of the account.
+5. **Stations**: a checklist (XCEP, WSTEP and Kerberos on, library present, SPN set, key of the realm served, connector reachable, an autoenrollment template offered, profile enabled, Kerberos served for the profile); the Kerberos policy address the stations use (`https://<host>/ADPolicyProvider_CEP_Kerberos/service.svc`, to change when they go through a proxy); the GPO to set (**Certificate Services Client - Certificate Enrollment Policy** with that address and Windows integrated authentication, **Certificate Services Client - Auto-Enrollment**, and the roots of the issuing CA and of UCM's HTTPS certificate in **Trusted Root Certification Authorities**); and the commands that check a station (`klist get`, `gpupdate /force`, `certutil -pulse`, `Get-Certificate`). Nothing is saved at this step.
 
 ### Setting up a forest, step by step
 
@@ -100,6 +110,12 @@ The AD connectors; see [Active Directory connectors](#active-directory-connector
 7. **Check** from a domain-joined client: `Get-Certificate -Url <Kerberos policy URL> -Template <template>`, or wait for the GPO (see [GPO Client Setup](#gpo-client-setup)).
 
 Computer certificates need a machine template (web server, VPN server, VPN client) with **Allow autoenrollment** in the profile: a template whose subject is built from the user's directory entry is refused to computers.
+
+### Withdrawing Windows enrollment (3.11)
+
+Once no profile remains ([#511](https://github.com/NeySlim/ultimate-ca-manager/issues/511)), **Withdraw Windows enrollment**, under the profile list, turns off XCEP, WSTEP and Kerberos and clears the service principal name; turning WSTEP off lifts the TLS 1.2 cap, and the listener reloads. It is offered while one of these is still on or set, or a template still carries a Windows enrollment flag, and needs `write:xcep`, `write:wstep` and `write:kerberos`. The dialog lists the templates that still carry **Allow autoenrollment** or **Build subject from Active Directory**, all ticked: the ticked ones lose both flags (clearing them needs `write:templates`), and a template whose common name pattern needs **Build subject from Active Directory** is marked **Loses its common name pattern** and loses it too. Untick a template to keep its flags; the section then says how many templates keep one.
+
+API: `GET /api/v2/windows-profiles/withdrawal` (`read:xcep`) and `POST /api/v2/windows-profiles/withdrawal` with `template_ids`, refused with `409` while a profile remains.
 
 ---
 
@@ -183,7 +199,7 @@ Transport-level HTTP authentication per RFC 4559, exactly like IIS Windows Integ
 
 The saved bind password stays with the saved domain controllers, port, TLS settings and bind DN: changing one of them requires typing the password again, both to save and to test.
 
-A connector that profiles use cannot be deleted; the refusal lists them. Changing the domain of a connector's base DN moves the realm of its keytab-less profiles that held the old domain, and refuses the save (409, naming the profile) for a profile that cannot follow, such as one with a keytab. A disabled connector looks nothing up.
+A connector that profiles use cannot be deleted; since 3.11 the refusal, **Connector** *name* **is in use**, links each profile that uses it, to point it at another connector. Changing the domain of a connector's base DN moves the realm of its keytab-less profiles that held the old domain, and refuses the save (409, naming the profile) for a profile that cannot follow, such as one with a keytab. A disabled connector looks nothing up.
 
 API: `/api/v2/ad-connectors`, `/api/v2/ad-connectors/{id}`, `/api/v2/ad-connectors/test`, `/api/v2/ad-connectors/{id}/test` (`read:ad_connector`, `write:ad_connector`).
 
@@ -192,7 +208,7 @@ API: `/api/v2/ad-connectors`, `/api/v2/ad-connectors/{id}`, `/api/v2/ad-connecto
 Windows GPO machine autoenrollment deliberately submits a **subject-less ("naked") CSR** (no CN, no SAN), trusting the CA to build the subject from the directory, the way a real AD CS template configured with "Build from this Active Directory information" does. When a naked CSR arrives on the Kerberos-bound WSTEP endpoint, UCM resolves the authenticated Kerberos principal through the connector of the profile:
 
 - **Machine principal** (e.g. `WIN11$@EXAMPLE.COM`): the subject becomes `CN=<dNSHostName>` of the computer object, and the DNS SAN that dNSHostName. Always on (no template opt-in needed).
-- **User principal**: **opt-in per template** via the **Build subject from Active Directory** flag. The subject becomes the AD user object's own directory-path DN (e.g. `CN=Jane Doe, CN=Users, DC=example, DC=com`), plus the `userPrincipalName` as a UPN `otherName` SAN, matching the shape of a real AD CS-issued User certificate. If the AD `mail` attribute is set, it is added opportunistically as an `E=` RDN and an rfc822Name SAN; a missing email never blocks enrollment.
+- **User principal**: **opt-in per template** via the **Build subject from Active Directory** flag. The subject becomes the AD user object's own directory-path DN (e.g. `CN=Jane Doe, CN=Users, DC=example, DC=com`), plus the `userPrincipalName` as a UPN `otherName` SAN, matching the shape of a real AD CS-issued User certificate. If the AD `mail` attribute is set, it is added opportunistically as an `E=` RDN and an rfc822Name SAN; a missing email never blocks enrollment. Since 3.11 the mail is trimmed before use, and a non-ASCII one is logged and left out, on renewal too; a non-ASCII domainComponent in the requester's directory path refuses the enrollment and is logged (see [Certificate Operations](Certificate-Operations#values-strict-x509-readers-refuse-311)).
 
 If the profile has no connector, no template opted in, or the lookup fails, the request is refused: derivation never fails open. The fault names the directory's reason, whatever the shape of the request: `The certificate subject is built from Active Directory, which found no account for the requester`, `... which found the account but it has no userPrincipalName`, or, when no domain controller answers, `The directory that builds the certificate subject could not be reached`.
 
@@ -392,6 +408,10 @@ tail -f /var/log/ucm/ucm.log | grep -i wstep
 ### "No realm": Kerberos refused on the default profile
 
 After an upgrade from 2.254 that could not name the realm (no connector base DN, no `@REALM` in the SPN, no single-realm keytab), the default profile refuses Kerberos until a realm is set; the Username/Password and Certificate bindings answer as before. Set the realm in capitals in the profile, or upload its keytab. The reason is also in `kerberos_refusal` of `GET /api/v2/windows-profiles/{id}`.
+
+### A ticket under a key version the keytab lacks (3.11)
+
+A keytab made before the last password reset of the service account holds an older key than the KDC's. Since 3.11 a ticket under a key version the keytab lacks is logged as a warning naming both key versions and saying that the keytab is older than the key of the KDC (before, an unexpected error). A ticket for a principal the keytab lacks, or of an older key the client still holds, gets its own warning. Export a new keytab and upload it on the profile.
 
 ### Kerberos clients get a 401 challenge and nothing is audited
 

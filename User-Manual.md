@@ -83,7 +83,7 @@ The help button of the top bar (or `?`) opens the help of the current page in a 
 ### Cards
 
 - **To handle** - The work queue by urgency, with **Renew**, **Retry** or **Publish now** where UCM can act
-- **Automation health** - Per protocol (ACME, SCEP, EST), then the TSA signer, the scheduler, e-mail, webhooks and auto-renewal
+- **Automation health** - Per protocol (ACME, SCEP, EST), then the TSA signer, the scheduler, e-mail, webhooks, auto-renewal and the stored certificates strict X.509 readers refuse (3.11)
 - **Issuances by source** - Per UTC day over 7, 30 or 90 days (ACME, SCEP, EST, WSTEP, import, manual)
 - **Expiry horizon** - Expirations of the next 30 days, 90 days or year
 - **Compliance** - Live certificates by key algorithm and weakness

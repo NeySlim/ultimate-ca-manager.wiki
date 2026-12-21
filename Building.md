@@ -76,7 +76,7 @@ git clone https://github.com/NeySlim/ultimate-ca-manager.git
 cd ultimate-ca-manager
 
 # Or clone a specific release (latest: https://github.com/NeySlim/ultimate-ca-manager/releases/latest)
-git clone --branch v3.10 https://github.com/NeySlim/ultimate-ca-manager.git
+git clone --branch v3.11 https://github.com/NeySlim/ultimate-ca-manager.git
 cd ultimate-ca-manager
 ```
 
@@ -84,11 +84,11 @@ cd ultimate-ca-manager
 
 ```bash
 # Download release tarball
-wget https://github.com/NeySlim/ultimate-ca-manager/archive/refs/tags/v3.10.tar.gz
+wget https://github.com/NeySlim/ultimate-ca-manager/archive/refs/tags/v3.11.tar.gz
 
 # Extract
-tar -xzf v3.10.tar.gz
-cd ultimate-ca-manager-3.10
+tar -xzf v3.11.tar.gz
+cd ultimate-ca-manager-3.11
 ```
 
 ## Build Process

@@ -1,6 +1,8 @@
 # First Steps
 Getting started with Ultimate Certificate Manager after installation.
 
+> Since 3.11 the [setup assistants](Setup-Assistants) cover most of these steps in one dialog each: **Set up a PKI** creates the root and the issuing CA with their CRL, OCSP and AIA pointers, and others set up SCEP, the ACME proxy, deployment to a server, SSO and Windows autoenrollment.
+
 ---
 
 ## Initial Configuration
@@ -71,6 +73,8 @@ Open **Authorities** in the top bar → **Create CA**
 - **Compliance profile** (ANSSI, BSI or EU) and **Key Storage** (local or HSM)
 
 Click **Create CA** to generate your root certificate authority. CRL distribution and OCSP are set up per CA on the **CRL / OCSP** page (**Modules** > **Protocols**).
+
+Or click **Set up a PKI** on the same page: it creates a root and an issuing CA under it, turns on CRL, OCSP and AIA on the root before the issuing CA is signed, and shows what the issuing CA's certificate carries. See [CA Management](CA-Management#set-up-a-pki-311).
 
 ---
 

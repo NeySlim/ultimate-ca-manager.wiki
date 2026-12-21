@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 3.10  
+**Version:** 3.11  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -217,6 +217,10 @@ Since 2.243, editing a DNS provider so that its saved credentials would reach an
 
 **Provider requests** (v2.252): the HTTP API providers no longer follow redirects, so their credentials never reach another host, and a Cloudflare delete the API refuses is reported as a failure instead of a success.
 
+**Loopback ACME CA** (3.11): **Allow loopback ACME CA** (Client settings, `allow_loopback_upstream`, off by default) permits a CA on this machine, such as a colocated Pebble or step-ca. Before 3.11 the connection test, the creation and registration of an account and the directory and proxy upstream URLs of the client settings refused it whatever the setting said; they now follow it, and cloud metadata stays refused. Their refusals carry `details.reason` (`not_https`, `loopback_blocked`, `forbidden_target`, `unresolvable`, `invalid`) and `details.field`, and a loopback refusal names the setting that lifts it.
+
+**Connection tests in your language** (3.11): the proxy setup and SSO setup dialogs and the ACME page give the reason a test failed in the reader's language, followed by the server's or the provider's own answer, instead of a raw code or the server's English text. The domain test (`POST /api/v2/acme/domains/test`) names a TXT record the DNS provider refused to create or delete (`details.reason` `record_create_failed` or `record_delete_failed`, with `details.provider_message`). The labels and help texts of DNS provider credentials are translated too; the API keeps the English text for API clients.
+
 **Preferred chain** (since v2.247): when a CA offers alternate chains, the client follows certbot's rule: it keeps the default chain when the issuer CN of its topmost certificate matches the preferred one, otherwise it takes the first alternate that matches, and falls back to the default chain.
 
 #### External CA accounts (v2.181+)
@@ -379,6 +383,17 @@ ACME Proxy lets internal clients request certificates from a **public CA** (Let'
 
 To stop a proxy endpoint, turn off **Expose via ACME proxy** on its CA account, or clear the account selected for the default path. The global "Enable ACME proxy" switch, which never stopped the proxy, was removed in 2.243.
 
+#### Set up the proxy (3.11)
+
+**Set up the proxy**, in the head of the ACME client views (and in the notice the **Client settings** view shows while no upstream account serves the proxy), sets up the ACME proxy in one dialog, **Set up the ACME proxy**. It needs write access to ACME. Each **Next** saves its step: what a step saved stays saved if you close the dialog, and reopening it resumes where it stood.
+
+1. **DNS provider**: use an existing provider or add one (name, type and API credentials, as in **DNS providers**). A **Manual** provider writes no TXT record and cannot serve the proxy. **Next** saves the provider and tests it; a failed test offers **Fix** or **Continue anyway**.
+2. **Domains**: the zones whose names your clients request certificates for, one per line or separated by commas, and **Allow wildcard certificates** (off by default for DuckDNS, Hurricane Electric and FreeDNS, which hold one TXT value per name). **Next** tests each new zone, then adds the zones that passed; a zone already served by another provider keeps it.
+3. **Upstream CA account**: use an existing account or create one from a preset: **Let's Encrypt (production)**, **Let's Encrypt (staging)**, **ZeroSSL**, **Google Trust Services**, **HARICA** (from its token or directory URL) or another CA by its `https://` directory URL. The dialog reads the CA's directory to show its terms of service and whether it requires External Account Binding (EAB key ID and HMAC key, required for ZeroSSL, Google Trust Services and HARICA). Give a **Contact e-mail** on a public domain and a **Label**, and accept the terms. **Next** tests the CA, creates and registers the account, then makes it serve the proxy: the default path `/acme/proxy/directory` when no account serves it yet, otherwise a path of its own (see [Per-CA proxy endpoints](#per-ca-proxy-endpoints-v2185)).
+4. **Clients**: the **Proxy directory URL** to give your clients (they must trust UCM's HTTPS certificate), and a **certbot**, **acme.sh** or **Traefik** configuration to copy, written for the first zone and the account's e-mail. The UCM proxy publishes the TXT record itself, so these configurations use a DNS hook that does nothing, and the Traefik one turns off its propagation check (see [Client configuration notes](#client-configuration-notes)). When UCM's own ACME server requires EAB, they carry placeholders for a credential of UCM's **EAB** view, not of the upstream CA.
+
+**Finish** closes the dialog and opens **Client settings**. An account created for a CA you then changed in step 3 is named, with **Delete**.
+
 #### Proxy Directory URL
 
 Internal ACME clients should use the proxy directory endpoint:
@@ -403,6 +418,7 @@ For example `.../acme/proxy/letsencrypt-staging/directory` and `.../acme/proxy/z
 - Resource access (authz, challenge, order, certificate) requires a **positive owner match**; challenge-to-order resolution has no approximate fallback and fails closed when the identifier cannot be determined
 - An authorization the upstream CA already reports as valid (a pre-validated or onboarded domain, typically on an EAB-bound account) is passed through untouched, so the client goes straight to finalize (since v2.220); a pending authorization without a dns-01 challenge is still refused, since the proxy automates dns-01 only
 - Proxied calls **cache the upstream directory, finalize URLs, challenge mappings and pool `Replay-Nonce` values**: fewer upstream round-trips per request; all caches are advisory (a miss falls back to the upstream)
+- **The upstream is matched on its full origin** (3.11): an order, authorization or certificate URL must reach the upstream's host on the same effective port (443 when none is written); one naming another port is refused and logged with both ports. An explicit `:443` matches the same URL without it, for the proxy and for redirects of outbound requests, which keep their credentials within one origin. A redirect from https to http on a request to an upstream CA is refused (RFC 8555 §6.1)
 
 #### Upstream fidelity (v2.252)
 

@@ -1,6 +1,6 @@
 # SCEP Server
 
-**Version:** 3.7  
+**Version:** 3.11  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8894](https://datatracker.ietf.org/doc/html/rfc8894)
 
@@ -79,6 +79,21 @@ SCEP automates certificate distribution to devices that can't use interactive en
    - **Serve on plain HTTP** (off by default, v2.252): also answers SCEP on the HTTP protocol port, see [Requirements](#requirements)
 
    Certificates enrolled through the global endpoint are issued with a default validity of 365 days. To control validity (and key usage / extended key usage) per enrollment type, bind a certificate template to a [SCEP profile](#scep-profiles-multiple-endpoints): the template's policy then governs issuance on that profile's URL.
+
+---
+
+## SCEP setup assistant (3.11)
+
+**SCEP setup**, in the head of the SCEP page's **Profiles** view (and in its empty state), connects Microsoft Intune, another MDM or a network device in one dialog, **Set up SCEP**. It needs `write:scep`, and is unavailable while the **Configuration** view has unsaved changes. Each **Next** saves its step: what a step saved stays saved if you close the dialog, and reopening it resumes where it stood.
+
+1. **Client**: **Microsoft Intune**, **Another MDM (shared challenge password)** or **Network device or SCEP client**. For Intune, tick the **Platforms**, **Windows** and **iOS/iPadOS** (one UCM profile serves both, unless it uses the RA certificate). If the SCEP server is off, a button turns it on (global setting). Nothing else is saved at this step.
+2. **Entra app registration** (Intune only): use an existing [Intune app registration](#mdm-systems) or create one (**Name**, **Tenant ID**, **Client ID**, **Client secret**). The registration needs the Intune `scep_challenge_provider` and Microsoft Graph `Application.Read.All` application permissions, with admin consent. **Next** saves it, then tests it; a failed test offers **Fix** or **Continue anyway**. An app registration with the same tenant and client ID is reused rather than created twice.
+3. **Profile**: **Name**, **URL segment** (derived from the name), **Certificate Authority** (only CAs SCEP can use: an RSA CA whose key UCM holds in software) and **Certificate template** (required for Intune, the bundled Client Authentication template by default). For Intune on Windows under an intermediate CA, choose which certificate Intune declares as Root Certificate: the issuing CA (recommended), or the root CA, in which case UCM issues an RA certificate for this profile. For another MDM or a device, generate the challenge password or type your own, choose **Issue without manual approval** (on by default) and, if needed, change **Challenge Password Validity** (a global setting, 1 to 720 hours). **Next** saves the profile; a profile that approves on its own is created with auto-approval off, its challenge is generated, then auto-approval is turned on, since auto-approval is refused without a challenge (see [Auto-Approval](#auto-approval)).
+4. **Values to report**: what to type in the Intune SCEP certificate profile (one tab per platform) or in the MDM or the device, built from **UCM's public address for the devices** (not saved; devices must reach it over HTTPS).
+   - Intune: the **SCEP Server URLs** (for Windows without `/pkiclient.exe`, which the Windows client adds), the **Root Certificate** and its **SHA-1 thumbprint**, certificate type, subject name format (`CN={{DeviceId}}`), subject alternative name (`IntuneDeviceId://{{DeviceId}}`), key usage, extended key usage and validity of the template, key size, hash algorithm and renewal threshold; then the **trusted certificates** to create first in Intune, root first, each with **Download (.cer)** and, for Windows, its store (Root or Intermediate).
+   - Another MDM or a device: the enrollment URL (and the plain HTTP address when SCEP is served over HTTP), the challenge password (shown once, when generated or typed in the dialog, with its expiry date), the CA to declare with its SHA-1 and SHA-256 thumbprints, the template's key usages and validity, the trusted certificates to download, and for a network device a Cisco IOS example.
+
+**Finish** closes the dialog and opens the profile. **Values to report**, in the inspector of a profile, shows the last step again for that profile. For the Intune side of the setup (profiles per platform, assignment), see [docs/integrations/intune-scep.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/integrations/intune-scep.md).
 
 ---
 
@@ -321,6 +336,8 @@ The list has chips by state (**All**, **Pending**, **Approved**, **Rejected**, e
 ### Auto-Approval
 
 The global endpoint has its own **Auto-approve requests** toggle on the **Configuration** tab, and each [profile](#scep-profiles-multiple-endpoints) has its own. When on, enrollment requests with a valid challenge password are issued immediately without manual review. There is no per-IP-range or per-subject-pattern filtering.
+
+Since 3.11 auto-approval needs a challenge, or Intune validation on a profile. Before, it could be saved without one, and every enrollment was then refused. Creating a profile, or changing its `auto_approve`, `intune_enabled` or challenge, into auto-approval with no challenge and no Intune validation now answers `400` with `details.reason` `scep_challenge_required`; so does `PATCH /api/v2/scep/config` turning **Auto-approve requests** on, or changing the CA while it is on, toward a CA without a challenge. `UCM_SCEP_ALLOW_NO_CHALLENGE` lifts the check. Profiles and settings saved so before are not changed: such a profile carries `enrollment_blocked` `no_challenge` and shows **Enrollment refused**, and `GET /api/v2/scep/config` gives `auto_approve_blocked`.
 
 ---
 

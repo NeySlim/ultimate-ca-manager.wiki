@@ -1,6 +1,6 @@
 # Notifications: Email & Webhooks
 
-**Version:** 3.7
+**Version:** 3.11
 
 UCM can notify operators (and external systems) when meaningful events happen: a certificate is about to expire, a certificate is revoked, a CSR is submitted for approval, etc.
 
@@ -180,6 +180,8 @@ Independent of the channels above, UCM has a dedicated **expiry alert** schedule
 | Webhook event | Not tied to these thresholds: `certificate.expiring` is emitted every day for each certificate within 30 days of expiry, so receivers should de-duplicate |
 
 The scheduled check runs **daily**. Since v2.220 every selected threshold is stored and fires **once per validity period** (and again after a renewal); before, only the largest threshold was kept and a reminder went out every day inside it. API: `GET`/`PUT /api/v2/system/alerts/expiry` (`alert_days`, `include_revoked`, `exclude_acme`).
+
+Since 3.11 the alerts need at least one recipient. Turning them on, or removing the last address while they stay on, answers `400` with `details.reason` `recipients_required` (`PUT /api/v2/system/alerts/expiry`, and `PATCH /api/v2/settings/notifications` on `cert_expiring`); the screen asks to **Add at least one recipient, or turn the alerts off.** A configuration saved before 3.11 with the alerts on and no address is left as it is: the section says **Expiry alerts are on but have no recipient: no e-mail is sent.**, and **Check Now** says **No e-mail sent: expiry alerts have no recipient.** (`skipped: "no_recipients"` under `cert_expiring` in the API) instead of reporting 0 alerts sent.
 
 ---
 

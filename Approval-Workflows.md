@@ -1,6 +1,6 @@
 # Approval Workflows
 
-**Version:** 3.7
+**Version:** 3.11
 
 UCM includes an approval workflow system that requires designated approvers to review and approve certificate operations before they are executed. This adds a governance layer to your PKI: issuance (the issue form, Sign CSR, bulk signing), renewals, revocations of certificates and intermediate CAs, renewals by the scheduler and, new in UCM 3.0 Phare, the requests of the enrolment protocols **ACME, EST, SCEP and WSTEP** (see [Enrolment protocol requests](#enrolment-protocol-requests)). The mTLS certificates a user generates or an administrator issues from the account pages do not enter this approval queue, and an ACME revocation that a revocation policy covers is refused. SCEP also keeps the manual approval of its own profiles (see [SCEP Server](SCEP-Server)).
 
@@ -78,6 +78,21 @@ An ACME client cannot wait for a decision: under a revocation policy, its `revok
 6. Click **Create**
 
 A policy can be restricted to one template through the API (`template_id`); the form does not offer it.
+
+### Checks when a policy is saved (3.11)
+
+Before 3.11 the API accepted any `min_approvers` (0, 500, text), an unknown approval group, and a policy needing more approvals than users can give, whose requests then waited until they expired. `POST /api/v2/policies` and `PUT /api/v2/policies/{id}` now answer `400` with `details.reason`:
+
+| Reason | Refused |
+|--------|---------|
+| `requires_approval_invalid` | `requires_approval` that is not true or false |
+| `min_approvers_invalid` | **Min Approvers** that is not a whole number from 1 to 10 |
+| `approval_group_not_found` | an **Approval Group** that does not exist |
+| `not_enough_approvers` | an active policy requiring approval whose **Min Approvers** is above the users who can approve its requests |
+
+The users who can approve are the active administrators and the active holders of `write:approvals` on every CA or on the policy's CA, members of its approval group when it names one. `POST /api/v2/policies/{id}/toggle` refuses to turn such a policy on. A policy that needs every approver it has is saved with a warning: since nobody approves their own request, a request made by one of them can never get enough approvals. The answers gain `warnings`, and a policy requiring approval gains `eligible_approvers`, shown as **Users who can approve**.
+
+Existing policies are not changed, and a save that leaves their approval fields as stored still passes; the list marks **Cannot be approved** on a stored policy no request can pass.
 
 ### Policy Scope
 

@@ -1,6 +1,6 @@
 # User Management
 
-**Version:** 3.10
+**Version:** 3.11
 
 ## Overview
 
@@ -99,6 +99,8 @@ Configure in **My Account → Security**. When enabling TOTP, the dialog lists t
 ## User Properties
 
 The user inspector has the sections **Profile**, **Permissions** (effective permissions, for `admin:users`), **API keys**, **Security** and **mTLS Certificates**, and the actions **Edit**, **Reset Password…**, **Disable…** (or **Activate**) and **Delete**. Your own account cannot be disabled or deleted from this page, and editing your own password asks for the current one.
+
+**The last active administrator.** Demoting, disabling or deleting the only active administrator is refused (`409`). Since 3.11 these changes run one at a time: two administrators demoting, deactivating or deleting each other at the same moment could leave no active administrator, and now one of the two is refused. The SSO role sync keeps that account's admin role too (see [SSO Authentication](SSO-Authentication#sync-role-from-sso-on-each-login)).
 
 Each user record includes:
 - **Username** and **Email**

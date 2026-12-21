@@ -4,6 +4,7 @@
 - [Installation Guide](Installation-Guide)
 - [Quick Start](Quick-Start)
 - [First Steps](First-Steps)
+- [Setup Assistants](Setup-Assistants)
 - [User Manual](User-Manual)
 - [Configuration](Configuration)
 - [FAQ](FAQ)

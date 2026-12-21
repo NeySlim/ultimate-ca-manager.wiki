@@ -404,6 +404,7 @@ The certificate discovery scanner exists to probe internal networks, so its targ
 
 **Outbound requests (webhooks, SSO, ACME, CT, Microsoft CA, OPNsense import):**
 - Checked before connecting and at each redirect: cloud-metadata addresses and loopback are refused; other link-local addresses are not. Private (RFC 1918) addresses are accepted where an on-premises target is a normal use.
+- Since 3.11 the guard judges the host the request actually joins. Before, a URL whose host two URL parsers read differently passed the guard on one host and connected to another, so webhooks, SSO, ACME and the other configured URLs could reach cloud metadata or this machine. Such URLs are now refused wherever an outbound URL is set, and no connection goes to a host the guard did not check.
 
 **Target Validation:**
 - Hostnames, IPs and CIDR targets validated via a strict regex allowing only letters, digits, `.`, `_`, `-`, `:`, `[`, `]` and `/`
@@ -422,6 +423,8 @@ The certificate discovery scanner exists to probe internal networks, so its targ
 By default UCM sends `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every HTTPS response. Instances serving self-signed certificates during initial setup can opt out or tune the policy:
 
 - **Settings → Security**: enable/disable HSTS, toggle `includeSubDomains`, adjust `max-age`
+
+Since 3.11 choosing an HTTPS certificate checks its names against the addresses of the interface, and its confirmation warns when HSTS is on: see [System Configuration](System-Config#https).
 - **Environment overrides** (take precedence over the database; the UI toggle is then locked):
 
 ```bash

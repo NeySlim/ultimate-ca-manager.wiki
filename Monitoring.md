@@ -15,7 +15,7 @@ Since UCM 3.0 Phare the home page, **Overview**, opens on four figures, each wit
 - **Expiring within 30 days**
 - **Failures today**: ACME, SCEP and EST failures of the UTC day
 
-Below them, ten cards: **To handle** (the work queue, with its row actions), **Automation health** (ACME, SCEP and EST successes and failures over 30 days, and the state of the TSA, scheduler, e-mail, webhooks and auto-renewal), **Issuances by source**, **Expiry horizon**, **Compliance**, **Revocation coverage**, **Hierarchy**, **Latest operations**, **Authorities and HSM** and **Revocations per day**. **Cards** shows, hides and reorders them, and the layout is saved per user. Counters and chart bars open the certificate list filtered to exactly what they count. **Latest operations** shows the whole audit trail with `read:audit`; without it, your own events only.
+Below them, ten cards: **To handle** (the work queue, with its row actions), **Automation health** (ACME, SCEP and EST successes and failures over 30 days, and the state of the TSA, scheduler, e-mail, webhooks, auto-renewal and, since 3.11, the stored certificates strict X.509 readers refuse), **Issuances by source**, **Expiry horizon**, **Compliance**, **Revocation coverage**, **Hierarchy**, **Latest operations**, **Authorities and HSM** and **Revocations per day**. **Cards** shows, hides and reorders them, and the layout is saved per user. Counters and chart bars open the certificate list filtered to exactly what they count. **Latest operations** shows the whole audit trail with `read:audit`; without it, your own events only.
 
 ![Overview: four figures and the automation health and issuance cards](https://raw.githubusercontent.com/NeySlim/ultimate-ca-manager/main/docs/screenshots/dashboard.png)
 

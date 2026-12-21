@@ -1,6 +1,6 @@
 # Backup & Restore
 
-**Version:** 3.10
+**Version:** 3.11
 
 Backups and restores are made from **Settings → Backup** or the API. Since UCM 3.0 Phare both run in the background: the screen follows their progress, can cancel them and shows a report when a restore ends. In a [high-availability cluster](High-Availability) they work from any node and the archives are stored in the database.
 
@@ -353,7 +353,7 @@ UCM can run unattended encrypted backups with no external tooling. Configure the
 
 - **Frequency**: daily, weekly or monthly (or off, not recommended). This is an interval since the last run, not a time of day: "daily" means a backup is taken once twenty-four hours have passed since the previous one, so the hour drifts with restarts. There is no schedule by clock time
 - **Key derivation**: Auto, PBKDF2-HMAC-SHA256 (since v2.241, for archives a FIPS-mode instance can restore) or Argon2id
-- **Backup password**: required; scheduled backups are encrypted with it. The screen shows whether one is set; saving with the field blank keeps the stored password (before v2.234, saving any settings section erased it), and an API client clears it with `"clear_backup_password": true`
+- **Backup password**: required; scheduled backups are encrypted with it. The screen shows whether one is set; saving with the field blank keeps the stored password (before v2.234, saving any settings section erased it), and an API client clears it with `"clear_backup_password": true`. Since 3.11 the schedule cannot run without it, see [below](#scheduled-backups-need-a-password-311)
 - **Retention**: backups older than the configured number of days are pruned automatically, with three limits on what pruning may take away. The most recent archive whose bytes still match what UCM recorded when it wrote them is always kept, whatever its age, so a run of failed backups cannot leave you without a restore point. A minimum number of archives is kept for the same reason (two by default, `backup_min_keep`), and archives created before UCM recorded these digests count towards it. An archive proven to differ from what was written is not protected by either rule
 - **Size ceiling**: Settings → Backup shows the space the archives take and sets a ceiling for all of them, in MiB (0, the default, for none; `max_total_mb` on `PATCH /api/v2/settings/backup/schedule`, `backup_max_total_mb` in General settings). Above it, retention removes the oldest archives and audits each removal by name, but never an archive it protects, so the total can stay above the ceiling, which the screen, the log and the retention response report. A manual backup removes nothing: its response carries a `warning` when the total is then above the ceiling
 
@@ -373,6 +373,14 @@ Retention can also be applied on demand via the API (`POST /api/v2/system/backup
 Each run reports what it did: an unattended backup that fails, or one that is skipped because automatic backups are off or none is due yet, is shown as such under **Settings → Scheduler** instead of counting as a successful run. A run fails when no valid backup password is configured, when the stored password can no longer be decrypted, and when the archive cannot be written.
 
 The backup schedule (frequency, retention and the backup password) is an administrator setting, like the backup routes themselves.
+
+### Scheduled backups need a password (3.11)
+
+Before 3.11, scheduled backups could be turned on, or their password cleared, with no backup password, and every run then failed. Both are now refused:
+
+- Turning the schedule on with no password stored or sent answers `400` with `details.reason` `backup_password_required` (`PATCH /api/v2/settings/general` with `auto_backup_enabled`, `PATCH /api/v2/settings/backup/schedule` with `enabled`); the screen says **Set a backup password to turn scheduled backups on.**
+- Clearing the password while the schedule stays on answers `400` (`backup_schedule_active`): send `auto_backup_enabled: false` with `clear_backup_password`. **Clear password** asks first and turns the schedule off with the password.
+- A schedule already on without a password is left as it is (its runs still fail); until a password is set, the Backup section says **Scheduled backups are on but no password is set: nothing is backed up until you set one.**
 
 ---
 

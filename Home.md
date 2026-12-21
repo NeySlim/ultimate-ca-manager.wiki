@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-3.10-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-3.11-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **UCM 3.10**, a build of **UCM 3.0 Phare**, is the current release. UCM 3.0 Phare brought a console rebuilt from the ground up, high availability, approvals on every enrollment protocol and Windows enrollment profiles per realm; 3.7 added a CA/Browser Forum mode, certificates as short as one minute and five new theme families; 3.8 deletes a CA with what it issued, reads certificates behind STARTTLS and puts limits on EAB credentials; 3.9 lifts the ten-year ceiling on validity, issues certificates and CAs without expiry, saves the certificates the SSL Checker finds and makes mTLS sign-in stable; 3.10 gives each certificate its own history again, completes a CA waiting here when its certificate signed elsewhere is imported, and makes write access to CAs include reading every CA. See [What's New](#whats-new) below, and read [Upgrading from 2.x](#upgrading-from-2x) before you upgrade.
+> **UCM 3.11**, a build of **UCM 3.0 Phare**, is the current release. UCM 3.0 Phare brought a console rebuilt from the ground up, high availability, approvals on every enrollment protocol and Windows enrollment profiles per realm; 3.7 added a CA/Browser Forum mode, certificates as short as one minute and five new theme families; 3.8 deletes a CA with what it issued, reads certificates behind STARTTLS and puts limits on EAB credentials; 3.9 lifts the ten-year ceiling on validity, issues certificates and CAs without expiry, saves the certificates the SSL Checker finds and makes mTLS sign-in stable; 3.10 gives each certificate its own history again, completes a CA waiting here when its certificate signed elsewhere is imported, and makes write access to CAs include reading every CA; 3.11 adds six [setup assistants](Setup-Assistants) for the ACME proxy, a first PKI, SCEP and Intune, deployment to a server, SSO and a Windows forest, keeps the last administrator from being demoted or removed, and refuses at save time the settings that could only fail later. See [What's New](#whats-new) below, and read [Upgrading from 2.x](#upgrading-from-2x) before you upgrade.
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -156,6 +156,7 @@ See [High Availability](High-Availability).
 - **Seven Themes** - Atelier, Aurore, Sunset, Métal, Verre, Encre and Phosphore, each dark, light or following the system, with an instance default set by the administrator; see [Themes](Themes)
 - **Real-time Updates** - WebSocket-based live refresh
 - **Responsive Design** - Phone and tablet layouts, with a module picker on a phone
+- **Setup Assistants** - Six dialogs for the ACME proxy, a first PKI, SCEP and Intune, deployment to a server, SSO and a Windows forest, each ending with the values and commands to copy; see [Setup Assistants](Setup-Assistants) (3.11)
 - **Built-in Help** - Help of the current page in a dialog, and a full guide in its own tab, in English, French, Spanish, Russian and Chinese
 - **10 Languages** - EN, FR, DE, ES, IT, PT, UK, RU, ZH, JA
 
@@ -167,6 +168,7 @@ See [High Availability](High-Availability).
 - [Installation Guide](Installation-Guide)
 - [Quick Start](Quick-Start)
 - [First Steps](First-Steps)
+- [Setup Assistants](Setup-Assistants)
 - [User Manual](User-Manual)
 - [Configuration](Configuration)
 
@@ -239,13 +241,13 @@ See [High Availability](High-Availability).
 ## Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:3.10` (or `:3` to follow the 3.x releases, `:3.10-fips` and `:3-fips` for the FIPS image)
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:3.10`
-- **Helm**: `helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.10.0`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.10/ucm_3.10_all.deb`
-- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.10/ucm-3.10-1.fc43.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.10/ucm-el9-3.10-1.el9.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 10): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.10/ucm-el10-3.10-1.el10.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:3.11` (or `:3` to follow the 3.x releases, `:3.11-fips` and `:3-fips` for the FIPS image)
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:3.11`
+- **Helm**: `helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.11.0`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.11/ucm_3.11_all.deb`
+- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.11/ucm-3.11-1.fc43.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.11/ucm-el9-3.11-1.el9.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 10): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.11/ucm-el10-3.11-1.el10.noarch.rpm`
 
 Newer releases may exist: see the [latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest).
 
@@ -268,9 +270,29 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 ---
 
+## Upgrading to 3.11
+
+Several saves that used to pass now answer `400`, with the reason in `details.reason`. A configuration already stored that way is not changed: its page shows a notice until it is fixed.
+
+- **Scheduled backups need a backup password** (`backup_password_required`); clearing the password while the schedule stays on is refused (`backup_schedule_active`). See [Backup and Restore](Backup-Restore#scheduled-backups-need-a-password-311).
+- **Expiry alerts need a recipient** (`recipients_required`); **Check Now** says no e-mail is sent instead of 0 alerts sent. See [Notifications](Notifications).
+- **EST: a username needs a password** (`est_password_required`), and a username with a colon is refused (`est_username_invalid`). See [EST Protocol](EST-Protocol).
+- **SCEP: auto-approval needs a challenge** (`scep_challenge_required`) unless Intune validates the requests or `UCM_SCEP_ALLOW_NO_CHALLENGE` is set. See [SCEP Server](SCEP-Server).
+- **Approval policies are checked when saved**: `min_approvers` from 1 to 10, an existing approval group, and no more approvals than the users who can give them. See [Approval Workflows](Approval-Workflows).
+- **Values strict X.509 readers refuse are no longer issued** (non-ASCII e-mail address, domainComponent or subjectAltName entry, empty subjectAltName, off-alphabet serialNumber). Certificates already stored with them still work in 3.11; the **Automation health** card of the Overview counts them: renew or reissue them. See [Certificate Operations](Certificate-Operations#values-strict-x509-readers-refuse-311).
+- **The SSO role sync no longer demotes the last active administrator**; the sign-in records `role_change_skipped`. See [SSO](SSO-Authentication).
+- **Approved certificates can renew automatically** once **Approved requests** is added to the renewal sources ([#510](https://github.com/NeySlim/ultimate-ca-manager/issues/510)); it is not among the default sources.
+- **Windows enrollment can be withdrawn** ([#511](https://github.com/NeySlim/ultimate-ca-manager/issues/511)): the last profile, the default one included, is deleted when no valid certificate depends on it, then **Withdraw Windows enrollment** turns the services off. See [Windows Autoenrollment](Windows-Autoenrollment#withdrawing-windows-enrollment-311).
+- **Outbound URLs**: a URL whose host two URL parsers read differently is now refused wherever an outbound URL is set, and an ACME proxy upstream is matched on its full origin, port included.
+
+Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md#upgrading-to-v311) for every API change, and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md) for every fix.
+
+---
+
 ## What's New
 
-- **[UCM 3.10 release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.10.md)**: what the current release brings
+- **[UCM 3.11 release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.11.md)**: what the current release brings
+- **[Upgrading to 3.11](#upgrading-to-311)**: the saves now refused and the API answers that change
 - **[UCM 3.0 Phare release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.0.md)**: what the 3.0 release brings and how to upgrade from 2.x
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
@@ -283,7 +305,7 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 3.10 |
+| Latest Stable | 3.11 |
 | 2.x maintenance | 2.254.N, security fixes only |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux (DEB, RPM), Docker (amd64, arm64), Kubernetes (Helm chart) |
@@ -309,5 +331,5 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 ---
 
-**Last Updated**: 2026-12-19  
+**Last Updated**: 2026-12-21  
 **Maintained By**: NeySlim

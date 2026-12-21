@@ -2,7 +2,7 @@
 
 > Hardware Security Module integration for secure key storage and cryptographic operations.
 
-**Version:** 3.10
+**Version:** 3.11
 
 The providers are managed on the **HSM** page (**Modules → Administration → HSM**), which lists them with their type, number of keys, last connection test and state; a provider opens in the inspector beside the list.
 
@@ -194,7 +194,7 @@ When creating a Certificate Authority, you can store the CA private key inside t
 1. Go to **Authorities** and create a CA
 2. Fill in DN, validity, type as usual
 3. Under **Key Storage**, select **HSM**
-4. Pick the **HSM Provider**
+4. Pick the **HSM Provider**. Since 3.11 every provider is listed with its state: one never tested since its creation or last change, or whose last test failed, is marked **not tested** or **last test failed**, says why, and with `write:hsm` can be tested from the form (**Test Connection**). Before, it was left out, and the form said no provider was connected. **Use a key from the HSM** and the SSH CA form list providers the same way
 5. Under **HSM Key**, either generate a new key (UCM creates it in the HSM with the label and **HSM Key Algorithm** you specify) or pick an **Existing HSM Key** (an unused signing key of the provider)
 6. Submit: the CA certificate is signed by the HSM and stored
 

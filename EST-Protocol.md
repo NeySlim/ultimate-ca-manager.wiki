@@ -1,6 +1,6 @@
 # EST Protocol
 
-**Version:** 3.7  
+**Version:** 3.11  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 7030](https://datatracker.ietf.org/doc/html/rfc7030)
 
@@ -229,6 +229,8 @@ Username and password over HTTPS:
 4. With `{"allow_empty_username": true}` on `PATCH /api/v2/est/config`, an empty username with the password alone is accepted (RFC 7030 §3.2.3, v2.252)
 
 Configure credentials in **EST → Configuration → HTTP Basic Authentication**.
+
+Since 3.11 a username, or the empty username allowed, needs a password: HTTP Basic stays off without one. `PATCH /api/v2/est/config` answers `400` with `details.reason` `est_password_required` when it changes `username`, `password` or `allow_empty_username` and leaves a username, or the empty username allowed, without a password saved or sent, and `est_username_invalid` for a new username containing a colon. The username is stored without its surrounding spaces. A configuration saved before with a username and no password is not changed and stays saveable while those fields are left as they are; the settings say **A username is saved without a password: password authentication is off.** Save a password, or clear the username to keep certificate authentication only.
 
 ---
 

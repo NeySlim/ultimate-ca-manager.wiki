@@ -30,6 +30,15 @@ An HTTP target sends one request per push to an API instead of copying files:
 - `key_pem` is available only when the target allows the private key, only over `https://`, and never in the URL
 - A push succeeds on a 2xx answer within 30 seconds; anything else is retried like an SSH push
 
+## Deploy to a server (3.11)
+
+**Deploy to a server** links a certificate to an SSH or HTTP target in one dialog, **Deploy a certificate to a server**. It is in the more actions menu and the **Deployment** section of a certificate's inspector, for an issued certificate that is not revoked, archived or expired, and as **Deploy a certificate** in **Settings → Deployment**, where the certificate is chosen at the third step. It needs `write:deploy`. Each **Next** saves its step: what a step saved stays saved if you close the dialog, and reopening it resumes where it stood.
+
+1. **Target**: use an existing target or create one, **SSH / SFTP** (user, host, port, and a private key, generated when left empty) or **HTTP API** (method, URL, headers, body template). See [Creating a deploy target](#creating-a-deploy-target).
+2. **Access**: for SSH, UCM's public key and the command that authorizes it for the account on the server, to copy; for HTTP, nothing to copy. **Next** tests the target: for SSH the connection and SFTP (not the reload command, nor the folders), recording the host key fingerprint to compare with the server's; for HTTP a `HEAD` request to the URL. A failed test offers **Fix** or **Continue anyway**, except a changed host key.
+3. **Files**: for SSH the **Certificate path**, **Private key path**, **Full chain path** (with **Include Root CA** and the chain to present) and **Reload command**; the folder of each path must already exist on the server. An HTTP target takes no paths, only the chain options. **Next** saves the binding and queues the first delivery; on a certificate already bound to the target, it changes that binding.
+4. **Delivery and renewal**: the first delivery as the queue performs it (one pass every 30 seconds), with the files pushed, the API answer or the reload exit code, or the failure and the next retry, and **Deploy now**. Below, what automatic renewal will do for this certificate: renew it from a given date (or at its next pass) and redeploy it to the target; or why it will not, such as automatic renewal being off, its source not selected, its key not held by UCM, or a renewal by the UCM ACME client or by Windows enrollment. When automatic renewal is off and the certificate qualifies, **Turn on automatic renewal** (with `write:settings`) turns on the global setting at **Finish**, for every certificate whose key UCM holds.
+
 ## Creating a deploy target
 
 **Settings → Deployment → Add target** (admin only):
