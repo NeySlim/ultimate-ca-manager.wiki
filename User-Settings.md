@@ -1,6 +1,6 @@
 # User Settings
 
-**Version:** 3.7
+**Version:** 3.12
 
 ## My Account
 
@@ -26,7 +26,10 @@ The theme (one of seven families: Atelier, Aurore, Sunset, Métal, Verre, Encre,
 - An account created by an SSO provider gets no password reset link by e-mail
 
 ### Two-Factor Authentication
-- **Authenticator App (TOTP)**: **Enable 2FA**, scan the QR code with an authenticator app, enter the 6-digit code and **Verify & Enable**. The recovery codes are then shown until you tick *I've saved my backup codes*
+- **Authenticator App (TOTP)**: **Enable 2FA**, scan the QR code with an authenticator app, or copy the key shown under it into an app that cannot scan (3.12, [#517](https://github.com/NeySlim/ultimate-ca-manager/issues/517)), enter the 6-digit code and **Verify & Enable**. The recovery codes are then shown until you tick *I've saved my backup codes*
+- **Backup codes** (3.12, [#518](https://github.com/NeySlim/ultimate-ca-manager/issues/518)): eight codes that each work once, to sign in, unlock the session or disable 2FA without the app. At the second step of a sign-in or an unlock choose **Use a backup code**; case, spaces and dashes do not matter. Before 3.12 these screens refused them. The **Backup codes** row says how many are left (**Codes left**)
+- **Regenerate**, on that row, creates eight new codes against a code from your authenticator app (a backup code is not accepted there); the former ones stop working
+- **Disable 2FA** asks for a code from the app, or a backup code (3.12)
 - Each code is accepted once: a code already used, at a login or to disable 2FA, is refused within its 30-second step (RFC 6238)
 - **Security key as second factor**: once a key is registered, have every password login ask for one of your keys; turning it off asks for your password. Under enforced 2FA without TOTP it cannot be turned off
 - **Active second factors** lists the factors a password login asks for
@@ -56,7 +59,7 @@ See [MTLS-Authentication](MTLS-Authentication) for details.
 ## Session
 
 - The account menu shows your session as the server knows it: sign-in method (with the SSO or LDAP provider), second factors, inactivity lock and end of the session
-- **Lock** in the account menu, or Alt+Shift+L (Option+Shift+L on a Mac) outside a text field, locks the session at once in every tab; at the end of the inactivity timeout the screen locks instead of signing out. The lock screen offers your password (then your second factor), your client certificate or your passkey
+- **Lock** in the account menu, or Alt+Shift+L (Option+Shift+L on a Mac) outside a text field, locks the session at once in every tab; at the end of the inactivity timeout the screen locks instead of signing out. The lock screen offers your password (then your second factor, or a backup code since 3.12), your client certificate or your passkey
 - Five minutes before the inactivity timeout a banner shows the time left; **Extend** keeps the session. Only key presses, clicks, scrolls and touches count as activity
 
 The page lists no sessions. `POST /api/v2/account/sessions/revoke-all` signs out the account's other sessions; the session it is sent from stays, under a new identifier. The list (`GET /api/v2/account/sessions`) and single-session revocation answer, but no session is recorded there, so the list is empty.

@@ -135,6 +135,17 @@ Also local to each node: the outcome of an update it installed, SoftHSM tokens a
 
 A release whose notes say that it requires every node stopped is refused by the rolling update: stop every node, upgrade each one, then start them.
 
+### Updating a cluster to 3.12
+
+Nodes on 3.11 and 3.12 can run side by side during a rolling update. Until every node runs 3.12:
+
+- **ACME device attestation** cannot be turned on (`409`, the nodes to update named). If an older node runs beside the service later, the device directory answers `503`. Do not bring a 3.11 node back once device accounts exist: it would treat them as ordinary accounts, opened without external account binding.
+- **Key recovery**: a 3.11 node ignores the end of an approval and hands the key out. An approval it gives stands seven days, even with a shorter setting.
+- **Custom roles under a built-in role**: a 3.11 node gives fewer rights to a role created under one, never more.
+- **CA tags**: a 3.11 node ignores the `ca_tag` filter and answers the whole list.
+- **ACME renewals without approval**: a 3.11 node still holds them.
+- **Backups**: neither back up nor restore from a node still on 3.11, which mishandles the parent of these roles. Take a new backup once every node runs 3.12.
+
 ## See also
 
 - [Database Backend](Database-Backend): PostgreSQL setup and migration from SQLite

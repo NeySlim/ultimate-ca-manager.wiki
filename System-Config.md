@@ -1,6 +1,6 @@
 # System Configuration
 
-**Version:** 3.11
+**Version:** 3.12
 
 ## Overview
 
@@ -97,7 +97,7 @@ See [Themes](Themes).
 - **Admin access allowlist**: IP addresses and networks allowed to reach the web interface and the API, locked when `UCM_ADMIN_ALLOWED_NETWORKS` sets it. See [Security](Security#admin-access-allowlist-since-2243)
 - **HSTS (Strict Transport Security)**: enable, `includeSubDomains`, max-age; locked when the `UCM_HSTS_*` variables set them
 - **OCSP and revocation**: OCSP response validity, OCSP responder certificate auto-renewal and its window, auto-delete expired revoked certificates, auto-purge stale revoked serials
-- **Key Recovery**: dual control
+- **Key Recovery**: dual control, and **Approval valid for (hours)** (3.12, [#520](https://github.com/NeySlim/ultimate-ca-manager/issues/520)), from 1 to 720 hours, 168 by default. See [Key Recovery](Key-Recovery#an-approval-expires-312)
 - **Password Policy**: minimum length, uppercase, numbers, special characters
 - **Anomaly Detection**: the anomalies found in the audit log, with **Refresh**
 - **Session and Rate Limits**: **Session Duration (hours)**, the absolute lifetime of a session whatever its activity; the inactivity timeout, login attempts and lockout are under **General**. API rate limits are set with the `RATE_LIMIT_*` environment variables (see [Security](Security#application-hardening)) or `PUT /api/v2/system/security/rate-limit`

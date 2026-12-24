@@ -168,6 +168,7 @@ The **Authorities** page opens on the trust hierarchy as a tree, each root with 
 2. **Supported formats**
    - **PEM** - .pem, .crt, .key files
    - **PKCS#12** - .pfx, .p12 files
+   - **Archive** - .zip, .tar, .tar.gz files holding them (3.12, see [Import & Export](Import-Export#importing-an-archive-312))
 
 3. **PEM import**
    ```
@@ -394,6 +395,7 @@ Search by (substring):
 ```
 Tabs: All / To renew / Valid / Expired / Revoked / Archived
 CA: All CAs or one CA
+CA tag: A tag or No tag, once a CA carries one (3.12)
 Source: ACME, SCEP, EST, AD CS, import...
 Template: Select a template (Filters button)
 ```

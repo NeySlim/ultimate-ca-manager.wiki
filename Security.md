@@ -93,13 +93,16 @@ See: [mTLS Authentication](MTLS-Authentication)
 - Time-based one-time passwords (RFC 6238)
 - Compatible with Google Authenticator, Authy, 1Password, etc.
 - Enforced as second factor after primary authentication
-- Recovery codes for emergency access
+- Eight single-use recovery (backup) codes for emergency access, accepted at sign-in, at session unlock and to disable 2FA
 
 **Setup:**
 1. Open **Account** from the account menu, then the **Security** tab
 2. Click **Enable 2FA**
-3. Scan QR code with authenticator app
+3. Scan QR code with authenticator app, or copy the key shown under it (3.12)
 4. Enter verification code to confirm
+5. Save the backup codes: they are shown once
+
+**Backup codes in the interface (3.12, [#518](https://github.com/NeySlim/ultimate-ca-manager/issues/518)).** The sign-in and unlock screens take one through **Use a backup code**, and **Disable 2FA** accepts one. Before 3.12 their field kept digits only, so only the API accepted them. **My Account** shows how many are left, and **Regenerate** replaces them all against a code from the authenticator app. The audit log says when one was used.
 
 Since 3.0, confirming or disabling TOTP, regenerating recovery codes and adding, removing or changing a security key close the account's other sessions, as a password change does.
 
@@ -169,7 +172,7 @@ UCM uses a permission-based RBAC model. Permissions follow the format **`action:
 Since 3.0 every built-in role except No access holds `read:dashboard`, which the Overview page reads, and groups can grant it.
 
 **Custom Roles:**
-Administrators define custom roles in **Modules → Administration → Access Control** and assign one to a user next to the built-in role. Since 2.243 the role is applied: the user's effective permissions are the union of the built-in role, the custom role (inherited roles included) and the user's groups. Permissions kept for administrators (`*` and wildcards, `admin:*`, account management, SSO, deployments, AD connector and HSM provider changes, system events, audit deletion) cannot be granted by a custom role. In 2.242 and earlier, assigned custom roles granted nothing. See [User-Management](User-Management#custom-roles).
+Administrators define custom roles in **Modules → Administration → Access Control** and assign one to a user next to the built-in role. Since 2.243 the role is applied: the user's effective permissions are the union of the built-in role, the custom role (inherited roles included, and since 3.12 the built-in Operator, Auditor or Viewer it may inherit from) and the user's groups. Permissions kept for administrators (`*` and wildcards, `admin:*`, account management, SSO, deployments, AD connector and HSM provider changes, system events, audit deletion) cannot be granted by a custom role. In 2.242 and earlier, assigned custom roles granted nothing. See [User-Management](User-Management#custom-roles).
 
 **Permission Matrix:**
 

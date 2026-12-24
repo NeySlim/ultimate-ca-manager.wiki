@@ -33,6 +33,17 @@ Since 3.8 ([#492](https://github.com/NeySlim/ultimate-ca-manager/issues/492)) a 
 
 This applies to the parent CA of **Create CA**, the signing CA of **Cross-sign**, **Issue Certificate**, **Sign CSR**, the bulk CSR signing of the Operations page, the ACME, EST (labels included), SCEP (profiles included) and TSA settings, the ACME domain mappings (client and server), the TSA signer generation, Windows enrollment profiles, the target CA of issuance policies, the trusted CA of mTLS client certificates, the user mTLS certificates (**My Account** and **Users**), and the CA filters of the certificate list, the Operations page and the Windows enrollment profile list.
 
+### CA tags (3.12)
+
+Each CA takes a free **Tag** ([#499](https://github.com/NeySlim/ultimate-ca-manager/issues/499)): a client, a site, an environment. It sorts CAs and certificates in lists and does nothing else: it grants no access and never enters a certificate, a CRL or an issuance decision.
+
+- Set it in **Create CA**, with **Edit** beside **Display name** in the CA details (`write:cas`), or in Smart Import, where one tag goes to every CA the import creates. 64 characters at most.
+- A CA without a tag takes that of its nearest tagged parent, shown as **Inherited from a parent CA**, and follows it when it changes: tagging a root sorts its whole branch.
+- Case does not make another tag: `prod` takes the spelling another CA already gives, `Prod`.
+- Once a CA carries a tag, the tree and the list show it, and **Filter by tag** appears here and on the [Certificates page](Certificate-Operations), with **No tag** for the rest.
+- A change is audited (`ca_updated`) with the old and the new value.
+- API: `tag` on `POST` and `PATCH /api/v2/cas`, and the `ca_tag` filter of `GET /api/v2/cas` and `GET /api/v2/certificates`. See [API Reference](API-Reference#list-cas).
+
 ---
 
 ## Set up a PKI (3.11)
@@ -70,6 +81,9 @@ This applies to the parent CA of **Create CA**, the signing CA of **Cross-sign**
 - **Country (C)**: 2-letter country code (e.g., "US", "FR", "DE")
 - **State/Province (ST)**: State or province name
 - **City/Locality (L)**: City name
+
+#### Tag (3.12)
+- **Tag**: optional, sorts the CA in lists (see [CA tags](#ca-tags-312))
 
 #### Cryptographic Settings
 - **Key Algorithm** and **Key Size** (the form starts on RSA 3072):
@@ -241,6 +255,7 @@ The panel opens beside the tree. Its **Detach into a window** button opens the a
 - **Header**: name, organization, the state (Active, Expiring soon, Expired, Revoked, Awaiting certificate) and the marks: **Offline**, **HSM**, **Certificate only** or **No private key**, **Revoked upstream**, **Cross-signed**, **Post-quantum**, **No known parent**
 
 - **Identity**:
+  - Display name, description and tag (3.12), with **Edit**
   - Type and level (Root or Intermediate, level in the hierarchy)
   - Issuer (a link to the parent CA, or Self-signed)
   - Expiry, pathLen, Subject, Serial number, Valid from
@@ -456,7 +471,7 @@ See [CA Offline Mode](CA-Offline-Mode) for details.
 
 ⚠️ **Warning**: Deletion permanently removes the CA and its private key.
 
-Alone, a CA is refused with 409 while it still has sub-CAs or certificates (revoked ones included), or is still named by a SCEP profile, a Windows enrollment profile, an ACME domain, an issuance policy (since v2.232) or a CRL deployment target. Since 3.0 it is also refused while a setting names it: the default SCEP CA, the default ACME issuing CA, the default EST CA, the TSA CA, the trusted CA of mTLS client certificates or an EST label; the message names the screen where to choose another one. Since 3.8 a CA that issued certificates or holds revocation records is also refused while another record of the same subject and key stays and publishes its revocations; the message names the way out. Its SCEP enrollment history goes with it, and its files are removed only once the deletion is committed.
+Alone, a CA is refused with 409 while it still has sub-CAs or certificates (revoked ones included), or is still named by a SCEP profile, a Windows enrollment profile, an ACME domain, an issuance policy (since v2.232) or a CRL deployment target. Since 3.0 it is also refused while a setting names it: the default SCEP CA, the default ACME issuing CA, the default EST CA, the TSA CA, the trusted CA of mTLS client certificates, an EST label or, since 3.12, the issuing CA of ACME device certificates; the message names the screen where to choose another one. Since 3.8 a CA that issued certificates or holds revocation records is also refused while another record of the same subject and key stays and publishes its revocations; the message names the way out. Its SCEP enrollment history goes with it, and its files are removed only once the deletion is committed.
 
 Since 3.8 deleting a CA also withdraws the mTLS enrollments of the certificates it signed (their accounts can no longer sign in with them) and ends the sessions they opened. A sub-CA created, imported, signed from a request or completed under a CA deleted at the same moment is refused with 409 instead of being left without a parent.
 

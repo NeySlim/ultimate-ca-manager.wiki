@@ -1,6 +1,6 @@
 # Certificate Operations Guide
 
-**Version:** 3.11
+**Version:** 3.12
 
 Complete guide to certificate lifecycle management in UCM.
 
@@ -92,7 +92,7 @@ When a public or third-party CA issues the certificate, keep the key in UCM and 
 
 1. **CSRs** → **Generate CSR** (UCM creates and stores the key pair; the subject takes C, ST, L, O, OU, CN and Email)
 2. **Download CSR** and submit it to the external CA
-3. Import the returned certificate: **Certificates** → **Import** (file or pasted PEM), or **Operations** → **Smart Import**
+3. Import the returned certificate: **Certificates** → **Import** (file or pasted PEM), or **Operations** → **Import** → **Import files…** (Smart Import)
 4. UCM recognises the certificate by its public key, completes the pending CSR and keeps its private key: the certificate exports with the key (PEM, PKCS#12, JKS) like any other
 
 The CSR moves from **Pending** to **Signed**. The match is made on the key pair, so it holds when the CA rewrites the subject (many public CAs keep only the CN). A key that arrives alongside the certificate is attached when the CSR was uploaded without one.
@@ -382,7 +382,7 @@ Revoking a certificate with **Key Compromise** records the SHA-256 of its public
 
 Certificates have a mutable **display name** (description) independent from the CN: **Rename** in the certificate's ⋯ menu. It defaults to the CN, or to the first SAN DNS name for CN-less certificates (CA/B Forum profiles, Let's Encrypt `tlsserver`/`shortlived`). Since v2.233 the list, its CSV export and the certificate pickers show the Common Name first with the description alongside, and the picker counts the SANs of a certificate that has several.
 
-The list also has a sortable **Created** column (the date the entry was added to UCM); the **Columns** dialog chooses the columns shown, and the list sorts from its headers. Its search, sort, page and filters are read from the address (`q`, `sort`, `order`, `page`, `ca`, `source`, `template`), and saved filters sit behind the **Filters** button. Whatever is created from the interface (issued, signed or approved certificate, CA, CSR, trust store entry, SSH CA or certificate, single Smart Import object) opens straight away.
+The list also has a sortable **Created** column (the date the entry was added to UCM); the **Columns** dialog chooses the columns shown, and the list sorts from its headers. Its search, sort, page and filters are read from the address (`q`, `sort`, `order`, `page`, `ca`, `source`, `template`), and saved filters sit behind the **Filters** button. Since 3.12 ([#499](https://github.com/NeySlim/ultimate-ca-manager/issues/499)), once a CA carries a [tag](CA-Management#ca-tags-312), **Filter by CA tag** keeps the certificates whose issuing CA has it, its own or a parent's, or **No tag**. Whatever is created from the interface (issued, signed or approved certificate, CA, CSR, trust store entry, SSH CA or certificate, single Smart Import object) opens straight away.
 
 ---
 
@@ -463,7 +463,7 @@ SANs:
 
 ## Approval Workflows
 
-Policies can require approval before certificate issuance and, since 2.243, before renewals and revocations (see [Approval Workflows](Approval-Workflows#operations-since-2243)). Since 3.0 a policy that requires approval also holds ACME, EST, SCEP and WSTEP requests, even on an auto-approving SCEP profile; each client is told so in its protocol's terms (ACME `processing`, EST 202 with Retry-After, SCEP PENDING, WSTEP pending). When a certificate request matches an active policy, the request is held in a pending state until the required number of approvals is met.
+Policies can require approval before certificate issuance and, since 2.243, before renewals and revocations (see [Approval Workflows](Approval-Workflows#operations-since-2243)). Since 3.0 a policy that requires approval also holds ACME, EST, SCEP and WSTEP requests, even on an auto-approving SCEP profile, except an ACME renewal near expiry when the policy has **Don't require approval for ACME renewals** ([3.12](Approval-Workflows#acme-renewals-without-approval-312)); each client is told so in its protocol's terms (ACME `processing`, EST 202 with Retry-After, SCEP PENDING, WSTEP pending). When a certificate request matches an active policy, the request is held in a pending state until the required number of approvals is met.
 
 ### How It Works
 

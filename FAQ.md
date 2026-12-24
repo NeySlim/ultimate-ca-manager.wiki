@@ -147,6 +147,12 @@ These limits bind public CAs. A certificate from a private CA such as UCM is not
 
 ---
 
+### Can Apple devices enroll by ACME instead of SCEP?
+
+Yes, since 3.12 ([#515](https://github.com/NeySlim/ultimate-ca-manager/issues/515)), when the MDM can deploy Apple's ACME certificate payload. The device proves which device it is with Apple's attestation, and its key stays in its hardware. List its serial number or UDID in **ACME → Devices** first. See [Apple device attestation](ACME-Support#apple-device-attestation-312).
+
+---
+
 ### SCEP automatic renewal doesn't work
 
 **Checklist**:
@@ -459,6 +465,12 @@ Bring the installation to **2.254** first (any 2.254.N) and start it once: UCM 3
 ### What is the default admin password?
 
 There is none since 3.0. The first administrator's password is the one you provided at installation (`INITIAL_ADMIN_PASSWORD_FILE` or `INITIAL_ADMIN_PASSWORD`), or one generated at the first start into `/opt/ucm/data/initial-admin-password` (`docker exec ucm cat /opt/ucm/data/initial-admin-password` in a container), which must be changed at first login. An installation upgraded from 2.x keeps its administrator and password. See [First Access](Installation-Guide#first-access).
+
+---
+
+### I lost my authenticator app, how do I sign in?
+
+Choose **Use a backup code** at the second step and enter one of the eight codes saved when 2FA was enabled (3.12, [#518](https://github.com/NeySlim/ultimate-ca-manager/issues/518)). Each works once. Without any left, an administrator resets your second factor from **Users**. See [User Settings](User-Settings#two-factor-authentication).
 
 ---
 

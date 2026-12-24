@@ -1,6 +1,6 @@
 # REST API Reference
 
-**Version:** 3.11
+**Version:** 3.12
 
 Guide to the most used routes of the Ultimate Certificate Manager REST API. It does not cover every route: [docs/API_REFERENCE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/API_REFERENCE.md) in the repository describes them all. Each instance also serves `/api/docs` (Swagger UI) and `/api/docs/apispec.json`, which list every `/api/v2` route with its methods and path parameters; bodies and answers are described here and in docs/API_REFERENCE.md.
 
@@ -19,12 +19,14 @@ Guide to the most used routes of the Ultimate Certificate Manager REST API. It d
 9. [Discovery Endpoints](#discovery-endpoints)
 10. [Reports Endpoints](#reports-endpoints)
 11. [SCEP Endpoints](#scep-endpoints)
-12. [SSH Endpoints](#ssh-endpoints)
-13. [Group Endpoints](#group-endpoints)
-14. [Windows Enrollment Profiles and AD Connectors](#windows-enrollment-profiles-and-ad-connectors)
-15. [Background Jobs, Maintenance and Health](#background-jobs-maintenance-and-health)
-16. [Error Codes](#error-codes)
-17. [Examples](#examples)
+12. [ACME Devices and Renewals](#acme-devices-and-renewals)
+13. [Key Recovery Endpoints](#key-recovery-endpoints)
+14. [SSH Endpoints](#ssh-endpoints)
+15. [Group and Role Endpoints](#group-and-role-endpoints)
+16. [Windows Enrollment Profiles and AD Connectors](#windows-enrollment-profiles-and-ad-connectors)
+17. [Background Jobs, Maintenance and Health](#background-jobs-maintenance-and-health)
+18. [Error Codes](#error-codes)
+19. [Examples](#examples)
 
 ---
 
@@ -40,6 +42,7 @@ https://<your-server>:8443/api/v2
 
 - **Request**: JSON
 - **Response**: JSON
+- **Request bodies**: except for file uploads, a JSON object sent with `Content-Type: application/json`. An action whose body is optional may be called without one; since 3.12 a body it cannot read answers `400` and nothing is done (see [below](#actions-that-refuse-an-unreadable-body-312))
 - **Encoding**: UTF-8
 - **Bulk routes** (`.../bulk/*`) take `{"ids": [...]}` and accept at most **100** identifiers per request (since v2.230); the interface splits a larger selection
 - **Listing routes** clamp the page size at both ends. An unrecognised `status` filter is refused (400) on the certificate, SSH certificate, user certificate and SCEP request lists; the other lists (discovery, approvals, ACME orders, EAB credentials, key recovery) ignore it and return no item. ACME accounts, EAB credentials and key recovery requests are paged since 3.0 (`page`, `per_page`, `total` in `meta`)
@@ -48,6 +51,18 @@ https://<your-server>:8443/api/v2
 - **Long operations** (backup, restore, audit chain verification) answer `202` with a job to follow when they last more than 25 seconds: see [Background Jobs](#background-jobs-maintenance-and-health)
 - **Busy or in maintenance**: a write that meets a busy SQLite database, a restore in progress or an HA cluster maintenance answers `503` with `Retry-After`; send it again after that delay
 - **Serial numbers**: `serial_number` of certificates and revocations is decimal on every path since 3.0; the interface shows it in colon hex, and the search finds a serial typed in hex
+
+### Actions that refuse an unreadable body (3.12)
+
+Since 3.12 ([#520](https://github.com/NeySlim/ultimate-ca-manager/issues/520)) these actions, which work without a body, refuse one that is not a JSON object: they answer `400` and do nothing. Before, they went ahead without the reason or the options, or answered `200` having changed nothing.
+
+- `approve` of an approval, a SCEP request or a key recovery, and `reject` of a key recovery
+- `POST /api/v2/certificates/{id}/renew`, `/api/v2/cas/{id}/reissue-same-key`, `/api/v2/cas/{id}/renew-csr`, `/api/v2/truststore/add-from-ca/{refid}`, `/api/v2/ssh/hosts/{id}/revoke` and `/api/v2/users/{id}/sso-identities/{id}/reset`
+- `POST /api/v2/system/updates/install`, `/api/v2/system/maintenance` and `/api/v2/audit/verify`
+- the inventory sync and both connection tests of a Microsoft CA, the DNS resolution of the discovery, the DNS UPDATE keys of the ACME proxy, and the custom reports
+- the changes to the report schedules, the auto-renewal settings and the name of an API key
+
+The `comment` of an approval, the `reason` of a SCEP rejection, and the `reason` and `note` of a key recovery must be strings (`400` otherwise). A SCEP request can be rejected without a body.
 
 ### Required Headers
 
@@ -104,11 +119,23 @@ Authenticate using a client certificate presented during the TLS handshake.
 
 **Endpoint**: `POST /api/v2/auth/login/2fa`
 
-Complete two-factor authentication after the password login with a TOTP code or a recovery code (`{"code": "123456"}`).
+Complete two-factor authentication after the password login with a TOTP code or a recovery code, both in `code` (`{"code": "123456"}`). Since 3.12 a recovery code is matched whatever its case, spaces or dashes.
 
 When the password login answers `"requires_2fa": true`, its `methods` list names the second factors the account has: `totp` and/or `webauthn` (a registered security key). A key answers with `POST /api/v2/auth/login/2fa/webauthn/options`, then `POST /api/v2/auth/login/2fa/webauthn/verify` with `{"response": {...}}` from `navigator.credentials.get()`, one attempt per challenge. Failures with either factor count toward the same 2FA lockout. See [WebAuthn Support](WebAuthn-Support#second-factor-after-a-password).
 
 An administrator (`write:users`) manages another user's keys with `GET /api/v2/users/{id}/webauthn`, `PATCH /api/v2/users/{id}/webauthn/{key_id}` (`{"enabled": false}`) and `DELETE /api/v2/users/{id}/webauthn/{key_id}`. Removing or disabling the last second factor of an account whose 2FA is required answers `409` (`reason: last_second_factor`) until repeated with `?confirm=last_factor`; the user then enrols a factor again at the next login. Each change is audited.
+
+### Two-Factor Settings of the Account
+
+These routes need a signed-in session; an API key cannot use them.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/v2/account/2fa/enable` | Start TOTP: `qr_code` and the key it holds, `secret` |
+| POST | `/api/v2/account/2fa/confirm` | Confirm with `{"code": "123456"}`; answers the eight `backup_codes`, once |
+| POST | `/api/v2/account/2fa/disable` | `{"code": "123456"}`, or `{"backup_code": "1A2B-3C4D-5E6F-7A8B"}` |
+| GET | `/api/v2/account/2fa/recovery-codes` | How many codes are left (`count`); the codes are never returned again |
+| POST | `/api/v2/account/2fa/recovery-codes/regenerate` | `{"code": "123456"}`, an authenticator code only; answers the new `backup_codes`, once |
 
 ### Verify Session
 
@@ -125,7 +152,7 @@ Permissions held on some CAs only are listed in `ca_scopes` (`{permission: [CA i
 **Unlock**, with the account's own credentials, audited and rate limited as the sign-in:
 
 ```http
-POST /api/v2/auth/unlock/password                 # then /api/v2/auth/unlock/2fa when a second factor is due
+POST /api/v2/auth/unlock/password                 # then /api/v2/auth/unlock/2fa (TOTP or recovery code) when a second factor is due
 POST /api/v2/auth/unlock/2fa/webauthn/options
 POST /api/v2/auth/unlock/2fa/webauthn/verify
 POST /api/v2/auth/unlock/certificate              # the client certificate of the account
@@ -202,11 +229,14 @@ curl -sk https://localhost:8443/api/v2/cas \
 **Query Parameters**:
 ```
 ?search=example          # Substring of the CA name
+&ca_tag=Production       # Effective tag, any case, repeatable; empty for no tag (since 3.12)
 ?page=1
 &per_page=20             # default: 20, max: 100
 ```
 
 Without `page` or `per_page`, every CA is returned in one response.
+
+Since 3.12 ([#499](https://github.com/NeySlim/ultimate-ca-manager/issues/499)) each CA carries `tag` (its own, or `null`), `effective_tag` (its own, else that of its nearest tagged parent) and `tag_inherited`. `ca_tag` leaves out the CAs the caller does not read through `read:cas`; a tag no CA carries gives an empty list. A tag only sorts: no permission or certificate depends on it.
 
 **Response** (abridged; each item is the same CA object as `GET /api/v2/cas/{id}`):
 ```json
@@ -309,6 +339,8 @@ Without `page` or `per_page`, every CA is returned in one response.
 
 `parentCAId` is required for `"type": "intermediate"`: without it the request answers `400` (2.x created a self-signed root). A CA on an HSM key (`hsm_key_id`, or `hsm_provider_id` for a new key) needs `read:hsm` besides `write:cas` since 3.0, and one HSM key backs one authority.
 
+`tag` (since 3.12) is optional, under the rules of [Update a CA](#update-a-ca).
+
 **Response**: `201` with the new CA object (same shape as `GET /api/v2/cas/{id}`) in `data`.
 
 ### Export a CA
@@ -371,12 +403,15 @@ Since 2.243, when a revocation policy requires approval (policies of the parent 
 ```json
 {
   "name": "Updated CA Name",
+  "tag": "Production",
   "ocsp_enabled": true,
   "ocsp_url": "http://ocsp.example.com",
   "cdp_enabled": true,
   "cdp_url": "http://pki.example.com/crl/1.crl"
 }
 ```
+
+`tag` (since 3.12) is at most 64 characters, without control characters; `""` or `null` removes it, and the CA then shows the tag of its nearest tagged parent. A tag another CA already carries in another case is stored in that spelling.
 
 ### Delete a CA
 
@@ -414,9 +449,9 @@ A CA whose parent's signature UCM cannot verify (SLH-DSA, GOST) is left without 
 
 Supports PEM, DER, PKCS#12, and PKCS#7 formats via file upload or pasted PEM content.
 
-`cross_mode` (since v2.247) decides what happens to a cross-certificate of a CA already in UCM: `auto` (default), `attach`, `replace` or `refuse`. See [Import/Export](Import-Export).
+`cross_mode` (since v2.247) decides what happens to a cross-certificate of a CA already in UCM: `auto` (default), `attach`, `replace` or `refuse`. See [Import/Export](Import-Export). `tag` (since 3.12) sorts the CA in lists; a re-import without it keeps the stored one.
 
-Since 3.10 ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)) a certificate for a CA already held answers `409` with `details.code` `later_certificate_held` (the CA holds a certificate of this key issued no earlier; `cross_mode` `replace` still installs a certificate of another issuer), `ca_offline`, `ca_key_changed` or `ca_changed`, and changes nothing. The certificate the CA already holds answers `200` `CA certificate already installed` and changes nothing but a `name` or `description` sent with it (none on an offline CA); on an offline CA whose key was exported to a file, a file carrying a key answers `409` `ca_offline` instead. A replaced CA certificate announces `ca.updated`. See [CA Management](CA-Management#what-an-install-refuses-310).
+Since 3.10 ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504)) a certificate for a CA already held answers `409` with `details.code` `later_certificate_held` (the CA holds a certificate of this key issued no earlier; `cross_mode` `replace` still installs a certificate of another issuer), `ca_offline`, `ca_key_changed` or `ca_changed`, and changes nothing. The certificate the CA already holds answers `200` `CA certificate already installed` and changes nothing but a `name`, `description` or `tag` (3.12) sent with it (none on an offline CA); on an offline CA whose key was exported to a file, a file carrying a key answers `409` `ca_offline` instead. A replaced CA certificate announces `ca.updated`. See [CA Management](CA-Management#what-an-install-refuses-310).
 
 ### Cross-certificates (since v2.247)
 
@@ -519,6 +554,7 @@ Accepted only for CAs UCM cannot sign for (key-less certificate-only import, or 
 ```
 ?status=valid              # valid, expiring, expired, revoked, orphan, archived (repeatable)
 ?ca_id=1                   # Filter by CA ID (repeatable)
+&ca_tag=Production         # Effective tag of the issuing CA, any case, repeatable; empty for no tag (since 3.12)
 &source=acme               # Filter by source (repeatable)
 &search=example.com        # CN, serial (decimal or hex), subject, description, comment
 &template_modified=true    # Only certificates diverging from their template
@@ -775,6 +811,7 @@ Upload a certificate (PEM, DER, PKCS#7 or PKCS#12) as multipart form data, with 
 | `ca_id` | Issuing CA (default: found from the certificate's AKI, then issuer DN) |
 | `import_key` | Store the private key (default `true`) |
 | `update_existing` | Replace a certificate already held (default `true`; `false` answers `409`) |
+| `description`, `tag` | For a CA certificate, as in [Import a CA](#import-a-ca) (`tag` since 3.12) |
 
 To import a key in PEM, put it in the same file as the certificate. Only the first certificate of a PEM file is read: import the intermediates separately (a CA certificate is detected and stored as a key-less CA, which needs `write:cas`). A key that does not match the certificate is refused (`400`).
 
@@ -790,6 +827,26 @@ curl -sS -H "X-API-Key: $UCM_API_KEY" \
 ```
 
 An import that replaces a certificate under a new serial number counts as a renewal: it fires the renewal event, so its deploy bindings (see [Deploy Hooks Endpoints](#deploy-hooks-endpoints-since-v2215)), webhooks and HTTPS binding follow; re-importing the same serial stays silent. A certificate whose extensions cannot be read (a repeated or malformed extension) is refused with `400` naming the extension.
+
+### Smart Import
+
+**Endpoints**: `POST /api/v2/import/analyze` (nothing is imported), then `POST /api/v2/import/execute`
+
+**Permission**: `write:certificates`, plus `write:cas` when a CA certificate is imported
+
+The body holds `content` (PEM text, or DER in base64), or `parts`, one entry per file, 1000 at most. Since 3.12 ([#502](https://github.com/NeySlim/ultimate-ca-manager/issues/502)) a part may carry a ZIP, TAR or TAR.GZ in base64, `archive`, instead of a `content`:
+
+```json
+{
+  "parts": [
+    {"name": "backup.zip", "archive": "UEsDBBQAAAAI..."},
+    {"name": "root.pem", "content": "-----BEGIN CERTIFICATE-----\n..."}
+  ],
+  "options": {"skip_duplicates": true, "ca_tag": "Production"}
+}
+```
+
+Each file of an archive becomes a part named `backup.zip/folder/file.pem`. The files left out are in `validation.warnings`, the unreadable ones in `validation.errors`. An archive that is damaged, encrypted, of another format, that holds another archive or nothing to import is refused with `400`, one over the [limits](Import-Export#importing-an-archive-312) with `413`; nothing is then imported. `ca_tag` (since 3.12) is the tag of the CAs the import creates; a CA already held keeps its own.
 
 ### Upload Private Key
 
@@ -1493,6 +1550,8 @@ When a policy requires approval, SCEP requests wait in the approval queue as wel
 
 **Permission**: `write:scep`
 
+An optional body gives a `comment` for a request held by a policy. Since 3.12 a body that is not a JSON object answers `400` and approves nothing.
+
 ### Reject SCEP Request
 
 **Endpoint**: `POST /api/v2/scep/{request_id}/reject`
@@ -1505,6 +1564,8 @@ When a policy requires approval, SCEP requests wait in the approval queue as wel
   "reason": "Unauthorized device"
 }
 ```
+
+The body is optional since 3.12.
 
 ### SCEP Statistics
 
@@ -1581,6 +1642,81 @@ Sending an empty `challenge_password` clears the profile's challenge.
 **Permission**: `write:scep`
 
 Generates a fresh challenge and returns it **once** in the response (`data.challenge`); it is never returned again by any read endpoint.
+
+---
+
+## ACME Devices and Renewals
+
+The other ACME routes are listed in [ACME Support](ACME-Support#management-api-v2).
+
+### Attested Devices (since 3.12)
+
+**Permission**: `read:acme` to read, `write:acme` to change and import, `delete:acme` to remove
+
+```http
+GET    /api/v2/acme/devices?search=C02&enabled=true&page=1&per_page=50
+POST   /api/v2/acme/devices
+GET    /api/v2/acme/devices/{id}
+PATCH  /api/v2/acme/devices/{id}
+DELETE /api/v2/acme/devices/{id}
+POST   /api/v2/acme/devices/import     # multipart field file, a CSV
+GET    /api/v2/acme/devices/settings
+PATCH  /api/v2/acme/devices/settings
+```
+
+**Create request**:
+```json
+{
+  "identifier": "C02EXAMPLE01",
+  "name": "jane-macbook",
+  "san_dns": [],
+  "san_email": ["jane@example.com"],
+  "enabled": true
+}
+```
+
+- `identifier` (serial number or UDID, its case kept) and `name` (the CN of the certificates, 64 bytes at most in UTF-8) are required. `409` when the identifier is already listed; `400` with `details.field` for a refused value. `PATCH` takes the same fields except `identifier`, which never changes.
+- The list sorts by `created_at` (default, newest first), `name`, `identifier`, `enabled` or `last_issued_at`. Each item carries `last_certificate_id`.
+- Reading one device adds `valid_certificates`. `DELETE` answers the same list: those certificates stay valid, and `POST /api/v2/certificates/bulk/revoke` revokes them.
+- `import` answers `imported`, `skipped` and `errors` (`line`, `error`, the first 100). A device already listed is skipped, never changed.
+
+**Settings**:
+```json
+{
+  "enabled": true,
+  "issuing_ca_id": 3,
+  "profile": "",
+  "identifier_in_san": false
+}
+```
+
+`profile` is the name of an ACME profile, empty for 90 days of client authentication. The answer adds `directory_url`, `problem` (why nothing can be issued now, or `null`) and `warnings`. Turning the service on answers `400` with a CA or a profile that cannot issue these certificates, and `409` (`details.nodes`) while a running node of the cluster is older than 3.12.
+
+The devices themselves use `GET /acme/device/directory` and `POST /acme/device/new-account`. See [Apple device attestation](ACME-Support#apple-device-attestation-312).
+
+### Renewals Without Approval (since 3.12)
+
+`acme_renewal_without_approval` (boolean, `false` by default) on `POST /api/v2/policies` and `PUT /api/v2/policies/{id}` lets ACME renewals near expiry pass a policy that holds issuance. It has no effect without `requires_approval`, without `issuance` among the `operations`, or with `renewal` among them. See [Approval Workflows](Approval-Workflows#acme-renewals-without-approval-312).
+
+---
+
+## Key Recovery Endpoints
+
+```http
+POST /api/v2/certificates/{id}/key-recovery        # write:key_recovery
+GET  /api/v2/key-recovery?status=approved          # read:key_recovery
+GET  /api/v2/key-recovery/{id}
+POST /api/v2/key-recovery/{id}/approve             # admin:key_recovery
+POST /api/v2/key-recovery/{id}/reject              # admin:key_recovery
+POST /api/v2/key-recovery/{id}/recover             # write:key_recovery
+```
+
+- A request takes a `reason` (required, 2000 characters at most), a decision an optional `note`, and `recover` a `password` (required) and `legacy`; it answers the PKCS#12 file, once.
+- `status` is `pending`, `approved`, `recovered`, `expired` (since 3.12), `rejected` or `cancelled`. `expires_at` (since 3.12) is the end of the approval, `null` on a request never approved.
+- Deciding a request that is no longer pending answers `409`, and so does `recover` on a request that is not approved or whose approval expired, administrators included.
+- The duration of the approvals is `key_recovery_approval_hours` of `PATCH /api/v2/settings/general` (1 to 720, default 168, `admin:settings`).
+
+See [Key Recovery](Key-Recovery).
 
 ---
 
@@ -1784,7 +1920,7 @@ Revoked certificates appear in the CA's KRL: re-download it on servers that enfo
 
 ---
 
-## Group Endpoints
+## Group and Role Endpoints
 
 User groups can carry **permissions**: a member's effective permissions are their role's unioned with those of their groups.
 
@@ -1818,6 +1954,23 @@ The `permissions` field is validated against the grantable set on create and upd
 **Permission**: `read:groups`
 
 Returns the sorted list of permissions a group may grant, derived from the scopes the API actually enforces, minus `admin:*` / `*`: group membership is never a path to administrator.
+
+### Custom Roles
+
+**Endpoints**: `GET | POST /api/v2/rbac/roles`, `PUT | DELETE /api/v2/rbac/roles/{id}`
+
+**Permission**: `read:users` to read, `admin:users` to change
+
+```json
+{
+  "name": "Certificate Operator Plus",
+  "description": "Operator, with private key export",
+  "permissions": ["read:private_keys"],
+  "inherits_from": 2
+}
+```
+
+`inherits_from` is the id of the parent role in `GET /api/v2/rbac/roles`: a custom role or, since 3.12 ([#516](https://github.com/NeySlim/ultimate-ca-manager/issues/516)), the built-in Operator, Auditor or Viewer; any other built-in role answers `400`. The answer gives what the parents grant in `inherited_permissions` and `inherited_scopes`, read only. `GET /api/v2/rbac/effective-permissions/{user_id}` returns what authorization applies to a user. See [User Management](User-Management#inheriting-from-a-role-312).
 
 ---
 

@@ -1,6 +1,6 @@
 # User Management
 
-**Version:** 3.11
+**Version:** 3.12
 
 ## Overview
 
@@ -52,12 +52,22 @@ A fifth built-in role, **No access** (`none`), grants nothing, not even `read:da
 ### Custom roles
 - Defined by an admin in the **Access Control** module with granular `action:resource` permissions, and attached to a user next to a built-in role (**Users**, open the user, **Edit**)
 - A user's effective permissions are the union of the built-in role, the custom role (with the roles it inherits from) and the user's [groups](User-Groups). Changes apply from the user's next request. The **Permissions** section of the user inspector shows them
+- Since 3.12 a custom role can also inherit from the built-in Operator, Auditor or Viewer (see [below](#inheriting-from-a-role-312))
 - Inheritance follows the parent chain and stops at a missing parent, a loop or 64 levels; a role cannot inherit from itself or from one of its descendants
 - A custom role can grant every permission UCM checks except those kept for administrators: `*` and any wildcard, every `admin:*` action, `write:users`, `delete:users`, `read:sso`, `write:sso`, `delete:sso`, `read:deploy`, `write:deploy`, `delete:deploy`, `read:system`, `delete:audit`, `write:ad_connector`, `write:hsm`, `read:instance`, `write:backups` and `write:updates`. A role saved with one of them is refused (`400`); a reserved permission already stored in an older role stays stored but is ignored, and the role editor marks it
 - A custom role can grant permissions that no group can, for example `read:private_keys` (private key export) or `export:audit` (reports): grant them to a role only for the users who need them
 - `GET /api/v2/rbac/effective-permissions/{user_id}` returns exactly what authorization applies
 
 Creating an X.509 CA on an HSM key needs `read:hsm` besides `write:cas`: add it to the custom roles and API keys that do this.
+
+### Inheriting from a role (3.12)
+
+**Inherits From**, chosen when the role is created, adds what another role gives. Until 3.12 the parent had to be a custom role; since 3.12 ([#516](https://github.com/NeySlim/ultimate-ca-manager/issues/516)) it can also be the built-in **Operator**, **Auditor** or **Viewer**. **Admin** and **No access** cannot be a parent.
+
+- The permissions of a built-in parent are read from the running version of UCM: when an update changes what Operator grants, the roles under it follow.
+- What a custom role cannot grant is never inherited.
+- The audit log records the parent of a role at its creation and at each change.
+- The roles that were already under a built-in one before 3.12 keep exactly their rights, now as their own permissions, and have no parent any more. To make one follow the built-in role, set `inherits_from` with `PUT /api/v2/rbac/roles/{id}`, or create a new role under it.
 
 ### Permissions limited to chosen CAs
 
@@ -94,7 +104,7 @@ Users can enable:
 - **WebAuthn / Passkeys** - Security keys and passkeys ([WebAuthn Support](WebAuthn-Support)). A registered key can also be the second factor after a password, next to TOTP
 - **mTLS** - Client certificates ([mTLS Authentication](MTLS-Authentication))
 
-Configure in **My Account → Security**. When enabling TOTP, the dialog lists the recovery codes until they are marked as saved. Confirming or disabling TOTP, regenerating recovery codes and changing a security key close the account's other sessions.
+Configure in **My Account → Security**. When enabling TOTP, the dialog shows the key under the QR code (3.12) and lists the recovery codes until they are marked as saved. Each code works once, at sign-in, at unlock or to disable 2FA; the row **Backup codes** shows how many are left and **Regenerate** replaces them (3.12, see [User Settings](User-Settings#two-factor-authentication)). Confirming or disabling TOTP, regenerating recovery codes and changing a security key close the account's other sessions.
 
 ## User Properties
 

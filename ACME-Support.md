@@ -1,6 +1,6 @@
 # ACME Protocol Support
 
-**Version:** 3.11  
+**Version:** 3.12  
 **Status:** ✅ Production Ready  
 **RFC:** [RFC 8555](https://datatracker.ietf.org/doc/html/rfc8555)
 
@@ -23,7 +23,7 @@ UCM also includes an integrated **ACME client** with support for any RFC 8555-co
 ### Complete ACME v2 Implementation
 - **Account Management** - Create, update, deactivate accounts
 - **Order Processing** - Handle certificate requests
-- **Challenge Validation** - HTTP-01, DNS-01, TLS-ALPN-01 and DNS-PERSIST-01
+- **Challenge Validation** - HTTP-01, DNS-01, TLS-ALPN-01 and DNS-PERSIST-01, and DEVICE-ATTEST-01 for [Apple devices](#apple-device-attestation-312) (3.12)
 - **IP Address Certificates** - IPv4/IPv6 identifiers per RFC 8738
 - **Certificate Issuance** - Automated signing and delivery
 - **Renewal Support** - Seamless certificate renewal
@@ -347,6 +347,7 @@ For running your **own ACME server** with internal CAs:
 | **Orders** | Orders received by the local ACME server |
 | **Domains** | Map domains to specific CAs for multi-CA issuance |
 | **EAB credentials** | Create EAB credentials and require EAB for new accounts |
+| **Devices** | The Apple devices allowed to obtain a certificate by attestation, and their settings (3.12) |
 | **Server settings** | Server switch and default issuing CA, certificate profiles, renewal policy, challenge targets, CAA checking, dns-persist-01, terms of service, endpoints |
 | **Issued certificates** | Certificates issued over ACME (the **History** group), paged and sorted by the server |
 
@@ -541,7 +542,41 @@ Renewals through the proxy import a new certificate on every cycle, so the inven
 
 ### Orders held for approval (3.0)
 
-When a policy that requires approval covers the order's CA or names, finalize answers 200 with the order in `processing` and a `Retry-After` of 300 seconds (RFC 8555 §7.4). The order stays `processing` while the request waits in **Approvals** (see [Approval Workflows](Approval-Workflows)); a second finalize gets `orderNotReady`. Once approved the order becomes `valid` with its certificate; once rejected or expired it becomes `invalid` with an `unauthorized` error. In 2.x such a policy did not hold ACME orders: before upgrading, review its scope and check that your clients poll the order.
+When a policy that requires approval covers the order's CA or names, finalize answers 200 with the order in `processing` and a `Retry-After` of 300 seconds (RFC 8555 §7.4). The order stays `processing` while the request waits in **Approvals** (see [Approval Workflows](Approval-Workflows)); a second finalize gets `orderNotReady`. Once approved the order becomes `valid` with its certificate; once rejected or expired it becomes `invalid` with an `unauthorized` error. A renewal can be let through: see [Renewals without approval](#renewals-without-approval-312). In 2.x such a policy did not hold ACME orders: before upgrading, review its scope and check that your clients poll the order.
+
+### Renewals without approval (3.12)
+
+A policy that requires approval holds every order, renewals included, so a client that renews by itself waits for an approver each time. Since 3.12 ([#514](https://github.com/NeySlim/ultimate-ca-manager/issues/514)) **Don't require approval for ACME renewals**, under **Require approval before issuance** in the policy form, lets a renewal near its end through. It is off by default and on existing policies.
+
+An order passes when the newest certificate the local ACME server issued to the **same account**, for the **same names**, under the **same issuing CA and ACME profile** (with the same template), meets all of these:
+
+- the account is active, and the certificate is valid, not revoked and not on hold;
+- it is in the last third of its lifetime or in the renewal window UCM announces for it ([ARI](#renewal-information-ari-rfc-9773-v2170)), whichever starts first: from about 32 days before the end of a 90-day certificate;
+- neither its order nor the new one asks for dates (`notBefore`, `notAfter`), as cert-manager does with a `duration`;
+- the CSR asks for the same subject as the previous one, the common name (CN) aside, and for no added key usage, extended key usage, TLS feature or `ocspNoCheck`. The key may change;
+- it has not let another order through yet: one certificate exempts one renewal.
+
+Everything else still waits: a first certificate, a changed list of names, a client that renews too early, a renewal after the certificate expired, or an order whose previous certificate UCM can no longer verify because it or its order was deleted.
+
+- Every matching policy that holds issuance must have the option. A policy that also governs **Renewal** always holds the order, and the form then disables the option.
+- The rules of the policies (validity, key types, names) still apply.
+- Requests already waiting are not released: decide them in **Approvals**.
+- Backups do not carry the orders of the ACME server: on a server rebuilt from a backup, the first renewal of each certificate waits.
+- The option covers the local ACME server only. EST, SCEP and WSTEP requests are held as before, and so is every order of an [attested device](#apple-device-attestation-312).
+
+**Why an order still waits.** The application log says it: search for `not exempt from approval as a renewal`. The line names the order, the previous certificate when there is one and, for a renewal that comes too early, the date from which it is exempt. Each certificate issued this way is audited as `acme.order.approval_waived`, with the policy, the previous certificate and the new one.
+
+**Traefik** does not read the lifetime of the certificate to choose when to renew: it assumes 90 days and renews 30 days before the end. For certificates of another lifetime, set `certificatesDuration` (in hours) on the resolver. For 30 days:
+
+```yaml
+certificatesResolvers:
+  ucm:
+    acme:
+      caServer: "https://your-ucm-server:8443/acme/directory"
+      certificatesDuration: 720
+```
+
+Traefik then renews 10 days before the end, inside the window. At its default it orders a new 30-day certificate at every daily check, and each order placed before the window waits for approval.
 
 ### Failed finalize (3.0)
 
@@ -598,6 +633,78 @@ When a client reuses a valid authorization of the same account, the new authoriz
 
 ---
 
+## Apple Device Attestation (3.12)
+
+**ACME → Devices** issues certificates to Apple devices that prove, by an attestation of Apple, which device holds the key ([#515](https://github.com/NeySlim/ultimate-ca-manager/issues/515)). It uses the `device-attest-01` challenge of [draft-ietf-acme-device-attest](https://datatracker.ietf.org/doc/draft-ietf-acme-device-attest/), still an IETF draft. Only Apple attestations are accepted. The service is off by default.
+
+### Set it up
+
+1. In **ACME → Devices**, open **Settings** and choose the **Issuing CA**. A CA in CA/Browser Forum mode is refused, since it issues TLS server certificates only. If the CA later becomes unable to sign, device orders are refused: no other CA takes over.
+2. Choose an **ACME profile** if 90 days of client authentication do not suit. The template of the profile must allow client authentication. The **Default profile** of the ACME server does not apply to devices.
+3. Add the devices with **Add a device**, or **Import a CSV**:
+   - **Serial number or UDID**, exactly as the device shows it, case included. It cannot be changed afterwards.
+   - **Name**: the common name (CN) of its certificates, whatever its request says. 64 bytes at most in UTF-8, where an accented letter takes two.
+   - **DNS names (SAN)** and **Email addresses (SAN)**, optional, 20 of each at most.
+4. Tick **Enroll Apple devices by attestation** and save. The local ACME server must be enabled too.
+5. Put the values below in the MDM profile and deploy it.
+
+The CSV file is UTF-8, 1 MB and 5000 devices at most. Its first line names the columns; several names in a cell are separated by spaces. A device already listed is left as it is.
+
+```csv
+identifier,name,san_email,san_dns
+C02EXAMPLE01,jane-macbook,jane@example.com,
+C02EXAMPLE02,front-desk-ipad,,desk1.example.com desk2.example.com
+```
+
+### Values for the MDM profile
+
+The ACME certificate payload (`com.apple.security.acme`) takes these values, also shown under **Values for the Apple profile** in the settings:
+
+| Key | Value |
+|-----|-------|
+| `DirectoryURL` | The **Device directory URL** shown in the tab: `https://your-ucm-server:8443/acme/device/directory` (https is required) |
+| `ClientIdentifier` | The serial number or UDID of the device, as in the list |
+| `KeyType` | `ECSECPrimeRandom` |
+| `KeySize` | `256` or `384` |
+| `HardwareBound` | `true` |
+| `Attest` | `true` |
+| `Subject` | Required by Apple, ignored by UCM, which uses the name of the list |
+| `SubjectAltName` | Leave it out |
+
+The device must reach that address and trust the TLS certificate of UCM: put its root CA in the same profile. If the ACME server is reached under another name, set the public URL of ACME.
+
+### A directory of its own
+
+Apple's payload cannot send an external account binding, so devices use their own address, `/acme/device/directory`, which asks for none. The ordinary directory keeps its EAB requirement.
+
+- An account opened there orders device certificates only: no DNS name, no IP address, no pre-authorization, no use of the ACME proxy. An account of the ordinary directory never orders a device certificate.
+- An account holds 10 open orders at most (`rateLimited` beyond). The ACME purge, every 6 hours, deletes the expired orders that issued nothing, then the device accounts older than a day left without any order.
+- While the service is off, the device directory answers `503`. In [High Availability](High-Availability#updating-a-cluster-to-312) it cannot be turned on, and answers `503`, while a running node is older than 3.12.
+
+### What is checked, and what is issued
+
+- The attestation chains to the Apple Enterprise Attestation Root CA, embedded in UCM, answers the challenge of this order, and names the serial number or UDID ordered.
+- The device is on the list and enabled, once its attestation is verified and again when the certificate is issued. A device missing from the list learns it only after its attestation; the refusal and its number are in the audit log.
+- The certificate carries the attested key and the names of the list, nothing else of the request. A name the request asks for that is neither the identifier of the device nor a name of its entry refuses it.
+- A device whose attestation holds neither serial number nor UDID, which Apple omits under User Enrollment, is refused.
+- Approval policies apply, renewals included. The approver sees the **Names set by UCM**. If the entry changes between the request and its approval, the order is refused and the device orders again.
+
+### Remove or disable a device
+
+**Disable** or **Remove the device** refuses its new orders and the ones still open. Its certificates stay valid: the removal lists them and offers **Revoke these certificates too**. A device may hold several certificates at once, so **Revoke old certificate after renewal** does not apply to them.
+
+A backup carries the list and the settings. A restore puts the devices back as the archive holds them, one disabled or removed since included: check the list after restoring an older archive.
+
+### What UCM keeps
+
+- Of the attestation: the SHA-256 fingerprint of the attested key and the format, with the order. The rest is neither stored nor logged.
+- The serial number or UDID stays in the order and its authorization (purged after the order expires, 7 days, when nothing was issued; otherwise until the order or its account is deleted), in the approval request if any, and in the audit log for its [retention](Audit-Logs#log-retention), without limit by default. Removing the device erases none of them.
+- It stays out of the certificate unless **Put the serial number or UDID in the certificate** is ticked: every server the device signs in to can then read it.
+
+API: see [Attested devices](API-Reference#attested-devices-since-312).
+
+---
+
 ## Configuration
 
 ### Enable ACME Server
@@ -611,7 +718,7 @@ When a client reuses a valid authorization of the same account, the new authoriz
 3. **Configure Defaults**
    - **Default Issuing CA** for ACME certificates (it must be able to sign: certificate present, private key present, online, not revoked). Deleting the CA this setting names is refused (409) until another CA, or none, is chosen
 
-Orders and authorizations expire 7 days after creation. Apart from the issuance limits of an [EAB credential](#external-account-binding-eab) (since 3.8), there is no ACME-specific rate-limit setting: the global per-IP limiter allows 250 requests per minute on `/acme/` by default (`RATE_LIMIT_PROTOCOL_RPM` / 2), and private, loopback and link-local client addresses are exempt unless `RATE_LIMIT_TRUST_LAN=false`.
+Orders and authorizations expire 7 days after creation. Apart from the issuance limits of an [EAB credential](#external-account-binding-eab) (since 3.8) and the 10 open orders of a [device account](#apple-device-attestation-312) (3.12), there is no ACME-specific rate limit: the global per-IP limiter allows 250 requests per minute on `/acme/` by default (`RATE_LIMIT_PROTOCOL_RPM` / 2), and private, loopback and link-local client addresses are exempt unless `RATE_LIMIT_TRUST_LAN=false`.
 
 While the ACME server is switched off, every endpoint of the local server under `/acme` answers **503** (the ACME proxy under `/acme/proxy` is not affected) (since v2.230; before, the switch changed nothing at the endpoints). The TLS certificate selector of the public ACME endpoint lists every certificate (since v2.233).
 
@@ -622,6 +729,7 @@ When enabled, UCM automatically revokes previous certificates with reason `super
 - **Setting**: **Revoke old certificate after renewal**, in the **Renewal Policy** section of **ACME → Server settings**
 - **Behavior**: After a new certificate is finalized, UCM finds all previous orders for the same account + domains and revokes their certificates
 - **Revocation reason**: `superseded` (RFC 5280)
+- **Attested devices** (3.12): their certificates are never revoked this way, since a device may hold several at once
 - **Non-blocking**: Errors during supersede are logged as warnings and never fail the new certificate issuance
 
 The same setting (`revoke_on_renewal`) applies to [ACME client renewals](#order-renewal-v2249), which also revoke the replaced certificate at its CA. Since v2.251 that CA is told the local reason of a certificate revoked here when it is keyCompromise, affiliationChanged, superseded or cessationOfOperation, superseded for a certificate simply renewed, and no reason otherwise. A revocation the CA refuses or never receives is retried by the renewal task until the certificate expires, each failure emitting the `acme_order.revocation_failed` webhook event.
@@ -1073,6 +1181,20 @@ PATCH  /api/v2/acme/eab-required          # Require EAB for new accounts
 
 Since 3.8 `POST` and `PATCH` accept `allowed_validation_types` (`dv`, `ov`, `iv`, `ev`, `none`), `allowed_profiles` (up to 100 names) and `quotas` (up to 20 rules `{"count", "window_seconds", "validation_type"}`, `validation_type` null for every type); `null` lifts a restriction, `[]` allows no type or profile. The list, `GET /api/v2/acme/eab-credentials/:id` and the `PATCH` answer also carry `quota_usage`, its rules with `used`, the certificates counted in the window now. See [Restrictions and quotas](#external-account-binding-eab).
 
+#### Attested Devices (3.12)
+```
+GET    /api/v2/acme/devices           # List the devices (search, enabled, page, per_page, sort_by)
+POST   /api/v2/acme/devices           # Add a device
+GET    /api/v2/acme/devices/:id       # One device, with its valid certificates
+PATCH  /api/v2/acme/devices/:id       # Change its name, SANs or enabled
+DELETE /api/v2/acme/devices/:id       # Remove it; its certificates stay valid
+POST   /api/v2/acme/devices/import    # Import a CSV (multipart file)
+GET    /api/v2/acme/devices/settings  # Read the service settings
+PATCH  /api/v2/acme/devices/settings  # Change them
+```
+
+See [API Reference](API-Reference#attested-devices-since-312).
+
 #### DNS Domains (ACME client)
 ```
 GET    /api/v2/acme/domains           # List domain mappings
@@ -1170,6 +1292,7 @@ certbot certonly --server $ACME_DIR \
 - ✅ **RFC 8555 §7.3.4** - External Account Binding (EAB)
 - ✅ **RFC 9773** - Renewal Information (ARI)
 - 🚧 **draft-ietf-acme-profiles** - Certificate Profiles Extension (IETF draft)
+- 🚧 **draft-ietf-acme-device-attest** - Device attestation, Apple format only (IETF draft, 3.12)
 - ✅ **HTTP-01** - Web-based validation
 - ✅ **DNS-01** - DNS-based validation
 

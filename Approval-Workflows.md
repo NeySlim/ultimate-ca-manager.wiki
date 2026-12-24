@@ -1,6 +1,6 @@
 # Approval Workflows
 
-**Version:** 3.11
+**Version:** 3.12
 
 UCM includes an approval workflow system that requires designated approvers to review and approve certificate operations before they are executed. This adds a governance layer to your PKI: issuance (the issue form, Sign CSR, bulk signing), renewals, revocations of certificates and intermediate CAs, renewals by the scheduler and, new in UCM 3.0 Phare, the requests of the enrolment protocols **ACME, EST, SCEP and WSTEP** (see [Enrolment protocol requests](#enrolment-protocol-requests)). The mTLS certificates a user generates or an administrator issues from the account pages do not enter this approval queue, and an ACME revocation that a revocation policy covers is refused. SCEP also keeps the manual approval of its own profiles (see [SCEP Server](SCEP-Server)).
 
@@ -31,6 +31,7 @@ Open the **Policies** module (Modules menu, group **Governance**) to manage appr
 | **Template** | Optionally restrict to one certificate template (API field `template_id`) |
 | **Priority** | Lower number = evaluated first |
 | **Require approval before issuance** | Queue requests in scope for approval, with the **Approval Group** and **Min Approvers** |
+| **Don't require approval for ACME renewals** | Off by default (3.12). Lets an ACME order that renews a certificate near its end through (see [ACME renewals](#acme-renewals-without-approval-312)) |
 | **Active** | Toggle the policy on/off without deleting it |
 | **Notify on policy violation** | On by default. E-mails a refusal by the policy's rules or a request held for approval (see [Notifications](#notifications)) |
 | **Notification addresses** | One address per line (at most 50). Empty: the policy's approvers |
@@ -87,6 +88,7 @@ Before 3.11 the API accepted any `min_approvers` (0, 500, text), an unknown appr
 |--------|---------|
 | `requires_approval_invalid` | `requires_approval` that is not true or false |
 | `min_approvers_invalid` | **Min Approvers** that is not a whole number from 1 to 10 |
+| `acme_renewal_without_approval_invalid` | `acme_renewal_without_approval` that is not true or false (3.12) |
 | `approval_group_not_found` | an **Approval Group** that does not exist |
 | `not_enough_approvers` | an active policy requiring approval whose **Min Approvers** is above the users who can approve its requests |
 
@@ -201,12 +203,21 @@ New in UCM 3.0 Phare: a policy that requires approval also covers ACME, EST, SCE
 
 | Protocol | What the client sees while the request is held |
 |----------|-----------------------------------------------|
-| ACME | The order stays `processing` after finalize |
+| ACME | The order stays `processing` after finalize, unless the policy lets [renewals](#acme-renewals-without-approval-312) through (3.12) |
 | EST | `202 Accepted` with `Retry-After` (enrolment, re-enrolment, server key generation) |
 | SCEP | `PENDING`, even on a profile that approves automatically |
 | WSTEP | A pending RSTR with a `RequestID`; Windows asks again with `QueryTokenStatus` (see [Windows Autoenrollment](Windows-Autoenrollment#requests-held-for-approval)) |
 
 Approving issues the certificate through the protocol that received it, and a rejection or an expiry reaches the client as a refusal. The approver's comment stays in UCM (vote, audit log, webhook): the client only reads that the request was rejected or expired.
+
+### ACME renewals without approval (3.12)
+
+With **Don't require approval for ACME renewals** (`acme_renewal_without_approval`, [#514](https://github.com/NeySlim/ultimate-ca-manager/issues/514)), a policy that holds issuance lets an ACME order through when it renews the newest certificate of the same account, names, CA and profile, still valid, not revoked and near its end, with the same subject and no added usage. A first certificate, a changed list of names, dates chosen by the client or a renewal that comes too early still wait. The full criteria, the log line that says why an order waits and the Traefik setting are in [ACME Support](ACME-Support#renewals-without-approval-312).
+
+- It has no effect on a policy that also governs **Renewal**: that policy always holds them, and the form disables the option.
+- Every other policy that holds the order must have the option too.
+- The inspector of a policy says it under **ACME renewals**: **Without approval near expiry** or **Held for approval**.
+- Requests of [attested devices](ACME-Support#apple-device-attestation-312) never benefit from the option: under a policy that holds issuance, each one waits, renewals included. Their detail lists the **Names set by UCM**, the ones the certificate will carry (`request_summary.posed_names` in the API); only the public key of the CSR is used.
 
 > **Upgrading from 2.254:** 2.x applied a policy that requires approval to the requests made in the interface and the API only, while ACME, EST, SCEP and WSTEP requests were issued without waiting (the rules of the policy still applied). Before upgrading, review the scope of these policies, name the approvers, and check that the clients wait and retry.
 
@@ -224,7 +235,7 @@ Approval workflows integrate with UCM's Role-Based Access Control:
 
 ## Audit Trail
 
-The audit log records, under resource type `approval`: each approval vote (`approval_approved`, or `approval_issue_failed` when the issuance fails), without its comment; a request cancelled because its requester acted directly (`approval_cancelled`); and a request closed as rejected because it can no longer be satisfied (`approval_closed`, with the reason), by the approver whose vote found its target gone or by the server when an approved protocol request can no longer be delivered. A queued request and any other rejection write no audit entry: the request's own timeline on the Approvals page keeps who decided, when, and the comment or reason.
+The audit log records, under resource type `approval`: each approval vote (`approval_approved`, or `approval_issue_failed` when the issuance fails), without its comment; a request cancelled because its requester acted directly (`approval_cancelled`); and a request closed as rejected because it can no longer be satisfied (`approval_closed`, with the reason), by the approver whose vote found its target gone or by the server when an approved protocol request can no longer be delivered. Since 3.12 an ACME renewal let through without approval is recorded as `acme.order.approval_waived`, under resource type `acme_order`, with the policy and the previous certificate. A queued request and any other rejection write no audit entry: the request's own timeline on the Approvals page keeps who decided, when, and the comment or reason.
 
 Find these entries in the **Audit** module by filtering on those actions.
 
@@ -248,6 +259,8 @@ Reject a pending request with a reason.
 
 **Permission**: `write:approvals`
 
+Both take the text in `comment`. Since 3.12 a `comment` that is not a string, or a body that is not a JSON object, answers `400` and decides nothing.
+
 ### POST /api/v2/csrs/{id}/sign and POST /api/v2/certificates/{id}/renew
 
 When a policy requires approval for the caller, these return `200` with `approval_required: true`, `approval_id` and `status: pending_approval` instead of performing the action.
@@ -264,7 +277,7 @@ List all approval policies.
 
 ### POST /api/v2/policies
 
-Create a new approval policy. `operations` lists what it governs (`issuance`, `renewal`, `revocation`); without it, the older `policy_type` names a single operation, and with neither the policy governs `issuance`. `notify_on_violation` and `notification_emails` (a list of mailbox addresses, `400` otherwise) set the notifications.
+Create a new approval policy. `operations` lists what it governs (`issuance`, `renewal`, `revocation`); without it, the older `policy_type` names a single operation, and with neither the policy governs `issuance`. `notify_on_violation` and `notification_emails` (a list of mailbox addresses, `400` otherwise) set the notifications. `acme_renewal_without_approval` (3.12, `false` by default) is the option for ACME renewals.
 
 **Permission**: `write:policies`
 

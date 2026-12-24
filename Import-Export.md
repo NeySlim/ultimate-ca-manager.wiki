@@ -1,6 +1,6 @@
 # Import & Export
 
-**Version:** 3.10
+**Version:** 3.12
 
 Certificate and data import and export. Imports and exports of the whole inventory are on the **Operations** page (`/operations`, in the **Administration** group of the **Modules** menu, or through the search), with its three sections **Import**, **Export** and **Bulk Actions** in a table of contents; `/operations?tab=export` or `?tab=bulk` opens a section, and the former `/import` address leads there.
 
@@ -24,13 +24,39 @@ Open **Operations** › **Import** and click **Import files…**: Smart Import o
 | PKCS#7 | .p7b, .p7c | Certificate chain without private key |
 | Private key | .key | Matched to its certificate |
 | CSR | .csr | Stored as a pending request |
+| Archive (3.12) | .zip, .tar, .tar.gz, .tgz | Its files of the formats above, folders included |
+
+### Importing an Archive (3.12)
+
+Since 3.12 ([#502](https://github.com/NeySlim/ultimate-ca-manager/issues/502)) Smart Import takes a ZIP, TAR or TAR.GZ. The server opens it in memory and reads each `.pem`, `.crt`, `.cer`, `.key`, `.csr`, `.p7b`, `.p7c`, `.der`, `.p12` or `.pfx` file inside, in any folder, as if you had added it alone. The preview names a file as `archive.zip/folder/file.pem`.
+
+- The password field of the archive opens the encrypted keys and PKCS#12 files inside, not the archive itself.
+- Other files and links are named in a warning and left out, a document that is a ZIP (`.docx`, `.jar`) included.
+
+The whole archive is refused, with the reason, and nothing is imported when:
+
+- it is damaged, or of another format (RAR, 7z, bzip2, xz);
+- one of its files is encrypted, or uses a compression method other than deflate: extract it first;
+- it holds another archive;
+- it holds nothing to import.
+
+**Limits of one import**, all its files and archives together:
+
+| Limit | Value |
+|-------|-------|
+| Files read, once unpacked | 5 MB, 1000 files |
+| Archives as sent | 5 MB |
+| Unpacked TAR.GZ archives, files left out included | 20 MB |
+| Entries, folders and ignored files included | 5000 |
+
+A binary file (DER, PKCS#12) counts for its size in base64, a third more than on disk. The certificate and CA imports of the API (`POST /api/v2/certificates/import`, `POST /api/v2/cas/import`) take no archive.
 
 ### Import Process
 
 1. Drop files on the dialog or choose them, or paste PEM content; give the password of an encrypted file (one per file, or **Use same password for all files**)
 2. Click **Analyze**: UCM detects the format and lists the objects, the chains (Complete or Incomplete, linked to a managed CA or verified in the trust store) and the key pairs; nothing is imported at this step
 3. Tick the objects to import
-4. Under **Import Options**, choose what to import (CAs, certificates, keys, CSRs) and whether to skip duplicates
+4. Under **Import Options**, choose what to import (CAs, certificates, keys, CSRs) and whether to skip duplicates. When a CA is among the objects, a **Tag** can be given to the CAs the import creates (3.12, see [CA tags](CA-Management#ca-tags-312)); a CA already here keeps its own
 5. Click **Import**; the result lists what was imported and what was skipped
 
 ### Chain Detection
@@ -61,7 +87,7 @@ UCM automatically:
 - A CSR signed with SHA-1 or MD5: "CSR signed with an unsupported hash algorithm"
 - In FIPS mode, a CA or certificate with an ML-DSA key unless the loaded FIPS module approves ML-DSA
 - UCM cannot read an ML-DSA key from a PKCS#12 file yet: import post-quantum keys as PEM or DER
-- Since 3.10, for a CA already held: a certificate of its key older than the one it holds, or of the same date under another serial number (`409` `later_certificate_held`), a certificate or key for an offline CA (`409` `ca_offline`), and a CA changed by another request meanwhile (`409` `ca_key_changed` or `ca_changed`). These are the answers of `POST /api/v2/cas/import` and `POST /api/v2/certificates/import` (with `update_existing`); Smart Import cancels the whole import with the reason. The certificate the CA already holds answers `200` **CA certificate already installed** on the two routes and changes nothing: only a `name` or `description` sent with it is applied, and none on an offline CA. See [CA Management](CA-Management#what-an-install-refuses-310)
+- Since 3.10, for a CA already held: a certificate of its key older than the one it holds, or of the same date under another serial number (`409` `later_certificate_held`), a certificate or key for an offline CA (`409` `ca_offline`), and a CA changed by another request meanwhile (`409` `ca_key_changed` or `ca_changed`). These are the answers of `POST /api/v2/cas/import` and `POST /api/v2/certificates/import` (with `update_existing`); Smart Import cancels the whole import with the reason. The certificate the CA already holds answers `200` **CA certificate already installed** on the two routes and changes nothing: only a `name`, `description` or, since 3.12, `tag` sent with it is applied, and none on an offline CA. See [CA Management](CA-Management#what-an-install-refuses-310)
 
 A new certificate imported, or one completing a pending CSR, fires `certificate.imported`; an imported CA announces `ca.created`, and `ca.updated` when it replaces a CA's certificate (`POST /api/v2/cas/import` since 3.10), and an imported CSR `csr.submitted`. Replacing a certificate through `POST /api/v2/certificates/import` with a new serial fires the renewal event, so its deploy bindings, webhooks and HTTPS binding follow as after a renewal.
 
@@ -120,6 +146,13 @@ curl -X POST "https://ucm:8443/api/v2/import/execute" \
   -H "X-API-Key: $UCM_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"content": "-----BEGIN CERTIFICATE-----\n...", "options": {"skip_duplicates": true}}'
+
+# A ZIP, TAR or TAR.GZ goes in a part of its own, in base64 (3.12); same body for both steps
+printf '{"parts": [{"name": "backup.zip", "archive": "%s"}]}' "$(base64 -w0 backup.zip)" > import.json
+curl -X POST "https://ucm:8443/api/v2/import/analyze" \
+  -H "X-API-Key: $UCM_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d @import.json
 
 # Export certificate
 curl -X GET "https://ucm:8443/api/v2/certificates/{id}/export?format=pem" \

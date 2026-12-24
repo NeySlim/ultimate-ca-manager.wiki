@@ -1,6 +1,6 @@
 # Backup & Restore
 
-**Version:** 3.11
+**Version:** 3.12
 
 Backups and restores are made from **Settings → Backup** or the API. Since UCM 3.0 Phare both run in the background: the screen follows their progress, can cancel them and shows a report when a restore ends. In a [high-availability cluster](High-Availability) they work from any node and the archives are stored in the database.
 
@@ -17,6 +17,7 @@ UCM backups are **not** raw database copies. A backup is a single **encrypted ar
 - System configuration
 - ACME accounts and EAB credentials (with their original dates since v2.251), ACME client accounts with their upstream account key
 - ACME client orders, with their pending finalization key and renewal link, approval requests and key recovery requests (since v2.251: before, a restore lost the renewal schedule and every pending request). A recovery request follows its certificate's refid and is cancelled when that certificate is not there
+- The devices allowed to enroll by [ACME attestation](ACME-Support#apple-device-attestation-312) and their settings (3.12)
 - Integrations: SSO providers, SMTP (including OAuth2 credentials), webhook endpoints, deployment targets and bindings (a binding pinned to a cross-certificate follows it by fingerprint, or is reset to the default chain with a warning when the archive has no such cross-certificate, since v2.247), SCEP profiles and their Intune settings, the Active Directory connector, Microsoft CA connections, HSM providers and keys, DNS providers. An HSM provider's PIN or token travels in the clear inside the archive since v2.249, like the other secrets; before, it stayed under the source's database key and read back empty on another installation. A webhook's authentication token is carried once, in the clear, since v2.251
 
 What a backup carries is declared in a single manifest, and every column of every model is exported unless that manifest records why it is not, so a field added to UCM is in the next archive without anyone having to remember it. Sections that are history rather than configuration (audit log, scan runs, discovered certificates, SCEP requests, Microsoft CA requests) are not carried: neither the interface, the API nor scheduled backups include them.
@@ -219,6 +220,14 @@ certificate, pending key and owed revocations; a replacement puts the
 archived order and certificate back, and its result names the serial of the
 certificate given up, still valid at the CA.
 
+Since 3.12 ([#520](https://github.com/NeySlim/ultimate-ca-manager/issues/520)) a merge never extends a key recovery approval: it keeps
+the earlier of the two deadlines, and an approval expired here stays expired.
+A restore puts the attested devices back as the archive holds them, one
+disabled or removed since included: check the list. The orders of the ACME
+server are not in a backup, so on a server rebuilt from one the first ACME
+renewal of each certificate waits for approval under a policy that requires
+it, even with **Don't require approval for ACME renewals**.
+
 ### How archived rows are found here (v2.251+)
 
 - **Links** (a group membership, a deployment or CRL binding, a template pin,
@@ -252,6 +261,10 @@ Audit entries name a certificate or a CA by its id. Since 3.10 ([#503](https://g
 
 ### Archives from older versions
 
+- An archive written before 3.12 leaves the tags of the CAs already here as
+  they are. Its custom roles placed under a built-in role come back without a
+  parent, with the rights they had, and its key recovery approvals count seven
+  days from the approval.
 - An archive written before 2.251 carries no ACME client orders, approval or
   key recovery requests: the rows here are left as they are. The duplicate
   orders migration 121 removes are removed again from the orders a restore

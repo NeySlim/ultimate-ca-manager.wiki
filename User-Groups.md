@@ -51,7 +51,7 @@ A new install starts with two groups, **Certificate Operators** and **Auditors**
 
 ## Groups and Permissions
 
-Group membership **adds permissions on top of the user's role**: when a request is authorized, UCM evaluates the union of the role's permissions, the user's [custom role](User-Management#custom-roles) and the permissions of all groups the user is a member of. The login response reports the same effective set, so the UI gates on exactly what the API enforces.
+Group membership **adds permissions on top of the user's role**: when a request is authorized, UCM evaluates the union of the role's permissions, the user's [custom role](User-Management#custom-roles) (with the roles it inherits from) and the permissions of all groups the user is a member of. The login response reports the same effective set, so the UI gates on exactly what the API enforces.
 
 - **Permission picker**: the group create/edit form includes a permission picker. It is limited to the *grantable* set: only `action:resource` scopes that some built-in role actually holds, and **never** `admin:*` scopes or the `*` wildcard: group membership can never be a path to administrator.
 - **Group inspector**: clicking a group shows its members and the list of permissions it grants.

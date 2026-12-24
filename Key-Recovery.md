@@ -6,16 +6,28 @@ UCM stores server-generated private keys **encrypted at rest** when private key 
 
 ```
 request  ──►  approve / reject  ──►  recover (download PKCS#12)
-(reason)      (admin, four-eyes)      (once, after approval)
+(reason)      (admin, four-eyes)      (once, before the approval expires)
 ```
 
-Open **Modules** > **Governance** > **Key Recovery**. The page is a work queue: open requests are grouped as **To approve** (or **To approve by another administrator** under dual control) and **To recover**, with an action on each row, and the closed requests are folded below. A certificate in a row opens its detail. The list is paged (`page`, `per_page`, `sort_by` on `GET /api/v2/key-recovery`, the total in `meta`; 500 per page by default, the former cap).
+Open **Modules** > **Governance** > **Key Recovery**. The page is a work queue: open requests are grouped as **To approve** (or **To approve by another administrator** under dual control) and **To recover**, with an action on each row and, for an approved request, when its approval expires (3.12); the closed requests, expired ones included, are folded below. A certificate in a row opens its detail. The list is paged (`page`, `per_page`, `sort_by` on `GET /api/v2/key-recovery`, the total in `meta`; 500 per page by default, the former cap).
 
 1. **Request**: anyone with `write:key_recovery` opens a request for a certificate that has an archived private key, with a mandatory **reason** (audited). In the certificate's inspector, use **Recover key** in its ⋯ menu, then **Submit request**.
 2. **Approve / reject**: an admin (`admin:key_recovery`) decides on the Key Recovery page with **Approve…** or **Reject…**, with an optional note kept with the decision. Several requests can be ticked and decided together. By default **dual control** is on: the approver must be a *different* user than the requester (four-eyes). Only the admin role holds `admin:key_recovery`, so with dual control on, a request opened by the only admin account can never be approved.
-3. **Recover**: once approved, the requester (or an admin) clicks **Recover…**, types a **PKCS#12 password** (8 to 256 characters; a password out of these bounds is refused with `400`) and downloads the key as a password-protected **PKCS#12** (`.p12`). This is meant to be done **once**: the request is marked `recovered` when the file is sent, so if the download is interrupted a new request and approval are needed.
+3. **Recover**: once approved, and before the approval expires (seven days by default, see [below](#an-approval-expires-312)), the requester (or an admin) clicks **Recover…**, types a **PKCS#12 password** (8 to 256 characters; a password out of these bounds is refused with `400`) and downloads the key as a password-protected **PKCS#12** (`.p12`). This is meant to be done **once**: the request is marked `recovered` when the file is sent, so if the download is interrupted a new request and approval are needed.
 
-The steps `requested`, `approved`, `rejected` and `recovered`, and a refusal under dual control, are written to the [audit log](Audit-Logs) with the actor and the certificate; other refused attempts are not.
+The steps `requested`, `approved`, `rejected` and `recovered`, a refusal under dual control, a download that failed while its file was built and, since 3.12, a download refused because the approval expired (`key_recovery.recover_denied`) are written to the [audit log](Audit-Logs) with the actor and the certificate; other refused attempts are not.
+
+One decision counts per request: when two administrators decide it at the same moment, the second gets `409`. Before 3.12 the second decision could reopen a request whose key was already downloaded, and the key could be downloaded again.
+
+## An approval expires (3.12)
+
+Since 3.12 ([#520](https://github.com/NeySlim/ultimate-ca-manager/issues/520)) an approval stands for a limited time, **seven days** by default. Past it the request reads **Expired** and the key is not released, not even to an administrator: open a new request on the certificate. Before 3.12 an approval had no end.
+
+- **Settings > Security > Key Recovery > Approval valid for (hours)** sets the duration, from 1 to 720 hours (`key_recovery_approval_hours`, `admin:settings`). There is no value for "never".
+- A change applies to the approvals that follow: it neither extends nor shortens those already given.
+- A request that waits for a decision does not expire.
+- After an upgrade, an approval given before 3.12 counts seven days from the day it was approved: an older one never downloaded is expired at once.
+- In the API, `expires_at` gives the deadline, and `GET /api/v2/key-recovery?status=expired` lists the expired requests; `?status=approved` leaves them out. `POST /api/v2/key-recovery/{id}/recover` answers `409` past the deadline.
 
 ## Permissions
 

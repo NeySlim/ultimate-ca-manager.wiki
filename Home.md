@@ -1,13 +1,13 @@
 # Ultimate Certificate Manager - Wiki
 
-![Version](https://img.shields.io/badge/version-3.11-brightgreen.svg)
+![Version](https://img.shields.io/badge/version-3.12-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-multi--arch-blue.svg)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-automated-success.svg)
 
 Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki provides comprehensive guides for all features.
 
-> **UCM 3.11**, a build of **UCM 3.0 Phare**, is the current release. UCM 3.0 Phare brought a console rebuilt from the ground up, high availability, approvals on every enrollment protocol and Windows enrollment profiles per realm; 3.7 added a CA/Browser Forum mode, certificates as short as one minute and five new theme families; 3.8 deletes a CA with what it issued, reads certificates behind STARTTLS and puts limits on EAB credentials; 3.9 lifts the ten-year ceiling on validity, issues certificates and CAs without expiry, saves the certificates the SSL Checker finds and makes mTLS sign-in stable; 3.10 gives each certificate its own history again, completes a CA waiting here when its certificate signed elsewhere is imported, and makes write access to CAs include reading every CA; 3.11 adds six [setup assistants](Setup-Assistants) for the ACME proxy, a first PKI, SCEP and Intune, deployment to a server, SSO and a Windows forest, keeps the last administrator from being demoted or removed, and refuses at save time the settings that could only fail later. See [What's New](#whats-new) below, and read [Upgrading from 2.x](#upgrading-from-2x) before you upgrade.
+> **UCM 3.12**, a build of **UCM 3.0 Phare**, is the current release. UCM 3.0 Phare brought a console rebuilt from the ground up, high availability, approvals on every enrollment protocol and Windows enrollment profiles per realm; 3.7 added a CA/Browser Forum mode, certificates as short as one minute and five new theme families; 3.8 deletes a CA with what it issued, reads certificates behind STARTTLS and puts limits on EAB credentials; 3.9 lifts the ten-year ceiling on validity, issues certificates and CAs without expiry, saves the certificates the SSL Checker finds and makes mTLS sign-in stable; 3.10 gives each certificate its own history again, completes a CA waiting here when its certificate signed elsewhere is imported, and makes write access to CAs include reading every CA; 3.11 adds six [setup assistants](Setup-Assistants) for the ACME proxy, a first PKI, SCEP and Intune, deployment to a server, SSO and a Windows forest, keeps the last administrator from being demoted or removed, and refuses at save time the settings that could only fail later; 3.12 issues certificates to Apple devices that prove their identity by a hardware attestation, lets ACME clients renew without approval under a policy that requires one, tags CAs, imports ZIP and TAR archives, lets a custom role inherit from a built-in one, accepts 2FA backup codes at sign-in and gives key recovery approvals an end. See [What's New](#whats-new) below, and read [Upgrading from 2.x](#upgrading-from-2x) before you upgrade.
 
 📋 See the [Roadmap](Roadmap) for planned and proposed features.
 
@@ -63,6 +63,8 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **Multiple CDP/OCSP/AIA URLs** - Multiple distribution points and access descriptions per CA (v2.109)
 - **HTTP Protocol Server** - Dedicated HTTP server for CDP/OCSP/AIA on port 8080 (v2.80)
 - **Trust Store** - Manage trusted root CA certificates
+- **CA Tags** - A free tag per CA, inherited by its sub-CAs, that filters the CA and certificate lists ([#499](https://github.com/NeySlim/ultimate-ca-manager/issues/499), 3.12)
+- **Archive Import** - Smart Import reads the certificates, keys and CSRs of a ZIP, TAR or TAR.GZ ([#502](https://github.com/NeySlim/ultimate-ca-manager/issues/502), 3.12)
 - **Approval Workflows** - Policy-based certificate issuance with approval enforcement (v2.77)
 - **Conformance Linting** - per-certificate checks against RFC 5280 and CA/Browser Forum Baseline Requirements via pkilint/zlint, informative-only (v2.170)
 
@@ -104,8 +106,9 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **SCEP Server** - RFC 8894 compliant auto-enrollment for network devices
 - **Microsoft Intune SCEP** - Per-device challenge validation for Intune-managed devices, Windows included (v2.209, Windows v2.232)
 - **ACME Support** - Let's Encrypt compatible (certbot, acme.sh) with account management, ECDSA keys, EAB, auto-supersede on renewal (v2.92, v2.110), Renewal Information (ARI, RFC 9773) (v2.170), EAB credentials limited to validation types and profiles with issuance limits ([#491](https://github.com/NeySlim/ultimate-ca-manager/issues/491), 3.8), and a client order's DNS provider changed in place ([#495](https://github.com/NeySlim/ultimate-ca-manager/issues/495), 3.8)
+- **ACME Device Attestation** - Certificates for listed Apple devices, on a key their hardware protects and Apple attests (`device-attest-01`, an IETF draft); see [ACME Support](ACME-Support#apple-device-attestation-312) ([#515](https://github.com/NeySlim/ultimate-ca-manager/issues/515), 3.12)
 - **EST Protocol** - RFC 7030 Enrollment over Secure Transport with full chain responses (v2.95)
-- **Approvals on Every Protocol** - A policy that requires approval holds ACME, EST, SCEP and WSTEP requests in the approval queue, each client told so in its own protocol's terms (3.0)
+- **Approvals on Every Protocol** - A policy that requires approval holds ACME, EST, SCEP and WSTEP requests in the approval queue, each client told so in its own protocol's terms (3.0); a policy can let ACME renewals near expiry through ([#514](https://github.com/NeySlim/ultimate-ca-manager/issues/514), 3.12)
 - **TSA** - RFC 3161 Time Stamp Authority for trusted timestamps (v2.109)
 - **Microsoft AD CS Integration** - CSR submission, status polling, Enroll on Behalf Of (v2.70, EOBO v2.93)
 - **Windows Autoenrollment** - Native MS-XCEP/MS-WSTEP server: GPO machine & user autoenrollment, MMC/certreq enrollment against UCM without AD CS (v2.207), configured in enrollment profiles per realm with several Active Directory connectors (3.0)
@@ -116,7 +119,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **SSO** - LDAP, OAuth2 (Azure/Google/GitHub), SAML single sign-on with role mapping; Microsoft Entra multi-tenant sign-in, a test sign-in before enabling a provider, and one account opened by several providers (3.0)
 - **WebAuthn/FIDO2** - Hardware security key support (YubiKey, Passkeys)
 - **mTLS Authentication** - Mutual TLS certificate-based authentication, stable since 3.9; revoking a client certificate or its CA closes the sessions it opened (3.8, 3.9)
-- **Two-Factor** - TOTP codes, or a security key as second factor since 2.243
+- **Two-Factor** - TOTP codes, or a security key as second factor since 2.243; backup codes accepted at sign-in, at unlock and to disable 2FA ([#518](https://github.com/NeySlim/ultimate-ca-manager/issues/518), 3.12)
 - **Password Strength** - Visual strength indicator with policy enforcement
 - **Session Management** - Timeout warning, force password change, session lock on demand (Alt+Shift+L) that the server keeps until the account unlocks it (3.0)
 - **No Default Password** - The first administrator's password is provided at installation or generated into a file readable only on the host, and must then be changed at first login (3.0)
@@ -129,7 +132,7 @@ Welcome to the **Ultimate Certificate Manager (UCM)** documentation! This wiki p
 - **SBOM** - A CycloneDX SBOM for every package and image of each release (3.0)
 
 ### User & Group Management
-- **RBAC** - 5 built-in roles (Admin, Operator, Auditor, Viewer, No access) plus custom roles with granular permissions, which can be limited to chosen CAs, applied on top of the built-in role; `write:cas` reads every CA ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504), 3.10)
+- **RBAC** - 5 built-in roles (Admin, Operator, Auditor, Viewer, No access) plus custom roles with granular permissions, which can be limited to chosen CAs, applied on top of the built-in role; `write:cas` reads every CA ([#504](https://github.com/NeySlim/ultimate-ca-manager/issues/504), 3.10); a custom role can inherit from Operator, Auditor or Viewer ([#516](https://github.com/NeySlim/ultimate-ca-manager/issues/516), 3.12)
 - **User Groups** - Groups grant additional permissions on top of a user's role (effective permissions = role ∪ custom role ∪ groups)
 - **API Keys** - Generate keys for automation and integrations
 - **Session History** - Track all login sessions
@@ -241,13 +244,13 @@ See [High Availability](High-Availability).
 ## Quick Links
 
 ### Installation
-- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:3.11` (or `:3` to follow the 3.x releases, `:3.11-fips` and `:3-fips` for the FIPS image)
-- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:3.11`
-- **Helm**: `helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.11.0`
-- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.11/ucm_3.11_all.deb`
-- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.11/ucm-3.11-1.fc43.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.11/ucm-el9-3.11-1.el9.noarch.rpm`
-- **RPM** (RHEL, AlmaLinux and Rocky Linux 10): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.11/ucm-el10-3.11-1.el10.noarch.rpm`
+- **Docker Hub**: `docker pull neyslim/ultimate-ca-manager:3.12` (or `:3` to follow the 3.x releases, `:3.12-fips` and `:3-fips` for the FIPS image)
+- **GHCR**: `docker pull ghcr.io/neyslim/ultimate-ca-manager:3.12`
+- **Helm**: `helm install ucm oci://ghcr.io/neyslim/charts/ucm --version 3.12.0`
+- **DEB**: `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.12/ucm_3.12_all.deb`
+- **RPM** (Fedora): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.12/ucm-3.12-1.fc43.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 9): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.12/ucm-el9-3.12-1.el9.noarch.rpm`
+- **RPM** (RHEL, AlmaLinux and Rocky Linux 10): `wget https://github.com/NeySlim/ultimate-ca-manager/releases/download/v3.12/ucm-el10-3.12-1.el10.noarch.rpm`
 
 Newer releases may exist: see the [latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest).
 
@@ -267,6 +270,20 @@ Newer releases may exist: see the [latest release](https://github.com/NeySlim/ul
 - **Approval policies now hold protocol requests**, and some API answers change (decimal `serial_number`, Windows enrollment profiles, `202` jobs for long backups and restores).
 
 Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md#upgrading-to-v30) before you upgrade.
+
+---
+
+## Upgrading to 3.12
+
+Migrations run at startup. Device attestation and ACME renewals without approval are off after the upgrade.
+
+- **Key recovery approvals expire** ([#520](https://github.com/NeySlim/ultimate-ca-manager/issues/520)): an approval stands seven days. One given more than seven days before the upgrade and never used is expired as soon as 3.12 starts, and needs a new request. **Approval valid for (hours)** (**Settings → Security**, 1 to 720) applies to the approvals that follow. See [Key Recovery](Key-Recovery#an-approval-expires-312).
+- **API: an unreadable body is refused** ([#520](https://github.com/NeySlim/ultimate-ca-manager/issues/520)): an action that works without a body, sent one that is not a JSON object, answers `400` and does nothing, where it went ahead on default values. If a script calls these actions with a body, check that it sends a JSON object with `Content-Type: application/json`. The actions are listed in the [API Reference](API-Reference#actions-that-refuse-an-unreadable-body-312).
+- **Custom roles under a built-in role** ([#516](https://github.com/NeySlim/ultimate-ca-manager/issues/516)): a role already placed under a built-in one keeps exactly its rights, now as its own permissions, without a parent. Reload an Access Control page left open, and drop `inherits_from` from any script that sends a whole role back: the old value would place the role under the built-in one again, with all its rights. See [User Management](User-Management#inheriting-from-a-role-312).
+- **CA tags** ([#499](https://github.com/NeySlim/ultimate-ca-manager/issues/499)): nothing changes until a CA is tagged. See [CA Management](CA-Management#ca-tags-312).
+- **High availability**: update every node before turning device attestation on, relying on the end of a key recovery approval or on the `ca_tag` filter, and take a new backup once every node runs 3.12. See [High Availability](High-Availability#updating-a-cluster-to-312).
+
+Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRADE.md#upgrading-to-v312) for the details, and the [CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md) for every fix.
 
 ---
 
@@ -291,8 +308,9 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 ## What's New
 
-- **[UCM 3.11 release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.11.md)**: what the current release brings
-- **[Upgrading to 3.11](#upgrading-to-311)**: the saves now refused and the API answers that change
+- **[UCM 3.12 release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.12.md)**: what the current release brings
+- **[Upgrading to 3.12](#upgrading-to-312)**: approvals that expire, bodies now refused, and what to know in HA
+- **[Upgrading to 3.11](#upgrading-to-311)**: the saves refused since 3.11
 - **[UCM 3.0 Phare release notes](https://github.com/NeySlim/ultimate-ca-manager/blob/main/docs/releases/3.0.md)**: what the 3.0 release brings and how to upgrade from 2.x
 - **[Latest release](https://github.com/NeySlim/ultimate-ca-manager/releases/latest)**: notes and packages of the current version
 - **[CHANGELOG](https://github.com/NeySlim/ultimate-ca-manager/blob/main/CHANGELOG.md)**: every change, version by version
@@ -305,7 +323,7 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 | Property | Value |
 |----------|-------|
-| Latest Stable | 3.11 |
+| Latest Stable | 3.12 |
 | 2.x maintenance | 2.254.N, security fixes only |
 | Python | 3.12+ (3.13 compatible) |
 | Platform | Linux (DEB, RPM), Docker (amd64, arm64), Kubernetes (Helm chart) |
@@ -331,5 +349,5 @@ Read [UPGRADE.md](https://github.com/NeySlim/ultimate-ca-manager/blob/main/UPGRA
 
 ---
 
-**Last Updated**: 2026-12-21  
+**Last Updated**: 2026-12-24  
 **Maintained By**: NeySlim

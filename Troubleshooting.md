@@ -9,15 +9,16 @@ Troubleshooting guide to resolve common issues.
 1. [Quick Diagnostics](#quick-diagnostics)
 2. [Installation](#installation)
 3. [Upgrading to 3.0](#upgrading-to-30)
-4. [Login and Authentication](#login-and-authentication)
-5. [mTLS Issues](#mtls-issues)
-6. [SCEP](#scep)
-7. [Performance](#performance)
-8. [Database](#database)
-9. [Docker](#docker)
-10. [High Availability](#high-availability)
-11. [General Debugging](#general-debugging)
-12. [Getting Help](#getting-help)
+4. [ACME and API](#acme-and-api)
+5. [Login and Authentication](#login-and-authentication)
+6. [mTLS Issues](#mtls-issues)
+7. [SCEP](#scep)
+8. [Performance](#performance)
+9. [Database](#database)
+10. [Docker](#docker)
+11. [High Availability](#high-availability)
+12. [General Debugging](#general-debugging)
+13. [Getting Help](#getting-help)
 
 ---
 
@@ -211,6 +212,22 @@ The first 3.0 start copies a SQLite database to `ucm.db.2.254-before-3.0`, next 
 
 ---
 
+## ACME and API
+
+### Issue: an ACME renewal still waits for approval
+
+**Cause**: the policy that holds it lacks **Don't require approval for ACME renewals** (3.12), or the order does not meet its criteria: the client often renews before the window.
+
+**Solution**: search the application log for `not exempt from approval as a renewal`; the line gives the reason and, for a renewal that comes too early, the date from which it passes. See [Renewals without approval](ACME-Support#renewals-without-approval-312), Traefik's `certificatesDuration` included.
+
+### Issue: an API call answers "Invalid JSON body" since 3.12
+
+**Cause**: the action received a body that is not a JSON object. Before 3.12 it went ahead on default values.
+
+**Solution**: send a JSON object with `Content-Type: application/json`, or no body at all. See [API Reference](API-Reference#actions-that-refuse-an-unreadable-body-312).
+
+---
+
 ## Login and Authentication
 
 ### Issue: where is the admin password?
@@ -227,7 +244,7 @@ The file disappears once the password is changed. In HA mode only the node that 
 
 ### Issue: the session is locked
 
-**Lock** in the account menu, or Alt+Shift+L outside a text field, locks every tab of the session; the screen also locks at the end of the inactivity timeout. The server keeps the session locked until the same account unlocks it with its password (then its second factor), its client certificate or its passkey, all offered on the lock screen. Switching to another account from the lock screen signs the locked session out first.
+**Lock** in the account menu, or Alt+Shift+L outside a text field, locks every tab of the session; the screen also locks at the end of the inactivity timeout. The server keeps the session locked until the same account unlocks it with its password (then its second factor, or a backup code since 3.12), its client certificate or its passkey, all offered on the lock screen. Switching to another account from the lock screen signs the locked session out first.
 
 ### Issue: "Certificate not trusted" in browser
 
@@ -272,6 +289,10 @@ with app.app_context():
 ```
 
 Loading `/etc/ucm/ucm.env` first gives the script the same database, `SECRET_KEY` and OpenSSL settings as the service. Use `set_password()` rather than writing `password_hash` directly: a hash produced any other way will not authenticate. Change the temporary password after logging in.
+
+### Issue: the authenticator app is lost
+
+**Solution**: at the second step of the sign-in, choose **Use a backup code** and enter one of the codes saved when 2FA was enabled (3.12, [#518](https://github.com/NeySlim/ultimate-ca-manager/issues/518)). A backup code also disables 2FA in **My Account**, to enable it again with a new app. Without any code left, an administrator resets the second factor from **Users**: open the user, section **Security**, **Reset 2FA**. Before 3.12 the sign-in screen refused backup codes; only the API accepted them.
 
 ### Issue: "Account locked"
 

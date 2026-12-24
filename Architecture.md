@@ -419,7 +419,7 @@ Each migration sets `pg_compatible = True` and exposes `upgrade(conn)`. One that
 | `auditor` | 24 permissions: read + audit access |
 | `viewer` | 11 permissions: read-only |
 | `none` | No access: no permission of its own |
-| *(custom)* | Added to the built-in role; cannot grant the permissions kept for administrators |
+| *(custom)* | Added to the built-in role; can inherit from a custom role or, since 3.12, from `operator`, `auditor` or `viewer`; cannot grant the permissions kept for administrators |
 
 Every built-in role except No access holds `read:dashboard`, the scope of the Overview aggregates, which can also be granted to groups.
 

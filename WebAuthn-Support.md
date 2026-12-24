@@ -31,7 +31,7 @@ UCM supports **passwordless login** using WebAuthn/FIDO2 security keys and biome
 - WebAuthn is a **login method on its own**: a successful security-key login opens a full session, without a password
 - It is also a **second factor after a password**, next to the TOTP code and recovery codes (see [Second factor after a password](#second-factor-after-a-password))
 - Multiple credentials per user
-- Backup (recovery) codes belong to TOTP, not to WebAuthn: they are generated when TOTP is enabled, stored hashed and usable once each
+- Backup (recovery) codes belong to TOTP, not to WebAuthn: they are generated when TOTP is enabled, stored hashed and usable once each. The sign-in and unlock screens take them through **Use a backup code** (3.12)
 
 ### Supported Authenticators
 - **USB Security Keys**: YubiKey, Titan, SoloKey

@@ -115,10 +115,16 @@ Common action types (non-exhaustive):
 | `sso_sign_in_test` | Test sign-in of an SSO provider (3.0), never counted as a login |
 | `certificate_local_revocation_lifted` | A revocation UCM never published lifted by an administrator (3.0) |
 | `encryption_kek_changed` | The key-encryption key was changed by hand (3.0) |
+| `acme.order.approval_waived` | An ACME renewal issued without the approval its policy requires, with the policy and both certificates (3.12) |
+| `acme.device.create` / `acme.device.update` / `acme.device.delete` / `acme.device.import` | Device added, changed, removed or imported for ACME attestation (3.12) |
+| `acme.device.settings` | Settings of ACME device attestation changed (3.12) |
+| `key_recovery.recover_denied` | Key download refused, the approval having expired (3.12) |
 
 Bulk operations use dedicated actions (e.g. `certificates_bulk_revoked`, `certificates_bulk_deleted`, `users_bulk_deleted`). Naming is not uniform across features: protocol and webhook-driven events use dotted names (`certificate.issued`, `certificate.renewed`, `key_recovery.requested`, `acme.order.create`), others use underscores (`ca_offline`, `ca_restored`, `audit_cleanup`). When building SIEM filters, take the names from `GET /api/v2/audit/actions` and from your instance's exported logs.
 
 Since 2.243 every certificate and CA private key export (PEM with key, PKCS#12, PFX, JKS or key file) is recorded as `private_key_exported` with the user, the format and whether the file was password-protected; before, exports left no entry. Key recovery downloads are recorded as `key_recovery.recovered`.
+
+Since 3.12 the entry of a sign-in, of a session unlock or of a 2FA deactivation says when a backup code was used.
 
 ## Remote Syslog Forwarding
 

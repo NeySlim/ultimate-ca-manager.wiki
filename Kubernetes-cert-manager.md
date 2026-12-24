@@ -335,6 +335,10 @@ the profile's validity or outside the issuing CA's (see
 When an issuance policy requires approval, the order stays `processing`
 until an approver decides in **Approvals**; cert-manager keeps polling
 it (see [Orders held for approval](ACME-Support#orders-held-for-approval-30)).
+Since 3.12 a policy can let renewals near expiry through (see
+[Renewals without approval](ACME-Support#renewals-without-approval-312)).
+A Certificate whose order carries dates, as with a `duration`, never
+benefits from it: each of its renewals waits for approval.
 
 ---
 
